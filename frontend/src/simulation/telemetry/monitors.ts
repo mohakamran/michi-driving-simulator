@@ -1,0 +1,292 @@
+import type { Approach, LocationInfo, RoadNetwork } from '../maps/RoadNetwork';
+import { leftOf } from '../maps/RoadNetwork';
+import type { SignalController } from '../traffic-lights/SignalController';
+import type { BehaviourThresholds } from '../scenarios/types';
+import type { BehaviourEventType, EventValue } from './types';
+import { type Vec2, dot, forwardFromYaw, sub, MS_TO_KMH } from '../../utils/math';
+
+/** Snapshot of the participant vehicle passed to monitors once per physics step. */
+export interface MonitorFrame {
+  simTime: number;
+  dt: number;
+  pos: Vec2;
+  frontPoint: Vec2;
+  yaw: number;
+  speed: number; // m/s (absolute)
+  vx: number; // signed longitudinal velocity
+  axLong: number;
+  location: LocationInfo;
+}
+
+export type Emit = (type: BehaviourEventType, data: Record<string, EventValue>) => void;
+
+export interface Monitor {
+  update(f: MonitorFrame, emit: Emit): void;
+}
+
+interface ApproachState {
+  prevD: number | null;
+  zoneMinSpeed: number;
+  inZone: boolean;
+  waitingSince: number | null;
+}
+
+/**
+ * Detects stop-line crossings at controlled approaches and classifies them:
+ * red-light violations, entering on yellow, stopping at red (with wait time),
+ * and stop-sign compliance / violation (full stop within the stop zone).
+ *
+ * Crossing criterion: the vehicle's FRONT BUMPER point passes the stop-line
+ * plane in the inbound direction, while laterally within the inbound lanes and
+ * heading within 60° of the inbound direction.
+ */
+export class StopLineMonitor implements Monitor {
+  private state = new Map<string, ApproachState>();
+
+  constructor(
+    private readonly approaches: Approach[],
+    private readonly signals: Map<string, SignalController>,
+    private readonly th: BehaviourThresholds,
+  ) {
+    for (const a of approaches) {
+      this.state.set(a.id, { prevD: null, zoneMinSpeed: Infinity, inZone: false, waitingSince: null });
+    }
+  }
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const fwd = forwardFromYaw(f.yaw);
+    for (const a of this.approaches) {
+      const st = this.state.get(a.id)!;
+      const rel = sub(f.frontPoint, a.stopLineCenter);
+      const d = dot(rel, a.inboundDir);
+      const lat = dot(rel, leftOf(a.inboundDir));
+      const aligned = dot(fwd, a.inboundDir) > 0.5;
+      const laterallyIn = Math.abs(lat) <= a.stopLineHalfSpan + 0.75;
+      const relevant = aligned && laterallyIn;
+      const ctrl = a.signalGroup ? this.signals.get(a.intersectionId) : undefined;
+      const aspect = ctrl && a.signalGroup ? ctrl.aspect(a.signalGroup, f.simTime) : null;
+
+      // Stop-zone tracking.
+      const inZone = relevant && d >= -this.th.stopZoneM && d <= 0.5;
+      if (inZone) {
+        st.zoneMinSpeed = Math.min(st.zoneMinSpeed, f.speed);
+        if (aspect === 'red' && f.speed <= this.th.stopSpeedMps && st.waitingSince === null) {
+          st.waitingSince = f.simTime;
+          emit('stopped_at_red', {
+            approach_id: a.id,
+            intersection_id: a.intersectionId,
+            stop_distance_m: round(-d, 3),
+            stopped_past_line: d > 0,
+          });
+        }
+      } else if (!relevant || d < -this.th.stopZoneM) {
+        st.zoneMinSpeed = Infinity;
+      }
+      if (st.waitingSince !== null && (f.speed > 1.0 || !relevant)) {
+        emit('red_wait_end', {
+          approach_id: a.id,
+          intersection_id: a.intersectionId,
+          wait_time_s: round(f.simTime - st.waitingSince, 3),
+          aspect_at_departure: aspect,
+        });
+        st.waitingSince = null;
+      }
+
+      // Crossing detection.
+      if (relevant && st.prevD !== null && st.prevD < 0 && d >= 0 && f.vx > 0) {
+        if (a.control === 'signal' && ctrl && a.signalGroup) {
+          emit('stop_line_crossed', {
+            approach_id: a.id,
+            intersection_id: a.intersectionId,
+            aspect,
+            speed_kmh: round(f.speed * MS_TO_KMH, 2),
+          });
+          if (aspect === 'red') {
+            emit('red_light_violation', {
+              approach_id: a.id,
+              intersection_id: a.intersectionId,
+              speed_kmh: round(f.speed * MS_TO_KMH, 2),
+              time_to_green_s: round(ctrl.timeToChange(a.signalGroup, f.simTime), 3),
+            });
+          } else if (aspect === 'yellow') {
+            emit('entered_on_yellow', {
+              approach_id: a.id,
+              intersection_id: a.intersectionId,
+              speed_kmh: round(f.speed * MS_TO_KMH, 2),
+              yellow_remaining_s: round(ctrl.timeToChange(a.signalGroup, f.simTime), 3),
+            });
+          }
+        } else if (a.control === 'stop') {
+          const min = Number.isFinite(st.zoneMinSpeed) ? st.zoneMinSpeed : f.speed;
+          emit(min <= this.th.stopSpeedMps ? 'stop_sign_compliance' : 'stop_sign_violation', {
+            approach_id: a.id,
+            intersection_id: a.intersectionId,
+            min_speed_in_zone_kmh: round(min * MS_TO_KMH, 2),
+          });
+        }
+        st.zoneMinSpeed = Infinity;
+      }
+      st.prevD = relevant ? d : null;
+    }
+  }
+}
+
+/** Sustained-threshold detector for hard braking and sudden acceleration. */
+export class AccelerationMonitor implements Monitor {
+  private brakeT = 0;
+  private brakeActive = false;
+  private brakePeak = 0;
+  private accelT = 0;
+  private accelActive = false;
+
+  constructor(private readonly th: BehaviourThresholds) {}
+
+  update(f: MonitorFrame, emit: Emit): void {
+    // Deceleration relative to direction of travel.
+    const along = f.vx >= 0 ? f.axLong : -f.axLong;
+    if (along <= -this.th.hardBrakingMps2 && f.speed > 1) {
+      this.brakeT += f.dt;
+      this.brakePeak = Math.min(this.brakePeak, along);
+      if (!this.brakeActive && this.brakeT >= this.th.accelMinDurationS) {
+        this.brakeActive = true;
+        emit('hard_braking', {
+          threshold_mps2: this.th.hardBrakingMps2,
+          decel_mps2: round(-along, 3),
+          speed_kmh: round(f.speed * MS_TO_KMH, 2),
+        });
+      }
+    } else {
+      this.brakeT = 0;
+      this.brakeActive = false;
+      this.brakePeak = 0;
+    }
+    if (along >= this.th.suddenAccelMps2) {
+      this.accelT += f.dt;
+      if (!this.accelActive && this.accelT >= this.th.accelMinDurationS) {
+        this.accelActive = true;
+        emit('sudden_acceleration', {
+          threshold_mps2: this.th.suddenAccelMps2,
+          accel_mps2: round(along, 3),
+          speed_kmh: round(f.speed * MS_TO_KMH, 2),
+        });
+      }
+    } else {
+      this.accelT = 0;
+      this.accelActive = false;
+    }
+  }
+}
+
+/** Speeding episodes relative to the posted limit of the current road. */
+export class SpeedLimitMonitor implements Monitor {
+  private over = 0;
+  private under = 0;
+  private active = false;
+  private start = 0;
+  private maxKmh = 0;
+  private limitAtStart = 0;
+
+  constructor(private readonly th: BehaviourThresholds) {}
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const limit = f.location.speedLimitKmh;
+    const kmh = f.speed * MS_TO_KMH;
+    const isOver = limit !== null && kmh > limit + this.th.speedingToleranceKmh;
+    if (isOver) {
+      this.over += f.dt;
+      this.under = 0;
+      if (this.active) this.maxKmh = Math.max(this.maxKmh, kmh);
+      if (!this.active && this.over >= this.th.speedingMinDurationS) {
+        this.active = true;
+        this.start = f.simTime;
+        this.maxKmh = kmh;
+        this.limitAtStart = limit!;
+        emit('speeding_start', { speed_limit_kmh: limit, speed_kmh: round(kmh, 2), road_id: f.location.roadId });
+      }
+    } else {
+      this.over = 0;
+      if (this.active) {
+        this.under += f.dt;
+        if (this.under >= 1.0) {
+          this.active = false;
+          emit('speeding_end', {
+            speed_limit_kmh: this.limitAtStart,
+            duration_s: round(f.simTime - this.start, 3),
+            max_speed_kmh: round(this.maxKmh, 2),
+          });
+        }
+      }
+    }
+  }
+}
+
+/** Off-carriageway driving (sidewalk / unpaved) and wrong-side driving episodes; lane changes. */
+export class LaneMonitor implements Monitor {
+  private offRoad = false;
+  private offStart = 0;
+  private wrongSide = false;
+  private wrongStart = 0;
+  private wrongT = 0;
+  private lastLane: { road: string; side: string; lane: number } | null = null;
+
+  constructor(private readonly network: RoadNetwork) {}
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const loc = f.location;
+    const isOff = loc.kind === 'sidewalk' || loc.kind === 'offroad';
+    if (isOff && !this.offRoad && f.speed > 0.5) {
+      this.offRoad = true;
+      this.offStart = f.simTime;
+      emit('off_road_start', { location_kind: loc.kind, road_id: loc.roadId });
+    } else if (!isOff && this.offRoad) {
+      this.offRoad = false;
+      emit('off_road_end', { duration_s: round(f.simTime - this.offStart, 3) });
+    }
+
+    // Wrong side: on a road, moving, but on the side opposite to the travel direction.
+    let wrong = false;
+    if (loc.kind === 'road' && loc.roadId && loc.side && f.speed > 1.0) {
+      const road = this.network.road(loc.roadId);
+      const fwd = forwardFromYaw(f.yaw);
+      const travel = dot(fwd, road.dir) * Math.sign(f.vx || 1);
+      if (Math.abs(travel) > 0.5) {
+        const expected = travel > 0 ? 'with' : 'against';
+        wrong = loc.side !== expected;
+      }
+    }
+    if (wrong) {
+      this.wrongT += f.dt;
+      if (!this.wrongSide && this.wrongT >= 0.5) {
+        this.wrongSide = true;
+        this.wrongStart = f.simTime;
+        emit('wrong_side_start', { road_id: loc.roadId });
+      }
+    } else {
+      this.wrongT = 0;
+      if (this.wrongSide) {
+        this.wrongSide = false;
+        emit('wrong_side_end', { duration_s: round(f.simTime - this.wrongStart, 3) });
+      }
+    }
+
+    if (loc.kind === 'road' && loc.roadId && loc.side && loc.lane !== null) {
+      const cur = { road: loc.roadId, side: loc.side, lane: loc.lane };
+      if (
+        this.lastLane &&
+        this.lastLane.road === cur.road &&
+        this.lastLane.side === cur.side &&
+        this.lastLane.lane !== cur.lane
+      ) {
+        emit('lane_change', { road_id: cur.road, from_lane: this.lastLane.lane, to_lane: cur.lane });
+      }
+      this.lastLane = cur;
+    } else if (loc.kind !== 'road') {
+      this.lastLane = null;
+    }
+  }
+}
+
+function round(v: number, dp: number): number {
+  const k = 10 ** dp;
+  return Math.round(v * k) / k;
+}

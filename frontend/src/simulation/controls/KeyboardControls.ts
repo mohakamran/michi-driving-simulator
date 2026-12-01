@@ -1,0 +1,90 @@
+import type { RawControls } from './InputShaper';
+
+export type ControlAction = 'reset' | 'camera' | 'pause' | 'debug';
+
+const DRIVE_KEYS: Record<string, keyof RawControls> = {
+  KeyW: 'up',
+  ArrowUp: 'up',
+  KeyS: 'down',
+  ArrowDown: 'down',
+  KeyA: 'left',
+  ArrowLeft: 'left',
+  KeyD: 'right',
+  ArrowRight: 'right',
+  Space: 'handbrake',
+};
+
+const ACTION_KEYS: Record<string, ControlAction> = {
+  KeyR: 'reset',
+  KeyC: 'camera',
+  Escape: 'pause',
+  KeyP: 'pause',
+  F3: 'debug',
+};
+
+/**
+ * Browser keyboard adapter. Uses `KeyboardEvent.code` so WASD works on any
+ * keyboard layout (including JIS / kana input modes). Prevents page scrolling
+ * from arrows / space while driving, and releases all keys on window blur so
+ * a key can never get "stuck" when focus is lost.
+ */
+export class KeyboardControls {
+  readonly state: RawControls = { up: false, down: false, left: false, right: false, handbrake: false };
+  private onAction: (a: ControlAction) => void;
+  private attached = false;
+
+  constructor(onAction: (a: ControlAction) => void) {
+    this.onAction = onAction;
+  }
+
+  private keydown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    const k = DRIVE_KEYS[e.code];
+    if (k) {
+      this.state[k] = true;
+      e.preventDefault();
+      return;
+    }
+    const a = ACTION_KEYS[e.code];
+    if (a) {
+      e.preventDefault();
+      if (!e.repeat) this.onAction(a);
+    }
+  };
+
+  private keyup = (e: KeyboardEvent) => {
+    const k = DRIVE_KEYS[e.code];
+    if (k) {
+      this.state[k] = false;
+      e.preventDefault();
+    }
+  };
+
+  private blur = () => this.releaseAll();
+
+  attach(): void {
+    if (this.attached) return;
+    this.attached = true;
+    window.addEventListener('keydown', this.keydown);
+    window.addEventListener('keyup', this.keyup);
+    window.addEventListener('blur', this.blur);
+  }
+
+  detach(): void {
+    if (!this.attached) return;
+    this.attached = false;
+    window.removeEventListener('keydown', this.keydown);
+    window.removeEventListener('keyup', this.keyup);
+    window.removeEventListener('blur', this.blur);
+    this.releaseAll();
+  }
+
+  releaseAll(): void {
+    this.state.up = this.state.down = this.state.left = this.state.right = this.state.handbrake = false;
+  }
+}
+
+function isTypingTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+}

@@ -1,0 +1,545 @@
+import * as THREE from 'three';
+import { SeededRandom } from '../../utils/rng';
+
+/**
+ * All textures are generated procedurally on <canvas> at start-up — no
+ * external image assets, so there are no licensing questions and the bundle
+ * stays small. Japanese text uses the system's Japanese fonts.
+ */
+const JP_FONT = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif';
+const cache = new Map<string, THREE.Texture>();
+
+function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')!];
+}
+
+function finish(c: HTMLCanvasElement, opts: { repeat?: boolean; srgb?: boolean; aniso?: number } = {}): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  if (opts.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (opts.srgb !== false) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = opts.aniso ?? 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+function cached(key: string, make: () => THREE.Texture): THREE.Texture {
+  let t = cache.get(key);
+  if (!t) cache.set(key, (t = make()));
+  return t;
+}
+
+function noise(ctx: CanvasRenderingContext2D, w: number, h: number, rng: SeededRandom, amount: number, n: number) {
+  for (let i = 0; i < n; i++) {
+    const v = rng.range(-amount, amount);
+    ctx.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`;
+    ctx.fillRect(rng.range(0, w), rng.range(0, h), rng.range(1, 3), rng.range(1, 3));
+  }
+}
+
+/** Asphalt, tiles every 8 m. */
+export const asphaltTexture = () =>
+  cached('asphalt', () => {
+    const [c, g] = canvas(512, 512);
+    g.fillStyle = '#4a4c4f';
+    g.fillRect(0, 0, 512, 512);
+    const rng = new SeededRandom(11);
+    noise(g, 512, 512, rng, 0.09, 26000);
+    // Repair patches and tyre polish.
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = `rgba(30,30,32,${rng.range(0.08, 0.18)})`;
+      g.fillRect(rng.range(0, 450), rng.range(0, 450), rng.range(20, 90), rng.range(20, 90));
+    }
+    return finish(c, { repeat: true, aniso: 8 });
+  });
+
+/** Interlocking sidewalk paving, tiles every 2 m. */
+export const pavingTexture = () =>
+  cached('paving', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#b9b3a8';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(5);
+    const tones = ['#bdb6aa', '#aca598', '#c4beb3', '#a39b8e'];
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 4; x++) {
+        const off = y % 2 ? 32 : 0;
+        g.fillStyle = rng.pick(tones);
+        g.fillRect(x * 64 + off + 1, y * 32 + 1, 62, 30);
+        if (off) {
+          g.fillRect(-64 + off + 1, y * 32 + 1, 62, 30);
+        }
+      }
+    }
+    noise(g, 256, 256, rng, 0.06, 4000);
+    return finish(c, { repeat: true });
+  });
+
+/** Lot / yard surface (fine gravel + soil), tiles every 6 m. */
+export const lotTexture = () =>
+  cached('lot', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#8d8676';
+    g.fillRect(0, 0, 256, 256);
+    noise(g, 256, 256, new SeededRandom(3), 0.12, 9000);
+    return finish(c, { repeat: true });
+  });
+
+export const grassTexture = () =>
+  cached('grass', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#5f7f45';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(9);
+    for (let i = 0; i < 7000; i++) {
+      g.fillStyle = rng.pick(['#58773f', '#6a8a4c', '#4f6c38', '#728f53']);
+      g.fillRect(rng.range(0, 256), rng.range(0, 256), 1, rng.range(2, 4));
+    }
+    return finish(c, { repeat: true });
+  });
+
+/**
+ * Building facade tiles. One tile = one structural bay × one storey. The
+ * bottom-left 8 % of every tile is plain wall so non-facade faces can sample it.
+ */
+export type FacadeKind = 'house' | 'apartment' | 'office' | 'shopUpper';
+export const FACADE_TILE: Record<FacadeKind, { w: number; h: number }> = {
+  house: { w: 3.2, h: 2.9 },
+  apartment: { w: 3.6, h: 3.0 },
+  office: { w: 3.0, h: 3.2 },
+  shopUpper: { w: 3.0, h: 3.2 },
+};
+export const PLAIN_UV = 0.02;
+
+export const facadeTexture = (kind: FacadeKind) =>
+  cached(`facade_${kind}`, () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(kind.length * 31);
+    noise(g, 256, 256, rng, 0.035, 2500);
+    const glass = (x: number, y: number, w: number, h: number) => {
+      const grd = g.createLinearGradient(x, y, x + w, y + h);
+      grd.addColorStop(0, '#5d6f80');
+      grd.addColorStop(0.55, '#8ea4b5');
+      grd.addColorStop(1, '#4b5b69');
+      g.fillStyle = grd;
+      g.fillRect(x, y, w, h);
+    };
+    if (kind === 'house') {
+      g.fillStyle = '#e2e2e2';
+      g.fillRect(70, 58, 116, 100);
+      glass(76, 64, 104, 88);
+      g.fillStyle = '#e2e2e2';
+      g.fillRect(126, 64, 4, 88); // sash
+      g.fillStyle = '#9a9a9a';
+      g.fillRect(64, 44, 128, 14); // shutter box
+      g.fillStyle = '#cfcfcf';
+      g.fillRect(66, 158, 124, 6); // sill
+    } else if (kind === 'apartment' || kind === 'shopUpper') {
+      glass(40, 36, 176, 128);
+      g.fillStyle = '#d0d0d0';
+      g.fillRect(126, 36, 4, 128);
+      // Balcony parapet across the bay.
+      g.fillStyle = '#dcdcdc';
+      g.fillRect(24, 168, 216, 64);
+      g.fillStyle = '#bdbdbd';
+      g.fillRect(24, 168, 216, 6);
+      g.fillStyle = '#ffffff';
+      g.fillRect(24, 230, 216, 4);
+    } else {
+      glass(0, 70, 256, 120);
+      g.fillStyle = '#c8c8c8';
+      for (let x = 0; x < 256; x += 64) g.fillRect(x, 70, 4, 120);
+    }
+    // Keep a plain corner (bottom-left in UV space = bottom-left of canvas).
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 236, 20, 20);
+    return finish(c, { repeat: true });
+  });
+
+/** Ground-floor shop front: glass, door, half-closed shutter variant. */
+export const shopfrontTexture = (variant: number) =>
+  cached(`shopfront_${variant}`, () => {
+    const [c, g] = canvas(256, 128);
+    g.fillStyle = '#2f3237';
+    g.fillRect(0, 0, 256, 128);
+    if (variant % 3 === 2) {
+      // Shutter down.
+      g.fillStyle = '#a7aaae';
+      g.fillRect(4, 4, 248, 124);
+      g.fillStyle = '#8f9296';
+      for (let y = 8; y < 128; y += 6) g.fillRect(4, y, 248, 2);
+    } else {
+      const grd = g.createLinearGradient(0, 0, 0, 128);
+      grd.addColorStop(0, '#f3e2c0');
+      grd.addColorStop(1, '#b49b74');
+      g.fillStyle = grd;
+      g.fillRect(6, 6, 244, 118);
+      g.fillStyle = 'rgba(40,50,60,0.35)';
+      g.fillRect(6, 6, 244, 118);
+      g.fillStyle = '#2f3237';
+      for (const x of [64, 128, 192]) g.fillRect(x - 2, 6, 4, 118);
+      // Shelves / goods.
+      const rng = new SeededRandom(variant + 77);
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = `hsl(${rng.range(0, 360)},45%,${rng.range(40, 65)}%)`;
+        g.fillRect(rng.range(10, 240), rng.range(60, 110), rng.range(6, 14), rng.range(6, 14));
+      }
+      // Noren curtain at the door.
+      g.fillStyle = ['#1f3f7a', '#7a1f1f', '#2f5d3a'][variant % 3];
+      g.fillRect(140, 6, 46, 34);
+    }
+    return finish(c);
+  });
+
+export const shopSignTexture = (text: string, bg: string) =>
+  cached(`shopsign_${text}_${bg}`, () => {
+    const [c, g] = canvas(512, 96);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 512, 96);
+    g.strokeStyle = 'rgba(255,255,255,0.6)';
+    g.lineWidth = 4;
+    g.strokeRect(6, 6, 500, 84);
+    g.fillStyle = '#ffffff';
+    g.font = `bold 58px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 256, 50, 480);
+    return finish(c);
+  });
+
+/** Vending machine front panel: lit display rows of drinks + buttons + slot. */
+export const vendingFrontTexture = (variant: number) =>
+  cached(`vending_${variant}`, () => {
+    const [c, g] = canvas(256, 468);
+    const body = ['#f4f4f4', '#1f5fb4', '#c8202a'][variant % 3];
+    g.fillStyle = body;
+    g.fillRect(0, 0, 256, 468);
+    // Display window.
+    g.fillStyle = '#eef5fb';
+    g.fillRect(14, 20, 228, 250);
+    const rng = new SeededRandom(variant * 13 + 1);
+    const palette = ['#c62828', '#1565c0', '#2e7d32', '#f9a825', '#6d4c41', '#ef6c00', '#ad1457', '#37474f', '#00838f'];
+    for (let row = 0; row < 4; row++) {
+      const y = 30 + row * 60;
+      for (let i = 0; i < 8; i++) {
+        const x = 22 + i * 27;
+        g.fillStyle = rng.pick(palette);
+        g.fillRect(x, y, 20, 38);
+        g.fillStyle = 'rgba(255,255,255,0.55)';
+        g.fillRect(x + 3, y + 4, 4, 28);
+        g.fillStyle = '#222';
+        g.fillRect(x + 4, y + 42, 12, 6); // price label
+        g.fillStyle = '#2bd94a';
+        g.fillRect(x + 6, y + 51, 8, 4); // button
+      }
+    }
+    // Coin / note panel.
+    g.fillStyle = '#2a2d31';
+    g.fillRect(170, 290, 60, 70);
+    g.fillStyle = '#ff6a3d';
+    g.font = 'bold 20px monospace';
+    g.fillText('120', 178, 316);
+    // Product slot.
+    g.fillStyle = '#101113';
+    g.fillRect(30, 390, 196, 54);
+    g.fillStyle = body === '#f4f4f4' ? '#1f5fb4' : '#ffffff';
+    g.font = `bold 22px ${JP_FONT}`;
+    g.fillText('つめた〜い', 34, 300);
+    g.fillStyle = '#d32f2f';
+    g.fillText('あったか〜い', 34, 334);
+    return finish(c);
+  });
+
+/** Round regulatory speed-limit sign (red ring, blue numerals) — Japanese style. */
+export const speedSignTexture = (kmh: number) =>
+  cached(`speed_${kmh}`, () => {
+    const [c, g] = canvas(256, 256);
+    g.beginPath();
+    g.arc(128, 128, 124, 0, Math.PI * 2);
+    g.fillStyle = '#d0201e';
+    g.fill();
+    g.beginPath();
+    g.arc(128, 128, 98, 0, Math.PI * 2);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.fillStyle = '#1d3f95';
+    g.font = 'bold 118px "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(kmh), 128, 136);
+    return finish(c);
+  });
+
+/** Inverted red triangle "止まれ" stop sign, drawn to fit a 3-segment CircleGeometry. */
+export const stopSignTexture = () =>
+  cached('stop', () => {
+    const [c, g] = canvas(256, 256);
+    const R = 127;
+    const pt = (deg: number) => [128 + R * Math.cos((deg * Math.PI) / 180), 128 - R * Math.sin((deg * Math.PI) / 180)];
+    const tri = (scale: number) => {
+      g.beginPath();
+      for (const [i, d] of [-90, 30, 150].entries()) {
+        const [x, y] = pt(d);
+        const sx = 128 + (x - 128) * scale;
+        const sy = 128 + (y - 128) * scale;
+        if (i === 0) g.moveTo(sx, sy);
+        else g.lineTo(sx, sy);
+      }
+      g.closePath();
+    };
+    g.fillStyle = '#ffffff';
+    tri(1);
+    g.fill();
+    g.fillStyle = '#d0201e';
+    tri(0.86);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = `bold 50px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('止まれ', 128, 92);
+    return finish(c);
+  });
+
+/** Blue square "横断歩道" pedestrian-crossing indication sign (simplified pictogram). */
+export const crosswalkSignTexture = () =>
+  cached('xwalk', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#1f4fa8';
+    g.fillRect(8, 8, 240, 240);
+    g.beginPath();
+    g.moveTo(128, 26);
+    g.lineTo(234, 214);
+    g.lineTo(22, 214);
+    g.closePath();
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.fillStyle = '#111';
+    // Simple walking figure.
+    g.beginPath();
+    g.arc(132, 92, 13, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 12;
+    g.lineCap = 'round';
+    g.strokeStyle = '#111';
+    g.beginPath();
+    g.moveTo(130, 110);
+    g.lineTo(122, 152);
+    g.lineTo(102, 190);
+    g.moveTo(122, 152);
+    g.lineTo(146, 190);
+    g.moveTo(128, 118);
+    g.lineTo(152, 140);
+    g.moveTo(128, 118);
+    g.lineTo(106, 136);
+    g.stroke();
+    g.fillStyle = '#111';
+    for (let i = 0; i < 4; i++) g.fillRect(60 + i * 38, 200, 24, 8);
+    return finish(c);
+  });
+
+export const parkingSignTexture = () =>
+  cached('parking', () => {
+    const [c, g] = canvas(256, 384);
+    g.fillStyle = '#f5f5f5';
+    g.fillRect(0, 0, 256, 384);
+    g.fillStyle = '#1f4fa8';
+    g.fillRect(16, 16, 224, 200);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 190px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('P', 128, 122);
+    g.fillStyle = '#222';
+    g.font = `bold 30px ${JP_FONT}`;
+    g.fillText('コインパーキング', 128, 254, 236);
+    g.fillStyle = '#c62828';
+    g.font = `bold 40px ${JP_FONT}`;
+    g.fillText('20分 ¥200', 128, 308);
+    g.fillStyle = '#222';
+    g.font = `24px ${JP_FONT}`;
+    g.fillText('24時間営業', 128, 352);
+    return finish(c);
+  });
+
+export const busStopSignTexture = () =>
+  cached('busstop', () => {
+    const [c, g] = canvas(256, 256);
+    g.beginPath();
+    g.arc(128, 128, 124, 0, Math.PI * 2);
+    g.fillStyle = '#1b7c3a';
+    g.fill();
+    g.beginPath();
+    g.arc(128, 128, 104, 0, Math.PI * 2);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.fillStyle = '#1b7c3a';
+    g.font = `bold 46px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('バス停', 128, 92);
+    g.fillStyle = '#222';
+    g.font = `bold 40px ${JP_FONT}`;
+    g.fillText('桜ヶ丘', 128, 152);
+    g.font = '22px Arial, sans-serif';
+    g.fillText('Sakuragaoka', 128, 192);
+    return finish(c);
+  });
+
+/** Fictional convenience store brand "HIKARI MART" (original design). */
+export const konbiniSignTexture = () =>
+  cached('konbini_sign', () => {
+    const [c, g] = canvas(1024, 160);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 1024, 160);
+    g.fillStyle = '#0f8f86';
+    g.fillRect(0, 0, 1024, 26);
+    g.fillStyle = '#f39a1e';
+    g.fillRect(0, 26, 1024, 14);
+    g.fillStyle = '#0f8f86';
+    g.fillRect(0, 134, 1024, 26);
+    g.fillStyle = '#0f8f86';
+    g.font = 'bold 76px "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('HIKARI MART', 380, 90);
+    g.fillStyle = '#f39a1e';
+    g.font = `bold 44px ${JP_FONT}`;
+    g.fillText('ヒカリマート', 820, 90);
+    // Sun-ray logo.
+    g.fillStyle = '#f39a1e';
+    g.beginPath();
+    g.arc(70, 88, 34, 0, Math.PI * 2);
+    g.fill();
+    return finish(c);
+  });
+
+export const konbiniFrontTexture = () =>
+  cached('konbini_front', () => {
+    const [c, g] = canvas(1024, 256);
+    g.fillStyle = '#e6eef0';
+    g.fillRect(0, 0, 1024, 256);
+    const grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, '#fffdf3');
+    grd.addColorStop(1, '#e8e2cf');
+    g.fillStyle = grd;
+    g.fillRect(10, 10, 1004, 236);
+    const rng = new SeededRandom(4);
+    for (let i = 0; i < 400; i++) {
+      g.fillStyle = `hsl(${rng.range(0, 360)},50%,${rng.range(40, 70)}%)`;
+      const shelf = rng.int(0, 3);
+      g.fillRect(rng.range(20, 1000), 90 + shelf * 40, rng.range(5, 10), rng.range(8, 14));
+    }
+    g.fillStyle = 'rgba(80,110,130,0.25)';
+    g.fillRect(10, 10, 1004, 236);
+    g.fillStyle = '#9aa3a8';
+    for (let x = 10; x < 1024; x += 125) g.fillRect(x - 3, 10, 6, 236);
+    // Automatic doors.
+    g.fillStyle = 'rgba(200,220,230,0.6)';
+    g.fillRect(760, 16, 120, 230);
+    g.fillStyle = '#5a6066';
+    g.fillRect(818, 16, 4, 230);
+    // Posters.
+    g.fillStyle = '#f39a1e';
+    g.fillRect(40, 24, 70, 50);
+    g.fillStyle = '#0f8f86';
+    g.fillRect(130, 24, 70, 50);
+    return finish(c);
+  });
+
+/** Road-surface text/symbols (white paint on transparent). */
+export const roadTextTexture = (text: string) =>
+  cached(`roadtext_${text}`, () => {
+    const [c, g] = canvas(128, 512);
+    g.clearRect(0, 0, 128, 512);
+    g.fillStyle = 'rgba(245,245,240,0.95)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (/^\d+$/.test(text)) {
+      // Painted speed numerals, stretched along the road as in Japan.
+      g.save();
+      g.translate(64, 230);
+      g.scale(1, 2.6);
+      g.font = 'bold 80px Arial, sans-serif';
+      g.fillText(text, 0, 0);
+      g.restore();
+      g.fillRect(20, 440, 88, 14);
+    } else {
+      // Vertical stack, read from the driver's seat (first char nearest the driver).
+      const chars = [...text];
+      const step = 512 / chars.length;
+      chars.forEach((ch, i) => {
+        g.save();
+        g.translate(64, 512 - step * (i + 0.5));
+        g.scale(1, 1.8);
+        g.font = `bold 92px ${JP_FONT}`;
+        g.fillText(ch, 0, 0);
+        g.restore();
+      });
+    }
+    const t = finish(c);
+    return t;
+  });
+
+/** Lane-use arrows (straight+left / straight+right) and the crossing-ahead diamond. */
+export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'diamond') =>
+  cached(`roadsym_${kind}`, () => {
+    const [c, g] = canvas(128, 512);
+    g.fillStyle = 'rgba(245,245,240,0.95)';
+    g.strokeStyle = 'rgba(245,245,240,0.95)';
+    if (kind === 'diamond') {
+      g.lineWidth = 12;
+      g.beginPath();
+      g.moveTo(64, 16);
+      g.lineTo(116, 256);
+      g.lineTo(64, 496);
+      g.lineTo(12, 256);
+      g.closePath();
+      g.stroke();
+    } else {
+      // Shaft (bottom = toward driver).
+      g.fillRect(56, 140, 16, 360);
+      // Straight head.
+      g.beginPath();
+      g.moveTo(64, 10);
+      g.lineTo(96, 150);
+      g.lineTo(32, 150);
+      g.closePath();
+      g.fill();
+      // Side branch: canvas x+ = driver's right when the decal is laid along travel.
+      const dir = kind === 'straight_left' ? -1 : 1;
+      g.fillRect(64 + (dir > 0 ? 0 : -46), 300, 46, 14);
+      g.beginPath();
+      g.moveTo(64 + dir * 62, 307);
+      g.lineTo(64 + dir * 38, 270);
+      g.lineTo(64 + dir * 38, 344);
+      g.closePath();
+      g.fill();
+    }
+    return finish(c);
+  });
+
+export const licensePlateTexture = () =>
+  cached('plate', () => {
+    const [c, g] = canvas(256, 128);
+    g.fillStyle = '#f7f7f2';
+    g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = '#1d5b32';
+    g.lineWidth = 6;
+    g.strokeRect(4, 4, 248, 120);
+    g.fillStyle = '#1d5b32';
+    g.textAlign = 'center';
+    g.font = `bold 30px ${JP_FONT}`;
+    g.fillText('桜町 500', 128, 40);
+    g.font = `bold 26px ${JP_FONT}`;
+    g.fillText('さ', 30, 98);
+    g.font = 'bold 64px Arial, sans-serif';
+    g.fillText('12-34', 144, 108);
+    return finish(c);
+  });

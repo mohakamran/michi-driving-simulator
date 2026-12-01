@@ -37,13 +37,47 @@ export interface ScenarioConfig {
   thresholds: BehaviourThresholds;
   signalTimingOverrides?: Record<string, Partial<SignalTiming>>;
   spawn?: { position: Vec2; yaw: number };
-  environment: {
-    timeOfDay: 'day';
-    weather: 'clear';
-  };
-  /** Reserved for Phase 2+: traffic density, AI profiles, pedestrians, scripted events. */
-  traffic?: { density: 'none' };
+  environment: EnvironmentConfig;
+  traffic: TrafficConfig;
+  pedestrians: PedestrianConfig;
+  rules: RulesConfig;
+  /** Whether the participant may change time of day / weather during the drive (practice only). */
+  allowEnvironmentChange: boolean;
 }
+
+export type TimeOfDay = 'day' | 'dusk' | 'night';
+export type Weather = 'clear' | 'rain' | 'fog';
+export interface EnvironmentConfig {
+  timeOfDay: TimeOfDay;
+  weather: Weather;
+}
+
+export type Density = 'none' | 'low' | 'medium' | 'high';
+export type DriverProfileName = 'conservative' | 'normal' | 'aggressive';
+
+export interface TrafficConfig {
+  density: Density;
+  /** Relative share of each AI driving profile (normalised internally). */
+  profileMix: Record<DriverProfileName, number>;
+}
+
+export interface PedestrianConfig {
+  density: Density;
+  /** Probability that a pedestrian reaching a crossing decides to use it. */
+  crossingProbability: number;
+}
+
+export interface RulesConfig {
+  /** Assess Japanese traffic-rule penalties (points and fines) from behavioural events. */
+  penaltiesEnabled: boolean;
+  /** Show penalty notices to the participant. Researchers may disable feedback as a manipulation. */
+  feedback: 'notice' | 'none';
+  /** Excess over the limit tolerated before a speeding episode is penalised (km/h). */
+  speedingPenaltyToleranceKmh: number;
+}
+
+export const TRAFFIC_COUNTS: Record<Density, number> = { none: 0, low: 8, medium: 16, high: 26 };
+export const PEDESTRIAN_COUNTS: Record<Density, number> = { none: 0, low: 14, medium: 28, high: 48 };
 
 export const DEFAULT_THRESHOLDS: BehaviourThresholds = {
   hardBrakingMps2: 4.0,
@@ -58,7 +92,7 @@ export const DEFAULT_THRESHOLDS: BehaviourThresholds = {
 export const FREE_DRIVE: ScenarioConfig = {
   id: 'free-drive',
   name: 'Free drive (practice)',
-  version: '0.1.0',
+  version: '0.2.0',
   mapId: 'jp-urban-01',
   vehicleId: 'compact-rhd',
   seed: 1,
@@ -66,5 +100,8 @@ export const FREE_DRIVE: ScenarioConfig = {
   telemetryHz: 20,
   thresholds: DEFAULT_THRESHOLDS,
   environment: { timeOfDay: 'day', weather: 'clear' },
-  traffic: { density: 'none' },
+  traffic: { density: 'medium', profileMix: { conservative: 0.25, normal: 0.6, aggressive: 0.15 } },
+  pedestrians: { density: 'medium', crossingProbability: 0.5 },
+  rules: { penaltiesEnabled: true, feedback: 'notice', speedingPenaltyToleranceKmh: 5 },
+  allowEnvironmentChange: true,
 };

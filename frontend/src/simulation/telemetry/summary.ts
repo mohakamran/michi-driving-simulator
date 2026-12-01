@@ -24,6 +24,19 @@ export interface SessionSummary {
   wrong_side_episodes: number;
   lane_changes: number;
   vehicle_resets: number;
+  turns: number;
+  turns_without_signal: number;
+  lane_changes_without_signal: number;
+  tailgating_episodes: number;
+  pedestrian_encounters: number;
+  pedestrian_yield_violations: number;
+  pedestrian_near_misses: number;
+  pedestrian_collisions: number;
+  vehicle_collisions: number;
+  destinations_reached: number;
+  penalty_points: number;
+  penalty_fines_jpy: number;
+  penalties: { sim_time_s: number; rule_ja: string; rule_en: string; points: number; fine_jpy: number | null }[];
 }
 
 export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]): SessionSummary {
@@ -38,6 +51,15 @@ export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]):
     sumA += Math.abs(s.accel_long_mps2);
   }
   const count = (t: BehaviourEvent['type']) => events.filter((e) => e.type === t).length;
+  const penalties = events
+    .filter((e) => e.type === 'penalty')
+    .map((e) => ({
+      sim_time_s: e.sim_time_s,
+      rule_ja: String(e.data.rule_ja),
+      rule_en: String(e.data.rule_en),
+      points: Number(e.data.points),
+      fine_jpy: e.data.fine_jpy === null ? null : Number(e.data.fine_jpy),
+    }));
   return {
     duration_s: last?.sim_time_s ?? 0,
     distance_m: last?.distance_m ?? 0,
@@ -57,6 +79,19 @@ export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]):
     wrong_side_episodes: count('wrong_side_start'),
     lane_changes: count('lane_change'),
     vehicle_resets: count('vehicle_reset'),
+    turns: count('turn'),
+    turns_without_signal: count('turn_without_signal'),
+    lane_changes_without_signal: count('lane_change_without_signal'),
+    tailgating_episodes: count('tailgating_start'),
+    pedestrian_encounters: count('pedestrian_encounter'),
+    pedestrian_yield_violations: count('pedestrian_yield_violation'),
+    pedestrian_near_misses: count('pedestrian_near_miss'),
+    pedestrian_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'pedestrian').length,
+    vehicle_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'vehicle').length,
+    destinations_reached: count('destination_reached'),
+    penalty_points: penalties.reduce((a, p) => a + p.points, 0),
+    penalty_fines_jpy: penalties.reduce((a, p) => a + (p.fine_jpy ?? 0), 0),
+    penalties,
   };
 }
 

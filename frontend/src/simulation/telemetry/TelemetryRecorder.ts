@@ -72,6 +72,15 @@ export const TELEMETRY_COLUMNS: (keyof TelemetrySample)[] = [
   'speed_limit_kmh',
   'distance_m',
   'damage_pct',
+  'indicator',
+  'lead_gap_m',
+  'lead_time_headway_s',
+  'nearest_pedestrian_m',
+  'time_of_day',
+  'weather',
+  'destination_id',
+  'route_remaining_m',
+  'penalty_points',
 ];
 
 /** RFC-4180 CSV with a header row; null → empty cell. */

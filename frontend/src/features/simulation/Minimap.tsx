@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState } from 'react';
+import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
+import { useSimStore } from '../../stores/simStore';
+
+const PX_PER_M = 2;
+const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb300', red: '#ff3b2f' };
+
+/** Pre-render the static map (roads, blocks, buildings) once per engine. */
+function renderBase(engine: SimulationEngine): HTMLCanvasElement {
+  const { min, max } = engine.map.bounds;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil((max.x - min.x) * PX_PER_M);
+  c.height = Math.ceil((max.z - min.z) * PX_PER_M);
+  const g = c.getContext('2d')!;
+  const X = (x: number) => (x - min.x) * PX_PER_M;
+  const Z = (z: number) => (z - min.z) * PX_PER_M;
+  g.fillStyle = '#2f3a2f';
+  g.fillRect(0, 0, c.width, c.height);
+  for (const b of engine.network.blocks) {
+    g.fillStyle = '#5b5f5c';
+    g.fillRect(X(b.min.x), Z(b.min.z), (b.max.x - b.min.x) * PX_PER_M, (b.max.z - b.min.z) * PX_PER_M);
+    const s = b.sidewalk;
+    g.fillStyle = '#4a4e4c';
+    g.fillRect(X(b.min.x + s.minX), Z(b.min.z + s.minZ), (b.max.x - b.min.x - s.minX - s.maxX) * PX_PER_M, (b.max.z - b.min.z - s.minZ - s.maxZ) * PX_PER_M);
+  }
+  for (const a of engine.layout.groundAreas) {
+    g.fillStyle = a.kind === 'park_grass' ? '#3f6b3a' : '#3b3d40';
+    g.fillRect(X(a.minX), Z(a.minZ), (a.maxX - a.minX) * PX_PER_M, (a.maxZ - a.minZ) * PX_PER_M);
+  }
+  for (const b of engine.layout.buildings) {
+    g.fillStyle = b.type === 'konbini' ? '#2a9d8f' : b.type === 'shop' ? '#8a7a6a' : '#767c82';
+    g.fillRect(X(b.minX), Z(b.minZ), (b.maxX - b.minX) * PX_PER_M, (b.maxZ - b.minZ) * PX_PER_M);
+  }
+  g.fillStyle = '#d9d9d6';
+  for (const r of engine.network.roads) {
+    const w = r.halfWidth * PX_PER_M;
+    const x0 = Math.min(r.start.x, r.end.x);
+    const z0 = Math.min(r.start.z, r.end.z);
+    const alongX = Math.abs(r.dir.x) > 0.5;
+    g.fillRect(X(x0) - (alongX ? 0 : w), Z(z0) - (alongX ? w : 0), alongX ? r.length * PX_PER_M : 2 * w, alongX ? 2 * w : r.length * PX_PER_M);
+  }
+  for (const ix of engine.network.intersections) {
+    const p = ix.def.position;
+    g.fillRect(X(p.x - ix.halfX), Z(p.z - ix.halfZ), ix.halfX * 2 * PX_PER_M, ix.halfZ * 2 * PX_PER_M);
+  }
+  // Centre lines.
+  g.strokeStyle = '#b9b9b4';
+  g.lineWidth = 1;
+  g.setLineDash([4, 4]);
+  for (const r of engine.network.roads) {
+    g.beginPath();
+    g.moveTo(X(r.start.x), Z(r.start.z));
+    g.lineTo(X(r.end.x), Z(r.end.z));
+    g.stroke();
+  }
+  g.setLineDash([]);
+  return c;
+}
+
+const MANOEUVRE_GLYPH: Record<string, string> = { left: '↰', right: '↱', straight: '↑', arrive: '◎', u_turn: '⤺' };
+const MANOEUVRE_TEXT: Record<string, string> = {
+  left: 'Turn left',
+  right: 'Turn right',
+  straight: 'Continue straight',
+  arrive: 'Destination ahead',
+  u_turn: 'Turn around at the junction',
+};
+
+export function Minimap({ engine }: { engine: SimulationEngine }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const expanded = useSimStore((s) => s.mapExpanded);
+  const toggleMap = useSimStore((s) => s.toggleMap);
+  const nav = useSimStore((s) => s.hud.nav);
+  const destinationId = useSimStore((s) => s.destinationId);
+  const [headingUp, setHeadingUp] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const size = expanded ? 400 : 190;
+
+  useEffect(() => {
+    const base = renderBase(engine);
+    let raf = 0;
+    let last = 0;
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      if (t - last < 50) return; // ~20 Hz is plenty for a map
+      last = t;
+      const c = canvasRef.current;
+      if (!c) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (c.width !== size * dpr) {
+        c.width = size * dpr;
+        c.height = size * dpr;
+      }
+      const g = c.getContext('2d')!;
+      const { min } = engine.map.bounds;
+      const v = engine.vehicle;
+      const scale = (expanded ? 1.6 : 1.3) * zoom * dpr;
+      const heading = Math.atan2(Math.sin(v.yaw), -Math.cos(v.yaw)); // compass, radians
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, c.width, c.height);
+      g.save();
+      g.translate(c.width / 2, c.height * (headingUp ? 0.62 : 0.5));
+      if (headingUp) g.rotate(-heading);
+      g.scale(scale / PX_PER_M, scale / PX_PER_M);
+      g.translate(-v.pos.x, -v.pos.z);
+      g.drawImage(base, min.x, min.z, base.width / PX_PER_M, base.height / PX_PER_M);
+      const px = 1 / scale; // one screen pixel in world metres (pre-dpr)
+
+      // Route.
+      const route = engine.route;
+      if (route) {
+        g.strokeStyle = 'rgba(37,140,255,0.9)';
+        g.lineWidth = 5 * px * dpr;
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        g.beginPath();
+        route.points.forEach((p, i) => (i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)));
+        g.stroke();
+        const d = route.destination.position;
+        g.fillStyle = '#ff4d6d';
+        g.beginPath();
+        g.arc(d.x, d.z, 6 * px * dpr, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2 * px * dpr;
+        g.stroke();
+      }
+
+      // Signals and stop control.
+      for (const a of engine.network.approaches) {
+        const c0 = a.stopLineCenter;
+        if (a.signalGroup) {
+          const aspect = engine.signals.get(a.intersectionId)!.aspect(a.signalGroup, engine.simTime);
+          g.fillStyle = ASPECT_COLOUR[aspect];
+          g.beginPath();
+          g.arc(c0.x, c0.z, 4.2 * px * dpr, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#111';
+          g.lineWidth = 1.5 * px * dpr;
+          g.stroke();
+        } else {
+          g.fillStyle = '#e53935';
+          g.fillRect(c0.x - 2.5 * px * dpr, c0.z - 2.5 * px * dpr, 5 * px * dpr, 5 * px * dpr);
+        }
+      }
+
+      // Pedestrians and AI traffic.
+      g.fillStyle = '#ffd166';
+      for (const p of engine.pedestrians.peds) {
+        g.beginPath();
+        g.arc(p.pose.x, p.pose.z, 1.6 * px * dpr, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (const a of engine.traffic.agents) {
+        g.save();
+        g.translate(a.pose.x, a.pose.z);
+        g.rotate(-a.pose.yaw);
+        g.fillStyle = a.braking ? '#ff8a80' : '#f5f5f5';
+        g.fillRect(-a.width / 2, -a.length / 2, a.width, a.length);
+        g.restore();
+      }
+
+      // Participant arrow.
+      g.save();
+      g.translate(v.pos.x, v.pos.z);
+      g.rotate(-v.yaw + Math.PI);
+      const s = 7 * px * dpr;
+      g.fillStyle = '#2b8cff';
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2 * px * dpr;
+      g.beginPath();
+      g.moveTo(0, -1.3 * s);
+      g.lineTo(0.85 * s, 1.0 * s);
+      g.lineTo(0, 0.5 * s);
+      g.lineTo(-0.85 * s, 1.0 * s);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+      g.restore();
+
+      // North indicator.
+      g.save();
+      g.translate(c.width - 18 * dpr, 18 * dpr);
+      if (headingUp) g.rotate(-heading);
+      g.fillStyle = '#fff';
+      g.font = `bold ${11 * dpr}px system-ui`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('N', 0, -6 * dpr);
+      g.fillStyle = '#ff5252';
+      g.beginPath();
+      g.moveTo(0, -1 * dpr);
+      g.lineTo(4 * dpr, 7 * dpr);
+      g.lineTo(-4 * dpr, 7 * dpr);
+      g.closePath();
+      g.fill();
+      g.restore();
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [engine, size, expanded, headingUp, zoom]);
+
+  return (
+    <div className="pointer-events-auto absolute right-4 bottom-28 flex flex-col items-end gap-2 select-none">
+      {nav && (
+        <div className="flex items-center gap-3 rounded-md bg-blue-950/80 px-3 py-2 text-white backdrop-blur-sm" style={{ width: size }}>
+          <span className="text-3xl leading-none">{MANOEUVRE_GLYPH[nav.manoeuvre]}</span>
+          <div className="min-w-0 text-xs leading-4">
+            <div className="text-sm font-semibold">
+              {MANOEUVRE_TEXT[nav.manoeuvre]}
+              {nav.manoeuvre !== 'arrive' ? ` in ${Math.round(nav.distanceM / 10) * 10} m` : ` · ${Math.round(nav.distanceM)} m`}
+            </div>
+            <div className="truncate text-blue-200">{nav.manoeuvre === 'arrive' ? nav.destination : `onto ${nav.roadName}`}</div>
+            <div className="text-blue-300">{Math.round(nav.remainingM)} m to go</div>
+          </div>
+        </div>
+      )}
+      <div className="relative overflow-hidden rounded-lg border border-white/20 bg-slate-900/70 shadow-lg" style={{ width: size, height: size }}>
+        <canvas ref={canvasRef} style={{ width: size, height: size }} aria-label="Map showing your position, route, traffic and signals" />
+        <div className="absolute top-1.5 left-1.5 flex gap-1">
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setHeadingUp((h) => !h)} title="Toggle heading-up / north-up">
+            {headingUp ? 'Hdg ↑' : 'N ↑'}
+          </button>
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.min(z * 1.4, 4))} aria-label="Zoom in">
+            +
+          </button>
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.max(z / 1.4, 0.35))} aria-label="Zoom out">
+            −
+          </button>
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={toggleMap} title="Enlarge / shrink map (M)">
+            {expanded ? '⤡' : '⤢'}
+          </button>
+        </div>
+      </div>
+      <select
+        className="rounded-md border border-white/20 bg-slate-950/75 px-2 py-1 text-xs text-white"
+        style={{ width: size }}
+        value={destinationId ?? ''}
+        onChange={(e) => {
+          const id = e.target.value || null;
+          engine.setDestination(id);
+          useSimStore.getState().setDestinationId(id);
+          e.currentTarget.blur(); // return keyboard focus to driving
+        }}
+        aria-label="Destination"
+      >
+        <option value="">No destination — free drive</option>
+        {engine.map.places.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.nameJa} · {p.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

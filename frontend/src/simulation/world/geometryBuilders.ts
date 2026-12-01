@@ -245,6 +245,21 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
     }
   }
 
+  // Manhole covers along lane centres.
+  for (const r of net.roads) {
+    for (let s = 18; s < r.length - 12; s += 47) {
+      const t = (r.def.laneWidth / 2) * ((Math.round(s) % 2) * 2 - 1);
+      decals.push({
+        texture: 'manhole',
+        kind: 'symbol',
+        center: add(add(r.start, scale(r.dir, s)), scale(r.left, t)),
+        dir: r.dir,
+        width: 0.65,
+        length: 0.65,
+      });
+    }
+  }
+
   for (const m of lotLines) {
     (m.color === 'yellow' ? yellow : white).strip(m.a, m.b, m.width, CURB_HEIGHT + 0.012);
   }
@@ -342,6 +357,8 @@ export interface BuildingGeometries {
   details: THREE.BufferGeometry | null;
   shopfronts: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number; variant: number }[];
   signs: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number }[];
+  /** Red paper lanterns (提灯) hung outside izakaya / ramen / sweet shops. */
+  lanterns: THREE.Vector3[];
 }
 
 const facingYaw = (f: Building['facing']): number => (f === '+z' ? 0 : f === '-z' ? Math.PI : f === '+x' ? Math.PI / 2 : -Math.PI / 2);
@@ -352,6 +369,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
   const details: THREE.BufferGeometry[] = [];
   const shopfronts: BuildingGeometries['shopfronts'] = [];
   const signs: BuildingGeometries['signs'] = [];
+  const lanterns: THREE.Vector3[] = [];
 
   for (const b of buildings) {
     if (b.type === 'konbini') continue; // bespoke model
@@ -393,6 +411,13 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
       const awNI = aw.toNonIndexed();
       colorize(awNI, b.signColor ?? '#555');
       details.push(awNI);
+      if (/居酒屋|ラーメン|和菓子|食堂/.test(b.signText ?? '')) {
+        const side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+        for (const k of [-1, 1]) {
+          const off = k * (faceWidth / 2 - 0.7);
+          lanterns.push(new THREE.Vector3(front.x + fwd.x * 0.95 + side.x * off, 2.35, front.z + fwd.z * 0.95 + side.z * off));
+        }
+      }
       signs.push({
         building: b,
         center: new THREE.Vector3(front.x + fwd.x * 0.06, 3.75, front.z + fwd.z * 0.06),
@@ -468,6 +493,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
     details: merge(details),
     shopfronts,
     signs,
+    lanterns,
   };
 }
 
@@ -497,7 +523,7 @@ export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeom
         rails.push(place(post, p.yaw, p.pos.x, p.pos.z));
       }
     } else if (p.kind === 'wall') {
-      const h = p.variant === 1 ? 1.2 : 2.4;
+      const h = p.variant === 1 ? 1.2 : p.variant === 2 ? 1.05 : 2.4;
       const wall = new THREE.BoxGeometry(0.2, h, L);
       wall.translate(0, h / 2 - 0.1, 0);
       walls.push(place(wall, p.yaw, p.pos.x, p.pos.z));

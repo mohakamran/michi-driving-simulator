@@ -51,7 +51,15 @@ export type PropKind =
   | 'parking_sign'
   | 'konbini_pole_sign'
   | 'wall'
-  | 'fence';
+  | 'fence'
+  | 'sakura_tree'
+  | 'torii'
+  | 'shrine'
+  | 'stone_lantern'
+  | 'curve_mirror'
+  | 'post_box'
+  | 'footbridge'
+  | 'guide_sign';
 
 export interface Prop {
   kind: PropKind;
@@ -66,6 +74,9 @@ export interface Prop {
   signalGroup?: 'A' | 'B';
   armLength?: number;
   variant?: number;
+  /** Guide signs: lines of text. Footbridge: span across the road (m). */
+  text?: string[];
+  span?: number;
 }
 
 export interface GroundArea extends Rect {
@@ -151,8 +162,45 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       case 'street_tree':
       case 'garden_tree':
+      case 'sakura_tree':
         addCircle('tree', p.pos, 0.3);
         break;
+      case 'curve_mirror':
+      case 'post_box':
+        addCircle('street_furniture', p.pos, 0.3);
+        break;
+      case 'stone_lantern':
+        addCircle('street_furniture', p.pos, 0.35);
+        break;
+      case 'torii': {
+        // Two pillars 3.2 m apart across the local X axis.
+        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+        addCircle('street_furniture', { x: p.pos.x + l.x * 1.6, z: p.pos.z + l.z * 1.6 }, 0.25);
+        addCircle('street_furniture', { x: p.pos.x - l.x * 1.6, z: p.pos.z - l.z * 1.6 }, 0.25);
+        break;
+      }
+      case 'shrine':
+        addBox('building', p.pos, 3.2, 2.8, p.yaw);
+        break;
+      case 'guide_sign': {
+        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+        const half = (p.span ?? 16) / 2;
+        addCircle('sign', { x: p.pos.x + l.x * half, z: p.pos.z + l.z * half }, 0.2);
+        addCircle('sign', { x: p.pos.x - l.x * half, z: p.pos.z - l.z * half }, 0.2);
+        break;
+      }
+      case 'footbridge': {
+        // Stairs + pillars on both sidewalks; the deck is overhead.
+        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+        const f = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+        const half = (p.span ?? 19) / 2;
+        for (const side of [1, -1]) {
+          const c = { x: p.pos.x + l.x * side * (half - 0.7), z: p.pos.z + l.z * side * (half - 0.7) };
+          addBox('street_furniture', { x: c.x - f.x * 4.5, z: c.z - f.z * 4.5 }, 5.0, 0.75, p.yaw);
+          addBox('street_furniture', { x: c.x + f.x * 0.4, z: c.z + f.z * 0.4 }, 0.9, 0.75, p.yaw);
+        }
+        break;
+      }
       case 'speed_sign':
       case 'stop_sign':
       case 'crosswalk_sign':
@@ -227,6 +275,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   buildVendingCorner();
   buildPark();
   buildBusStop();
+  buildExtras();
 
   // ── Road-side furniture ────────────────────────────────────────────────
   for (const r of network.roads) {
@@ -498,6 +547,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         signText = rng.pick(SHOP_NAMES);
         signColor = rng.pick(SIGN_COLORS);
     }
+    if (spec.type === 'house' && rng.chance(0.7)) frontWall(rect, facing, inner);
     addBuilding({
       ...rect,
       type: spec.type,
@@ -513,6 +563,22 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     return true;
   }
 
+  /** Low concrete-block wall (ブロック塀) on the property line with a gap for the gate. */
+  function frontWall(rect: Rect, facing: Facing, inner: Rect): void {
+    const alongX = facing === '-z' || facing === '+z';
+    const w = alongX ? rect.maxX - rect.minX : rect.maxZ - rect.minZ;
+    const len = w - 2.2;
+    if (len < 2) return;
+    const start = (alongX ? rect.minX : rect.minZ) + (rng.chance(0.5) ? 0 : 2.2);
+    const mid = start + len / 2;
+    let pos: Vec2;
+    if (facing === '-z') pos = { x: mid, z: inner.minZ + 0.25 };
+    else if (facing === '+z') pos = { x: mid, z: inner.maxZ - 0.25 };
+    else if (facing === '-x') pos = { x: inner.minX + 0.25, z: mid };
+    else pos = { x: inner.maxX - 0.25, z: mid };
+    addProp({ kind: 'wall', pos, yaw: alongX ? Math.PI / 2 : 0, length: len, variant: 2 });
+  }
+
   function gardenTree(rect: Rect, facing: Facing, inner: Rect): void {
     // Front-garden tree between building and road.
     const cx = rng.range(rect.minX + 1, rect.maxX - 1);
@@ -523,7 +589,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     else if (facing === '-x') p = { x: rect.minX - 1.0, z: cz };
     else p = { x: rect.maxX + 1.0, z: cz };
     if (!pointInRect(p, inner, -0.6)) return;
-    addProp({ kind: 'garden_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+    addProp({ kind: rng.chance(0.25) ? 'sakura_tree' : 'garden_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
   }
 
   function buildKonbini(): void {
@@ -601,19 +667,61 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   function buildPark(): void {
     const p: Rect = { minX: 70, maxX: 130, minZ: -98, maxZ: -60 };
     groundAreas.push({ kind: 'park_grass', ...p });
+    // Sakura along the edges, ordinary trees elsewhere.
     for (let x = p.minX + 3; x < p.maxX; x += 7) {
-      addProp({ kind: 'garden_tree', pos: { x: x + rng.range(-1, 1), z: p.minZ + 3 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
-      addProp({ kind: 'garden_tree', pos: { x: x + rng.range(-1, 1), z: p.maxZ - 3 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+      if (Math.abs(x - 100) < 4) continue; // shrine approach (sandō)
+      addProp({ kind: 'sakura_tree', pos: { x: x + rng.range(-1, 1), z: p.minZ + 3 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+      addProp({ kind: 'sakura_tree', pos: { x: x + rng.range(-1, 1), z: p.maxZ - 3 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
     }
-    for (let i = 0; i < 6; i++) {
-      addProp({ kind: 'garden_tree', pos: { x: rng.range(80, 120), z: rng.range(-90, -68) }, yaw: 0, variant: rng.int(0, 2) });
+    for (let i = 0; i < 8; i++) {
+      const x = rng.chance(0.5) ? rng.range(76, 90) : rng.range(110, 124);
+      addProp({ kind: 'garden_tree', pos: { x, z: rng.range(-90, -68) }, yaw: 0, variant: rng.int(0, 2) });
     }
-    addProp({ kind: 'bench', pos: { x: 95, z: -75 }, yaw: 0 });
-    addProp({ kind: 'bench', pos: { x: 105, z: -75 }, yaw: 0 });
-    addProp({ kind: 'fence', pos: { x: 100, z: p.minZ }, yaw: Math.PI / 2, length: 60 });
+    // Small Shinto shrine facing the north ring road, with torii and stone lanterns.
+    addProp({ kind: 'torii', pos: { x: 100, z: -94 }, yaw: Math.PI });
+    addProp({ kind: 'stone_lantern', pos: { x: 97.6, z: -88 }, yaw: Math.PI });
+    addProp({ kind: 'stone_lantern', pos: { x: 102.4, z: -88 }, yaw: Math.PI });
+    addProp({ kind: 'shrine', pos: { x: 100, z: -80 }, yaw: Math.PI });
+    addProp({ kind: 'bench', pos: { x: 84, z: -72 }, yaw: 0 });
+    addProp({ kind: 'bench', pos: { x: 116, z: -72 }, yaw: 0 });
     addProp({ kind: 'fence', pos: { x: 100, z: p.maxZ }, yaw: Math.PI / 2, length: 60 });
+    addProp({ kind: 'fence', pos: { x: 84, z: p.minZ }, yaw: Math.PI / 2, length: 28 });
+    addProp({ kind: 'fence', pos: { x: 116, z: p.minZ }, yaw: Math.PI / 2, length: 28 });
     addProp({ kind: 'fence', pos: { x: p.minX, z: -79 }, yaw: 0, length: 38 });
     addProp({ kind: 'fence', pos: { x: p.maxX, z: -79 }, yaw: 0, length: 38 });
+  }
+
+  function buildExtras(): void {
+    // Pedestrian footbridge (歩道橋) over Main Road east.
+    addProp({ kind: 'footbridge', pos: { x: 120.8, z: 0 }, yaw: Math.PI / 2, span: 19.6 });
+    // Overhead blue guide signs (案内標識) before the main junction.
+    addProp({
+      kind: 'guide_sign',
+      pos: { x: -52, z: 0 },
+      yaw: Math.PI / 2,
+      span: 16.2,
+      variant: 0,
+      text: ['北通り Kita-dōri', '桜ヶ丘駅 Sakuragaoka Sta.', '南通り Minami-dōri'],
+    });
+    addProp({
+      kind: 'guide_sign',
+      pos: { x: 66, z: 0 },
+      yaw: -Math.PI / 2,
+      span: 16.2,
+      variant: 1,
+      text: ['南通り Minami-dōri', '西通り Nishi-dōri', '北通り Kita-dōri'],
+    });
+    // Red post box (〒) on the sidewalk by the convenience store.
+    addProp({ kind: 'post_box', pos: { x: 60.5, z: 9.6 }, yaw: Math.PI });
+    // Curve mirrors (カーブミラー) opposite every stop-controlled arm.
+    for (const a of network.approaches.filter((x) => x.control === 'stop')) {
+      const ix = network.intersection(a.intersectionId);
+      const alongX = Math.abs(a.inboundDir.x) > 0.5;
+      const boxHalf = alongX ? ix.halfX : ix.halfZ;
+      const road = network.road(a.roadId);
+      const pos = add(add(ix.def.position, scale(a.inboundDir, boxHalf + 1.1)), scale(leftOf(a.inboundDir), road.halfWidth + 1.5));
+      addProp({ kind: 'curve_mirror', pos, yaw: yawFromDir(scale(a.inboundDir, -1)) });
+    }
   }
 
   function buildBusStop(): void {

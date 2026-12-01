@@ -64,6 +64,16 @@ export interface ReservedArea {
   max: Vec2;
 }
 
+/** Named destination for navigation. */
+export interface PlaceDef {
+  id: string;
+  name: string;
+  nameJa: string;
+  /** Point on the access road's kerb lane where the trip ends. */
+  position: Vec2;
+  roadId: string;
+}
+
 export interface MapDef {
   id: string;
   name: string;
@@ -73,6 +83,7 @@ export interface MapDef {
   roads: RoadDef[];
   midblockCrosswalks: MidblockCrosswalkDef[];
   reserved: ReservedArea[];
+  places: PlaceDef[];
   /** Default player spawn. */
   spawn: { position: Vec2; yaw: number };
   /** Seed for procedural dressing (buildings, trees). */

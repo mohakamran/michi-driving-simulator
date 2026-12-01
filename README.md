@@ -4,7 +4,7 @@ A browser-based 3-D driving simulator for traffic-psychology research and road-s
 education, set in a fictional Japanese urban neighbourhood (left-hand traffic,
 right-hand-drive vehicle). Original, independent project.
 
-**Status: Phase 1 — functional 3-D MVP.** No back end yet; data stays in the browser tab.
+**Status: Phase 2 — traffic, pedestrians, Japanese rules, navigation, day/night & weather.** No back end yet; data stays in the browser tab.
 
 ## Quick start
 
@@ -36,7 +36,9 @@ Open http://localhost:5173 and choose **Start practice drive**.
 | A / ← · D / → | Steer left / right |
 | Space | Handbrake |
 | R | Reset vehicle to the nearest lane |
+| Q / E | Left / right indicator (self-cancels after a turn) |
 | C | Cycle camera: chase → driver's eye (RHD) → overhead |
+| M | Enlarge / shrink the map |
 | Esc / P | Pause (the pause button on screen does the same) |
 | F3 | Debug overlay (FPS, position, recent events) |
 
@@ -69,6 +71,32 @@ Open http://localhost:5173 and choose **Start practice drive**.
   summary with CSV/JSON download.
 - **UI** — landing page, documentation page, pre-drive briefing, HUD, pause menu,
   session summary, graphics quality presets (low / medium / high).
+
+## What Phase 2 adds
+
+- **AI traffic** — 8 / 16 / 26 cars (low / medium / high): compacts, kei cars, sedans and
+  taxis following a lane graph with left-hand traffic. Intelligent Driver Model car-following,
+  stopping for red (yellow-light stop/go decision), full stops at 止まれ with gap acceptance,
+  right turns yielding to oncoming traffic, yielding to pedestrians, indicators and brake
+  lights. Three explicit parameter profiles: conservative / normal / aggressive. Seeded.
+- **Pedestrians** — 14 / 28 / 48 walkers on sidewalks who cross at zebra crossings; at the
+  signalised junction they obey pedestrian signals (walk / flashing / don't walk), at
+  mid-block crossings they wait for a gap. Umbrellas in the rain.
+- **Japanese traffic rules & penalties** — violations scored with demerit points (違反点数)
+  and fines (反則金) for ordinary cars: red light, 止まれ, failing to yield to pedestrians,
+  wrong side / sidewalk driving, speeding tiers, following too closely, turning or changing
+  lane without indicating, collisions. On-screen notices (can be hidden as an experimental
+  manipulation), running total and licence-suspension warning at 6 points.
+- **Navigation map** — minimap (heading-up / north-up, zoom, enlarge with M) showing roads,
+  live signal states, stop lines, AI cars, pedestrians, your car, and a route to a chosen
+  destination with turn-by-turn instructions.
+- **Time of day & weather** — day, dusk, night × clear, rain, fog. At night street lamps,
+  pole lamps, lit windows, lanterns, vending machines and headlights come on; rain adds
+  falling rain, a wet road and **reduced tyre grip (μ × 0.72)**; fog shortens visibility.
+- **Clearer signals** — larger lamps with glow halos and bloom (medium/high quality).
+- **More Japan** — Shinto shrine with torii and stone lanterns, sakura trees, pedestrian
+  footbridge (歩道橋), blue overhead guide signs (案内標識), curve mirrors at T-junctions,
+  concrete-block walls, red post box, izakaya lanterns, manhole covers.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, coordinate system,
 physics, telemetry design and known limitations.

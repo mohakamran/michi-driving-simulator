@@ -8,6 +8,13 @@ import { NO_CONTROLS, type RawControls } from '../src/simulation/controls/InputS
 import { samplesToCsv, TELEMETRY_COLUMNS } from '../src/simulation/telemetry/TelemetryRecorder';
 import { summarise } from '../src/simulation/telemetry/summary';
 
+/** Player-only scenario so rule tests are not affected by AI traffic or pedestrians. */
+const QUIET: ScenarioConfig = {
+  ...FREE_DRIVE,
+  traffic: { ...FREE_DRIVE.traffic, density: 'none' },
+  pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' },
+};
+
 const steps = (e: SimulationEngine, seconds: number, controls: RawControls = NO_CONTROLS) => {
   e.setControls(controls);
   for (let i = 0; i < Math.round(seconds * PHYSICS_HZ); i++) e.fixedStep();
@@ -70,13 +77,13 @@ describe('road network', () => {
 
 describe('simulation engine', () => {
   it('starts with a session_start event and an initial sample', () => {
-    const e = new SimulationEngine();
+    const e = new SimulationEngine(QUIET);
     expect(e.events.events[0].type).toBe('session_start');
     expect(e.telemetry.samples).toHaveLength(1);
   });
 
   it('samples telemetry at the configured rate in simulation time', () => {
-    const e = new SimulationEngine();
+    const e = new SimulationEngine(QUIET);
     steps(e, 10, W);
     // 20 Hz for 10 s + the initial sample.
     expect(e.telemetry.samples).toHaveLength(201);
@@ -85,8 +92,8 @@ describe('simulation engine', () => {
   });
 
   it('is unaffected by render frame pacing (same result for different frame sizes)', () => {
-    const a = new SimulationEngine();
-    const b = new SimulationEngine();
+    const a = new SimulationEngine(QUIET);
+    const b = new SimulationEngine(QUIET);
     a.setControls(W);
     b.setControls(W);
     for (let i = 0; i < 300; i++) a.advance(1 / 60); // 5 s at 60 fps
@@ -96,7 +103,7 @@ describe('simulation engine', () => {
   });
 
   it('does not advance or record while paused', () => {
-    const e = new SimulationEngine();
+    const e = new SimulationEngine(QUIET);
     e.setControls(W);
     e.setPaused(true);
     e.advance(1);
@@ -106,7 +113,7 @@ describe('simulation engine', () => {
 
   it('is reproducible: identical inputs give identical telemetry and events', () => {
     const drive = () => {
-      const e = new SimulationEngine();
+      const e = new SimulationEngine(QUIET);
       steps(e, 6, W);
       steps(e, 1, { ...W, left: true });
       steps(e, 3, S);
@@ -124,7 +131,7 @@ describe('simulation engine', () => {
     const layout = generateLayout(net, JAPANESE_URBAN_MAP.dressingSeed);
     const target = layout.buildings.find((b) => b.facing === '-z' && b.minZ > 10 && b.maxX - b.minX > 6)!;
     const cx = (target.minX + target.maxX) / 2;
-    const scenario: ScenarioConfig = { ...FREE_DRIVE, spawn: { position: { x: cx, z: target.minZ - 12 }, yaw: 0 } };
+    const scenario: ScenarioConfig = { ...QUIET, spawn: { position: { x: cx, z: target.minZ - 12 }, yaw: 0 } };
     const e = new SimulationEngine(scenario);
     steps(e, 6, W);
     const collisions = e.events.events.filter((ev) => ev.type === 'collision');
@@ -139,7 +146,7 @@ describe('simulation engine', () => {
     // Eastbound on main_w toward C. Group A (main road) is green 0–24 s, red from 29 s.
     const make = (offset: number) =>
       new SimulationEngine({
-        ...FREE_DRIVE,
+        ...QUIET,
         spawn: { position: { x: -60, z: -4.875 }, yaw: Math.PI / 2 },
         signalTimingOverrides: { C: { offset } },
       });
@@ -156,7 +163,7 @@ describe('simulation engine', () => {
 
   it('records stopping at a red light and the wait time', () => {
     const e = new SimulationEngine({
-      ...FREE_DRIVE,
+      ...QUIET,
       spawn: { position: { x: -40, z: -4.875 }, yaw: Math.PI / 2 },
       signalTimingOverrides: { C: { offset: 30 } }, // red for the main road
     });
@@ -172,20 +179,20 @@ describe('simulation engine', () => {
 
   it('flags a stop-sign violation when rolling through without stopping', () => {
     // Eastbound main_e toward E (stop-controlled terminating arm).
-    const e = new SimulationEngine({ ...FREE_DRIVE, spawn: { position: { x: 100, z: -4.875 }, yaw: Math.PI / 2 } });
+    const e = new SimulationEngine({ ...QUIET, spawn: { position: { x: 100, z: -4.875 }, yaw: Math.PI / 2 } });
     steps(e, 7, W);
     expect(e.events.count('stop_sign_violation')).toBe(1);
     expect(e.events.count('stop_sign_compliance')).toBe(0);
   });
 
   it('flags speeding above the posted limit', () => {
-    const e = new SimulationEngine({ ...FREE_DRIVE, spawn: { position: { x: -140, z: -4.875 }, yaw: Math.PI / 2 } });
+    const e = new SimulationEngine({ ...QUIET, spawn: { position: { x: -140, z: -4.875 }, yaw: Math.PI / 2 } });
     steps(e, 9, W); // exceeds 50 km/h on Main Road
     expect(e.events.count('speeding_start')).toBeGreaterThanOrEqual(1);
   });
 
   it('resets to the nearest lane centre at rest', () => {
-    const e = new SimulationEngine();
+    const e = new SimulationEngine(QUIET);
     e.vehicle.pos.x = -100;
     e.vehicle.pos.z = -8;
     e.vehicle.yaw = Math.PI / 2 + 0.6;
@@ -198,7 +205,7 @@ describe('simulation engine', () => {
   });
 
   it('exports CSV with a stable header and one row per sample', () => {
-    const e = new SimulationEngine();
+    const e = new SimulationEngine(QUIET);
     steps(e, 1, W);
     const csv = samplesToCsv(e.telemetry.samples).trim().split('\n');
     expect(csv[0]).toBe(TELEMETRY_COLUMNS.join(','));

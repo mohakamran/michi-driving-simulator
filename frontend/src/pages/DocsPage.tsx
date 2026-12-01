@@ -18,7 +18,7 @@ export function DocsPage() {
           ← Home
         </Link>
         <h1 className="mt-4 text-3xl font-semibold">Documentation</h1>
-        <p className="mt-2 text-sm text-slate-500">MICHI simulator · Phase 1 (functional 3-D MVP)</p>
+        <p className="mt-2 text-sm text-slate-500">MICHI simulator · Phase 2 (traffic, pedestrians, rules, navigation, environment)</p>
 
         <Section title="Controls">
           <ControlsTable />
@@ -31,6 +31,19 @@ export function DocsPage() {
             a signalised four-way intersection. The terminating arms of T-junctions are controlled by 止まれ stop signs.
             Features include a convenience store with car park, a coin-parking lot, a vending-machine corner, a bus stop,
             a park, utility poles with overhead cables and mid-block zebra crossings with advance diamond markings.
+          </p>
+        </Section>
+
+        <Section title="Traffic, pedestrians and rules (Phase 2)">
+          <p>
+            AI cars follow lanes on the left, stop at red lights and 止まれ lines, yield when turning right and give way to
+            pedestrians. Pedestrians walk the sidewalks and cross at zebra crossings, obeying pedestrian signals at the main
+            junction. Your driving is scored against Japanese rules with demerit points (違反点数) and fines (反則金); the
+            figures follow the published schedule for ordinary cars and are for education and feedback only.
+          </p>
+          <p>
+            Choose a destination under the map to get a route and turn-by-turn directions. Time of day (day, dusk, night) and
+            weather (clear, rain, fog) can be set before driving or from the pause menu; rain reduces tyre grip.
           </p>
         </Section>
 
@@ -70,7 +83,8 @@ export function DocsPage() {
             </li>
             <li>Collisions are resolved in 2-D against static obstacles; there is no vertical crash physics.</li>
             <li>Keyboard input is digital and is ramp-shaped into pedal and steering commands; it is not a wheel and pedals.</li>
-            <li>No AI traffic or pedestrians yet (Phase 2). No back end, accounts or persistence yet (Phases 3–4).</li>
+            <li>AI cars do not change lanes or overtake; pedestrians do not avoid one another.</li>
+            <li>No back end, accounts or persistence yet (Phases 3–4).</li>
             <li>Japanese text on signs uses the computer's installed Japanese fonts.</li>
           </ul>
         </Section>

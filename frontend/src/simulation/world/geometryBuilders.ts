@@ -1,0 +1,510 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { RoadNetwork } from '../maps/RoadNetwork';
+import { CURB_HEIGHT, leftOf } from '../maps/RoadNetwork';
+import type { Building, LineMark, Rect, WorldLayout } from './layout';
+import { FACADE_TILE, PLAIN_UV, type FacadeKind } from './textures';
+import { type Vec2, add, scale, sub } from '../../utils/math';
+
+/** Accumulates flat quads (y-up) into a single non-indexed geometry with world-scale UVs. */
+export class QuadBatch {
+  private pos: number[] = [];
+  private uv: number[] = [];
+
+  /** Quad from a→b of the given width at height y. UV in metres / uvScale. */
+  strip(a: Vec2, b: Vec2, width: number, y: number, uvScale = 1): void {
+    const d = sub(b, a);
+    const len = Math.hypot(d.x, d.z);
+    if (len < 1e-6) return;
+    const n = scale(leftOf({ x: d.x / len, z: d.z / len }), width / 2);
+    const p0 = add(a, n), p1 = sub(a, n), p2 = sub(b, n), p3 = add(b, n);
+    this.quad([p0, p1, p2, p3], y, uvScale);
+  }
+
+  rect(r: Rect, y: number, uvScale = 1): void {
+    this.quad(
+      [
+        { x: r.minX, z: r.minZ },
+        { x: r.minX, z: r.maxZ },
+        { x: r.maxX, z: r.maxZ },
+        { x: r.maxX, z: r.minZ },
+      ],
+      y,
+      uvScale,
+    );
+  }
+
+  /** Four corners in counter-clockwise order seen from above (+Y). */
+  quad(p: Vec2[], y: number, uvScale: number): void {
+    // Ensure upward-facing winding.
+    const cross = (p[1].x - p[0].x) * (p[2].z - p[0].z) - (p[1].z - p[0].z) * (p[2].x - p[0].x);
+    const q = cross > 0 ? [p[0], p[3], p[2], p[1]] : p;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      this.pos.push(q[i].x, y, q[i].z);
+      this.uv.push(q[i].x / uvScale, q[i].z / uvScale);
+    }
+  }
+
+  get empty(): boolean {
+    return this.pos.length === 0;
+  }
+
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    const n = new Float32Array(this.pos.length);
+    for (let i = 1; i < n.length; i += 3) n[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+/** Carriageway asphalt: road strips + intersection boxes + lots. */
+export function buildAsphalt(net: RoadNetwork, layout: WorldLayout): THREE.BufferGeometry {
+  const q = new QuadBatch();
+  for (const r of net.roads) q.strip(r.start, r.end, r.halfWidth * 2, 0, 8);
+  for (const ix of net.intersections) {
+    const p = ix.def.position;
+    q.rect({ minX: p.x - ix.halfX, maxX: p.x + ix.halfX, minZ: p.z - ix.halfZ, maxZ: p.z + ix.halfZ }, 0, 8);
+  }
+  for (const a of layout.groundAreas) if (a.kind === 'asphalt_lot') q.rect(a, CURB_HEIGHT + 0.004, 8);
+  return q.build();
+}
+
+/** Kerbed block slabs. Returns paving (sidewalk ring) top, lot interior top, and kerb sides. */
+export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; lots: THREE.BufferGeometry; kerbs: THREE.BufferGeometry } {
+  const paving = new QuadBatch();
+  const lots = new QuadBatch();
+  const kerbGeoms: THREE.BufferGeometry[] = [];
+  const h = CURB_HEIGHT;
+  for (const b of net.blocks) {
+    const w = b.max.x - b.min.x;
+    const d = b.max.z - b.min.z;
+    if (w <= 0 || d <= 0) continue;
+    const s = b.sidewalk;
+    const inner: Rect = { minX: b.min.x + s.minX, maxX: b.max.x - s.maxX, minZ: b.min.z + s.minZ, maxZ: b.max.z - s.maxZ };
+    // Sidewalk strips (paving) along road-facing edges.
+    if (s.minZ) paving.rect({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: inner.minZ }, h, 2);
+    if (s.maxZ) paving.rect({ minX: b.min.x, maxX: b.max.x, minZ: inner.maxZ, maxZ: b.max.z }, h, 2);
+    if (s.minX) paving.rect({ minX: b.min.x, maxX: inner.minX, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
+    if (s.maxX) paving.rect({ minX: inner.maxX, maxX: b.max.x, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
+    lots.rect(inner, h, 6);
+    // Kerb box (side faces only matter visually).
+    const box = new THREE.BoxGeometry(w, h, d);
+    box.translate((b.min.x + b.max.x) / 2, h / 2 - 0.002, (b.min.z + b.max.z) / 2);
+    box.deleteAttribute('uv');
+    kerbGeoms.push(box.toNonIndexed());
+  }
+  return { paving: paving.build(), lots: lots.build(), kerbs: mergeGeometries(kerbGeoms)! };
+}
+
+export interface MarkingGeometries {
+  white: THREE.BufferGeometry;
+  yellow: THREE.BufferGeometry;
+  decals: { texture: string; kind: 'text' | 'symbol'; center: Vec2; dir: Vec2; width: number; length: number }[];
+}
+
+const MARK_Y = 0.012;
+
+export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGeometries {
+  const white = new QuadBatch();
+  const yellow = new QuadBatch();
+  const decals: MarkingGeometries['decals'] = [];
+  const at = (start: Vec2, dir: Vec2, left: Vec2, s: number, t: number): Vec2 =>
+    add(add(start, scale(dir, s)), scale(left, t));
+
+  const dashed = (batch: QuadBatch, a: Vec2, dir: Vec2, len: number, width: number, dash = 5, gap = 5) => {
+    for (let s = 0; s < len; s += dash + gap) {
+      batch.strip(add(a, scale(dir, s)), add(a, scale(dir, Math.min(s + dash, len))), width, MARK_Y);
+    }
+  };
+
+  for (const r of net.roads) {
+    const { dir, left, start, length } = r;
+    // Stop-line / crosswalk setbacks: keep longitudinal lines out of crosswalks.
+    const xws = net.crosswalks.filter((c) => c.roadId === r.def.id);
+    const sOf = (p: Vec2) => (p.x - start.x) * dir.x + (p.z - start.z) * dir.z;
+    const cuts: [number, number][] = xws.map((c) => [sOf(c.center) - c.width / 2 - 0.3, sOf(c.center) + c.width / 2 + 0.3]);
+    const segments = (s0: number, s1: number): [number, number][] => {
+      let segs: [number, number][] = [[s0, s1]];
+      for (const [a, b] of cuts) {
+        segs = segs
+          .flatMap(([x, y]): [number, number][] =>
+            b <= x || a >= y ? [[x, y]] : [[x, Math.min(a, y)], [Math.max(b, x), y]],
+          )
+          .filter(([u, v]) => v - u > 0.5);
+      }
+      return segs;
+    };
+    for (const [s0, s1] of segments(0, length)) {
+      const a = at(start, dir, left, s0, 0);
+      const len = s1 - s0;
+      // Centre line.
+      if (r.def.centreLine === 'yellow-solid') yellow.strip(a, add(a, scale(dir, len)), 0.15, MARK_Y);
+      else if (r.def.centreLine === 'white-solid') white.strip(a, add(a, scale(dir, len)), 0.15, MARK_Y);
+      else dashed(white, a, dir, len, 0.12);
+      // Edge lines.
+      for (const side of [1, -1]) {
+        const e = at(start, dir, left, s0, side * r.laneHalfWidth);
+        white.strip(e, add(e, scale(dir, len)), 0.15, MARK_Y);
+      }
+      // Lane dividers (multi-lane roads): dashed.
+      for (let k = 1; k < r.def.lanesPerDirection; k++) {
+        for (const side of [1, -1]) {
+          const e = at(start, dir, left, s0, side * k * r.def.laneWidth);
+          dashed(white, e, dir, len, 0.12, 6, 9);
+        }
+      }
+    }
+  }
+
+  // Stop lines and associated road-surface markings.
+  for (const a of net.approaches) {
+    const l = leftOf(a.inboundDir);
+    const halfLen = a.stopLineHalfSpan;
+    const p0 = add(a.stopLineCenter, scale(l, -halfLen));
+    const p1 = add(a.stopLineCenter, scale(l, halfLen));
+    // 0.45 m wide line whose trailing edge is the stop line.
+    const back = scale(a.inboundDir, -0.225);
+    white.strip(add(p0, back), add(p1, back), 0.45, MARK_Y + 0.001);
+    if (a.control === 'stop') {
+      decals.push({
+        texture: '止まれ',
+        kind: 'text',
+        center: sub(a.stopLineCenter, scale(a.inboundDir, 4.5)),
+        dir: a.inboundDir,
+        width: Math.min(a.laneWidth - 0.6, 2.4),
+        length: 5.5,
+      });
+    } else if (a.lanes >= 2) {
+      for (let lane = 1; lane <= a.lanes; lane++) {
+        const fromCentre = a.lanes - lane + 0.5;
+        const laneC = add(sub(a.stopLineCenter, scale(l, halfLen)), scale(l, fromCentre * a.laneWidth));
+        for (const back2 of [8, 30]) {
+          decals.push({
+            texture: lane === 1 ? 'straight_left' : 'straight_right',
+            kind: 'symbol',
+            center: sub(laneC, scale(a.inboundDir, back2)),
+            dir: a.inboundDir,
+            width: 1.2,
+            length: 5,
+          });
+        }
+      }
+    }
+  }
+
+  // Painted speed numerals near the start of each arterial / collector link.
+  for (const r of net.roads) {
+    if (r.def.kind === 'residential') continue;
+    for (const side of [1, -1] as const) {
+      const travel = side === 1 ? r.dir : scale(r.dir, -1);
+      const s = side === 1 ? 26 : r.length - 26;
+      if (r.length < 60) continue;
+      const t = (r.def.lanesPerDirection - 0.5) * r.def.laneWidth * side; // kerb lane
+      decals.push({
+        texture: String(r.def.speedLimitKmh),
+        kind: 'text',
+        center: add(add(r.start, scale(r.dir, s)), scale(r.left, t)),
+        dir: travel,
+        width: 1.4,
+        length: 5,
+      });
+    }
+  }
+
+  // Zebra crossings (Japanese style: bars parallel to traffic, no side lines).
+  for (const c of net.crosswalks) {
+    const l = leftOf(c.roadDir);
+    const span = c.halfSpan - 0.5;
+    for (let t = -span; t <= span - 0.45; t += 0.9) {
+      const mid = add(c.center, scale(l, t + 0.225));
+      white.strip(sub(mid, scale(c.roadDir, c.width / 2)), add(mid, scale(c.roadDir, c.width / 2)), 0.45, MARK_Y);
+    }
+    if (c.midblock) {
+      // Advance diamond markings for both directions, in each lane, ~30 m and ~50 m before.
+      const road = net.road(c.roadId);
+      for (const side of [1, -1]) {
+        const travel = scale(c.roadDir, side);
+        for (let lane = 1; lane <= road.def.lanesPerDirection; lane++) {
+          const t = (road.def.lanesPerDirection - lane + 0.5) * road.def.laneWidth * side;
+          for (const back of [30, 50]) {
+            decals.push({
+              texture: 'diamond',
+              kind: 'symbol',
+              center: add(sub(c.center, scale(travel, back)), scale(leftOf(c.roadDir), t)),
+              dir: travel,
+              width: 1.4,
+              length: 4.5,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (const m of lotLines) {
+    (m.color === 'yellow' ? yellow : white).strip(m.a, m.b, m.width, CURB_HEIGHT + 0.012);
+  }
+
+  return { white: white.build(), yellow: yellow.build(), decals };
+}
+
+// ── Buildings ────────────────────────────────────────────────────────────
+
+const tmpColor = new THREE.Color();
+
+function colorize(g: THREE.BufferGeometry, hex: string): void {
+  tmpColor.set(hex);
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = tmpColor.r;
+    arr[i * 3 + 1] = tmpColor.g;
+    arr[i * 3 + 2] = tmpColor.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+}
+
+function plainUVs(g: THREE.BufferGeometry): void {
+  const n = g.attributes.position.count;
+  const uv = new Float32Array(n * 2).fill(PLAIN_UV);
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+/** Box with facade UVs: side faces tile by storey/bay, top/bottom sample the plain corner. */
+function facadeBox(w: number, h: number, d: number, tile: { w: number; h: number }, y0: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  // Face order: +x, −x, +y, −y, +z, −z (4 vertices each).
+  for (let f = 0; f < 6; f++) {
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      if (f === 2 || f === 3) {
+        uv.setXY(i, PLAIN_UV, PLAIN_UV);
+        continue;
+      }
+      const faceW = f < 2 ? d : w;
+      uv.setXY(i, (uv.getX(i) * faceW) / tile.w, (uv.getY(i) * h + y0) / tile.h);
+    }
+  }
+  return g.toNonIndexed();
+}
+
+function gableRoof(b: Building, overhang = 0.45): { roof: THREE.BufferGeometry; gables: THREE.BufferGeometry } {
+  const w = b.maxX - b.minX;
+  const d = b.maxZ - b.minZ;
+  const ridgeAlongX = w >= d;
+  const span = ridgeAlongX ? d : w;
+  const rise = span * 0.3;
+  const H = b.height;
+  const cx = (b.minX + b.maxX) / 2;
+  const cz = (b.minZ + b.maxZ) / 2;
+  // Build in local coords with ridge along X, then rotate if needed.
+  const L = (ridgeAlongX ? w : d) / 2 + overhang;
+  const S = span / 2 + overhang;
+  const eaveDrop = (overhang * rise) / (span / 2);
+  const y0 = H - eaveDrop;
+  const yR = H + rise;
+  const v = (x: number, y: number, z: number) => [x, y, z];
+  const roofTris = [
+    // north slope (−z)
+    v(-L, y0, -S), v(L, y0, -S), v(L, yR, 0),
+    v(-L, y0, -S), v(L, yR, 0), v(-L, yR, 0),
+    // south slope (+z)
+    v(-L, y0, S), v(L, yR, 0), v(L, y0, S),
+    v(-L, y0, S), v(-L, yR, 0), v(L, yR, 0),
+  ].flat();
+  const Lw = (ridgeAlongX ? w : d) / 2;
+  const Sw = span / 2;
+  const gableTris = [v(Lw, H, -Sw), v(Lw, H, Sw), v(Lw, yR, 0), v(-Lw, H, -Sw), v(-Lw, yR, 0), v(-Lw, H, Sw)].flat();
+  const mk = (arr: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    if (!ridgeAlongX) g.rotateY(Math.PI / 2);
+    g.translate(cx, 0, cz);
+    return g;
+  };
+  const roof = mk(roofTris);
+  const gables = mk(gableTris);
+  plainUVs(roof);
+  plainUVs(gables);
+  return { roof, gables };
+}
+
+export interface BuildingGeometries {
+  walls: Record<FacadeKind, THREE.BufferGeometry | null>;
+  roofs: THREE.BufferGeometry | null;
+  /** Balconies, awnings, rooftop units: vertex-coloured, untextured. */
+  details: THREE.BufferGeometry | null;
+  shopfronts: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number; variant: number }[];
+  signs: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number }[];
+}
+
+const facingYaw = (f: Building['facing']): number => (f === '+z' ? 0 : f === '-z' ? Math.PI : f === '+x' ? Math.PI / 2 : -Math.PI / 2);
+
+export function buildBuildings(buildings: Building[]): BuildingGeometries {
+  const walls: Record<FacadeKind, THREE.BufferGeometry[]> = { house: [], apartment: [], office: [], shopUpper: [] };
+  const roofs: THREE.BufferGeometry[] = [];
+  const details: THREE.BufferGeometry[] = [];
+  const shopfronts: BuildingGeometries['shopfronts'] = [];
+  const signs: BuildingGeometries['signs'] = [];
+
+  for (const b of buildings) {
+    if (b.type === 'konbini') continue; // bespoke model
+    const w = b.maxX - b.minX;
+    const d = b.maxZ - b.minZ;
+    const cx = (b.minX + b.maxX) / 2;
+    const cz = (b.minZ + b.maxZ) / 2;
+    const yaw = facingYaw(b.facing);
+    const fwd = { x: Math.sin(yaw), z: Math.cos(yaw) };
+    const faceDepth = b.facing === '+z' || b.facing === '-z' ? d : w;
+    const faceWidth = b.facing === '+z' || b.facing === '-z' ? w : d;
+    const front = { x: cx + (fwd.x * faceDepth) / 2, z: cz + (fwd.z * faceDepth) / 2 };
+
+    if (b.type === 'shop') {
+      // Ground floor (plain wall + shopfront decal) and upper floors with windows.
+      const gH = 3.2;
+      const ground = facadeBox(w, gH, d, { w: 100, h: 100 }, 0);
+      ground.translate(cx, gH / 2, cz);
+      colorize(ground, b.wallColor);
+      walls.shopUpper.push(ground);
+      const upper = facadeBox(w, b.height - gH, d, FACADE_TILE.shopUpper, gH);
+      upper.translate(cx, gH + (b.height - gH) / 2, cz);
+      colorize(upper, b.wallColor);
+      walls.shopUpper.push(upper);
+      shopfronts.push({
+        building: b,
+        center: new THREE.Vector3(front.x + fwd.x * 0.03, 1.35, front.z + fwd.z * 0.03),
+        yaw,
+        width: faceWidth - 0.6,
+        height: 2.6,
+        variant: b.id,
+      });
+      // Awning.
+      const aw = new THREE.BoxGeometry(faceWidth - 0.4, 0.12, 1.1);
+      aw.rotateX(0.18);
+      aw.rotateY(yaw);
+      aw.translate(front.x + fwd.x * 0.5, 2.85, front.z + fwd.z * 0.5);
+      plainUVs(aw);
+      const awNI = aw.toNonIndexed();
+      colorize(awNI, b.signColor ?? '#555');
+      details.push(awNI);
+      signs.push({
+        building: b,
+        center: new THREE.Vector3(front.x + fwd.x * 0.06, 3.75, front.z + fwd.z * 0.06),
+        yaw,
+        width: Math.min(faceWidth - 0.8, 7),
+        height: 0.95,
+      });
+    } else {
+      const kind: FacadeKind = b.type === 'house' ? 'house' : b.type === 'office' ? 'office' : 'apartment';
+      const bodyH = b.roof === 'gable' ? b.height : b.height;
+      const g = facadeBox(w, bodyH, d, FACADE_TILE[kind], 0);
+      g.translate(cx, bodyH / 2, cz);
+      colorize(g, b.wallColor);
+      if (b.roof === 'flat') {
+        // Top face takes the roof colour.
+        const col = g.attributes.color as THREE.BufferAttribute;
+        const nrm = g.attributes.normal as THREE.BufferAttribute;
+        tmpColor.set(b.roofColor);
+        for (let i = 0; i < col.count; i++) if (nrm.getY(i) > 0.9) col.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+      }
+      walls[kind].push(g);
+      if (b.roof === 'gable') {
+        const { roof, gables } = gableRoof(b);
+        colorize(roof, b.roofColor);
+        colorize(gables, b.wallColor);
+        roofs.push(roof);
+        walls[kind].push(gables);
+      } else {
+        // Parapet + rooftop equipment.
+        const unit = new THREE.BoxGeometry(Math.min(2.5, w * 0.3), 1.2, Math.min(2, d * 0.3));
+        unit.translate(cx + w * 0.15, b.height + 0.6, cz - d * 0.15);
+        plainUVs(unit);
+        const u = unit.toNonIndexed();
+        colorize(u, '#9a9c9e');
+        details.push(u);
+      }
+      if (b.type === 'apartment') {
+        // Continuous balcony slabs on the facade side.
+        for (let f = 1; f < b.floors; f++) {
+          const slab = new THREE.BoxGeometry(faceWidth - 0.6, 0.15, 1.1);
+          slab.rotateY(yaw);
+          slab.translate(front.x + fwd.x * 0.55, f * 3.0, front.z + fwd.z * 0.55);
+          plainUVs(slab);
+          const s = slab.toNonIndexed();
+          colorize(s, '#d9d6cf');
+          details.push(s);
+          const rail = new THREE.BoxGeometry(faceWidth - 0.6, 1.0, 0.06);
+          rail.rotateY(yaw);
+          rail.translate(front.x + fwd.x * 1.07, f * 3.0 + 0.55, front.z + fwd.z * 1.07);
+          plainUVs(rail);
+          const r = rail.toNonIndexed();
+          colorize(r, '#8f9aa3');
+          details.push(r);
+        }
+      }
+    }
+  }
+
+  const merge = (list: THREE.BufferGeometry[]) => {
+    if (!list.length) return null;
+    const m = mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
+    m?.computeBoundingSphere();
+    return m;
+  };
+  return {
+    walls: {
+      house: merge(walls.house),
+      apartment: merge(walls.apartment),
+      office: merge(walls.office),
+      shopUpper: merge(walls.shopUpper),
+    },
+    roofs: merge(roofs),
+    details: merge(details),
+    shopfronts,
+    signs,
+  };
+}
+
+/** Guardrails (white pedestrian fence), park fences and boundary walls as merged geometry. */
+export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeometry | null; walls: THREE.BufferGeometry | null } {
+  const rails: THREE.BufferGeometry[] = [];
+  const walls: THREE.BufferGeometry[] = [];
+  const place = (g: THREE.BufferGeometry, yaw: number, x: number, z: number) => {
+    g.rotateY(yaw);
+    g.translate(x, CURB_HEIGHT, z);
+    g.deleteAttribute('uv');
+    return g.toNonIndexed();
+  };
+  for (const p of layout.props) {
+    const L = p.length ?? 2;
+    if (p.kind === 'guardrail' || p.kind === 'fence') {
+      const h = p.kind === 'guardrail' ? 0.8 : 1.1;
+      for (const y of p.kind === 'guardrail' ? [0.75, 0.45] : [1.05, 0.55]) {
+        const rail = new THREE.BoxGeometry(0.05, 0.05, L);
+        rail.translate(0, y, 0);
+        rails.push(place(rail, p.yaw, p.pos.x, p.pos.z));
+      }
+      const n = Math.max(2, Math.round(L / 2) + 1);
+      for (let i = 0; i < n; i++) {
+        const post = new THREE.BoxGeometry(0.06, h, 0.06);
+        post.translate(0, h / 2, -L / 2 + (i * L) / (n - 1));
+        rails.push(place(post, p.yaw, p.pos.x, p.pos.z));
+      }
+    } else if (p.kind === 'wall') {
+      const h = p.variant === 1 ? 1.2 : 2.4;
+      const wall = new THREE.BoxGeometry(0.2, h, L);
+      wall.translate(0, h / 2 - 0.1, 0);
+      walls.push(place(wall, p.yaw, p.pos.x, p.pos.z));
+    }
+  }
+  return {
+    rails: rails.length ? mergeGeometries(rails) : null,
+    walls: walls.length ? mergeGeometries(walls) : null,
+  };
+}

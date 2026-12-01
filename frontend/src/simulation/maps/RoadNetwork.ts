@@ -1,0 +1,370 @@
+import type { IntersectionControl, IntersectionDef, MapDef, MidblockCrosswalkDef, RoadDef, RoadKind } from './types';
+import { type Vec2, add, dot, scale, sub } from '../../utils/math';
+
+/** Left-perpendicular of a direction for LEFT-HAND traffic geometry: left(d) = (d.z, −d.x). */
+export const leftOf = (d: Vec2): Vec2 => ({ x: d.z, z: -d.x });
+
+export interface RoadGeometry {
+  def: RoadDef;
+  /** Unit direction from `from` to `to`. */
+  dir: Vec2;
+  /** Left normal of `dir`. Traffic travelling along `dir` keeps to this side. */
+  left: Vec2;
+  /** Trimmed carriageway start / end (at intersection box edges). */
+  start: Vec2;
+  end: Vec2;
+  /** Length of the trimmed carriageway (m). */
+  length: number;
+  /** Full untrimmed centreline from intersection centre to centre. */
+  fullStart: Vec2;
+  fullLength: number;
+  /** Half-width of carriageway (lanes + shoulder), m. */
+  halfWidth: number;
+  /** Half-width of lanes only (edge-line position), m. */
+  laneHalfWidth: number;
+}
+
+export interface IntersectionGeometry {
+  def: IntersectionDef;
+  /** Half-extent of the intersection box along X and Z. */
+  halfX: number;
+  halfZ: number;
+  roads: RoadGeometry[];
+}
+
+export interface Approach {
+  id: string;
+  intersectionId: string;
+  roadId: string;
+  control: IntersectionControl;
+  /** 'A' | 'B' for signalised intersections. */
+  signalGroup?: 'A' | 'B';
+  /** Unit direction of travel toward the intersection. */
+  inboundDir: Vec2;
+  /** Centre of the stop line (middle of inbound lanes). */
+  stopLineCenter: Vec2;
+  /** Half of the stop-line length (covers inbound lanes + shoulder). */
+  stopLineHalfSpan: number;
+  /** Road edge point at which the far side crosswalk etc. begin (intersection box edge). */
+  boxEdgeCenter: Vec2;
+  lanes: number;
+  laneWidth: number;
+}
+
+export interface CrosswalkGeometry {
+  id: string;
+  roadId: string;
+  center: Vec2;
+  /** Direction along the road. Bars of the zebra are parallel to this. */
+  roadDir: Vec2;
+  /** Width measured along the road (m). */
+  width: number;
+  /** Half-length across the road (carriageway half-width). */
+  halfSpan: number;
+  midblock: boolean;
+}
+
+export interface Block {
+  id: string;
+  min: Vec2;
+  max: Vec2;
+  /** Sidewalk width on each side (0 when that side does not face a road). */
+  sidewalk: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Road kind along each side (null when that side does not face a road). */
+  edgeKind: { minX: RoadKind | null; maxX: RoadKind | null; minZ: RoadKind | null; maxZ: RoadKind | null };
+}
+
+export type LocationKind = 'road' | 'intersection' | 'sidewalk' | 'parking_lot' | 'offroad';
+
+export interface LocationInfo {
+  kind: LocationKind;
+  roadId: string | null;
+  intersectionId: string | null;
+  /** 'with' = travelling from→to side, 'against' = to→from side (left-hand traffic). */
+  side: 'with' | 'against' | null;
+  /** Lane number counted from the kerb (1 = leftmost lane, Japanese convention). null on shoulder. */
+  lane: number | null;
+  speedLimitKmh: number | null;
+  /** Signed lateral offset from road centreline, positive to the left of from→to. */
+  lateral: number;
+}
+
+export const CURB_HEIGHT = 0.15;
+const STOP_LINE_GAP = 1.5; // m between stop line and crosswalk
+const CROSSWALK_GAP = 1.0; // m between intersection box edge and crosswalk
+export const CROSSWALK_WIDTH = 4.0;
+
+export class RoadNetwork {
+  readonly map: MapDef;
+  readonly roads: RoadGeometry[] = [];
+  readonly intersections: IntersectionGeometry[] = [];
+  readonly approaches: Approach[] = [];
+  readonly crosswalks: CrosswalkGeometry[] = [];
+  readonly blocks: Block[] = [];
+  private roadById = new Map<string, RoadGeometry>();
+  private ixById = new Map<string, IntersectionGeometry>();
+
+  constructor(map: MapDef) {
+    this.map = map;
+    const ixDefs = new Map(map.intersections.map((i) => [i.id, i]));
+
+    // Intersection box extents: half-width of perpendicular roads.
+    for (const def of map.intersections) {
+      this.ixById.set(def.id, { def, halfX: 0, halfZ: 0, roads: [] });
+    }
+    for (const r of map.roads) {
+      const a = ixDefs.get(r.from);
+      const b = ixDefs.get(r.to);
+      if (!a || !b) throw new Error(`Road ${r.id} references unknown intersection`);
+      const d = sub(b.position, a.position);
+      if (Math.abs(d.x) > 1e-6 && Math.abs(d.z) > 1e-6) {
+        throw new Error(`Road ${r.id} is not axis-aligned (Phase 1 limitation)`);
+      }
+      const halfWidth = r.lanesPerDirection * r.laneWidth + r.shoulderWidth;
+      for (const id of [r.from, r.to]) {
+        const ix = this.ixById.get(id)!;
+        // A road along X widens the box in Z, and vice versa.
+        if (Math.abs(d.x) > 0) ix.halfZ = Math.max(ix.halfZ, halfWidth);
+        else ix.halfX = Math.max(ix.halfX, halfWidth);
+      }
+    }
+
+    for (const r of map.roads) {
+      const A = this.ixById.get(r.from)!;
+      const B = this.ixById.get(r.to)!;
+      const full = sub(B.def.position, A.def.position);
+      const fullLength = Math.hypot(full.x, full.z);
+      const dir = scale(full, 1 / fullLength);
+      const alongX = Math.abs(dir.x) > 0.5;
+      const trimA = alongX ? A.halfX : A.halfZ;
+      const trimB = alongX ? B.halfX : B.halfZ;
+      const geo: RoadGeometry = {
+        def: r,
+        dir,
+        left: leftOf(dir),
+        start: add(A.def.position, scale(dir, trimA)),
+        end: sub(B.def.position, scale(dir, trimB)),
+        length: fullLength - trimA - trimB,
+        fullStart: A.def.position,
+        fullLength,
+        halfWidth: r.lanesPerDirection * r.laneWidth + r.shoulderWidth,
+        laneHalfWidth: r.lanesPerDirection * r.laneWidth,
+      };
+      this.roads.push(geo);
+      this.roadById.set(r.id, geo);
+      A.roads.push(geo);
+      B.roads.push(geo);
+    }
+
+    this.intersections.push(...this.ixById.values());
+
+    this.buildApproachesAndCrosswalks();
+    for (const mc of map.midblockCrosswalks) this.addMidblockCrosswalk(mc);
+    this.buildBlocks();
+  }
+
+  road(id: string): RoadGeometry {
+    const r = this.roadById.get(id);
+    if (!r) throw new Error(`Unknown road ${id}`);
+    return r;
+  }
+
+  intersection(id: string): IntersectionGeometry {
+    const i = this.ixById.get(id);
+    if (!i) throw new Error(`Unknown intersection ${id}`);
+    return i;
+  }
+
+  private buildApproachesAndCrosswalks(): void {
+    for (const ix of this.intersections) {
+      const { def } = ix;
+      for (const road of ix.roads) {
+        const atEnd = road.def.to === def.id;
+        // Inbound travel direction toward this intersection.
+        const inboundDir = atEnd ? road.dir : scale(road.dir, -1);
+        const alongX = Math.abs(road.dir.x) > 0.5;
+        const boxHalf = alongX ? ix.halfX : ix.halfZ;
+        const boxEdgeCenter = sub(def.position, scale(inboundDir, boxHalf));
+        const hasCrosswalk = def.control === 'signal' && def.crosswalks;
+        const setback = hasCrosswalk ? CROSSWALK_GAP + CROSSWALK_WIDTH + STOP_LINE_GAP : STOP_LINE_GAP;
+        const stopRoadCentre = sub(boxEdgeCenter, scale(inboundDir, setback));
+        const inboundHalf = (road.def.lanesPerDirection * road.def.laneWidth) / 2;
+        const left = leftOf(inboundDir);
+        const stopLineCenter = add(stopRoadCentre, scale(left, inboundHalf));
+
+        let control: IntersectionControl = def.control;
+        if (def.control === 'stop' && !(def.stopRoads ?? []).includes(road.def.id)) control = 'none';
+
+        if (control !== 'none') {
+          this.approaches.push({
+            id: `${def.id}:${road.def.id}`,
+            intersectionId: def.id,
+            roadId: road.def.id,
+            control,
+            signalGroup:
+              control === 'signal' ? ((def.signalGroupA ?? []).includes(road.def.id) ? 'A' : 'B') : undefined,
+            inboundDir,
+            stopLineCenter,
+            stopLineHalfSpan: inboundHalf,
+            boxEdgeCenter,
+            lanes: road.def.lanesPerDirection,
+            laneWidth: road.def.laneWidth,
+          });
+        }
+
+        if (hasCrosswalk) {
+          this.crosswalks.push({
+            id: `xw_${def.id}_${road.def.id}`,
+            roadId: road.def.id,
+            center: sub(boxEdgeCenter, scale(inboundDir, CROSSWALK_GAP + CROSSWALK_WIDTH / 2)),
+            roadDir: road.dir,
+            width: CROSSWALK_WIDTH,
+            halfSpan: road.halfWidth,
+            midblock: false,
+          });
+        }
+      }
+    }
+  }
+
+  private addMidblockCrosswalk(mc: MidblockCrosswalkDef): void {
+    const road = this.road(mc.roadId);
+    this.crosswalks.push({
+      id: mc.id,
+      roadId: road.def.id,
+      center: add(road.fullStart, scale(road.dir, mc.s)),
+      roadDir: road.dir,
+      width: mc.width,
+      halfSpan: road.halfWidth,
+      midblock: true,
+    });
+  }
+
+  /**
+   * Blocks are the rectangles between road grid lines, inset by carriageway
+   * half-width where a road runs along that edge. The outer edge of each block
+   * that faces a road gets a sidewalk.
+   */
+  private buildBlocks(): void {
+    const { min, max } = this.map.bounds;
+    const xs = new Set<number>([min.x, max.x]);
+    const zs = new Set<number>([min.z, max.z]);
+    for (const ix of this.intersections) {
+      xs.add(ix.def.position.x);
+      zs.add(ix.def.position.z);
+    }
+    const X = [...xs].sort((a, b) => a - b);
+    const Z = [...zs].sort((a, b) => a - b);
+
+    const roadAlong = (axis: 'x' | 'z', value: number, lo: number, hi: number): RoadGeometry | null => {
+      // Road lying on line axis=value that covers the span [lo, hi] of the other axis.
+      for (const r of this.roads) {
+        const alongX = Math.abs(r.dir.x) > 0.5;
+        if (axis === 'z' && alongX && Math.abs(r.fullStart.z - value) < 1e-6) {
+          const a = Math.min(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+          const b = Math.max(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+          if (a <= lo + 1e-6 && b >= hi - 1e-6) return r;
+        }
+        if (axis === 'x' && !alongX && Math.abs(r.fullStart.x - value) < 1e-6) {
+          const a = Math.min(r.fullStart.z, r.fullStart.z + r.dir.z * r.fullLength);
+          const b = Math.max(r.fullStart.z, r.fullStart.z + r.dir.z * r.fullLength);
+          if (a <= lo + 1e-6 && b >= hi - 1e-6) return r;
+        }
+      }
+      return null;
+    };
+
+    for (let i = 0; i < X.length - 1; i++) {
+      for (let j = 0; j < Z.length - 1; j++) {
+        const x0 = X[i], x1 = X[i + 1], z0 = Z[j], z1 = Z[j + 1];
+        const rMinX = roadAlong('x', x0, z0, z1);
+        const rMaxX = roadAlong('x', x1, z0, z1);
+        const rMinZ = roadAlong('z', z0, x0, x1);
+        const rMaxZ = roadAlong('z', z1, x0, x1);
+        this.blocks.push({
+          id: `B${i}${j}`,
+          min: { x: x0 + (rMinX?.halfWidth ?? 0), z: z0 + (rMinZ?.halfWidth ?? 0) },
+          max: { x: x1 - (rMaxX?.halfWidth ?? 0), z: z1 - (rMaxZ?.halfWidth ?? 0) },
+          sidewalk: {
+            minX: rMinX?.def.sidewalkWidth ?? 0,
+            maxX: rMaxX?.def.sidewalkWidth ?? 0,
+            minZ: rMinZ?.def.sidewalkWidth ?? 0,
+            maxZ: rMaxZ?.def.sidewalkWidth ?? 0,
+          },
+          edgeKind: {
+            minX: rMinX?.def.kind ?? null,
+            maxX: rMaxX?.def.kind ?? null,
+            minZ: rMinZ?.def.kind ?? null,
+            maxZ: rMaxZ?.def.kind ?? null,
+          },
+        });
+      }
+    }
+  }
+
+  /** Classify a world point: which road / lane / intersection / sidewalk it lies on. */
+  locate(p: Vec2): LocationInfo {
+    for (const ix of this.intersections) {
+      const dx = Math.abs(p.x - ix.def.position.x);
+      const dz = Math.abs(p.z - ix.def.position.z);
+      if (dx <= ix.halfX && dz <= ix.halfZ) {
+        return {
+          kind: 'intersection',
+          roadId: null,
+          intersectionId: ix.def.id,
+          side: null,
+          lane: null,
+          speedLimitKmh: Math.min(...ix.roads.map((r) => r.def.speedLimitKmh)),
+          lateral: 0,
+        };
+      }
+    }
+    for (const r of this.roads) {
+      const rel = sub(p, r.start);
+      const s = dot(rel, r.dir);
+      if (s < 0 || s > r.length) continue;
+      const t = dot(rel, r.left);
+      const at = Math.abs(t);
+      if (at <= r.halfWidth) {
+        const side = t >= 0 ? 'with' : 'against';
+        const laneFromCentre = Math.floor(at / r.def.laneWidth); // 0 = nearest centre
+        const lane = at <= r.laneHalfWidth ? r.def.lanesPerDirection - laneFromCentre : null;
+        return {
+          kind: 'road',
+          roadId: r.def.id,
+          intersectionId: null,
+          side,
+          lane,
+          speedLimitKmh: r.def.speedLimitKmh,
+          lateral: t,
+        };
+      }
+      if (at <= r.halfWidth + r.def.sidewalkWidth) {
+        return {
+          kind: 'sidewalk',
+          roadId: r.def.id,
+          intersectionId: null,
+          side: null,
+          lane: null,
+          speedLimitKmh: null,
+          lateral: t,
+        };
+      }
+    }
+    return { kind: 'offroad', roadId: null, intersectionId: null, side: null, lane: null, speedLimitKmh: null, lateral: 0 };
+  }
+
+  /** Ground surface height at a point (carriageway = 0, kerbed areas = CURB_HEIGHT). */
+  groundHeight(p: Vec2): number {
+    const loc = this.locate(p);
+    return loc.kind === 'road' || loc.kind === 'intersection' ? 0 : CURB_HEIGHT;
+  }
+
+  /** Lane centre position for a road, side and lane number (1 = kerb lane). */
+  laneCentre(roadId: string, side: 'with' | 'against', lane: number, s: number): Vec2 {
+    const r = this.road(roadId);
+    const fromCentre = r.def.lanesPerDirection - lane + 0.5;
+    const t = fromCentre * r.def.laneWidth * (side === 'with' ? 1 : -1);
+    return add(add(r.start, scale(r.dir, s)), scale(r.left, t));
+  }
+}

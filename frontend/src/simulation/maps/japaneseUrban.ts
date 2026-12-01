@@ -113,8 +113,19 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     { id: 'park', min: { x: 70, z: -98 }, max: { x: 130, z: -60 } },
     // Bus stop on Main Road (westbound side).
     { id: 'bus_stop', min: { x: 84, z: 9 }, max: { x: 100, z: 14 } },
+    // Pedestrian footbridge (歩道橋) stairs on both Main Road sidewalks.
+    { id: 'footbridge_n', min: { x: 109, z: -12 }, max: { x: 123.5, z: -7 } },
+    { id: 'footbridge_s', min: { x: 109, z: 7 }, max: { x: 123.5, z: 12 } },
     // Spawn area kept clear.
     { id: 'spawn', min: { x: -140, z: 9 }, max: { x: -120, z: 14 } },
+  ],
+  places: [
+    { id: 'konbini', name: 'HIKARI MART (convenience store)', nameJa: 'ヒカリマート', position: { x: 36, z: 4.875 }, roadId: 'main_e' },
+    { id: 'coin_parking', name: 'Coin parking', nameJa: 'コインパーキング', position: { x: -46, z: 4.875 }, roadId: 'main_w' },
+    { id: 'bus_stop', name: 'Sakuragaoka bus stop', nameJa: '桜ヶ丘バス停', position: { x: 92, z: 4.875 }, roadId: 'main_e' },
+    { id: 'shrine', name: 'Sakuragaoka Shrine & park', nameJa: '桜ヶ丘神社', position: { x: 100, z: -108.5 }, roadId: 'ring_ne' },
+    { id: 'vending', name: 'Vending-machine corner', nameJa: '自販機コーナー', position: { x: -1.375, z: -56 }, roadId: 'cen_n' },
+    { id: 'west_gate', name: 'Nishi-dōri (south-west)', nameJa: '西通り', position: { x: -151.5, z: 60 }, roadId: 'ring_ws' },
   ],
   // Spawn on Main Road, eastbound (−Z side, left-hand traffic), heading east.
   spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },

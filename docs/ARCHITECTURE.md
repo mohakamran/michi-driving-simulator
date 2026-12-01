@@ -1,4 +1,4 @@
-# Architecture (Phase 1)
+# Architecture (Phases 1–2)
 
 ## 1. Repository layout
 
@@ -130,14 +130,66 @@ Suggested minimum: integrated GPU from ~2018 (Intel UHD 620 / Apple M1), 8 GB RA
 Chrome/Edge/Safari/Firefox. Use **Low** on older laptops. Frame-rate on the target
 hardware still needs to be measured (see limitations).
 
-## 8. Known limitations (Phase 1)
+## 8. Phase 2 systems
+
+**Lane graph (`traffic/LaneGraph.ts`).** Every road side × lane becomes a lane element from
+box edge to box edge; every legal movement through an intersection becomes a connector
+(straight line or quadratic Bézier). Left turns only from lane 1 into lane 1, right turns
+only from the inner lane. Connector conflicts are geometric crossings or merges; priority
+rules mark which conflicts a connector must yield to (stop-controlled arms yield to the
+major road; right turns yield to conflicting straight/left movements).
+
+**AI traffic (`traffic/TrafficSystem.ts`).** Kinematic motion along the path at the physics
+rate (120 Hz, deterministic). Longitudinal control is the Intelligent Driver Model taking
+the most restrictive of: vehicle ahead on the path, the participant's car if it lies on
+the path, stop lines (red; yellow if the stop needs ≤ the profile's yellow-stop
+deceleration; 止まれ until stopped for the profile's dwell and the junction is clear),
+pedestrians on/at crosswalks, and intersection-entry blocking (occupied conflicts, yield
+gaps, blocked exit). Profiles (`traffic/profiles.ts`) are explicit model parameters, not
+psychological classifications. AI cars never leave their lane (no lane changes yet).
+
+**Pedestrians (`pedestrians/PedestrianSystem.ts`).** Sidewalk centreline paths per block;
+crosswalk ends are linked to those paths. Signalised crossings use pedestrian signals
+derived from the vehicle controller (walk while the parallel group is green with > 6 s
+remaining, flashing for the last 6 s). Unsignalised crossings use gap acceptance.
+
+**Rules (`rules/`).** `PenaltySystem` maps behavioural events to the rule table
+(`japaneseRules.ts`) and emits a `penalty` event referencing the source event's `seq`.
+Speeding is assessed per episode from its maximum excess, with a configurable tolerance
+(default 5 km/h). The table follows the published schedule for ordinary cars on general
+roads and must be verified against current law before being presented as authoritative.
+
+**New monitors.** Turns (heading change > 35° across an intersection; signalled if the
+matching indicator was on at entry or within 3 s before), lane changes with indicator
+check, following too closely (time headway < 1.0 s above 30 km/h for ≥ 3 s), pedestrian
+encounters (≤ 30 m from a crossing with pedestrians; onset and minimum speed), failure to
+yield (front bumper enters a crosswalk band at > 1 m/s while pedestrians are on it or
+waiting at an unsignalised one) and pedestrian near misses (< 1.0 m clearance at > 2 m/s).
+
+**Navigation (`navigation/Navigator.ts`).** Dijkstra on the intersection graph starting at
+the end of the current road in the direction of travel; re-planned every 0.25 s.
+
+**Environment.** Time of day / weather live in `EnvironmentConfig`; the engine applies wet
+friction and AI speed/headway changes; rendering applies presets (`EnvironmentRig.tsx`).
+Changes are logged as `environment_change` events and in every telemetry sample.
+
+New telemetry columns: `indicator`, `lead_gap_m`, `lead_time_headway_s`,
+`nearest_pedestrian_m`, `time_of_day`, `weather`, `destination_id`, `route_remaining_m`,
+`penalty_points`.
+
+## 9. Known limitations
 
 - Physics simplified and unvalidated; not suitable for claims about real-world driving.
 - Keyboard input is digital: pressing W always ramps to full throttle, so the
   sudden-acceleration event fires on most full-throttle launches. Interpret with care or
   raise the threshold; a wheel/pedal device is recommended for research.
 - 2-D collisions only; driving onto kerbed areas is allowed (logged as off-road).
-- No AI traffic, pedestrians, pedestrian signals, weather or night (later phases).
+- AI cars are kinematic path followers: no lane changes, no overtaking, no AI-to-AI
+  collision physics (rare overlaps at merges are possible). When the participant hits an
+  AI car the AI car is treated as immovable for the impulse and then stops for 4 s.
+- Pedestrians do not avoid each other; a pedestrian hit by the car stops for 8 s (no injury
+  model). Injury-related demerit points are not modelled.
+- Wet friction (μ × 0.72) and all AI parameters are engineering estimates.
 - No persistence: data lives in the tab until downloaded. Reloading loses the session.
 - Japanese glyphs depend on locally installed fonts.
 - Measured only in a development browser pane; FPS on the 8 GB Apple Silicon target and

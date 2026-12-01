@@ -488,11 +488,35 @@ export const roadTextTexture = (text: string) =>
   });
 
 /** Lane-use arrows (straight+left / straight+right) and the crossing-ahead diamond. */
-export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'diamond') =>
+export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'diamond' | 'manhole') =>
   cached(`roadsym_${kind}`, () => {
     const [c, g] = canvas(128, 512);
     g.fillStyle = 'rgba(245,245,240,0.95)';
     g.strokeStyle = 'rgba(245,245,240,0.95)';
+    if (kind === 'manhole') {
+      g.clearRect(0, 0, 128, 512);
+      const [c2, g2] = canvas(256, 256);
+      g2.fillStyle = '#3e3f41';
+      g2.beginPath();
+      g2.arc(128, 128, 126, 0, Math.PI * 2);
+      g2.fill();
+      g2.strokeStyle = '#59595b';
+      g2.lineWidth = 6;
+      for (let r = 30; r < 120; r += 22) {
+        g2.beginPath();
+        g2.arc(128, 128, r, 0, Math.PI * 2);
+        g2.stroke();
+      }
+      // Stylised sakura-petal motif, as on many municipal covers.
+      g2.fillStyle = '#4f5052';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        g2.beginPath();
+        g2.ellipse(128 + Math.cos(a) * 32, 128 + Math.sin(a) * 32, 24, 14, a, 0, Math.PI * 2);
+        g2.fill();
+      }
+      return finish(c2);
+    }
     if (kind === 'diamond') {
       g.lineWidth = 12;
       g.beginPath();
@@ -541,5 +565,126 @@ export const licensePlateTexture = () =>
     g.fillText('さ', 30, 98);
     g.font = 'bold 64px Arial, sans-serif';
     g.fillText('12-34', 144, 108);
+    return finish(c);
+  });
+
+/**
+ * Night-time emissive atlas for facades: 8×8 storeys/bays with a random
+ * subset of windows lit (warm or cool white). Used as emissiveMap with
+ * repeat 1/8 so lit windows vary across a building.
+ */
+export const facadeNightTexture = (kind: FacadeKind) =>
+  cached(`facade_night_${kind}`, () => {
+    const [c, g] = canvas(512, 512);
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 512, 512);
+    const rng = new SeededRandom(101 + kind.length);
+    const lit = kind === 'office' ? 0.25 : 0.42;
+    for (let ty = 0; ty < 8; ty++) {
+      for (let tx = 0; tx < 8; tx++) {
+        if (!rng.chance(lit)) continue;
+        g.fillStyle = rng.chance(0.75) ? '#ffd9a0' : '#e8f0ff';
+        const ox = tx * 64;
+        const oy = ty * 64;
+        if (kind === 'house') g.fillRect(ox + 19, oy + 16, 26, 22);
+        else if (kind === 'apartment' || kind === 'shopUpper') g.fillRect(ox + 10, oy + 9, 44, 32);
+        else g.fillRect(ox, oy + 18, 64, 30);
+      }
+    }
+    const t = finish(c, { repeat: true });
+    t.repeat.set(1 / 8, 1 / 8);
+    return t;
+  });
+
+/** Soft radial glow (white), tinted by material colour. */
+export const glowTexture = () =>
+  cached('glow', () => {
+    const [c, g] = canvas(128, 128);
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+    return finish(c);
+  });
+
+/** Japanese pedestrian signal lamp faces: red standing figure / blue-green walking figure. */
+export const pedLampTexture = (kind: 'stop' | 'walk') =>
+  cached(`pedlamp_${kind}`, () => {
+    const [c, g] = canvas(128, 128);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#000000';
+    g.beginPath();
+    g.arc(64, 26, 11, 0, Math.PI * 2);
+    g.fill();
+    g.lineCap = 'round';
+    g.strokeStyle = '#000';
+    g.lineWidth = 13;
+    g.beginPath();
+    if (kind === 'stop') {
+      g.moveTo(64, 44);
+      g.lineTo(64, 80);
+      g.moveTo(56, 80);
+      g.lineTo(56, 112);
+      g.moveTo(72, 80);
+      g.lineTo(72, 112);
+      g.moveTo(50, 48);
+      g.lineTo(46, 78);
+      g.moveTo(78, 48);
+      g.lineTo(82, 78);
+    } else {
+      g.moveTo(66, 44);
+      g.lineTo(60, 78);
+      g.lineTo(44, 110);
+      g.moveTo(60, 78);
+      g.lineTo(80, 108);
+      g.moveTo(64, 52);
+      g.lineTo(86, 70);
+      g.moveTo(64, 52);
+      g.lineTo(44, 66);
+    }
+    g.stroke();
+    return finish(c);
+  });
+
+/** Blue overhead guide sign (案内標識) with three destinations: left / straight / right. */
+export const guideSignTexture = (lines: string[]) =>
+  cached(`guide_${lines.join('|')}`, () => {
+    const [c, g] = canvas(1024, 384);
+    g.fillStyle = '#1b4fa0';
+    g.fillRect(0, 0, 1024, 384);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, 1004, 364);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // Arrow: shaft up the middle with left and right branches.
+    g.fillRect(500, 150, 24, 200);
+    g.fillRect(300, 230, 424, 22);
+    const head = (x: number, y: number, dx: number, dy: number) => {
+      g.beginPath();
+      g.moveTo(x + dx * 40, y + dy * 40);
+      g.lineTo(x - dy * 28, y + dx * 28);
+      g.lineTo(x + dy * 28, y - dx * 28);
+      g.closePath();
+      g.fill();
+    };
+    head(512, 130, 0, -1);
+    head(290, 241, -1, 0);
+    head(734, 241, 1, 0);
+    const [l, m, r] = lines;
+    const two = (text: string, x: number, y: number, size: number) => {
+      const [ja, en] = text.split(' ');
+      g.font = `bold ${size}px ${JP_FONT}`;
+      g.fillText(ja, x, y);
+      g.font = `${Math.round(size * 0.5)}px Arial, sans-serif`;
+      g.fillText(text.slice(ja.length + 1) || en || '', x, y + size * 0.75);
+    };
+    two(m, 512, 58, 56);
+    two(l, 150, 230, 50);
+    two(r, 874, 230, 50);
     return finish(c);
   });

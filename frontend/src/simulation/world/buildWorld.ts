@@ -29,8 +29,23 @@ import {
   speedSignTexture,
   stopSignTexture,
   vendingFrontTexture,
+  facadeNightTexture,
+  glowTexture,
+  pedLampTexture,
 } from './textures';
-import { buildCarModel } from '../vehicles/carModel';
+import { aiSpec, type CarBodyStyle } from '../vehicles/carModel';
+import { carParts, LIGHT_COLORS } from '../vehicles/carInstancing';
+import { CAR_STYLE_DIMS } from '../traffic/TrafficSystem';
+import type { EnvironmentConfig } from '../scenarios/types';
+import {
+  buildCurveMirror,
+  buildFootbridge,
+  buildGuideSign,
+  buildPostBox,
+  buildShrine,
+  buildStoneLantern,
+  buildTorii,
+} from './japaneseProps';
 import type { SignalAspect, SignalController } from '../traffic-lights/SignalController';
 import { yawFromDir } from '../../utils/math';
 
@@ -38,6 +53,8 @@ export interface WorldScene {
   root: THREE.Group;
   /** Update time-varying visuals (signal lamps). Cheap; call every frame. */
   update(simTime: number): void;
+  /** Apply time-of-day / weather to emissive lamps, windows and road wetness. */
+  setEnvironment(env: EnvironmentConfig): void;
   dispose(): void;
 }
 
@@ -75,6 +92,9 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   ground.receiveShadow = opts.shadows;
   root.add(ground);
 
+  /** Materials whose emissive intensity follows the night factor: [material, day, night]. */
+  const nightMats: [THREE.MeshStandardMaterial, number, number][] = [];
+  const glowMeshes: THREE.Object3D[] = [];
   const asphaltMat = track(std({ map: asphaltTexture(), roughness: 0.95 }));
   mesh(buildAsphalt(net, layout), asphaltMat);
   const blocks = buildBlocks(net);
@@ -119,7 +139,18 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   for (const kind of ['house', 'apartment', 'office', 'shopUpper'] as const) {
     const g = bg.walls[kind];
     if (!g) continue;
-    mesh(g, track(std({ map: facadeTexture(kind), vertexColors: true, side: THREE.DoubleSide })), true, true);
+    const m = track(
+      std({
+        map: facadeTexture(kind),
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        emissive: '#ffffff',
+        emissiveMap: facadeNightTexture(kind),
+        emissiveIntensity: 0,
+      }),
+    );
+    nightMats.push([m, 0, 0.75]);
+    mesh(g, m, true, true);
   }
   if (bg.roofs) mesh(bg.roofs, track(std({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })), true, true);
   if (bg.details) mesh(bg.details, track(std({ vertexColors: true })), true, true);
@@ -141,7 +172,22 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     m.rotation.y = s.yaw;
     root.add(m);
   }
-  for (const b of layout.buildings.filter((x) => x.type === 'konbini')) root.add(buildKonbini(b, opts.shadows));
+  for (const b of layout.buildings.filter((x) => x.type === 'konbini')) {
+    const k = buildKonbini(b, opts.shadows);
+    k.traverse((o) => {
+      const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (mm && mm.emissiveMap) nightMats.push([mm, mm.emissiveIntensity, 1.1]);
+    });
+    root.add(k);
+  }
+  if (bg.lanterns.length) {
+    const lanternMat = track(std({ color: '#c42a1e', emissive: '#ff5a2a', emissiveIntensity: 0.15, roughness: 0.6 }));
+    nightMats.push([lanternMat, 0.15, 2.2]);
+    const lg = track(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 10));
+    const im = new THREE.InstancedMesh(lg, lanternMat, bg.lanterns.length);
+    bg.lanterns.forEach((v, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(v.x, v.y + CURB_HEIGHT, v.z)));
+    root.add(im);
+  }
 
   // ── Linear props (guard fences, walls) ─────────────────────────────────
   const lin = buildLinearProps(layout);
@@ -193,7 +239,33 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         break;
       case 'street_tree':
       case 'garden_tree':
-        instanced(templates.tree(variant, kind === 'street_tree'), props, (p) => 0.85 + ((p.pos.x * 7.13 + p.pos.z * 3.7) % 1 + 1) % 1 * 0.35);
+      case 'sakura_tree':
+        instanced(
+          templates.tree(variant, kind === 'street_tree', kind === 'sakura_tree'),
+          props,
+          (p) => 0.85 + ((((p.pos.x * 7.13 + p.pos.z * 3.7) % 1) + 1) % 1) * 0.35,
+        );
+        break;
+      case 'torii':
+        for (const p of props) root.add(buildTorii(p));
+        break;
+      case 'shrine':
+        for (const p of props) root.add(buildShrine(p));
+        break;
+      case 'stone_lantern':
+        for (const p of props) root.add(buildStoneLantern(p));
+        break;
+      case 'curve_mirror':
+        for (const p of props) root.add(buildCurveMirror(p));
+        break;
+      case 'post_box':
+        for (const p of props) root.add(buildPostBox(p));
+        break;
+      case 'footbridge':
+        for (const p of props) root.add(buildFootbridge(p));
+        break;
+      case 'guide_sign':
+        for (const p of props) root.add(buildGuideSign(p));
         break;
       case 'vending_machine':
         instanced(templates.vending(variant), props);
@@ -231,12 +303,59 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     }
   }
 
-  // Parked cars: one merged geometry per material, instanced across all cars.
-  if (parkedCars.length) {
-    for (const part of flattenCar(engine)) {
-      instanced([part], parkedCars, undefined, (p) => p.color);
+  // Parked cars: merged per-material geometry, instanced per body style.
+  const parkedStyles: CarBodyStyle[] = ['hatch', 'kei', 'sedan', 'kei'];
+  const byStyle = new Map<CarBodyStyle, Prop[]>();
+  parkedCars.forEach((p, i) => {
+    const st = parkedStyles[i % parkedStyles.length];
+    (byStyle.get(st) ?? byStyle.set(st, []).get(st)!).push(p);
+  });
+  for (const [style, list] of byStyle) {
+    const dims = CAR_STYLE_DIMS[style];
+    for (const part of carParts(aiSpec(style, dims.length, dims.width))) {
+      const colorOf = (p: Prop) =>
+        part.role === 'paint'
+          ? p.color
+          : part.role === 'head'
+            ? '#' + LIGHT_COLORS.headDay.getHexString()
+            : part.role === 'tail'
+              ? '#' + LIGHT_COLORS.tailOff.getHexString()
+              : part.role === 'static'
+                ? undefined
+                : '#' + LIGHT_COLORS.blinkOff.getHexString();
+      instanced([{ geometry: part.geometry, material: part.material, local: new THREE.Matrix4(), tintable: part.role !== 'static' }], list, undefined, colorOf);
     }
   }
+
+  // ── Street-light pools (visible at night) ──────────────────────────────
+  const lampSpots: { x: number; z: number; r: number }[] = [];
+  for (const p of layout.props) {
+    const f = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+    if (p.kind === 'streetlight') lampSpots.push({ x: p.pos.x + f.x * 1.85, z: p.pos.z + f.z * 1.85, r: 7 });
+    if (p.kind === 'utility_pole') lampSpots.push({ x: p.pos.x + f.x * 1.05, z: p.pos.z + f.z * 1.05, r: 4.5 });
+  }
+  const poolMat = track(
+    new THREE.MeshBasicMaterial({
+      map: glowTexture(),
+      color: '#ffcf8a',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+  );
+  const poolGeo = track(new THREE.PlaneGeometry(2, 2));
+  poolGeo.rotateX(-Math.PI / 2);
+  const pools = new THREE.InstancedMesh(poolGeo, poolMat, lampSpots.length);
+  lampSpots.forEach((l, i) =>
+    pools.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(l.x, 0.03, l.z), new THREE.Quaternion(), new THREE.Vector3(l.r, 1, l.r))),
+  );
+  pools.visible = false;
+  pools.renderOrder = 2;
+  root.add(pools);
 
   // ── Overhead cables ────────────────────────────────────────────────────
   const cablePts: number[] = [];
@@ -286,7 +405,20 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // ── Traffic signals ────────────────────────────────────────────────────
-  const lampSets: { ctrl: SignalController; group: 'A' | 'B'; mats: Record<SignalAspect, THREE.MeshStandardMaterial> }[] = [];
+  const lampSets: { key: string; ctrl: SignalController; group: 'A' | 'B'; mats: Record<SignalAspect, THREE.MeshStandardMaterial> }[] = [];
+  const halos = new Map<string, THREE.MeshBasicMaterial>();
+  const haloMats = (key: string): Record<SignalAspect, THREE.MeshBasicMaterial> => {
+    const mk = (k: SignalAspect, color: string) => {
+      const id = `${key}:${k}`;
+      let m = halos.get(id);
+      if (!m) {
+        m = track(new THREE.MeshBasicMaterial({ map: glowTexture(), color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+        halos.set(id, m);
+      }
+      return m;
+    };
+    return { green: mk('green', '#00e0a8'), yellow: mk('yellow', '#ffb300'), red: mk('red', '#ff3020') };
+  };
   const lampMats = new Map<string, Record<SignalAspect, THREE.MeshStandardMaterial>>();
   for (const p of layout.props.filter((x) => x.kind === 'traffic_signal')) {
     const ctrl = engine.signals.get(p.intersectionId!);
@@ -300,18 +432,78 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         red: track(std({ color: '#2d0b0b', emissive: '#ff2a1a', emissiveIntensity: 0 })),
       };
       lampMats.set(key, mats);
-      lampSets.push({ ctrl, group: p.signalGroup, mats });
+      lampSets.push({ key, ctrl, group: p.signalGroup, mats });
     }
-    root.add(buildTrafficSignal(p, mats, opts.shadows));
+    root.add(buildTrafficSignal(p, mats, opts.shadows, haloMats(key)));
   }
 
+  // ── Pedestrian signals at signalised crossings ─────────────────────────
+  const pedHeads: { link: (typeof engine.pedestrians.links)[number]; stop: THREE.MeshStandardMaterial; walk: THREE.MeshStandardMaterial }[] = [];
+  for (const link of engine.pedestrians.links) {
+    if (!link.signal) continue;
+    const stop = track(std({ color: '#1a0d0d', emissive: '#ff3322', emissiveMap: pedLampTexture('stop'), emissiveIntensity: 0 }));
+    const walk = track(std({ color: '#0b1a18', emissive: '#19e0c0', emissiveMap: pedLampTexture('walk'), emissiveIntensity: 0 }));
+    pedHeads.push({ link, stop, walk });
+    for (let e = 0; e < 2; e++) {
+      const here = link.ends[e].kerb;
+      const there = link.ends[1 - e].kerb;
+      const dir = { x: there.x - here.x, z: there.z - here.z };
+      const len = Math.hypot(dir.x, dir.z);
+      // Head stands just behind the kerb at the FAR end, facing pedestrians waiting at this end.
+      const pos = { x: there.x + (dir.x / len) * 0.6, z: there.z + (dir.z / len) * 0.6 };
+      const g = new THREE.Group();
+      g.position.set(pos.x + link.crosswalk.roadDir.x * (link.crosswalk.width / 2 + 0.5), CURB_HEIGHT, pos.z + link.crosswalk.roadDir.z * (link.crosswalk.width / 2 + 0.5));
+      g.rotation.y = Math.atan2(-dir.x, -dir.z);
+      const pole = new THREE.Mesh(templates.pedPoleGeo, templates.metal);
+      pole.position.y = 1.5;
+      g.add(pole);
+      const box = new THREE.Mesh(templates.pedBoxGeo, templates.darkMetal);
+      box.position.set(0, 2.55, 0);
+      g.add(box);
+      for (const [mat, y] of [
+        [stop, 2.8],
+        [walk, 2.3],
+      ] as [THREE.MeshStandardMaterial, number][]) {
+        const lamp = new THREE.Mesh(templates.pedLampGeo, mat);
+        lamp.position.set(0, y, 0.14);
+        g.add(lamp);
+      }
+      root.add(g);
+    }
+  }
+
+  const streetLamp = templates.lampMat;
   return {
     root,
     update(simTime: number) {
       for (const s of lampSets) {
         const aspect = s.ctrl.aspect(s.group, simTime);
-        for (const k of ['green', 'yellow', 'red'] as const) s.mats[k].emissiveIntensity = k === aspect ? 2.4 : 0.02;
+        for (const k of ['green', 'yellow', 'red'] as const) {
+          const on = k === aspect;
+          s.mats[k].emissiveIntensity = on ? 3.2 : 0.03;
+          const h = halos.get(`${s.key}:${k}`);
+          if (h) h.opacity = on ? 0.9 : 0;
+        }
       }
+      for (const h of pedHeads) {
+        const st = engine.pedestrians.signalFor(h.link, engine.signals, simTime);
+        const blinkOn = Math.floor(simTime * 2) % 2 === 0;
+        h.stop.emissiveIntensity = st === 'dont_walk' ? 2.6 : 0.03;
+        h.walk.emissiveIntensity = st === 'walk' || (st === 'flash' && blinkOn) ? 2.6 : 0.03;
+      }
+    },
+    setEnvironment(env: EnvironmentConfig) {
+      const night = env.timeOfDay === 'night' ? 1 : env.timeOfDay === 'dusk' ? 0.55 : 0;
+      for (const [m, day, nightValue] of nightMats) m.emissiveIntensity = day + (nightValue - day) * night;
+      streetLamp.emissiveIntensity = 0.3 + night * 3.2;
+      pools.visible = night > 0;
+      poolMat.opacity = 0.55 * night;
+      for (const v of templates.vendingFronts) v.emissiveIntensity = 0.18 + night * 0.9;
+      for (const g of glowMeshes) g.visible = night > 0;
+      const wet = env.weather === 'rain';
+      asphaltMat.roughness = wet ? 0.32 : 0.95;
+      asphaltMat.metalness = wet ? 0.15 : 0;
+      asphaltMat.color.set(wet ? '#8a8d92' : '#ffffff');
     },
     dispose() {
       for (const d of disposables) d.dispose();
@@ -323,33 +515,6 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       });
     },
   };
-}
-
-/**
- * Bake the procedural car model into one merged geometry per material so a
- * whole car costs a handful of draw calls. The paint part is tintable.
- */
-function flattenCar(engine: SimulationEngine): Part[] {
-  const car = buildCarModel(engine.params, '#ffffff', { interior: false, lights: false });
-  car.root.updateMatrixWorld(true);
-  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  car.root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || Array.isArray(m.material)) return;
-    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
-    const ni = g.index ? g.toNonIndexed() : g;
-    for (const name of Object.keys(ni.attributes)) if (name !== 'position' && name !== 'normal') ni.deleteAttribute(name);
-    (byMat.get(m.material) ?? byMat.set(m.material, []).get(m.material)!).push(ni);
-  });
-  const parts: Part[] = [];
-  for (const [material, geoms] of byMat) {
-    const merged = mergeGeometries(geoms);
-    if (!merged) continue;
-    const mat = material as THREE.MeshStandardMaterial;
-    const tintable = mat.color?.getHexString() === 'ffffff' && !mat.map && mat.metalness > 0.3 && mat.metalness < 0.4;
-    parts.push({ geometry: merged, material: mat.map ? new THREE.MeshStandardMaterial({ color: '#f2f2f2' }) : mat, local: new THREE.Matrix4(), tintable });
-  }
-  return parts;
 }
 
 // ── Templates ────────────────────────────────────────────────────────────
@@ -408,19 +573,25 @@ function createTemplates() {
   ];
 
   const foliageGeo = new THREE.IcosahedronGeometry(1, 0);
-  const tree = (variant: number, street: boolean): Part[] => {
+  const sakura = [
+    std({ color: '#f4b8c8', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
+    std({ color: '#f7c9d4', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
+    std({ color: '#eaa3b6', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
+  ];
+  const tree = (variant: number, street: boolean, blossom = false): Part[] => {
     const tH = street ? 2.6 : 1.8;
     const trunkGeo = new THREE.CylinderGeometry(0.11, 0.16, tH, 6);
     const scaleM = (s: number, x: number, y: number, z: number) =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 0.85, s));
     return [
       { geometry: trunkGeo, material: trunk, local: at(0, tH / 2, 0) },
-      { geometry: foliageGeo, material: leaves[variant % 3], local: scaleM(street ? 1.7 : 1.3, 0, tH + 0.9, 0) },
-      { geometry: foliageGeo, material: leaves[(variant + 1) % 3], local: scaleM(street ? 1.2 : 0.95, 0.4, tH + 1.9, 0.2) },
-      { geometry: foliageGeo, material: leaves[(variant + 2) % 3], local: scaleM(street ? 1.0 : 0.8, -0.6, tH + 1.3, -0.3) },
+      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[variant % 3], local: scaleM(street || blossom ? 1.7 : 1.3, 0, tH + 0.9, 0) },
+      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[(variant + 1) % 3], local: scaleM(street || blossom ? 1.3 : 0.95, 0.6, tH + 1.6, 0.3) },
+      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[(variant + 2) % 3], local: scaleM(street || blossom ? 1.2 : 0.8, -0.8, tH + 1.2, -0.4) },
     ];
   };
 
+  const vendingFronts: THREE.MeshStandardMaterial[] = [];
   const vendingGeo = new THREE.BoxGeometry(1.0, 1.83, 0.8);
   const vendingMats = new Map<number, THREE.Material[]>();
   const vending = (variant: number): Part[] => {
@@ -428,6 +599,7 @@ function createTemplates() {
     if (!mats) {
       const body = std({ color: ['#f4f4f4', '#1f5fb4', '#c8202a'][variant % 3], roughness: 0.5 });
       const front = std({ map: vendingFrontTexture(variant), emissive: '#ffffff', emissiveMap: vendingFrontTexture(variant), emissiveIntensity: 0.18, roughness: 0.35 });
+      vendingFronts.push(front);
       mats = [body, body, body, body, front, body];
       vendingMats.set(variant, mats);
     }
@@ -516,6 +688,11 @@ function createTemplates() {
     bench,
     bicycleGeo,
     bicycleMat,
+    lampMat,
+    vendingFronts,
+    pedPoleGeo: new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8),
+    pedBoxGeo: new THREE.BoxGeometry(0.42, 1.05, 0.25),
+    pedLampGeo: new THREE.PlaneGeometry(0.34, 0.34),
     metal,
     darkMetal,
     signBack,
@@ -655,7 +832,12 @@ function buildKonbini(b: { minX: number; maxX: number; minZ: number; maxZ: numbe
   return g;
 }
 
-function buildTrafficSignal(p: Prop, mats: Record<SignalAspect, THREE.MeshStandardMaterial>, shadows: boolean): THREE.Group {
+function buildTrafficSignal(
+  p: Prop,
+  mats: Record<SignalAspect, THREE.MeshStandardMaterial>,
+  shadows: boolean,
+  halos: Record<SignalAspect, THREE.MeshBasicMaterial>,
+): THREE.Group {
   // Local frame: +Z = toward the carriageway (arm direction), +X = inbound
   // travel direction, so lamps face −X (toward approaching drivers).
   const g = new THREE.Group();
@@ -671,23 +853,29 @@ function buildTrafficSignal(p: Prop, mats: Record<SignalAspect, THREE.MeshStanda
   armMesh.position.set(0, 5.8, (arm + 0.3) / 2);
   g.add(armMesh);
   const housingMat = std({ color: '#8b9095', metalness: 0.3, roughness: 0.6 });
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 1.32), housingMat);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.58, 1.5), housingMat);
   housing.position.set(0, 5.45, arm);
   g.add(housing);
   // Japanese order seen by the driver: green (left) – yellow – red (right).
   // Driver's right is local +Z here.
-  const lampGeo = new THREE.CircleGeometry(0.15, 20);
-  const visorGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.22, 16, 1, true, 0, Math.PI);
+  const lampGeo = new THREE.CircleGeometry(0.2, 24);
+  const haloGeo = new THREE.PlaneGeometry(1.4, 1.4);
+  const visorGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.24, 16, 1, true, 0, Math.PI);
   const order: [SignalAspect, number][] = [
-    ['green', -0.42],
+    ['green', -0.48],
     ['yellow', 0],
-    ['red', 0.42],
+    ['red', 0.48],
   ];
   for (const [aspect, dz] of order) {
     const lamp = new THREE.Mesh(lampGeo, mats[aspect]);
     lamp.position.set(-0.165, 5.45, arm + dz);
     lamp.rotation.y = -Math.PI / 2;
     g.add(lamp);
+    const halo = new THREE.Mesh(haloGeo, halos[aspect]);
+    halo.position.set(-0.19, 5.45, arm + dz);
+    halo.rotation.y = -Math.PI / 2;
+    halo.renderOrder = 3;
+    g.add(halo);
     const visor = new THREE.Mesh(visorGeo, housingMat);
     visor.rotation.z = Math.PI / 2;
     visor.rotation.y = Math.PI / 2;

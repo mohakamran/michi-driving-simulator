@@ -1,6 +1,18 @@
 import { create } from 'zustand';
 import type { CameraMode } from '../simulation/cameras/CameraRig';
 import type { BehaviourEvent } from '../simulation/telemetry/types';
+import type { EnvironmentConfig } from '../simulation/scenarios/types';
+import type { Manoeuvre } from '../simulation/navigation/Navigator';
+
+export interface PenaltyNotice {
+  id: number;
+  ruleJa: string;
+  ruleEn: string;
+  points: number;
+  fineJpy: number | null;
+  detail: string;
+  shownAt: number; // performance.now()
+}
 
 /**
  * UI-facing snapshot of the simulation, refreshed ~10× per second from the
@@ -26,6 +38,10 @@ export interface HudSnapshot {
   pos: { x: number; z: number };
   headingDeg: number;
   samples: number;
+  indicator: 'left' | 'right' | null;
+  penaltyPoints: number;
+  finesJpy: number;
+  nav: { manoeuvre: Manoeuvre; distanceM: number; roadName: string; remainingM: number; destination: string } | null;
 }
 
 export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'ended';
@@ -36,6 +52,15 @@ interface SimUiState {
   showDebug: boolean;
   hud: HudSnapshot;
   recentEvents: BehaviourEvent[];
+  environment: EnvironmentConfig;
+  destinationId: string | null;
+  notices: PenaltyNotice[];
+  mapExpanded: boolean;
+  setEnvironment: (e: EnvironmentConfig) => void;
+  setDestinationId: (id: string | null) => void;
+  pushNotice: (n: Omit<PenaltyNotice, 'id' | 'shownAt'>) => void;
+  dismissNotice: (id: number) => void;
+  toggleMap: () => void;
   setPhase: (p: SessionPhase) => void;
   setCameraMode: (m: CameraMode) => void;
   toggleDebug: () => void;
@@ -64,7 +89,13 @@ const EMPTY_HUD: HudSnapshot = {
   pos: { x: 0, z: 0 },
   headingDeg: 0,
   samples: 0,
+  indicator: null,
+  penaltyPoints: 0,
+  finesJpy: 0,
+  nav: null,
 };
+
+let noticeId = 1;
 
 export const useSimStore = create<SimUiState>((set) => ({
   phase: 'briefing',
@@ -72,10 +103,19 @@ export const useSimStore = create<SimUiState>((set) => ({
   showDebug: false,
   hud: EMPTY_HUD,
   recentEvents: [],
+  environment: { timeOfDay: 'day', weather: 'clear' },
+  destinationId: null,
+  notices: [],
+  mapExpanded: false,
+  setEnvironment: (environment) => set({ environment }),
+  setDestinationId: (destinationId) => set({ destinationId }),
+  pushNotice: (n) => set((s) => ({ notices: [...s.notices, { ...n, id: noticeId++, shownAt: performance.now() }].slice(-3) })),
+  dismissNotice: (id) => set((s) => ({ notices: s.notices.filter((x) => x.id !== id) })),
+  toggleMap: () => set((s) => ({ mapExpanded: !s.mapExpanded })),
   setPhase: (phase) => set({ phase }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   toggleDebug: () => set((s) => ({ showDebug: !s.showDebug })),
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),
-  resetSession: () => set({ phase: 'briefing', hud: EMPTY_HUD, recentEvents: [] }),
+  resetSession: () => set({ phase: 'briefing', hud: EMPTY_HUD, recentEvents: [], notices: [], destinationId: null }),
 }));

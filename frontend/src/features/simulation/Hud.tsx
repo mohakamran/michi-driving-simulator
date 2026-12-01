@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSimStore } from '../../stores/simStore';
 import { CAMERA_LABEL } from '../../simulation/cameras/CameraRig';
 
@@ -9,9 +10,14 @@ const fmtTime = (s: number) => {
 
 const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb300', red: '#ff3b2f' };
 
-export function Hud({ scenarioName, onPause }: { scenarioName: string; onPause: () => void }) {
+const TIME_LABEL: Record<string, string> = { day: 'Day', dusk: 'Dusk', night: 'Night' };
+const WEATHER_LABEL: Record<string, string> = { clear: 'Clear', rain: 'Rain', fog: 'Fog' };
+
+export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: string; onPause: () => void; showPenalties: boolean }) {
   const hud = useSimStore((s) => s.hud);
   const cameraMode = useSimStore((s) => s.cameraMode);
+  const env = useSimStore((s) => s.environment);
+  const blink = Math.floor(hud.simTime * 2.5) % 2 === 0;
   const speed = Math.round(hud.speedKmh);
   const over = hud.limitKmh !== null && hud.speedKmh > hud.limitKmh + 0.5;
   const flash = hud.sinceCollisionS < 1.0;
@@ -28,6 +34,26 @@ export function Hud({ scenarioName, onPause }: { scenarioName: string; onPause: 
           {hud.locationLabel}
           {hud.lane !== null ? ` · lane ${hud.lane}` : ''}
         </div>
+        <div className="text-slate-400">
+          {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
+        </div>
+      </div>
+
+      {showPenalties && (
+        <div className="absolute left-4 top-[124px] rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
+          <span className="text-slate-300">違反点数 Points </span>
+          <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints}</span>
+          <span className="ml-3 text-slate-300">反則金 Fines </span>
+          <span className="font-mono">¥{hud.finesJpy.toLocaleString('ja-JP')}</span>
+          {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">6+ points: licence suspension (免許停止) for a first offender</div>}
+        </div>
+      )}
+      {showPenalties && <PenaltyNotices />}
+
+      {/* Indicators */}
+      <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-24 text-4xl font-bold">
+        <span style={{ color: hud.indicator === 'left' && blink ? '#3ddc84' : 'rgba(255,255,255,0.18)' }}>◀</span>
+        <span style={{ color: hud.indicator === 'right' && blink ? '#3ddc84' : 'rgba(255,255,255,0.18)' }}>▶</span>
       </div>
 
       {/* Upcoming control */}
@@ -90,9 +116,41 @@ export function Hud({ scenarioName, onPause }: { scenarioName: string; onPause: 
           <span className="font-mono tabular-nums">{hud.collisions}×</span>
         </div>
         <div className="text-slate-400">
-          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> camera · <kbd className="font-mono">R</kbd> reset
+          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> camera · <kbd className="font-mono">R</kbd> reset ·{' '}
+          <kbd className="font-mono">Q</kbd>/<kbd className="font-mono">E</kbd> indicators
         </div>
       </div>
+    </div>
+  );
+}
+
+function PenaltyNotices() {
+  const notices = useSimStore((s) => s.notices);
+  const dismiss = useSimStore((s) => s.dismissNotice);
+  useEffect(() => {
+    if (!notices.length) return;
+    const t = setTimeout(() => dismiss(notices[0].id), Math.max(0, 6500 - (performance.now() - notices[0].shownAt)));
+    return () => clearTimeout(t);
+  }, [notices, dismiss]);
+  return (
+    <div className="absolute top-16 left-1/2 flex w-[380px] max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-1.5">
+      {notices.slice(-2).map((n) => (
+        <div key={n.id} className="rounded-md border border-red-400/50 bg-red-950/80 px-3 py-1.5 text-xs shadow-lg backdrop-blur-sm" role="alert">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-sm font-semibold">
+              <span className="mr-1.5 text-red-300">違反</span>
+              {n.ruleJa}
+            </span>
+            <span className="shrink-0 font-mono">
+              {n.points} pt · {n.fineJpy === null ? 'court' : `¥${n.fineJpy.toLocaleString('ja-JP')}`}
+            </span>
+          </div>
+          <div className="truncate text-red-100/90">
+            {n.ruleEn}
+            {n.detail ? ` — ${n.detail}` : ''}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

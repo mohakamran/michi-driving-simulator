@@ -1,6 +1,6 @@
 import type { RawControls } from './InputShaper';
 
-export type ControlAction = 'reset' | 'camera' | 'pause' | 'debug';
+export type ControlAction = 'reset' | 'camera' | 'pause' | 'debug' | 'indicator_left' | 'indicator_right' | 'map';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -20,6 +20,9 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   Escape: 'pause',
   KeyP: 'pause',
   F3: 'debug',
+  KeyQ: 'indicator_left',
+  KeyE: 'indicator_right',
+  KeyM: 'map',
 };
 
 /**

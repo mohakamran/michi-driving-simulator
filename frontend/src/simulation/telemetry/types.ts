@@ -35,6 +35,16 @@ export interface TelemetrySample {
   speed_limit_kmh: number | null;
   distance_m: number;
   damage_pct: number;
+  indicator: 'left' | 'right' | 'none';
+  /** Bumper-to-bumper gap to the AI vehicle ahead in the same path (m); null if none within 80 m. */
+  lead_gap_m: number | null;
+  lead_time_headway_s: number | null;
+  nearest_pedestrian_m: number | null;
+  time_of_day: string;
+  weather: string;
+  destination_id: string;
+  route_remaining_m: number | null;
+  penalty_points: number;
 }
 
 export type BehaviourEventType =
@@ -58,7 +68,22 @@ export type BehaviourEventType =
   | 'off_road_end'
   | 'wrong_side_start'
   | 'wrong_side_end'
-  | 'lane_change';
+  | 'lane_change'
+  | 'lane_change_without_signal'
+  | 'turn'
+  | 'turn_without_signal'
+  | 'indicator_on'
+  | 'indicator_off'
+  | 'tailgating_start'
+  | 'tailgating_end'
+  | 'pedestrian_encounter'
+  | 'pedestrian_encounter_end'
+  | 'pedestrian_yield_violation'
+  | 'pedestrian_near_miss'
+  | 'penalty'
+  | 'environment_change'
+  | 'destination_set'
+  | 'destination_reached';
 
 export type EventValue = number | string | boolean | null;
 

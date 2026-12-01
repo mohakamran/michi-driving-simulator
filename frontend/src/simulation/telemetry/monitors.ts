@@ -16,6 +16,10 @@ export interface MonitorFrame {
   vx: number; // signed longitudinal velocity
   axLong: number;
   location: LocationInfo;
+  /** Active indicator and the last time each side was on (s). */
+  indicator: 'left' | 'right' | null;
+  indicatorLastOn: { left: number; right: number };
+  lead: { gap: number; headway: number } | null;
 }
 
 export type Emit = (type: BehaviourEventType, data: Record<string, EventValue>) => void;
@@ -277,11 +281,79 @@ export class LaneMonitor implements Monitor {
         this.lastLane.side === cur.side &&
         this.lastLane.lane !== cur.lane
       ) {
-        emit('lane_change', { road_id: cur.road, from_lane: this.lastLane.lane, to_lane: cur.lane });
+        // Lanes are numbered from the kerb (left), so a higher number is a move to the right.
+        const direction = cur.lane > this.lastLane.lane ? 'right' : 'left';
+        const signalled = f.indicator === direction || f.simTime - f.indicatorLastOn[direction] <= 3;
+        emit('lane_change', { road_id: cur.road, from_lane: this.lastLane.lane, to_lane: cur.lane, direction, signalled });
+        if (!signalled) emit('lane_change_without_signal', { road_id: cur.road, direction });
       }
       this.lastLane = cur;
     } else if (loc.kind !== 'road') {
       this.lastLane = null;
+    }
+  }
+}
+
+/**
+ * Turns at intersections: heading change between entering and leaving the
+ * intersection box > 35° counts as a turn. A turn is "signalled" if the
+ * matching indicator was on at box entry or within the 3 s before it.
+ */
+export class TurnMonitor implements Monitor {
+  private entry: { yaw: number; ix: string; signal: 'left' | 'right' | null; time: number } | null = null;
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const inIx = f.location.kind === 'intersection' ? f.location.intersectionId : null;
+    if (inIx && !this.entry) {
+      const recent = (['left', 'right'] as const).find((d) => f.indicator === d || f.simTime - f.indicatorLastOn[d] <= 3) ?? null;
+      this.entry = { yaw: f.yaw, ix: inIx, signal: recent, time: f.simTime };
+    } else if (!inIx && this.entry) {
+      const d = Math.atan2(Math.sin(f.yaw - this.entry.yaw), Math.cos(f.yaw - this.entry.yaw));
+      if (Math.abs(d) > 0.6 && f.speed > 0.5) {
+        const turn = d > 0 ? 'left' : 'right';
+        emit('turn', { intersection_id: this.entry.ix, turn, signalled: this.entry.signal === turn });
+        if (this.entry.signal !== turn) emit('turn_without_signal', { intersection_id: this.entry.ix, turn });
+      }
+      this.entry = null;
+    }
+  }
+}
+
+/** Following too closely: time headway below threshold at speed for a sustained period. */
+export class FollowingMonitor implements Monitor {
+  private t = 0;
+  private active = false;
+  private start = 0;
+  private minHeadway = Infinity;
+
+  constructor(
+    private readonly headwayThreshold = 1.0,
+    private readonly minSpeed = 30 / 3.6,
+    private readonly minDuration = 3,
+  ) {}
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const close = f.lead !== null && f.speed >= this.minSpeed && f.lead.headway < this.headwayThreshold;
+    if (close) {
+      this.t += f.dt;
+      this.minHeadway = Math.min(this.minHeadway, f.lead!.headway);
+      if (!this.active && this.t >= this.minDuration) {
+        this.active = true;
+        this.start = f.simTime;
+        emit('tailgating_start', {
+          time_headway_s: round(f.lead!.headway, 3),
+          gap_m: round(f.lead!.gap, 2),
+          speed_kmh: round(f.speed * MS_TO_KMH, 2),
+        });
+      }
+    } else {
+      const released = f.lead === null || f.lead.headway > this.headwayThreshold * 1.3 || f.speed < this.minSpeed * 0.7;
+      if (released) {
+        if (this.active) emit('tailgating_end', { duration_s: round(f.simTime - this.start, 3), min_headway_s: round(this.minHeadway, 3) });
+        this.active = false;
+        this.t = 0;
+        this.minHeadway = Infinity;
+      }
     }
   }
 }

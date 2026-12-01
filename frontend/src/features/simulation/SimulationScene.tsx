@@ -1,47 +1,63 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Sky } from '@react-three/drei';
+import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildCarModel } from '../../simulation/vehicles/carModel';
+import { TrafficRenderer } from '../../simulation/world/TrafficRenderer';
+import { PedestrianRenderer } from '../../simulation/world/PedestrianRenderer';
 import { CameraRig } from '../../simulation/cameras/CameraRig';
 import { speedOf } from '../../simulation/physics/vehicleDynamics';
 import { useSimStore } from '../../stores/simStore';
 import { QUALITY_PROFILES, useSettings } from '../../stores/settingsStore';
 import { MS_TO_KMH, lerp, wrapAngle } from '../../utils/math';
-
-const SUN_DIR = new THREE.Vector3(-0.45, 0.8, -0.35).normalize();
+import { EnvironmentRig, lightingFor } from './EnvironmentRig';
 
 /**
  * Bridges the headless SimulationEngine to Three.js. Each frame it advances the
- * engine by the real elapsed time, interpolates the vehicle pose between fixed
- * steps, and updates the car model, signals, camera and shadow light. React
+ * engine by the real elapsed time, interpolates poses between fixed steps, and
+ * updates the car, traffic, pedestrians, signals, camera and lights. React
  * state is touched only at ~10 Hz for the HUD.
  */
 export function SimulationScene({ engine }: { engine: SimulationEngine }) {
   const quality = useSettings((s) => s.quality);
   const profile = QUALITY_PROFILES[quality];
+  const environment = useSimStore((s) => s.environment);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
-  const scene = useThree((s) => s.scene);
+  const preset = useMemo(() => lightingFor(environment, profile.drawDistance), [environment, profile.drawDistance]);
 
   const world = useMemo(() => buildWorld(engine, { shadows: profile.shadows }), [engine, profile.shadows]);
   useEffect(() => () => world.dispose(), [world]);
+  useEffect(() => world.setEnvironment(environment), [world, environment]);
 
-  const car = useMemo(() => buildCarModel(engine.params, '#c9d6e3', { interior: true, lights: true }), [engine]);
+  const traffic = useMemo(() => new TrafficRenderer(engine.traffic, profile.shadows), [engine, profile.shadows]);
+  const peds = useMemo(() => new PedestrianRenderer(engine.pedestrians, profile.shadows), [engine, profile.shadows]);
+
+  const car = useMemo(
+    () => buildCarModel(engine.params, '#c9d6e3', { interior: true, lights: true, driverEye: engine.params.driverEye }),
+    [engine],
+  );
+  // Headlight beam (a real spot light, only at night / in poor weather).
+  const headlight = useMemo(() => {
+    const l = new THREE.SpotLight('#fff3d6', 0, 90, 0.55, 0.6, 1);
+    l.position.set(0, 0.8, engine.params.bodyCentreOffset + engine.params.length / 2);
+    l.target.position.set(0, 0, 30);
+    car.root.add(l);
+    car.root.add(l.target);
+    return l;
+  }, [car, engine]);
+
   const rig = useMemo(() => new CameraRig(engine.params), [engine]);
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const hudTimer = useRef(0);
   const fpsAcc = useRef({ frames: 0, time: 0, fps: 0 });
 
   useEffect(() => {
-    scene.fog = new THREE.Fog('#d4dde6', 140, profile.drawDistance * 0.75);
     camera.far = profile.drawDistance + 400;
     camera.updateProjectionMatrix();
-    return () => {
-      scene.fog = null;
-    };
-  }, [scene, camera, profile.drawDistance]);
+  }, [camera, profile.drawDistance]);
 
   useEffect(() => {
     const sun = sunRef.current;
@@ -52,8 +68,19 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
   }, [profile.shadowMapSize]);
 
   useEffect(() => {
-    const unsub = engine.events.subscribe((e) => useSimStore.getState().pushEvent(e));
-    return unsub;
+    return engine.events.subscribe((e) => {
+      const ui = useSimStore.getState();
+      ui.pushEvent(e);
+      if (e.type === 'penalty' && engine.scenario.rules.feedback === 'notice') {
+        ui.pushNotice({
+          ruleJa: String(e.data.rule_ja),
+          ruleEn: String(e.data.rule_en),
+          points: Number(e.data.points),
+          fineJpy: e.data.fine_jpy === null ? null : Number(e.data.fine_jpy),
+          detail: String(e.data.detail ?? ''),
+        });
+      }
+    });
   }, [engine]);
 
   useFrame((_, delta) => {
@@ -65,18 +92,26 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
     const x = lerp(pp.x, v.pos.x, alpha);
     const z = lerp(pp.z, v.pos.z, alpha);
     const yaw = pp.yaw + wrapAngle(v.yaw - pp.yaw) * alpha;
+    const blink = Math.floor(engine.simTime * 2.5) % 2 === 0;
 
-    // Car model.
+    // Participant car.
     car.root.position.set(x, v.height, z);
     car.root.rotation.y = yaw;
     car.body.rotation.set(-v.pitch, 0, v.roll);
     for (const w of car.wheels) w.mesh.rotation.x = w.front ? v.wheelSpinFront : v.wheelSpinRear;
     for (const p of car.frontWheelPivots) p.rotation.y = v.steerAngle;
     if (car.steeringWheel) car.steeringWheel.rotation.z = -v.steerAngle * 14;
-    if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 2.2 : 0.25;
+    if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : preset.night > 0.3 ? 1.2 : 0.25;
     if (car.reverseLights) car.reverseLights.emissiveIntensity = v.gear === 'R' ? 2 : 0;
+    car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 3 : 0;
+    car.blinkers.right.emissiveIntensity = engine.indicator === 'right' && blink ? 3 : 0;
+    car.headLights.emissiveIntensity = preset.headlights ? 3 : 0.25;
+    headlight.intensity = preset.headlights ? 26 : 0;
 
     world.update(engine.simTime);
+    traffic.update(alpha, engine.simTime, preset.night);
+    peds.rain = ui.environment.weather === 'rain';
+    peds.update(alpha);
 
     // Camera.
     if (rig.mode !== ui.cameraMode) {
@@ -88,7 +123,8 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
     // Shadow light follows the car so a small shadow frustum covers the view.
     const sun = sunRef.current;
     if (sun) {
-      sun.position.set(x + SUN_DIR.x * 120, SUN_DIR.y * 120, z + SUN_DIR.z * 120);
+      const d = preset.sunDir;
+      sun.position.set(x + d.x * 120, d.y * 120, z + d.z * 120);
       sun.target.position.set(x, 0, z);
       sun.target.updateMatrixWorld();
     }
@@ -108,6 +144,7 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
       const loc = engine.location;
       const road = loc.roadId ? engine.network.road(loc.roadId).def.name : null;
       const latest = engine.telemetry.latest;
+      const route = engine.route;
       ui.setHud({
         speedKmh: speedOf(v) * MS_TO_KMH,
         limitKmh: loc.speedLimitKmh,
@@ -121,7 +158,7 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
           loc.kind === 'intersection'
             ? `Intersection ${loc.intersectionId}`
             : loc.kind === 'road'
-              ? road ?? ''
+              ? (road ?? '')
               : loc.kind === 'sidewalk'
                 ? `Sidewalk — ${road}`
                 : loc.kind === 'parking_lot'
@@ -137,30 +174,37 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
         pos: { x: v.pos.x, z: v.pos.z },
         headingDeg: latest?.heading_deg ?? 0,
         samples: engine.telemetry.samples.length,
+        indicator: engine.indicator,
+        penaltyPoints: engine.penalties.points,
+        finesJpy: engine.penalties.fines,
+        nav:
+          route && engine.destination
+            ? {
+                manoeuvre: route.next.manoeuvre,
+                distanceM: route.next.distanceM,
+                roadName: route.next.roadName,
+                remainingM: route.remainingM,
+                destination: engine.destination.name,
+              }
+            : null,
       });
+      if (!engine.destination && ui.destinationId) ui.setDestinationId(null);
     }
   });
 
   return (
     <>
-      <Sky distance={4500} sunPosition={[SUN_DIR.x * 100, SUN_DIR.y * 100, SUN_DIR.z * 100]} turbidity={5} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.85} />
-      <hemisphereLight args={['#e3ecf7', '#6f6656', 1.05]} />
-      <directionalLight
-        ref={sunRef}
-        intensity={2.4}
-        color="#fff4e0"
-        castShadow={profile.shadows}
-        shadow-camera-left={-55}
-        shadow-camera-right={55}
-        shadow-camera-top={55}
-        shadow-camera-bottom={-55}
-        shadow-camera-near={10}
-        shadow-camera-far={260}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
-      />
+      <EnvironmentRig preset={preset} weather={environment.weather} shadows={profile.shadows} sunRef={sunRef} />
       <primitive object={world.root} />
+      <primitive object={traffic.root} />
+      <primitive object={peds.root} />
       <primitive object={car.root} />
+      {quality !== 'low' && (
+        <EffectComposer multisampling={profile.antialias ? 4 : 0}>
+          <Bloom mipmapBlur luminanceThreshold={1.0} luminanceSmoothing={0.2} intensity={preset.night > 0.3 ? 0.9 : 0.45} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
+      )}
     </>
   );
 }

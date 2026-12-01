@@ -99,6 +99,8 @@ export function stepVehicle(
   p: VehicleParams,
   dt: number,
   groundHeight = 0,
+  /** Multiplier on tyre friction (e.g. 0.72 on wet asphalt). */
+  frictionScale = 1,
 ): void {
   const speed = speedOf(s);
   const L = p.cgToFront + p.cgToRear;
@@ -133,7 +135,7 @@ export function stepVehicle(
   const transfer = (p.mass * s.axLong * p.cgHeight) / L;
   const Fzf = Math.max(0.15 * W, (W * p.cgToRear) / L - transfer);
   const Fzr = Math.max(0.15 * W, (W * p.cgToFront) / L + transfer);
-  const mu = p.tyreFriction;
+  const mu = p.tyreFriction * frictionScale;
 
   // ── Longitudinal forces ─────────────────────────────────────────────────
   let Fdrive = drive * Math.min(p.maxDriveForce, p.maxPower / Math.max(Math.abs(s.vx), 1));

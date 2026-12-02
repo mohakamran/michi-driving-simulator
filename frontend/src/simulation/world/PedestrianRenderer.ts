@@ -93,6 +93,8 @@ export class PedestrianRenderer {
   private one = new THREE.Vector3(1, 1, 1);
   private hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   private time = 0;
+  /** Displayed heading per pedestrian, eased toward the path heading so corners are walked round, not snapped. */
+  private shownYaw: number[] = [];
   private pool = Array.from({ length: 40 }, () => new THREE.Matrix4());
   private poolIdx = 0;
   private scaleV = new THREE.Vector3();
@@ -216,7 +218,14 @@ export class PedestrianRenderer {
       this.poolIdx = 0;
       const x = p.prev.x + (p.pose.x - p.prev.x) * alpha;
       const z = p.prev.z + (p.pose.z - p.prev.z) * alpha;
-      const yaw = p.prev.yaw + wrapAngle(p.pose.yaw - p.prev.yaw) * alpha;
+      const pathYaw = p.prev.yaw + wrapAngle(p.pose.yaw - p.prev.yaw) * alpha;
+      // Turn at a human rate (about 200°/s walking, slower when standing).
+      const prevShown = this.shownYaw[i] ?? pathYaw;
+      const maxTurn = (p.mode === 'wait' ? 2.0 : 3.5) * dt;
+      const dy = wrapAngle(pathYaw - prevShown);
+      const jumped = Math.hypot(p.pose.x - p.prev.x, p.pose.z - p.prev.z) > 2;
+      const yaw = p.fall > 0.01 || jumped ? pathYaw : prevShown + Math.max(-maxTurn, Math.min(maxTurn, dy));
+      this.shownYaw[i] = yaw;
       const k = p.height / 1.72;
       const child = p.kind === 'child';
       const elderly = p.kind === 'elderly';
@@ -277,8 +286,18 @@ export class PedestrianRenderer {
       this.set('torso', i, torso);
       const neck = this.joint(torso, 0, 0.57, 0.01, elderly ? 0.15 : 0);
       this.set('neck', i, neck);
-      const lookYaw = idle ? Math.sin(t * 0.35) * 0.55 * (Math.sin(t * 0.13) > 0.3 ? 1 : 0) : twist * 0.8;
-      const headPitch = L.phone && idle ? 0.45 : 0;
+      // Waiting at the kerb: look right, left, right again (traffic comes from the right first in Japan).
+      // Crossing: quick glances; idle elsewhere: an occasional look around; walking: slight head turn.
+      const waiting = p.mode === 'wait';
+      const scan = Math.sin(t * 1.1);
+      const lookYaw = waiting
+        ? (L.phone && Math.sin(t * 0.2) > 0.2 ? 0 : -Math.sign(scan) * Math.min(1, Math.abs(scan) * 1.6) * 0.85)
+        : p.mode === 'cross'
+          ? Math.sin(t * 0.9) * 0.45 * (Math.sin(t * 0.37) > 0 ? 1 : 0)
+          : idle
+            ? Math.sin(t * 0.35) * 0.55 * (Math.sin(t * 0.13) > 0.3 ? 1 : 0)
+            : twist * 0.8 + Math.sin(t * 0.21) * 0.18 * (Math.sin(t * 0.09) > 0.6 ? 1 : 0);
+      const headPitch = L.phone && idle && !(waiting && Math.sin(t * 0.2) <= 0.2) ? 0.45 : 0;
       const head = this.joint(neck, 0, 0.09, 0, headPitch, lookYaw, 0);
       const headM = child ? this.joint(head, 0, 0, 0).multiply(this.childHead) : head;
       this.set('head', i, headM);

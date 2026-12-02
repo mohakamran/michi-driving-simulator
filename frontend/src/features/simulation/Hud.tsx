@@ -26,8 +26,9 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
     <div className="pointer-events-none absolute inset-0 select-none text-white">
       {flash && <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 140px 30px rgba(220,30,30,0.55)' }} />}
 
-      {/* Session status */}
-      <div className="absolute left-4 top-4 rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
+      {/* Session status (moves to the lower left in the driver's view so the rear-view mirror stays clear) */}
+      <div className={`absolute left-4 flex items-start gap-2 ${cameraMode === 'driver' ? 'bottom-[84px] flex-col-reverse' : 'top-4 flex-col'}`}>
+      <div className="rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
         <div className="font-semibold tracking-wide text-slate-100">{scenarioName}</div>
         <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
         <div className="max-w-[260px] truncate text-slate-300">
@@ -40,7 +41,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       </div>
 
       {showPenalties && (
-        <div className="absolute left-4 top-[124px] rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
+        <div className="rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
           <span className="text-slate-300">違反 Violations </span>
           <span className="font-mono font-semibold">{hud.violations}</span>
           <span className="ml-3 text-slate-300">点数 </span>
@@ -51,6 +52,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">6+ points: licence suspension (免許停止) for a first offender</div>}
         </div>
       )}
+      </div>
       {showPenalties && <PenaltyNotices />}
 
       {/* Indicators */}

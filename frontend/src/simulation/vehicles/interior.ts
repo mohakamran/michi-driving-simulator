@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { buildDoorMirrorGlass, buildRearViewMirror, mirrorGlassMaterial } from './mirrors';
 import { buildGripHand } from './driverHands';
+import { COCKPIT_THEMES, cockpitMaterials, type CockpitTheme } from './cockpitThemes';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { CarModel } from './carModel';
 import type { VehicleParams } from './params';
@@ -46,14 +48,7 @@ function grainTexture(): THREE.Texture {
   return t;
 }
 const GRAIN = grainTexture();
-const SOFT = new THREE.MeshStandardMaterial({ color: '#8c877e', roughness: 0.9, map: GRAIN, bumpMap: GRAIN, bumpScale: 0.6 });
-const UPPER = new THREE.MeshStandardMaterial({ color: '#3a3c40', roughness: 0.88, map: GRAIN, bumpMap: GRAIN, bumpScale: 0.6 });
-const STITCH = new THREE.MeshStandardMaterial({ color: '#b8b2a6', roughness: 0.8 });
-const TRIM = new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.5, metalness: 0.3 });
 const SILVER = new THREE.MeshStandardMaterial({ color: '#a9adb3', roughness: 0.3, metalness: 0.85 });
-const LEATHER = new THREE.MeshStandardMaterial({ color: '#34363b', roughness: 0.55 });
-const FABRIC = new THREE.MeshStandardMaterial({ color: '#7d7b76', roughness: 1 });
-const HEADLINER = new THREE.MeshStandardMaterial({ color: '#b9b5ad', roughness: 1, side: THREE.DoubleSide });
 const SKIN = new THREE.MeshStandardMaterial({ color: '#d9ad8a', roughness: 0.6 });
 const SLEEVE = new THREE.MeshStandardMaterial({ color: '#dde5ef', roughness: 0.92 });
 
@@ -69,6 +64,7 @@ export class CarInterior {
   private tmpA = new THREE.Vector3();
   private tmpB = new THREE.Vector3();
   readonly mirrorPlanes: THREE.Mesh[] = [];
+  private theme: CockpitTheme;
 
   constructor(p: VehicleParams, car: CarModel, mirrorTextures: { rear: THREE.Texture; side: THREE.Texture[] } | null) {
     const pr = car.profile;
@@ -78,6 +74,9 @@ export class CarInterior {
     const eye = new THREE.Vector3(-p.driverEye.right, p.cgHeight + p.driverEye.up, p.driverEye.forward);
     this.eye.copy(eye);
     const g = this.group;
+    const theme = (this.theme = COCKPIT_THEMES[car.style] ?? COCKPIT_THEMES.hatch);
+    // Per-class cabin materials (shadow the shared defaults inside the constructor).
+    const { UPPER, SOFT, STITCH, TRIM, LEATHER, FABRIC, HEADLINER } = cockpitMaterials(theme, GRAIN);
     const belt = pr.belt;
     const wsZ = X(pr.uWs);
 
@@ -85,7 +84,8 @@ export class CarInterior {
     // Laid out relative to the driver's eye so the cluster and the top of the
     // wheel sit in view below the road, as in a real car.
     const dashRear = Math.min(eye.z + 0.62, wsZ - 0.22);
-    const dashTop = Math.min(eye.y - 0.19, belt + 0.14);
+    // High seating (kei truck, minivan): keep the dash within ~0.25 m below the eye so the meters stay in view.
+    const dashTop = Math.min(eye.y - 0.19, Math.max(belt + 0.14, eye.y - 0.25));
     const shape = new THREE.Shape();
     shape.moveTo(wsZ - 0.02, belt + 0.01);
     shape.quadraticCurveTo(wsZ - 0.2, dashTop + 0.02, dashRear + 0.1, dashTop);
@@ -133,9 +133,12 @@ export class CarInterior {
     const ctex = new THREE.CanvasTexture(cc);
     ctex.colorSpace = THREE.SRGBColorSpace;
     this.cluster = { canvas: cc, ctx: cc.getContext('2d')!, tex: ctex };
-    const clusterPos = new THREE.Vector3(eye.x, Math.min(dashTop - 0.075, eye.y - 0.27), dashRear - 0.05);
+    // Centre meter (kei / minivan): a wide display on top of the dash, angled to the driver.
+    const clusterPos = theme.centerMeter
+      ? new THREE.Vector3(eye.x * 0.12, dashTop + 0.055, dashRear + 0.15)
+      : new THREE.Vector3(eye.x, Math.min(dashTop - 0.075, eye.y - 0.27), dashRear - 0.05);
     const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.34, 0.128),
+      new THREE.PlaneGeometry(theme.centerMeter ? 0.3 : 0.34, theme.centerMeter ? 0.1 : 0.128),
       new THREE.MeshBasicMaterial({ map: ctex, toneMapped: false }),
     );
     face.position.copy(clusterPos);
@@ -143,10 +146,20 @@ export class CarInterior {
     face.renderOrder = 2;
     g.add(face);
     // Binnacle visor: a thin shade above the cluster.
-    const visorMesh = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.025, 0.12, 2, 0.01), UPPER);
-    visorMesh.position.set(eye.x, clusterPos.y + 0.085, clusterPos.z + 0.02);
+    const visorMesh = new THREE.Mesh(new RoundedBoxGeometry(theme.centerMeter ? 0.38 : 0.42, 0.025, 0.12, 2, 0.01), UPPER);
+    visorMesh.position.set(clusterPos.x, clusterPos.y + (theme.centerMeter ? 0.065 : 0.085), clusterPos.z + 0.02);
     visorMesh.rotation.x = 0.15;
     g.add(visorMesh);
+    if (theme.centerMeter) {
+      // Meter pod body on the dash top, and a plain panel behind the wheel.
+      const pod = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.12, 0.12, 3, 0.03), UPPER);
+      pod.position.set(clusterPos.x, clusterPos.y, clusterPos.z + 0.07);
+      g.add(pod);
+      const blank = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.1, 0.03, 2, 0.02), TRIM);
+      blank.position.set(eye.x, Math.min(dashTop - 0.075, eye.y - 0.27), dashRear - 0.03);
+      blank.lookAt(eye);
+      g.add(blank);
+    }
 
     // ── Steering wheel + column + hands ──────────────────────────────────
     const wheelCenter = new THREE.Vector3(eye.x, Math.max(dashTop - 0.15, eye.y - 0.37), dashRear - 0.21);
@@ -219,8 +232,9 @@ export class CarInterior {
     }
 
     // ── Centre console, gear selector, infotainment ──────────────────────
-    const consoleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.28, 0.85, 3, 0.04), SOFT);
-    consoleMesh.position.set(0, dashTop - 0.55, dashRear - 0.25);
+    // Walk-through cabins (dash shifter) only have a low tray between the seats.
+    const consoleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.26, theme.dashShift ? 0.1 : 0.28, 0.85, 3, 0.04), SOFT);
+    consoleMesh.position.set(0, dashTop - (theme.dashShift ? 0.66 : 0.55), dashRear - 0.25);
     g.add(consoleMesh);
     const stack = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.34, 0.1, 3, 0.03), UPPER);
     stack.position.set(0, dashTop - 0.24, dashRear + 0.04);
@@ -232,12 +246,17 @@ export class CarInterior {
     const stex = new THREE.CanvasTexture(sc);
     stex.colorSpace = THREE.SRGBColorSpace;
     this.screen = { canvas: sc, ctx: sc.getContext('2d')!, tex: stex };
-    const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.14), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
+    // Kei truck: a small radio display instead of a navigation screen.
+    const screenMesh = new THREE.Mesh(
+      theme.screen ? new THREE.PlaneGeometry(0.24, 0.14) : new THREE.PlaneGeometry(0.18, 0.05),
+      new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }),
+    );
     screenMesh.position.set(0, dashTop - 0.08, dashRear - 0.045);
     screenMesh.lookAt(new THREE.Vector3(eye.x * 0.4, eye.y, eye.z));
     g.add(screenMesh);
     const lever = new THREE.Group();
-    lever.position.set(0, dashTop - 0.41, dashRear - 0.3);
+    if (theme.dashShift) lever.position.set(eye.x * 0.4, dashTop - 0.24, dashRear - 0.04);
+    else lever.position.set(0, dashTop - 0.41, dashRear - 0.3);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.12, 8), SILVER);
     shaft.position.y = 0.06;
     lever.add(shaft);
@@ -245,7 +264,7 @@ export class CarInterior {
     knob.position.y = 0.13;
     knob.scale.set(1, 1.3, 1);
     lever.add(knob);
-    lever.rotation.x = -0.2;
+    lever.rotation.x = theme.dashShift ? -1.0 : -0.2;
     g.add(lever);
     for (const dz of [-0.35, -0.45]) {
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.01, 16), UPPER);
@@ -300,31 +319,19 @@ export class CarInterior {
     headliner.position.set(0, pr.roof - 0.04, X((pr.uRoofF + pr.uRoofR) / 2));
     g.add(headliner);
 
-    // ── Mirrors (rear view + door mirror glass) ──────────────────────────
-    const plainMirror = new THREE.MeshStandardMaterial({ color: '#5d6a75', metalness: 1, roughness: 0.15 });
-    const live = (t: THREE.Texture | undefined) => (t ? new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) : plainMirror);
-    const mirrorMat = live(mirrorTextures?.rear);
-    const rvHousing = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.075, 0.035, 2, 0.015), UPPER);
-    const rvPos = new THREE.Vector3(0.0, pr.roof - 0.15, X(pr.uRoofF) - 0.1);
-    rvHousing.position.copy(rvPos);
-    rvHousing.lookAt(eye);
-    g.add(rvHousing);
-    const rv = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.06), mirrorMat);
-    rv.position.copy(rvPos).addScaledVector(eye.clone().sub(rvPos).normalize(), 0.019);
-    rv.lookAt(eye);
-    rv.scale.x = -1; // mirror image
-    g.add(rv);
-    this.mirrorPlanes.push(rv);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), UPPER);
-    stem.position.set(0, pr.roof - 0.09, X(pr.uRoofF) - 0.08);
-    g.add(stem);
+    // ── Mirrors (rear view on a windscreen stem + door mirror glass) ─────
+    // Hung from the windscreen a little below the roof line, ~0.65 m ahead of the driver's eye.
+    const tW = 0.16;
+    const zW = X(pr.uRoofF) + tW * (X(pr.uWs) - X(pr.uRoofF));
+    const yW = pr.roof + tW * (pr.belt - pr.roof);
+    const rvPos = new THREE.Vector3(0.0, yW - 0.1, zW - 0.07);
+    const rvm = buildRearViewMirror(rvPos, eye, mirrorGlassMaterial(mirrorTextures?.rear), yW - 0.015, UPPER);
+    g.add(rvm.group);
+    this.mirrorPlanes.push(rvm.glass);
     car.mirrors.forEach((m, i) => {
-      const glassPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.115), live(mirrorTextures?.side[i]));
-      glassPlane.position.set(m.x, m.y, m.z - 0.004);
-      glassPlane.rotation.y = Math.PI + (m.x > 0 ? 0.12 : -0.12);
-      glassPlane.scale.x = -1;
-      g.add(glassPlane);
-      this.mirrorPlanes.push(glassPlane);
+      const glass = buildDoorMirrorGlass(m, mirrorGlassMaterial(mirrorTextures?.side[i]));
+      g.add(glass);
+      this.mirrorPlanes.push(glass);
     });
 
     // Keep the cockpit readable: no roof/pillar shadows inside, and a soft cabin fill light.
@@ -415,79 +422,136 @@ export class CarInterior {
     const { ctx: g, canvas, tex } = this.cluster;
     const W = canvas.width;
     const H = canvas.height;
-    g.fillStyle = '#05070a';
+    const style = this.theme.cluster;
+    const accent = this.theme.accent;
+    g.fillStyle = style === 'basic' ? '#0b0c0d' : '#05070a';
     g.fillRect(0, 0, W, H);
-    const dial = (cx: number, value: number, max: number, majors: number, label: string, red?: number) => {
-      const r = 100;
+    const dial = (cx: number, cy: number, r: number, value: number, max: number, majors: number, label: string, opts: { red?: number; div?: number; face?: string } = {}) => {
       const a0 = Math.PI * 0.75;
       const a1 = Math.PI * 2.25;
+      if (opts.face) {
+        g.fillStyle = opts.face;
+        g.beginPath();
+        g.arc(cx, cy, r + 6, 0, Math.PI * 2);
+        g.fill();
+      }
       g.lineWidth = 4;
       g.strokeStyle = '#2a3440';
       g.beginPath();
-      g.arc(cx, 125, r, a0, a1);
+      g.arc(cx, cy, r, a0, a1);
       g.stroke();
-      if (red !== undefined) {
-        g.strokeStyle = '#b3261e';
+      if (opts.red !== undefined) {
+        g.strokeStyle = '#d02a1e';
+        g.lineWidth = 6;
         g.beginPath();
-        g.arc(cx, 125, r, a0 + (a1 - a0) * (red / max), a1);
+        g.arc(cx, cy, r - 2, a0 + (a1 - a0) * (opts.red / max), a1);
         g.stroke();
       }
-      g.fillStyle = '#cfe3ff';
-      g.font = 'bold 17px system-ui';
+      g.fillStyle = '#e6eefb';
+      g.font = `bold ${Math.round(r * 0.17)}px system-ui`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       for (let i = 0; i <= majors; i++) {
         const a = a0 + ((a1 - a0) * i) / majors;
-        g.strokeStyle = '#cfe3ff';
+        g.strokeStyle = '#e6eefb';
         g.lineWidth = 3;
         g.beginPath();
-        g.moveTo(cx + Math.cos(a) * (r - 4), 125 + Math.sin(a) * (r - 4));
-        g.lineTo(cx + Math.cos(a) * (r - 16), 125 + Math.sin(a) * (r - 16));
+        g.moveTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4));
+        g.lineTo(cx + Math.cos(a) * (r - 16), cy + Math.sin(a) * (r - 16));
         g.stroke();
-        g.fillText(String(Math.round((max * i) / majors / (label === '×1000 r/min' ? 1000 : 1))), cx + Math.cos(a) * (r - 32), 125 + Math.sin(a) * (r - 32));
+        g.fillText(String(Math.round((max * i) / majors / (opts.div ?? 1))), cx + Math.cos(a) * (r - 32), cy + Math.sin(a) * (r - 32));
       }
       const a = a0 + (a1 - a0) * Math.min(value / max, 1.02);
-      g.strokeStyle = '#ff5a2a';
+      g.strokeStyle = accent;
       g.lineWidth = 5;
       g.beginPath();
-      g.moveTo(cx, 125);
-      g.lineTo(cx + Math.cos(a) * (r - 10), 125 + Math.sin(a) * (r - 10));
+      g.moveTo(cx, cy);
+      g.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10));
       g.stroke();
       g.fillStyle = '#202830';
       g.beginPath();
-      g.arc(cx, 125, 12, 0, Math.PI * 2);
+      g.arc(cx, cy, 12, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = '#8aa0b8';
       g.font = '13px system-ui';
-      g.fillText(label, cx, 125 + 62);
+      g.fillText(label, cx, cy + r * 0.62);
     };
-    // Speedometer (right of centre, Japanese km/h) and a virtual tachometer (display only).
-    const rpm = virtualRpm(s.speedKmh, s.throttle);
-    dial(120, rpm, 8000, 8, '×1000 r/min', 6500);
-    dial(W - 120, s.speedKmh, 180, 9, 'km/h');
-    // Centre: digital speed, gear, limit, warnings.
-    g.textAlign = 'center';
-    g.fillStyle = '#ffffff';
-    g.font = 'bold 46px system-ui';
-    g.fillText(String(Math.round(s.speedKmh)), W / 2, 82);
-    g.font = '14px system-ui';
-    g.fillStyle = '#8aa0b8';
-    g.fillText('km/h', W / 2, 112);
-    g.font = 'bold 30px system-ui';
-    g.fillStyle = s.gear === 'R' ? '#ffb300' : '#7cf29a';
-    g.fillText(s.gear, W / 2, 150);
-    if (s.limitKmh !== null) {
+    const text = (t: string, x: number, y: number, font: string, color: string) => {
+      g.font = font;
+      g.fillStyle = color;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(t, x, y);
+    };
+    const limitSign = (x: number, y: number, r = 22) => {
+      if (s.limitKmh === null) return;
       g.beginPath();
-      g.arc(W / 2, 205, 22, 0, Math.PI * 2);
+      g.arc(x, y, r, 0, Math.PI * 2);
       g.fillStyle = '#fff';
       g.fill();
-      g.lineWidth = 5;
+      g.lineWidth = r * 0.23;
       g.strokeStyle = '#d0201e';
       g.stroke();
-      g.fillStyle = '#1d3f95';
-      g.font = 'bold 18px system-ui';
-      g.fillText(String(s.limitKmh), W / 2, 206);
+      text(String(s.limitKmh), x, y + 1, `bold ${Math.round(r * 0.82)}px system-ui`, '#1d3f95');
+    };
+    const gearColour = s.gear === 'R' ? '#ffb300' : '#7cf29a';
+    const rpm = virtualRpm(s.speedKmh, s.throttle);
+
+    if (style === 'twin') {
+      // Tachometer left, speedometer right (km/h), digital centre.
+      dial(120, 125, 100, rpm, 8000, 8, '×1000 r/min', { red: 6500, div: 1000 });
+      dial(W - 120, 125, 100, s.speedKmh, 180, 9, 'km/h');
+      text(String(Math.round(s.speedKmh)), W / 2, 82, 'bold 46px system-ui', '#ffffff');
+      text('km/h', W / 2, 112, '14px system-ui', '#8aa0b8');
+      text(s.gear, W / 2, 150, 'bold 30px system-ui', gearColour);
+      limitSign(W / 2, 205);
+    } else if (style === 'sport') {
+      // Big central tachometer with digital speed inside, like a sports coupé.
+      dial(W / 2, 128, 108, rpm, 9000, 9, '×1000 r/min', { red: 7000, div: 1000, face: '#0d0f12' });
+      text(String(Math.round(s.speedKmh)), W / 2, 150, 'bold 40px system-ui', '#ffffff');
+      text('km/h', W / 2, 180, '13px system-ui', '#8aa0b8');
+      text(s.gear, W / 2 - 200, 125, 'bold 56px system-ui', gearColour);
+      text('GEAR', W / 2 - 200, 170, '12px system-ui', '#8aa0b8');
+      limitSign(W / 2 + 200, 125, 30);
+      // Shift light bar.
+      for (let i = 0; i < 10; i++) {
+        const on = rpm > 4000 + i * 350;
+        g.fillStyle = on ? (i < 6 ? '#2ee06d' : i < 8 ? '#ffb300' : '#ff3b2f') : '#1a1d22';
+        g.fillRect(W / 2 - 150 + i * 31, 6, 24, 8);
+      }
+    } else if (style === 'center' || style === 'digital') {
+      // Digital meter: large speed, tach bar graph, gear, eco lamp, limit.
+      const segs = 24;
+      for (let i = 0; i < segs; i++) {
+        const on = rpm / 7000 > i / segs;
+        g.fillStyle = on ? (i > 19 ? '#ff3b2f' : accent) : '#16202a';
+        g.fillRect(70 + i * 21, 52 + (segs - i) * 0.6, 16, 14 + i * 0.5);
+      }
+      text(String(Math.round(s.speedKmh)), W / 2 - 30, 148, 'bold 78px system-ui', '#ffffff');
+      text('km/h', W / 2 + 60, 168, '16px system-ui', '#8aa0b8');
+      g.fillStyle = '#16202a';
+      g.fillRect(W - 170, 110, 70, 70);
+      text(s.gear, W - 135, 146, 'bold 44px system-ui', gearColour);
+      if (s.throttle < 0.35 && s.speedKmh > 3) text('ECO', 110, 150, 'bold 22px system-ui', '#2ee06d');
+      limitSign(110, 200, 20);
+      // Fuel bar.
+      g.fillStyle = '#16202a';
+      g.fillRect(W - 230, 205, 160, 10);
+      g.fillStyle = accent;
+      g.fillRect(W - 230, 205, 112, 10);
+      text('E          F', W - 150, 228, '11px system-ui', '#8aa0b8');
+    } else {
+      // Basic: one large speedometer (kei truck / taxi) and small lamps.
+      dial(W / 2, 128, 106, s.speedKmh, 140, 7, 'km/h', { face: '#111214' });
+      text(s.gear, W / 2 + 190, 120, 'bold 40px system-ui', gearColour);
+      limitSign(W / 2 - 190, 120, 26);
+      g.fillStyle = '#16202a';
+      g.fillRect(W / 2 + 160, 170, 80, 8);
+      g.fillStyle = '#e6eefb';
+      g.fillRect(W / 2 + 160, 170, 50, 8);
+      text('FUEL', W / 2 + 200, 192, '11px system-ui', '#8aa0b8');
     }
+
     const arrow = (x: number, dir: 1 | -1, on: boolean) => {
       g.fillStyle = on ? '#2ee06d' : '#16301f';
       g.beginPath();
@@ -498,18 +562,14 @@ export class CarInterior {
       g.fill();
       g.fillRect(dir > 0 ? x - 14 : x, 21, 14, 10);
     };
-    arrow(W / 2 - 70, -1, s.indicator === 'left' && s.blinkOn);
-    arrow(W / 2 + 70, 1, s.indicator === 'right' && s.blinkOn);
-    if (s.headlights) {
-      g.fillStyle = '#3aa0ff';
-      g.font = 'bold 16px system-ui';
-      g.fillText('◐ ≡', W / 2 - 120, 30);
-    }
-    if (s.handbrake) {
-      g.fillStyle = '#ff3b30';
-      g.font = 'bold 18px system-ui';
-      g.fillText('(P)', W / 2 + 120, 30);
-    }
+    const ay = style === 'sport' ? 70 : 0;
+    g.save();
+    g.translate(0, ay);
+    arrow(W / 2 - (style === 'sport' ? 200 : 70), -1, s.indicator === 'left' && s.blinkOn);
+    arrow(W / 2 + (style === 'sport' ? 200 : 70), 1, s.indicator === 'right' && s.blinkOn);
+    g.restore();
+    if (s.headlights) text('◐ ≡', W / 2 - 120, 30, 'bold 16px system-ui', '#3aa0ff');
+    if (s.handbrake) text('(P)', W / 2 + 120, 30, 'bold 18px system-ui', '#ff3b30');
     tex.needsUpdate = true;
   }
 
@@ -517,6 +577,18 @@ export class CarInterior {
     const { ctx: g, canvas, tex } = this.screen;
     const W = canvas.width;
     const H = canvas.height;
+    if (!this.theme.screen) {
+      // Segment-style radio display.
+      g.fillStyle = '#0b1a10';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = '#7dff9a';
+      g.font = 'bold 120px monospace';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(`AM 1287  ${s.clock}`, W / 2, H / 2, W - 20);
+      tex.needsUpdate = true;
+      return;
+    }
     const grd = g.createLinearGradient(0, 0, 0, H);
     grd.addColorStop(0, '#0c1a2e');
     grd.addColorStop(1, '#081220');

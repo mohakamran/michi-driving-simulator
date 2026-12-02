@@ -1,3 +1,4 @@
+import { tr, useLang } from '../i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimulationEngine, SIMULATION_VERSION, PHYSICS_HZ } from '../simulation/engine/SimulationEngine';
 import { FREE_DRIVE, type EnvironmentConfig, type ScenarioConfig, type TimeOfDay, type Weather } from '../simulation/scenarios/types';
@@ -64,7 +65,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
     return {
       ...FREE_DRIVE,
       id: lesson ? `lesson-${lesson.id}` : 'school-practice',
-      name: lesson ? `教習: ${lesson.titleJa} ${lesson.title}` : '自由練習 Free practice (driving school)',
+      name: lesson ? `${tr('Lesson', '教習')}: ${tr(lesson.title, lesson.titleJa)}` : tr('Free practice (driving school)', '自由練習（教習所）'),
       mapId: setup.mapId,
       vehicleId: setup.vehicleId,
       vehicleColor: setup.color,
@@ -93,12 +94,13 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
     // A different random start every session; the seed is logged so it can be replayed.
     spawnMode: 'random',
     spawnSeed,
+    name: tr('Free drive', '自由走行'),
   };
   if (!mission) return base;
   return {
     ...base,
     id: `mission-${mission.id}`,
-    name: `Mission: ${mission.title}`,
+    name: `${tr('Mission', 'ミッション')}: ${tr(mission.title, mission.titleJa)}`,
     environment: mission.environment,
     traffic: { ...base.traffic, density: mission.traffic },
     pedestrians: { ...base.pedestrians, density: mission.pedestrians },
@@ -115,6 +117,9 @@ export function DrivePage() {
   const [setup, setSetup] = useState<DriveSetup>(loadSetup);
   const [spawnSeed, setSpawnSeed] = useState(() => (Math.random() * 2 ** 31) >>> 0);
   const scenario = useMemo(() => scenarioFrom(setup, spawnSeed), [setup, spawnSeed]);
+  // The title follows the UI language without rebuilding the engine.
+  const lang = useLang();
+  const scenarioName = useMemo(() => scenarioFrom(setup, spawnSeed).name, [setup, spawnSeed, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const phase = useSimStore((s) => s.phase);
   const showDebug = useSimStore((s) => s.showDebug);
   const showManual = useSimStore((s) => s.showManual);
@@ -276,7 +281,7 @@ export function DrivePage() {
       {(phase === 'driving' || phase === 'paused') && (
         <>
           <Hud
-            scenarioName={scenario.name}
+            scenarioName={scenarioName}
             onPause={() => useSimStore.getState().setPhase('paused')}
             showPenalties={scenario.rules.penaltiesEnabled && scenario.rules.feedback === 'notice'}
           />

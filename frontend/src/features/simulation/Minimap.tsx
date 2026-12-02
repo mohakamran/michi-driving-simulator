@@ -1,3 +1,5 @@
+import { useT, type T } from '../../i18n';
+import { placeName } from '../../i18n/placeNames';
 import { useEffect, useRef, useState } from 'react';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
@@ -92,13 +94,13 @@ function renderBase(engine: SimulationEngine): HTMLCanvasElement {
 }
 
 const MANOEUVRE_GLYPH: Record<string, string> = { left: '↰', right: '↱', straight: '↑', arrive: '◎', u_turn: '⤺' };
-const MANOEUVRE_TEXT: Record<string, string> = {
-  left: 'Turn left',
-  right: 'Turn right',
-  straight: 'Continue straight',
-  arrive: 'Destination ahead',
-  u_turn: 'Turn around at the junction',
-};
+const manoeuvreText = (t: T): Record<string, string> => ({
+  left: t('Turn left', '左折'),
+  right: t('Turn right', '右折'),
+  straight: t('Continue straight', '直進'),
+  arrive: t('Destination ahead', 'まもなく目的地'),
+  u_turn: t('Turn around at the junction', '交差点で転回'),
+});
 
 export function Minimap({ engine }: { engine: SimulationEngine }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,6 +110,8 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
   const nav = useSimStore((s) => s.hud.nav);
   const destinationId = useSimStore((s) => s.destinationId);
   const [headingUp, setHeadingUp] = useState(true);
+  const t = useT();
+  const MANOEUVRE_TEXT = manoeuvreText(t);
   const [zoom, setZoom] = useState(1);
   const size = expanded ? 400 : 190;
 
@@ -265,26 +269,26 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
           <div className="min-w-0 text-xs leading-4">
             <div className="text-sm font-semibold">
               {MANOEUVRE_TEXT[nav.manoeuvre]}
-              {nav.manoeuvre !== 'arrive' ? ` in ${Math.round(nav.distanceM / 10) * 10} m` : ` · ${Math.round(nav.distanceM)} m`}
+              {nav.manoeuvre !== 'arrive' ? t(` in ${Math.round(nav.distanceM / 10) * 10} m`, `（${Math.round(nav.distanceM / 10) * 10} m 先）`) : ` · ${Math.round(nav.distanceM)} m`}
             </div>
-            <div className="truncate text-blue-200">{nav.manoeuvre === 'arrive' ? nav.destination : `onto ${nav.roadName}`}</div>
-            <div className="text-blue-300">{Math.round(nav.remainingM)} m to go</div>
+            <div className="truncate text-blue-200">{nav.manoeuvre === 'arrive' ? nav.destination : t(`onto ${placeName(nav.roadName, 'en')}`, `${placeName(nav.roadName, 'ja')} へ`)}</div>
+            <div className="text-blue-300">{t(`${Math.round(nav.remainingM)} m to go`, `残り ${Math.round(nav.remainingM)} m`)}</div>
           </div>
         </div>
       )}
       <div className="relative overflow-hidden rounded-lg border border-white/20 bg-slate-900/70 shadow-lg" style={{ width: size, height: size }}>
-        <canvas ref={canvasRef} style={{ width: size, height: size }} aria-label="Map showing your position, route, traffic and signals" />
+        <canvas ref={canvasRef} style={{ width: size, height: size }} aria-label={t('Map showing your position, route, traffic and signals', '現在地・ルート・交通・信号の地図')} />
         <div className="absolute top-1.5 left-1.5 flex gap-1">
-          <button type="button" className="rounded bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setHeadingUp((h) => !h)} title="Toggle heading-up / north-up">
-            {headingUp ? 'Hdg ↑' : 'N ↑'}
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setHeadingUp((h) => !h)} title={t('Toggle heading-up / north-up', '進行方向上 / 北が上 の切替')}>
+            {headingUp ? t('Hdg ↑', '進行↑') : t('N ↑', '北↑')}
           </button>
-          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.min(z * 1.4, 4))} aria-label="Zoom in">
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.min(z * 1.4, 4))} aria-label={t('Zoom in', '拡大')}>
             +
           </button>
-          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.max(z / 1.4, 0.35))} aria-label="Zoom out">
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={() => setZoom((z) => Math.max(z / 1.4, 0.35))} aria-label={t('Zoom out', '縮小')}>
             −
           </button>
-          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={toggleMap} title="Enlarge / shrink map (M)">
+          <button type="button" className="rounded bg-slate-950/70 px-1.5 text-[11px] text-white hover:bg-slate-800" onClick={toggleMap} title={t('Enlarge / shrink map (M)', '地図の拡大 / 縮小 (M)')}>
             {expanded ? '⤡' : '⤢'}
           </button>
         </div>
@@ -300,12 +304,12 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
           useSimStore.getState().setDestinationId(id);
           e.currentTarget.blur(); // return keyboard focus to driving
         }}
-        aria-label="Destination"
+        aria-label={t('Destination', '目的地')}
       >
-        <option value="">No destination — free drive</option>
+        <option value="">{t('No destination — free drive', '目的地なし — 自由走行')}</option>
         {engine.map.places.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.nameJa} · {p.name}
+            {t(p.name, p.nameJa)}
           </option>
         ))}
       </select>

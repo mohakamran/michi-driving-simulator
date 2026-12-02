@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSimStore } from '../../stores/simStore';
-import { CAMERA_LABEL } from '../../simulation/cameras/CameraRig';
+import { useT } from '../../i18n';
 
 const fmtTime = (s: number) => {
   const m = Math.floor(s / 60);
@@ -10,8 +10,6 @@ const fmtTime = (s: number) => {
 
 const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb300', red: '#ff3b2f' };
 
-const TIME_LABEL: Record<string, string> = { day: 'Day', dusk: 'Dusk', night: 'Night' };
-const WEATHER_LABEL: Record<string, string> = { clear: 'Clear', rain: 'Rain', fog: 'Fog' };
 
 export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: string; onPause: () => void; showPenalties: boolean }) {
   const hud = useSimStore((s) => s.hud);
@@ -21,6 +19,10 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
   const speed = Math.round(hud.speedKmh);
   const over = hud.limitKmh !== null && hud.speedKmh > hud.limitKmh + 0.5;
   const flash = hud.sinceCollisionS < 1.0;
+  const t = useT();
+  const TIME_LABEL: Record<string, string> = { day: t('Day', '昼'), dusk: t('Dusk', '夕方'), night: t('Night', '夜') };
+  const WEATHER_LABEL: Record<string, string> = { clear: t('Clear', '晴れ'), rain: t('Rain', '雨'), fog: t('Fog', '霧') };
+  const CAMERA_LABEL: Record<string, string> = { chase: t('Chase view', '後方視点'), driver: t("Driver's seat", '運転席視点'), overhead: t('Overhead', '真上視点') };
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none text-white">
@@ -33,7 +35,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
         <div className="max-w-[260px] truncate text-slate-300">
           {hud.locationLabel}
-          {hud.lane !== null ? ` · lane ${hud.lane}` : ''}
+          {hud.lane !== null ? ` · ${t('lane', '車線')} ${hud.lane}` : ''}
         </div>
         <div className="text-slate-400">
           {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
@@ -42,14 +44,14 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
 
       {showPenalties && (
         <div className="rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
-          <span className="text-slate-300">違反 Violations </span>
+          <span className="text-slate-300">{t('Violations', '違反')} </span>
           <span className="font-mono font-semibold">{hud.violations}</span>
-          <span className="ml-3 text-slate-300">点数 </span>
-          <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints} pt</span>
-          <span className="ml-3 text-slate-300">反則金 </span>
+          <span className="ml-3 text-slate-300">{t('Points', '点数')} </span>
+          <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints}</span>
+          <span className="ml-3 text-slate-300">{t('Fines', '反則金')} </span>
           <span className="font-mono font-semibold">¥{hud.finesJpy.toLocaleString('ja-JP')}</span>
-          <span className="ml-3 text-slate-500">V details · H keys</span>
-          {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">6+ points: licence suspension (免許停止) for a first offender</div>}
+          <span className="ml-3 text-slate-500">{t('V details · H keys', 'V 詳細 · H キー')}</span>
+          {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">{t('6+ points: licence suspension for a first offender', '6点以上：免許停止（前歴なしの場合）')}</div>}
         </div>
       )}
       </div>
@@ -75,7 +77,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
               ))}
             </div>
           ) : (
-            <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold">止まれ STOP</span>
+            <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold">{t('STOP', '止まれ')}</span>
           )}
           <span className="font-mono tabular-nums">{Math.max(0, Math.round(hud.control.distanceM))} m</span>
         </div>
@@ -86,9 +88,9 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         type="button"
         onClick={onPause}
         className="pointer-events-auto absolute right-4 top-4 rounded-md bg-slate-950/55 px-3 py-2 text-xs font-medium backdrop-blur-sm hover:bg-slate-900/80"
-        aria-label="Pause simulation"
+        aria-label={t('Pause', '一時停止')}
       >
-        ❚❚ Pause <span className="text-slate-400">(Esc)</span>
+        ❚❚ {t('Pause', '一時停止')} <span className="text-slate-400">(Esc)</span>
       </button>
 
       {/* Speed cluster */}
@@ -96,7 +98,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         {hud.limitKmh !== null && (
           <div
             className="flex h-14 w-14 items-center justify-center rounded-full border-[6px] border-red-600 bg-white font-bold text-blue-900"
-            title="Speed limit"
+            title={t('Speed limit', '最高速度')}
           >
             {hud.limitKmh}
           </div>
@@ -114,15 +116,15 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       {/* Damage + camera */}
       <div className="absolute bottom-5 left-5 rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <span className="text-slate-300">Damage</span>
+          <span className="text-slate-300">{t('Damage', '損傷')}</span>
           <div className="h-1.5 w-24 overflow-hidden rounded bg-slate-700">
             <div className="h-full bg-red-500" style={{ width: `${Math.min(100, hud.damagePct)}%` }} />
           </div>
           <span className="font-mono tabular-nums">{hud.collisions}×</span>
         </div>
         <div className="text-slate-400">
-          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> camera · <kbd className="font-mono">R</kbd> reset ·{' '}
-          <kbd className="font-mono">Q</kbd>/<kbd className="font-mono">E</kbd> indicators
+          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> {t('camera', '視点')} · <kbd className="font-mono">R</kbd> {t('reset', 'リセット')} ·{' '}
+          <kbd className="font-mono">Q</kbd>/<kbd className="font-mono">E</kbd> {t('indicators', 'ウインカー')}
         </div>
       </div>
     </div>
@@ -132,6 +134,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
 function PenaltyNotices() {
   const notices = useSimStore((s) => s.notices);
   const dismiss = useSimStore((s) => s.dismissNotice);
+  const tt = useT();
   useEffect(() => {
     if (!notices.length) return;
     const t = setTimeout(() => dismiss(notices[0].id), Math.max(0, 6500 - (performance.now() - notices[0].shownAt)));
@@ -143,17 +146,14 @@ function PenaltyNotices() {
         <div key={n.id} className="rounded-md border border-red-400/50 bg-red-950/80 px-3 py-1.5 text-xs shadow-lg backdrop-blur-sm" role="alert">
           <div className="flex items-baseline justify-between gap-3">
             <span className="truncate text-sm font-semibold">
-              <span className="mr-1.5 text-red-300">違反</span>
-              {n.ruleJa}
+              <span className="mr-1.5 text-red-300">{tt('Violation', '違反')}</span>
+              {tt(n.ruleEn, n.ruleJa)}
             </span>
             <span className="shrink-0 font-mono">
-              {n.points} pt · {n.fineJpy === null ? 'court' : `¥${n.fineJpy.toLocaleString('ja-JP')}`}
+              {n.points} {tt('pt', '点')} · {n.fineJpy === null ? tt('court', '裁判') : `¥${n.fineJpy.toLocaleString('ja-JP')}`}
             </span>
           </div>
-          <div className="truncate text-red-100/90">
-            {n.ruleEn}
-            {n.detail ? ` — ${n.detail}` : ''}
-          </div>
+          {n.detail && <div className="truncate text-red-100/90">{n.detail}</div>}
         </div>
       ))}
     </div>

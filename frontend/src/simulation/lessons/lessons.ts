@@ -29,6 +29,7 @@ export interface LessonDef {
   title: string;
   titleJa: string;
   summary: string;
+  summaryJa: string;
   stage: '第1段階' | '第2段階' | '検定';
   start: { position: Vec2; yaw: number };
   steps: LessonStep[];
@@ -64,6 +65,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '基本操作・外周',
     stage: '第1段階',
     summary: 'Pull away, hold a steady speed, stop precisely, turn at the signalised crossroads and stop at 止まれ.',
+    summaryJa: '発進、一定速度での走行、正確な停止、信号交差点での右左折、止まれでの一時停止。',
     start: { position: { x: -115, z: -1.75 }, yaw: E },
     traffic: 'low',
     passScore: 70,
@@ -82,6 +84,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '交差点の通行',
     stage: '第1段階',
     summary: 'Signals, right turns across oncoming traffic, stop signs and the indicator rule (30 m before).',
+    summaryJa: '信号、対向車がある右折、一時停止の標識、合図は曲がる30m手前から。',
     start: { position: { x: -115, z: -1.75 }, yaw: E },
     traffic: 'low',
     passScore: 70,
@@ -100,6 +103,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: 'S字',
     stage: '第1段階',
     summary: 'Narrow S-bend: slow speed, look far ahead, keep the wheels off the kerbs.',
+    summaryJa: '狭いS字カーブ。速度を落とし、遠くを見て、縁石に乗り上げないように。',
     start: { position: { x: 14, z: -1.75 }, yaw: E },
     traffic: 'none',
     passScore: 70,
@@ -111,6 +115,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: 'クランク',
     stage: '第1段階',
     summary: 'Two right-angle turns in a narrow lane: crawl, judge the inner wheel path.',
+    summaryJa: '狭い道の直角カーブ2つ。ゆっくり進み、内輪差に注意。',
     start: { position: { x: 122, z: 1.75 }, yaw: W },
     traffic: 'none',
     passScore: 70,
@@ -122,6 +127,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '坂道発進',
     stage: '第1段階',
     summary: 'Stop on the slope and pull away without rolling back (use the brake, then throttle; handbrake if needed).',
+    summaryJa: '坂の途中で停止し、後退せずに発進（ブレーキからアクセルへ。必要ならサイドブレーキ）。',
     start: { position: { x: -122, z: -1.75 }, yaw: E },
     traffic: 'none',
     passScore: 70,
@@ -133,6 +139,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '踏切の通過',
     stage: '第1段階',
     summary: 'Stop before the crossing, look and listen, cross without changing gear.',
+    summaryJa: '踏切の手前で停止し、左右を見て音を聞き、変速せずに渡る。',
     start: { position: { x: -58.25, z: -80 }, yaw: S },
     traffic: 'low',
     passScore: 70,
@@ -147,6 +154,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '縦列駐車',
     stage: '第2段階',
     summary: 'Pull alongside, then reverse into the bay between the poles without touching them.',
+    summaryJa: '駐車枠の横に並び、ポールに触れずにバックで入れる。',
     start: { position: { x: 12, z: 22 }, yaw: E },
     traffic: 'none',
     passScore: 70,
@@ -161,6 +169,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '方向変換',
     stage: '第2段階',
     summary: 'Drive past the garage, reverse in, then drive out the other way.',
+    summaryJa: '車庫を通り過ぎ、バックで入れてから反対方向へ出る。',
     start: { position: { x: 12, z: 60 }, yaw: E },
     traffic: 'none',
     passScore: 70,
@@ -176,6 +185,7 @@ export const LESSONS: LessonDef[] = [
     titleJa: '技能検定',
     stage: '検定',
     summary: 'Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. 100 points, pass at 70.',
+    summaryJa: '全コース：坂道発進、踏切、一時停止、S字、クランク、方向変換。100点から減点、70点以上で合格。',
     start: { position: { x: -122, z: -1.75 }, yaw: E },
     traffic: 'low',
     passScore: 70,

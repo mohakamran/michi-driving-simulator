@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
+import { tr } from '../../i18n';
+import { placeName } from '../../i18n/placeNames';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildCarModel } from '../../simulation/vehicles/carModel';
@@ -337,9 +339,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           headlights: preset.headlights,
           limitKmh: engine.location.speedLimitKmh,
           clock: m ? m.clock : formatSimClock(engine.simTime),
-          navLine1: engine.lesson ? `教習 ${engine.lesson.def.titleJa}` : route ? `${NAV_GLYPH[route.next.manoeuvre]} ${Math.round(route.next.distanceM)} m` : '',
-          navLine2: engine.lesson ? engine.lesson.message.en : route ? (route.next.manoeuvre === 'arrive' ? route.destination.name : route.next.roadName) : 'No destination set',
-          missionLine: engine.lesson ? `Score ${engine.lesson.score} / 100` : m ? `${m.title} · ${m.timeLeft}` : '',
+          navLine1: engine.lesson ? `${tr('Lesson', '教習')}: ${tr(engine.lesson.def.title, engine.lesson.def.titleJa)}` : route ? `${NAV_GLYPH[route.next.manoeuvre]} ${Math.round(route.next.distanceM)} m` : '',
+          navLine2: engine.lesson ? tr(engine.lesson.message.en, engine.lesson.message.ja) : route ? (route.next.manoeuvre === 'arrive' ? tr(route.destination.name, route.destination.nameJa) : placeName(route.next.roadName)) : tr('No destination set', '目的地なし'),
+          missionLine: engine.lesson ? `${tr('Score', '得点')} ${engine.lesson.score} / 100` : m ? `${tr(m.title, m.titleJa)} · ${m.timeLeft}` : '',
         },
         performance.now(),
       );
@@ -418,19 +420,19 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         sinceCollisionS: engine.simTime - engine.lastCollisionTime,
         locationLabel:
           loc.kind === 'intersection'
-            ? `Intersection ${loc.intersectionId}`
+            ? tr('Intersection', '交差点')
             : loc.kind === 'road'
-              ? (road ?? '')
+              ? placeName(road ?? '')
               : loc.kind === 'sidewalk'
-                ? `Sidewalk — ${road}`
+                ? `${tr('Sidewalk', '歩道')} — ${placeName(road ?? '')}`
                 : loc.kind === 'parking_lot'
-                  ? engine.map.kind === 'school' ? '練習場 Practice area' : 'Car park'
+                  ? engine.map.kind === 'school' ? tr('Practice area', '練習場') : tr('Car park', '駐車場')
                   : loc.kind === 'course'
                     ? (() => {
                         const c = engine.map.coursePieces?.find((p) => p.id === loc.courseId);
-                        return c ? `${c.nameJa} ${c.name}` : 'Course';
+                        return c ? tr(c.name, c.nameJa) : tr('Course', 'コース');
                       })()
-                    : 'Off road',
+                    : tr('Off road', '道路外'),
         lane: loc.lane,
         control: engine.upcomingControl(),
         fps: f.fps,
@@ -453,7 +455,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
                 distanceM: route.next.distanceM,
                 roadName: route.next.roadName,
                 remainingM: route.remainingM,
-                destination: engine.destination.name,
+                destination: tr(engine.destination.name, engine.destination.nameJa),
               }
             : null,
       });
@@ -462,10 +464,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       if (m) {
         const r = m.result(engine.penalties.points);
         const rules: string[] = [];
-        if (m.def.rules.maxPenaltyPoints !== undefined) rules.push(`Max ${m.def.rules.maxPenaltyPoints} points (now ${engine.penalties.points})`);
-        if (m.def.rules.failOnCollision) rules.push('No collisions');
-        if (m.def.rules.failOnPedestrianCollision) rules.push('Never hit a pedestrian');
-        if (m.def.rules.failOnRedLight) rules.push('No red lights');
+        if (m.def.rules.maxPenaltyPoints !== undefined)
+          rules.push(tr(`Max ${m.def.rules.maxPenaltyPoints} points (now ${engine.penalties.points})`, `違反点数 ${m.def.rules.maxPenaltyPoints} 点まで（現在 ${engine.penalties.points} 点）`));
+        if (m.def.rules.failOnCollision) rules.push(tr('No collisions', '衝突禁止'));
+        if (m.def.rules.failOnPedestrianCollision) rules.push(tr('Never hit a pedestrian', '歩行者との接触禁止'));
+        if (m.def.rules.failOnRedLight) rules.push(tr('No red lights', '信号無視禁止'));
         const left = m.timeLeft();
         ui.setMission({
           title: m.def.title,
@@ -474,7 +477,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           deadline: m.deadlineClock,
           timeLeft: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`,
           timeLeftS: left,
-          destination: engine.map.places.find((p) => p.id === m.def.destinationId)?.name ?? '',
+          destination: (() => {
+            const p = engine.map.places.find((x) => x.id === m.def.destinationId);
+            return p ? tr(p.name, p.nameJa) : '';
+          })(),
           rules,
           status: m.status,
           reason: m.reason,

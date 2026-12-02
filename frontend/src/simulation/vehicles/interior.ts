@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../i18n';
 import { buildDoorMirrorGlass, buildRearViewMirror, mirrorGlassMaterial } from './mirrors';
 import { buildGripHand } from './driverHands';
 import { COCKPIT_THEMES, cockpitMaterials, type CockpitTheme } from './cockpitThemes';
@@ -597,7 +598,7 @@ export class CarInterior {
     g.fillStyle = '#8fb6e8';
     g.font = '18px system-ui';
     g.textAlign = 'left';
-    g.fillText('ナビ NAVI', 16, 30);
+    g.fillText(tr('NAVI', 'ナビ'), 16, 30);
     g.textAlign = 'right';
     g.fillStyle = '#ffffff';
     g.font = 'bold 22px system-ui';
@@ -605,7 +606,7 @@ export class CarInterior {
     g.textAlign = 'left';
     g.font = 'bold 30px system-ui';
     g.fillStyle = '#ffffff';
-    g.fillText(s.navLine1 || 'Free drive', 16, 92, W - 32);
+    g.fillText(s.navLine1 || tr('Free drive', '自由走行'), 16, 92, W - 32);
     g.font = '20px system-ui';
     g.fillStyle = '#b9d3f5';
     g.fillText(s.navLine2, 16, 126, W - 32);

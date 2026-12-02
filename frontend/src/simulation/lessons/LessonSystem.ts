@@ -35,6 +35,7 @@ export class LessonSystem {
   status: LessonStatus = 'active';
   readonly deductions: Deduction[] = [];
   failReason = '';
+  failReasonJa = '';
   /** Latest message (instruction or feedback) for the UI. */
   message: Say;
   messageKind: 'instruction' | 'feedback' | 'result' = 'instruction';
@@ -109,6 +110,7 @@ export class LessonSystem {
     if (this.status !== 'active') return;
     this.status = 'failed';
     this.failReason = en;
+    this.failReasonJa = ja;
     this.deductions.push({ simTime, points: this.score, ja: `${ja}（検定中止）`, en: `${en} (test stopped)` });
     this.score = 0;
     this.say({ ja: `${ja}。ここで終了です。`, en: `${en}. The lesson ends here.` }, 'result');
@@ -284,7 +286,10 @@ export class LessonSystem {
       return;
     }
     this.status = this.score >= this.def.passScore ? 'passed' : 'failed';
-    if (this.status === 'failed') this.failReason = `Score ${this.score} below ${this.def.passScore}`;
+    if (this.status === 'failed') {
+      this.failReason = `Score ${this.score} below ${this.def.passScore}`;
+      this.failReasonJa = `得点 ${this.score} 点（合格は ${this.def.passScore} 点以上）`;
+    }
     this.say(
       this.status === 'passed'
         ? { ja: `お疲れさまでした。${this.score}点で合格です。`, en: `Well done — ${this.score} points, passed.` }

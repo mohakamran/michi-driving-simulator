@@ -5,7 +5,9 @@ import { MISSIONS, type MissionDef } from '../../simulation/missions/missions';
 import type { Density, EnvironmentConfig } from '../../simulation/scenarios/types';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { CarPreview } from './CarPreview';
-import { CONTROLS } from './Overlays';
+import { controls } from './Overlays';
+import { useLang, useT, type T } from '../../i18n';
+import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { WheelSetup } from './WheelSetup';
 import { MAP_LIST } from '../../simulation/maps/registry';
 import { LESSONS } from '../../simulation/lessons/lessons';
@@ -26,9 +28,11 @@ export interface DriveSetup {
 
 type Tab = 'mode' | 'car' | 'conditions' | 'sound' | 'controls';
 
-const TIME_LABEL = { day: 'Day 昼', dusk: 'Dusk 夕方', night: 'Night 夜' } as const;
-const WEATHER_LABEL = { clear: 'Clear 晴れ', rain: 'Rain 雨', fog: 'Fog 霧' } as const;
-const DENSITY_LABEL: Record<Density, string> = { none: 'None', low: 'Low', medium: 'Medium', high: 'High' };
+const timeLabel = (t: T) => ({ day: t('Day', '昼'), dusk: t('Dusk', '夕方'), night: t('Night', '夜') }) as const;
+const weatherLabel = (t: T) => ({ clear: t('Clear', '晴れ'), rain: t('Rain', '雨'), fog: t('Fog', '霧') }) as const;
+const densityLabel = (t: T): Record<Density, string> => ({ none: t('None', 'なし'), low: t('Low', '少ない'), medium: t('Medium', 'ふつう'), high: t('High', '多い') });
+const DRIVE_JA: Record<string, string> = { 'Front-wheel drive': '前輪駆動 (FF)', 'Rear-wheel drive': '後輪駆動 (FR)', 'All-wheel drive': '四輪駆動 (4WD)' };
+const SPEC_LABEL = (t: T): Record<string, string> => ({ engine: t('Engine', 'エンジン'), power: t('Power', '出力'), drive: t('Drive', '駆動'), mass: t('Mass', '車両重量'), size: t('Size', 'サイズ') });
 
 function Chip<T extends string>(props: { value: T; current: T; label: string; onPick: (v: T) => void; disabled?: boolean }) {
   const on = props.value === props.current;
@@ -56,6 +60,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function MissionCard({ m, selected, onPick }: { m: MissionDef; selected: boolean; onPick: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -65,15 +70,14 @@ function MissionCard({ m, selected, onPick }: { m: MissionDef; selected: boolean
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-semibold text-white">{m.title}</span>
-        <span className="text-sm text-slate-400">{m.titleJa}</span>
+        <span className="font-semibold text-white">{t(m.title, m.titleJa)}</span>
       </div>
-      <p className="mt-1 text-sm leading-5 text-slate-300">{m.brief}</p>
+      <p className="mt-1 text-sm leading-5 text-slate-300">{t(m.brief, m.briefJa)}</p>
       <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-400">
-        <span className="rounded bg-white/5 px-2 py-0.5">⏱ timed from your start</span>
-        <span className="rounded bg-white/5 px-2 py-0.5">{TIME_LABEL[m.environment.timeOfDay]}</span>
-        <span className="rounded bg-white/5 px-2 py-0.5">{WEATHER_LABEL[m.environment.weather]}</span>
-        <span className="rounded bg-white/5 px-2 py-0.5">Traffic {DENSITY_LABEL[m.traffic]}</span>
+        <span className="rounded bg-white/5 px-2 py-0.5">⏱ {t('timed from your start', 'スタートから計測')}</span>
+        <span className="rounded bg-white/5 px-2 py-0.5">{timeLabel(t)[m.environment.timeOfDay]}</span>
+        <span className="rounded bg-white/5 px-2 py-0.5">{weatherLabel(t)[m.environment.weather]}</span>
+        <span className="rounded bg-white/5 px-2 py-0.5">{t('Traffic', '交通量')} {densityLabel(t)[m.traffic]}</span>
       </div>
     </button>
   );
@@ -90,6 +94,12 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const voice = useSettings((s) => s.voice);
   const setVoice = useSettings((s) => s.setVoice);
   const set = (patch: Partial<DriveSetup>) => onSetup({ ...setup, ...patch });
+  const t = useT();
+  const lang = useLang();
+  const TIME_LABEL = timeLabel(t);
+  const WEATHER_LABEL = weatherLabel(t);
+  const DENSITY_LABEL = densityLabel(t);
+  const mapName = (m: { name: string; nameJa: string }) => (lang === 'ja' ? m.nameJa : m.name);
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#16233d,#070b14_70%)] text-white">
@@ -98,10 +108,10 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/20 text-xl font-bold text-sky-200 ring-1 ring-sky-400/40">道</span>
           <div>
             <div className="text-sm font-semibold tracking-[0.25em]">MICHI</div>
-            <div className="text-xs text-slate-400">Garage & drive setup</div>
+            <div className="text-xs text-slate-400">{t('Garage & drive setup', 'ガレージ・運転の準備')}</div>
           </div>
         </Link>
-        <div className="flex items-center gap-2 rounded-full bg-white/5 p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Map">
+        <div className="flex items-center gap-2 rounded-full bg-white/5 p-1 ring-1 ring-white/10" role="radiogroup" aria-label={t('Map', 'マップ')}>
           {MAP_LIST.map((m) => (
             <button
               key={m.id}
@@ -111,28 +121,29 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               onClick={() => setup.mapId !== m.id && set({ mapId: m.id, mode: 'free' })}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition ${setup.mapId === m.id ? 'bg-sky-500 text-white' : 'text-slate-300 hover:text-white'}`}
             >
-              {m.id === DRIVING_SCHOOL_MAP.id ? '🏫 教習所 Driving school' : '🏙 市街地 Town'}
+              {m.id === DRIVING_SCHOOL_MAP.id ? `🏫 ${t('Driving school', '教習所')}` : `🏙 ${t('Town', '市街地')}`}
             </button>
           ))}
         </div>
         <button type="button" onClick={onManual} className="rounded-full px-4 py-1.5 text-sm whitespace-nowrap text-slate-200 ring-1 ring-white/15 hover:bg-white/10">
-          📖 Rules manual
+          📖 {t('Rules manual', '交通ルール手帳')}
         </button>
+        <LanguageSwitch />
         <nav className="flex gap-1 rounded-full bg-white/5 p-1 ring-1 ring-white/10">
           {(
             [
-              ['mode', 'Drive mode'],
-              ['car', 'Car'],
-              ['conditions', 'Conditions'],
-              ['sound', 'Sound'],
-              ['controls', 'Controls'],
+              ['mode', t('Drive mode', '走行モード')],
+              ['car', t('Car', '車')],
+              ['conditions', t('Conditions', '条件')],
+              ['sound', t('Sound', '音')],
+              ['controls', t('Controls', '操作')],
             ] as [Tab, string][]
-          ).map(([t, label]) => (
+          ).map(([k, label]) => (
             <button
-              key={t}
+              key={k}
               type="button"
-              onClick={() => setTab(t)}
-              className={`rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition ${tab === t ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}
+              onClick={() => setTab(k)}
+              className={`rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition ${tab === k ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}
             >
               {label}
             </button>
@@ -144,7 +155,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
         <section className="rounded-2xl lg:min-h-0 lg:overflow-y-auto border border-white/10 bg-white/[0.04] p-6 backdrop-blur">
           {tab === 'mode' && (
             <>
-              <h2 className="mb-3 text-lg font-semibold">1 · Choose the map</h2>
+              <h2 className="mb-3 text-lg font-semibold">1 · {t('Choose the map', 'マップを選ぶ')}</h2>
               <div className="mb-6 grid grid-cols-2 gap-3">
                 {MAP_LIST.map((m) => {
                   const isSchool = m.id === DRIVING_SCHOOL_MAP.id;
@@ -161,15 +172,18 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                         {isSchool ? '🏫' : '🏙'}
                       </div>
                       <div className="p-3">
-                        <div className="font-semibold">{m.nameJa}</div>
-                        <div className="text-xs text-slate-400">{m.name}</div>
-                        <p className="mt-1 text-xs leading-4 text-slate-300">{isSchool ? 'Course with signals, 教習車 and optional pedestrians. Lessons, no police.' : 'Traffic, pedestrians, missions, police.'}</p>
+                        <div className="font-semibold">{mapName(m)}</div>
+                        <p className="mt-1 text-xs leading-4 text-slate-300">
+                          {isSchool
+                            ? t('Course with signals, training cars and optional pedestrians. Lessons, no police.', '信号・教習車・歩行者（選択可）のあるコース。教習あり、警察なし。')
+                            : t('Traffic, pedestrians, missions, police.', '交通・歩行者・ミッション・警察。')}
+                        </p>
                       </div>
                     </button>
                   );
                 })}
               </div>
-              <h2 className="mb-3 text-lg font-semibold">2 · Choose what to do</h2>
+              <h2 className="mb-3 text-lg font-semibold">2 · {t('Choose what to do', 'やることを選ぶ')}</h2>
               <button
                 type="button"
                 onClick={() => set({ mode: 'free' })}
@@ -177,11 +191,11 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   setup.mode === 'free' ? 'border-sky-400 bg-sky-400/10' : 'border-white/10 bg-white/[0.03] hover:border-white/30'
                 }`}
               >
-                <div className="font-semibold">{school ? '自由練習 Free practice' : '自由走行 Free drive'}</div>
+                <div className="font-semibold">{school ? t('Free practice', '自由練習') : t('Free drive', '自由走行')}</div>
                 <p className="mt-1 text-sm text-slate-300">
                   {school
-                    ? 'Practise anywhere on the course at your own pace. Switch pedestrians and other student cars on or off below.'
-                    : 'Explore Sakuragaoka at your own pace. Pick any destination on the map and change time and weather with T / Y.'}
+                    ? t('Practise anywhere on the course at your own pace. Switch pedestrians and other student cars on or off below.', 'コースを自分のペースで練習できます。歩行者と他の教習車は下でオン / オフできます。')
+                    : t('Explore Sakuragaoka at your own pace. Pick any destination on the map and change time and weather with T / Y.', '桜ヶ丘を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。')}
                 </p>
               </button>
               {school ? (
@@ -189,8 +203,8 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   <div className="mb-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
                     {(
                       [
-                        ['pedestrians', '🚶 Pedestrians on the course', '歩行者 — walk the pavements and use the crossings'],
-                        ['traffic', '🚗 Other student cars (教習車)', 'Training cars with roof signs drive the course'],
+                        ['pedestrians', `🚶 ${t('Pedestrians on the course', 'コース内の歩行者')}`, t('Walk the pavements and use the crossings', '歩道を歩き、横断歩道を渡ります')],
+                        ['traffic', `🚗 ${t('Other student cars', '他の教習車')}`, t('Training cars with roof signs drive the course', '屋根に「教習車」の表示がある車が走ります')],
                       ] as const
                     ).map(([k, label, hint]) => {
                       const on = setup[k] !== 'none';
@@ -212,14 +226,14 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                         </label>
                       );
                     })}
-                    <p className="text-xs text-slate-500">More or fewer: Conditions tab.</p>
+                    <p className="text-xs text-slate-500">{t('More or fewer: Conditions tab.', '量の調整は「条件」タブで。')}</p>
                   </div>
                   <div className="mt-5 mb-2">
-                    <div className="mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">教習 Lessons with instructor</div>
+                    <div className="mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Lessons with instructor', '教官との教習')}</div>
                     <span className="flex flex-wrap items-center gap-1 text-xs">
-                      <span className="mr-1 text-slate-400">Instructor voice</span>
+                      <span className="mr-1 text-slate-400">{t('Instructor voice', '教官の声')}</span>
                       {(['ja', 'en', 'off'] as const).map((v) => (
-                        <Chip key={v} value={v} current={voice} label={v === 'ja' ? '🔊 日本語' : v === 'en' ? '🔊 English' : '🔇 Off'} onPick={setVoice} />
+                        <Chip key={v} value={v} current={voice} label={v === 'ja' ? '🔊 日本語' : v === 'en' ? '🔊 English' : `🔇 ${t('Off', 'オフ')}`} onPick={setVoice} />
                       ))}
                     </span>
                   </div>
@@ -235,18 +249,18 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       >
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="font-semibold">
-                            {l.titleJa} <span className="font-normal text-slate-400">· {l.title}</span>
+                            {t(l.title, l.titleJa)}
                           </span>
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">{l.stage}</span>
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">{lang === 'ja' ? l.stage : l.stage === '第1段階' ? 'Stage 1' : l.stage === '第2段階' ? 'Stage 2' : 'Test'}</span>
                         </div>
-                        <p className="mt-1 text-sm text-slate-300">{l.summary}</p>
+                        <p className="mt-1 text-sm text-slate-300">{t(l.summary, l.summaryJa)}</p>
                       </button>
                     ))}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="mt-5 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">Missions ミッション</div>
+                  <div className="mt-5 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Missions', 'ミッション')}</div>
                   <div className="space-y-3">
                     {MISSIONS.map((m) => (
                       <MissionCard key={m.id} m={m} selected={setup.mode === `mission:${m.id}`} onPick={() => set({ mode: `mission:${m.id}` })} />
@@ -258,7 +272,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           )}
           {tab === 'car' && (
             <>
-              <h2 className="mb-4 text-lg font-semibold">Choose your car</h2>
+              <h2 className="mb-4 text-lg font-semibold">{t('Choose your car', '車を選ぶ')}</h2>
               <div className="space-y-2">
                 {VEHICLE_MODELS.map((m) => (
                   <button
@@ -271,19 +285,19 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   >
                     <div>
                       <div className="font-semibold">
-                        {m.name} <span className="ml-1 text-sm font-normal text-slate-400">{m.nameJa}</span>
+                        {mapName(m)}
                       </div>
-                      <div className="text-sm text-slate-400">{m.category}</div>
+                      <div className="text-sm text-slate-400">{t(m.category, m.categoryJa)}</div>
                     </div>
                     <div className="text-right text-xs text-slate-400">
                       {m.specs.power}
                       <br />
-                      {m.specs.drive.replace(' drive', '')}
+                      {lang === 'ja' ? (DRIVE_JA[m.specs.drive] ?? m.specs.drive) : m.specs.drive.replace(' drive', '')}
                     </div>
                   </button>
                 ))}
               </div>
-              <div className="mt-6 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">Colour</div>
+              <div className="mt-6 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Colour', 'ボディカラー')}</div>
               <div className="flex flex-wrap gap-3">
                 {model.colors.map((c) => (
                   <button
@@ -300,43 +314,43 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           )}
           {tab === 'conditions' && (
             <>
-              <h2 className="mb-1 text-lg font-semibold">Conditions</h2>
-              {mission && <p className="mb-4 text-sm text-amber-300">Set by the mission “{mission.title}”.</p>}
-              {!mission && <p className="mb-4 text-sm text-slate-400">You can also change time (T) and weather (Y) while driving.</p>}
-              <Row label="Time of day">
-                {(['day', 'dusk', 'night'] as const).map((t) => (
-                  <Chip key={t} value={t} current={mission?.environment.timeOfDay ?? setup.environment.timeOfDay} label={TIME_LABEL[t]} disabled={!!mission} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
+              <h2 className="mb-1 text-lg font-semibold">{t('Conditions', '条件')}</h2>
+              {mission && <p className="mb-4 text-sm text-amber-300">{t(`Set by the mission “${mission.title}”.`, `ミッション「${mission.titleJa}」で決まっています。`)}</p>}
+              {!mission && <p className="mb-4 text-sm text-slate-400">{t('You can also change time (T) and weather (Y) while driving.', '運転中も T（時間帯）と Y（天気）で変更できます。')}</p>}
+              <Row label={t('Time of day', '時間帯')}>
+                {(['day', 'dusk', 'night'] as const).map((d) => (
+                  <Chip key={d} value={d} current={mission?.environment.timeOfDay ?? setup.environment.timeOfDay} label={TIME_LABEL[d]} disabled={!!mission} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
                 ))}
               </Row>
-              <Row label="Weather">
+              <Row label={t('Weather', '天気')}>
                 {(['clear', 'rain', 'fog'] as const).map((w) => (
                   <Chip key={w} value={w} current={mission?.environment.weather ?? setup.environment.weather} label={WEATHER_LABEL[w]} disabled={!!mission} onPick={(weather) => set({ environment: { ...setup.environment, weather } })} />
                 ))}
               </Row>
-              <Row label="Traffic">
+              <Row label={t('Traffic', '交通量')}>
                 {(['none', 'low', 'medium', 'high'] as const).map((d) => (
                   <Chip key={d} value={d} current={mission?.traffic ?? setup.traffic} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(traffic) => set({ traffic })} />
                 ))}
               </Row>
-              <Row label="Pedestrians">
+              <Row label={t('Pedestrians', '歩行者')}>
                 {(['none', 'low', 'medium', 'high'] as const).map((d) => (
                   <Chip key={d} value={d} current={mission?.pedestrians ?? setup.pedestrians} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(pedestrians) => set({ pedestrians })} />
                 ))}
               </Row>
-              <Row label="Penalty notices">
-                <Chip value="on" current={setup.penaltyFeedback ? 'on' : 'off'} label="Show" onPick={() => set({ penaltyFeedback: true })} />
-                <Chip value="off" current={setup.penaltyFeedback ? 'on' : 'off'} label="Hide" onPick={() => set({ penaltyFeedback: false })} />
+              <Row label={t('Penalty notices', '違反の通知')}>
+                <Chip value="on" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Show', '表示')} onPick={() => set({ penaltyFeedback: true })} />
+                <Chip value="off" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Hide', '非表示')} onPick={() => set({ penaltyFeedback: false })} />
               </Row>
-              <Row label="Graphics quality">
+              <Row label={t('Graphics quality', '画質')}>
                 {(['low', 'medium', 'high'] as Quality[]).map((q) => (
-                  <Chip key={q} value={q} current={quality} label={q[0].toUpperCase() + q.slice(1)} onPick={setQuality} />
+                  <Chip key={q} value={q} current={quality} label={{ low: t('Low', '低'), medium: t('Medium', '中'), high: t('High', '高') }[q]} onPick={setQuality} />
                 ))}
               </Row>
             </>
           )}
           {tab === 'sound' && (
             <>
-              <h2 className="mb-3 text-lg font-semibold">Sound 音</h2>
+              <h2 className="mb-3 text-lg font-semibold">{t('Sound', '音')}</h2>
               <SoundPanel dark />
             </>
           )}
@@ -353,17 +367,15 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
         <section className="relative min-h-[460px] overflow-hidden rounded-2xl border border-white/10">
           <CarPreview model={model} color={setup.color} />
           <div className="pointer-events-none absolute top-5 left-6">
-            <div className="text-xs tracking-widest text-sky-300 uppercase">{model.category}</div>
-            <div className="text-3xl font-semibold">
-              {model.name} <span className="text-xl font-normal text-slate-400">{model.nameJa}</span>
-            </div>
-            <p className="mt-1 max-w-md text-sm text-slate-300">{model.description}</p>
+            <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
+            <div className="text-3xl font-semibold">{mapName(model)}</div>
+            <p className="mt-1 max-w-md text-sm text-slate-300">{t(model.description, model.descriptionJa)}</p>
           </div>
           <div className="pointer-events-none absolute right-6 bottom-24 left-6 hidden grid-cols-5 gap-3 text-center xl:grid">
             {Object.entries(model.specs).map(([k, v]) => (
               <div key={k} className="rounded-lg bg-black/40 px-2 py-2 ring-1 ring-white/10 backdrop-blur">
-                <div className="text-[10px] tracking-widest text-slate-400 uppercase">{k}</div>
-                <div className="text-sm font-medium">{v}</div>
+                <div className="text-[10px] tracking-widest text-slate-400 uppercase">{SPEC_LABEL(t)[k] ?? k}</div>
+                <div className="text-sm font-medium">{lang === 'ja' ? (DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド')) : v}</div>
               </div>
             ))}
           </div>
@@ -371,14 +383,14 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
             <div className="text-sm text-slate-300">
               {lesson ? (
                 <>
-                  Lesson: <span className="font-semibold text-white">{lesson.titleJa} · {lesson.title}</span> · instructor beside you
+                  {t('Lesson', '教習')}: <span className="font-semibold text-white">{t(lesson.title, lesson.titleJa)}</span> · {t('instructor beside you', '教官が助手席に乗ります')}
                 </>
               ) : mission ? (
                 <>
-                  Mission: <span className="font-semibold text-white">{mission.title}</span> · random start, deadline set from your route
+                  {t('Mission', 'ミッション')}: <span className="font-semibold text-white">{t(mission.title, mission.titleJa)}</span> · {t('random start, deadline set from your route', 'スタート地点はランダム、制限時間はルートから決定')}
                 </>
               ) : (
-                `${school ? 'Free practice on the course' : 'Free drive'} · you start somewhere new every time`
+                `${school ? t('Free practice on the course', 'コースで自由練習') : t('Free drive', '自由走行')} · ${t('you start somewhere new every time', '毎回ちがう場所からスタート')}`
               )}
             </div>
             <button
@@ -387,24 +399,25 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               onClick={onStart}
               className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3.5 text-base font-semibold shadow-lg shadow-sky-900/40 transition hover:brightness-110"
             >
-              {lesson ? 'Start lesson ▶' : mission ? 'Start mission ▶' : 'Start driving ▶'}
+              {lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶')}
             </button>
           </div>
         </section>
       </div>
       <p className="px-8 pb-4 text-xs text-slate-500">
-        All cars are original designs. Driving data stays in this browser tab until you download it.
+        {t('All cars are original designs. Driving data stays in this browser tab until you download it.', '車はすべてオリジナルデザインです。走行データはダウンロードするまでこのタブ内にのみ保存されます。')}
       </p>
     </div>
   );
 }
 
 export function KeyGrid() {
+  const t = useT();
   return (
     <div>
-      <h2 className="mb-4 text-lg font-semibold">Keyboard</h2>
+      <h2 className="mb-4 text-lg font-semibold">{t('Keyboard', 'キーボード')}</h2>
       <div className="grid grid-cols-1 gap-2">
-        {CONTROLS.map(([k, v]) => (
+        {controls(t).map(([k, v]) => (
           <div key={k} className="flex items-center gap-3">
             <div className="flex min-w-[118px] flex-wrap gap-1">
               {k.split(/\s*\/\s*|\s{2,}/).map((key) => (

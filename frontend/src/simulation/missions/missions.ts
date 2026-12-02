@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import type { Vec2 } from '../../utils/math';
 import type { Density, EnvironmentConfig } from '../scenarios/types';
 
@@ -11,6 +12,7 @@ export interface MissionDef {
   title: string;
   titleJa: string;
   brief: string;
+  briefJa: string;
   destinationId: string;
   /** In-game clock at the start, "HH:MM:SS". */
   startClock: string;
@@ -33,6 +35,7 @@ export const MISSIONS: MissionDef[] = [
     title: 'First day at work',
     titleJa: '初出勤',
     brief: 'Your new job at Sakura Logistics starts at 08:45. Drive to the head office on Minami-dōri and arrive on time — without collecting more than 3 points.',
+    briefJa: 'さくら物流での新しい仕事は8時45分から。南通りの本社まで時間内に、違反点数3点以内で到着しましょう。',
     destinationId: 'office',
     startClock: '08:41:00',
     timeLimitS: 240,
@@ -47,6 +50,7 @@ export const MISSIONS: MissionDef[] = [
     title: 'Konbini run at dusk',
     titleJa: '夕方のコンビニ',
     brief: 'Pick up dinner at HIKARI MART before the bento shelf empties.',
+    briefJa: 'お弁当がなくなる前に、ひかりマートで夕食を買いましょう。',
     destinationId: 'konbini',
     startClock: '17:52:00',
     timeLimitS: 210,
@@ -61,6 +65,7 @@ export const MISSIONS: MissionDef[] = [
     title: 'Rainy school run',
     titleJa: '雨の送迎',
     brief: 'Heavy rain and busy sidewalks. Get to the Sakuragaoka bus stop for 07:55 — no collisions allowed, and give way at every crossing.',
+    briefJa: '大雨で歩道は混雑。7時55分までに桜ヶ丘バス停へ。衝突は禁止、横断歩道では必ず歩行者に道を譲りましょう。',
     destinationId: 'bus_stop',
     startClock: '07:51:00',
     timeLimitS: 240,
@@ -75,6 +80,7 @@ export const MISSIONS: MissionDef[] = [
     title: 'Night delivery',
     titleJa: '夜の配達',
     brief: 'Deliver a parcel to the coin-parking lot customer by 22:30. Streets are dark — watch for pedestrians.',
+    briefJa: '22時30分までにコインパーキングのお客様へ荷物を届けましょう。暗い道では歩行者に注意。',
     destinationId: 'coin_parking',
     startClock: '22:26:30',
     timeLimitS: 210,
@@ -89,6 +95,7 @@ export const MISSIONS: MissionDef[] = [
     title: 'Rush hour in the fog',
     titleJa: '霧のラッシュアワー',
     brief: 'Dense traffic and fog. Reach the vending-machine corner on Hinode-chō Street by 18:15 without running a single red light.',
+    briefJa: '渋滞と濃い霧。18時15分までに日の出町通りの自販機コーナーへ。信号無視は1回も許されません。',
     destinationId: 'vending',
     startClock: '18:11:00',
     timeLimitS: 240,
@@ -153,8 +160,8 @@ export class MissionTracker {
     if (this.status !== 'active') return null;
     this.elapsed += dt;
     const max = this.def.rules.maxPenaltyPoints;
-    if (max !== undefined && penaltyPoints > max) return this.fail(`More than ${max} penalty points`);
-    if (this.elapsed > this.def.timeLimitS) return this.fail(`Did not arrive by ${this.deadlineClock}`);
+    if (max !== undefined && penaltyPoints > max) return this.fail(tr(`More than ${max} penalty points`, `違反点数が ${max} 点を超えました`));
+    if (this.elapsed > this.def.timeLimitS) return this.fail(tr(`Did not arrive by ${this.deadlineClock}`, `${this.deadlineClock} までに到着できませんでした`));
     return null;
   }
 
@@ -162,13 +169,13 @@ export class MissionTracker {
     if (this.status !== 'active') return null;
     const r = this.def.rules;
     if (type === 'collision') {
-      if (r.failOnPedestrianCollision && data.obstacle_type === 'pedestrian') return this.fail('Hit a pedestrian');
-      if (r.failOnCollision && Number(data.impact_speed_mps) >= 1) return this.fail('Collision');
+      if (r.failOnPedestrianCollision && data.obstacle_type === 'pedestrian') return this.fail(tr('Hit a pedestrian', '歩行者と接触しました'));
+      if (r.failOnCollision && Number(data.impact_speed_mps) >= 1) return this.fail(tr('Collision', '衝突しました'));
     }
-    if (type === 'red_light_violation' && r.failOnRedLight) return this.fail('Ran a red light');
+    if (type === 'red_light_violation' && r.failOnRedLight) return this.fail(tr('Ran a red light', '信号無視をしました'));
     if (type === 'destination_reached' && data.destination_id === this.def.destinationId) {
       this.status = 'success';
-      this.reason = `Arrived at ${formatClock(this.startClockS + this.elapsed)}`;
+      this.reason = tr(`Arrived at ${formatClock(this.startClockS + this.elapsed)}`, `${formatClock(this.startClockS + this.elapsed)} に到着`);
       return 'success';
     }
     return null;

@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
@@ -22,6 +23,7 @@ function speak(text: string, lang: 'ja' | 'en') {
  * engine's instructor queue and voices each new line.
  */
 export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; voice: VoiceMode }) {
+  const t = useT();
   const [, setTick] = useState(0);
   const lastSpoken = useRef<string>('');
   const phase = useSimStore((s) => s.phase);
@@ -57,17 +59,16 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between text-xs text-slate-400">
             <span>
-              教官 Instructor · {L.def.titleJa} {L.def.title}
+              {t('Instructor', '教官')} · {t(L.def.title, L.def.titleJa)}
             </span>
             <span className="font-mono">
               {Math.min(L.stepIndex + 1, total)}/{total}
             </span>
           </div>
-          <div className={`mt-0.5 text-base leading-6 font-semibold ${L.messageKind === 'feedback' ? 'text-amber-200' : ''}`}>{L.message.ja}</div>
-          <div className="text-sm text-slate-300">{L.message.en}</div>
+          <div className={`mt-0.5 text-base leading-6 font-semibold ${L.messageKind === 'feedback' ? 'text-amber-200' : ''}`}>{t(L.message.en, L.message.ja)}</div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[10px] tracking-wider text-slate-400 uppercase">Score</div>
+          <div className="text-[10px] tracking-wider text-slate-400 uppercase">{t('Score', '得点')}</div>
           <div className={`font-mono text-2xl font-bold ${L.score >= L.def.passScore ? 'text-emerald-300' : 'text-red-300'}`}>{L.score}</div>
         </div>
       </div>
@@ -78,7 +79,7 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {recent.map((d, i) => (
             <span key={i} className="rounded bg-red-500/20 px-2 py-0.5 text-red-200">
-              −{d.points} {d.ja}
+              −{d.points} {t(d.en, d.ja)}
             </span>
           ))}
         </div>
@@ -91,28 +92,29 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
   const L = props.engine.lesson;
   if (!L) return null;
   const ok = L.status === 'passed';
+  const t = useT();
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-7 text-white shadow-2xl">
-        <div className={`text-sm font-semibold tracking-[0.3em] uppercase ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{ok ? '合格 Passed' : '不合格 Not passed'}</div>
+        <div className={`text-sm font-semibold tracking-[0.3em] uppercase ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{ok ? t('Passed', '合格') : t('Not passed', '不合格')}</div>
         <h2 className="mt-1 text-2xl font-semibold">
-          {L.def.titleJa} · {L.def.title}
+          {t(L.def.title, L.def.titleJa)}
         </h2>
         <div className="mt-4 flex items-end gap-3">
           <div className={`font-mono text-6xl font-bold ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{L.score}</div>
-          <div className="pb-2 text-slate-400">/ 100 · pass {L.def.passScore}</div>
+          <div className="pb-2 text-slate-400">/ 100 · {t('pass', '合格')} {L.def.passScore}</div>
         </div>
-        {L.failReason && !ok && <p className="mt-2 text-sm text-red-200">{L.failReason}</p>}
-        <h3 className="mt-5 text-sm font-semibold text-slate-300">減点 Deductions</h3>
+        {L.failReason && !ok && <p className="mt-2 text-sm text-red-200">{t(L.failReason, L.failReasonJa || L.failReason)}</p>}
+        <h3 className="mt-5 text-sm font-semibold text-slate-300">{t('Deductions', '減点')}</h3>
         {L.deductions.length === 0 ? (
-          <p className="text-sm text-slate-400">None — excellent driving.</p>
+          <p className="text-sm text-slate-400">{t('None — excellent driving.', 'なし — すばらしい運転です。')}</p>
         ) : (
           <table className="mt-1 w-full text-sm">
             <tbody>
               {L.deductions.map((d, i) => (
                 <tr key={i} className="border-b border-white/10 last:border-0">
                   <td className="py-1">
-                    {d.ja} <span className="text-slate-400">· {d.en}</span>
+                    {t(d.en, d.ja)}
                   </td>
                   <td className="py-1 text-right font-mono">−{d.points}</td>
                 </tr>
@@ -122,14 +124,14 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
         )}
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={props.onMenu} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
-            Garage
+            {t('Garage', 'ガレージ')}
           </button>
           <button type="button" onClick={props.onRetry} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
-            Retry ↻
+            {t('Retry', 'もう一度')} ↻
           </button>
           {props.onNext && (
             <button type="button" autoFocus onClick={props.onNext} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500">
-              Next lesson ▶
+              {t('Next lesson', '次の教習')} ▶
             </button>
           )}
         </div>

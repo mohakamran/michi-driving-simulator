@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettings } from '../../stores/settingsStore';
 import { pedal, type WheelConfig } from '../../simulation/controls/GamepadControls';
+import { useT, type T } from '../../i18n';
 
 type WizardStep =
   | { kind: 'idle' }
@@ -9,15 +10,19 @@ type WizardStep =
   | { kind: 'pedal'; which: 'throttle' | 'brake'; base: number[] }
   | { kind: 'button'; which: keyof WheelConfig['buttons']; base: boolean[] };
 
-const BUTTON_ORDER: [keyof WheelConfig['buttons'], string][] = [
-  ['indicatorLeft', 'Left indicator (左ウインカー)'],
-  ['indicatorRight', 'Right indicator (右ウインカー)'],
-  ['drive', 'Drive (D)'],
-  ['reverse', 'Reverse (R)'],
-  ['handbrake', 'Handbrake (サイドブレーキ)'],
-  ['camera', 'Change camera'],
-  ['pause', 'Pause'],
+const BUTTON_ORDER: [keyof WheelConfig['buttons'], string, string][] = [
+  ['indicatorLeft', 'Left indicator', '左ウインカー'],
+  ['indicatorRight', 'Right indicator', '右ウインカー'],
+  ['drive', 'Drive (D)', 'ドライブ (D)'],
+  ['reverse', 'Reverse (R)', 'リバース (R)'],
+  ['handbrake', 'Handbrake', 'サイドブレーキ'],
+  ['camera', 'Change camera', '視点の切替'],
+  ['pause', 'Pause', '一時停止'],
 ];
+const buttonName = (t: T, w: keyof WheelConfig['buttons']) => {
+  const b = BUTTON_ORDER.find(([n]) => n === w);
+  return b ? t(b[1], b[2]) : '';
+};
 
 function Bar({ value, min = -1, label }: { value: number; min?: number; label: string }) {
   const pct = ((value - min) / (1 - min)) * 100;
@@ -44,6 +49,7 @@ export function WheelSetup() {
   const [wiz, setWiz] = useState<WizardStep>({ kind: 'idle' });
   const draft = useRef<WheelConfig>(cfg);
   const [, force] = useState(0);
+  const t = useT();
 
   useEffect(() => {
     let raf = 0;
@@ -123,39 +129,43 @@ export function WheelSetup() {
 
   const prompt =
     wiz.kind === 'steer'
-      ? 'Centre the wheel, then turn it fully LEFT.'
+      ? t('Centre the wheel, then turn it fully LEFT.', 'ハンドルを中央にしてから、左いっぱいまで回してください。')
       : wiz.kind === 'release'
-        ? 'Release all pedals, then press Next.'
+        ? t('Release all pedals, then press Next.', 'ペダルをすべて離して「次へ」を押してください。')
         : wiz.kind === 'pedal'
-          ? `Press the ${wiz.which === 'throttle' ? 'ACCELERATOR (アクセル)' : 'BRAKE (ブレーキ)'} pedal fully.`
+          ? wiz.which === 'throttle'
+            ? t('Press the ACCELERATOR pedal fully.', 'アクセルペダルを奥まで踏んでください。')
+            : t('Press the BRAKE pedal fully.', 'ブレーキペダルを奥まで踏んでください。')
           : wiz.kind === 'button'
-            ? `Press the button for: ${BUTTON_ORDER.find(([n]) => n === wiz.which)?.[1]}`
+            ? `${t('Press the button for', '次の機能のボタンを押してください')}: ${buttonName(t, wiz.which)}`
             : '';
 
   return (
     <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Steering wheel & pedals ハンドル・ペダル</h3>
+        <h3 className="font-semibold">{t('Steering wheel & pedals', 'ハンドル・ペダル')}</h3>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked, deviceId: cfg.deviceId || pad?.id || '' })} />
-          Use wheel
+          {t('Use wheel', 'ハンドルを使う')}
         </label>
       </div>
       {!pad ? (
         <p className="mt-2 text-sm text-slate-400">
-          No wheel detected. Plug in a USB steering wheel (e.g. Logitech G29/G923, Thrustmaster) and press any button or turn the wheel — browsers only report a
-          device after it has been used once.
+          {t(
+            'No wheel detected. Plug in a USB steering wheel (e.g. Logitech G29/G923, Thrustmaster) and press any button or turn the wheel — browsers only report a device after it has been used once.',
+            'ハンドルが見つかりません。USBハンドル（例：Logitech G29/G923、Thrustmaster）を接続し、ボタンを押すかハンドルを回してください。ブラウザは一度操作されたデバイスのみ認識します。',
+          )}
         </p>
       ) : (
         <>
-          <p className="mt-1 truncate text-xs text-slate-400">Device: {pad.id}</p>
+          <p className="mt-1 truncate text-xs text-slate-400">{t('Device', 'デバイス')}: {pad.id}</p>
           <div className="mt-3 space-y-1.5">
-            <Bar label="Steering" value={steerNorm} />
-            <Bar label="Accelerator" min={0} value={pedal(axes[cfg.throttle.axis] ?? 0, cfg.throttle)} />
-            <Bar label="Brake" min={0} value={pedal(axes[cfg.brake.axis] ?? 0, cfg.brake)} />
+            <Bar label={t('Steering', 'ハンドル')} value={steerNorm} />
+            <Bar label={t('Accelerator', 'アクセル')} min={0} value={pedal(axes[cfg.throttle.axis] ?? 0, cfg.throttle)} />
+            <Bar label={t('Brake', 'ブレーキ')} min={0} value={pedal(axes[cfg.brake.axis] ?? 0, cfg.brake)} />
           </div>
           <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
-            Steering sensitivity
+            {t('Steering sensitivity', 'ハンドル感度')}
             <input
               type="range"
               min={0.3}
@@ -168,7 +178,7 @@ export function WheelSetup() {
           </div>
           {wiz.kind === 'idle' ? (
             <button type="button" onClick={startWizard} className="mt-3 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold hover:bg-sky-500">
-              Calibrate wheel & pedals
+              {t('Calibrate wheel & pedals', 'ハンドルとペダルを設定')}
             </button>
           ) : (
             <div className="mt-3 rounded-lg bg-sky-500/10 p-3 text-sm ring-1 ring-sky-400/40">
@@ -176,7 +186,7 @@ export function WheelSetup() {
               <div className="mt-2 flex gap-2">
                 {wiz.kind === 'release' && (
                   <button type="button" onClick={nextFromRelease} className="rounded bg-sky-600 px-3 py-1 text-xs">
-                    Next
+                    {t('Next', '次へ')}
                   </button>
                 )}
                 {wiz.kind === 'button' && (
@@ -193,18 +203,20 @@ export function WheelSetup() {
                     }}
                     className="rounded border border-white/20 px-3 py-1 text-xs"
                   >
-                    Skip
+                    {t('Skip', 'スキップ')}
                   </button>
                 )}
                 <button type="button" onClick={() => setWiz({ kind: 'idle' })} className="rounded border border-white/20 px-3 py-1 text-xs">
-                  Cancel
+                  {t('Cancel', 'キャンセル')}
                 </button>
               </div>
             </div>
           )}
           <p className="mt-3 text-xs text-slate-500">
-            With a wheel, gears are selected with buttons (D / R) like an automatic, the brake pedal never engages reverse, and indicators are on the mapped
-            buttons. Force feedback is not available in browsers.
+            {t(
+              'With a wheel, gears are selected with buttons (D / R) like an automatic, the brake pedal never engages reverse, and indicators are on the mapped buttons. Force feedback is not available in browsers.',
+              'ハンドル使用時は、AT車のようにボタンで D / R を選びます。ブレーキで後退に切り替わることはなく、ウインカーは割り当てたボタンで操作します。ブラウザではフォースフィードバックは使えません。',
+            )}
           </p>
         </>
       )}

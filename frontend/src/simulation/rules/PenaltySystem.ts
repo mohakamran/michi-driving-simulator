@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import type { BehaviourEvent } from '../telemetry/types';
 import type { RulesConfig } from '../scenarios/types';
 import { RULES, speedingRule, type RuleCode, type RuleDef } from './japaneseRules';
@@ -35,19 +36,19 @@ export class PenaltySystem {
     switch (e.type) {
       case 'red_light_violation':
         code = 'signal_disregard';
-        detail = `${e.data.speed_kmh} km/h at the stop line`;
+        detail = tr(`${e.data.speed_kmh} km/h at the stop line`, `停止線を ${e.data.speed_kmh} km/h で通過`);
         break;
       case 'stop_sign_violation':
         code = 'stop_sign';
-        detail = `slowest ${e.data.min_speed_in_zone_kmh} km/h — a full stop is required`;
+        detail = tr(`slowest ${e.data.min_speed_in_zone_kmh} km/h — a full stop is required`, `最低速度 ${e.data.min_speed_in_zone_kmh} km/h — 完全に停止してください`);
         break;
       case 'pedestrian_yield_violation':
         code = 'pedestrian_obstruction';
-        detail = `${e.data.pedestrians} pedestrian(s) at the crossing`;
+        detail = tr(`${e.data.pedestrians} pedestrian(s) at the crossing`, `横断歩道に歩行者 ${e.data.pedestrians} 人`);
         break;
       case 'railroad_stop_violation':
         code = 'railroad_stop';
-        detail = `slowest ${e.data.min_speed_in_zone_kmh} km/h — stop before every crossing`;
+        detail = tr(`slowest ${e.data.min_speed_in_zone_kmh} km/h — stop before every crossing`, `最低速度 ${e.data.min_speed_in_zone_kmh} km/h — 踏切の手前では必ず停止`);
         break;
       case 'wrong_side_start':
         code = 'lane_division';
@@ -57,20 +58,20 @@ export class PenaltySystem {
         break;
       case 'tailgating_start':
         code = 'following_distance';
-        detail = `headway ${e.data.time_headway_s} s`;
+        detail = tr(`headway ${e.data.time_headway_s} s`, `車間 ${e.data.time_headway_s} 秒`);
         break;
       case 'turn_without_signal':
       case 'lane_change_without_signal':
         code = 'signal_failure';
-        detail = e.type === 'turn_without_signal' ? `${e.data.turn} turn` : 'lane change';
+        detail = e.type === 'turn_without_signal' ? (e.data.turn === 'right' ? tr('right turn', '右折') : tr('left turn', '左折')) : tr('lane change', '車線変更');
         break;
       case 'collision':
         if (Number(e.data.impact_speed_mps) >= 1.5 || e.data.obstacle_type === 'pedestrian') {
           code = 'safe_driving';
           detail =
             e.data.obstacle_type === 'pedestrian'
-              ? 'collision with a pedestrian (injury points not modelled)'
-              : `collision with ${String(e.data.obstacle_type).replace('_', ' ')}`;
+              ? tr('collision with a pedestrian (injury points not modelled)', '歩行者との接触（人身事故の付加点数は未対応）')
+              : tr(`collision with ${String(e.data.obstacle_type).replace('_', ' ')}`, '衝突');
         }
         break;
       case 'speeding_end': {
@@ -79,7 +80,10 @@ export class PenaltySystem {
         const school = e.data.zone === 'school';
         if (excess > (school ? 0 : this.config.speedingPenaltyToleranceKmh)) {
           code = speedingRule(excess);
-          detail = `max ${Number(e.data.max_speed_kmh).toFixed(0)} km/h in a ${e.data.speed_limit_kmh} ${school ? 'school zone (スクールゾーン)' : 'zone'}`;
+          detail = tr(
+            `max ${Number(e.data.max_speed_kmh).toFixed(0)} km/h in a ${e.data.speed_limit_kmh} ${school ? 'school zone' : 'zone'}`,
+            `制限 ${e.data.speed_limit_kmh} km/h の${school ? 'スクールゾーン' : '区間'}で最高 ${Number(e.data.max_speed_kmh).toFixed(0)} km/h`,
+          );
         }
         break;
       }

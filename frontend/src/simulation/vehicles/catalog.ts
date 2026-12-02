@@ -12,7 +12,9 @@ export interface VehicleModel {
   name: string;
   nameJa: string;
   category: string;
+  categoryJa: string;
   description: string;
+  descriptionJa: string;
   body: BodyStyle;
   params: VehicleParams;
   colors: { name: string; hex: string }[];
@@ -221,6 +223,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: 'サクラ ハッチ',
     category: 'Compact hatchback',
     description: 'The everyday 5-number-size hatchback. Light, easy to place on narrow streets.',
+    categoryJa: 'コンパクトハッチバック',
+    descriptionJa: '5ナンバーサイズの身近なハッチバック。軽くて狭い道でも扱いやすい。',
     body: 'hatch',
     params: COMPACT_RHD,
     colors: [{ name: 'Sky silver', hex: '#c9d6e3' }, ...COLORS_GENERAL],
@@ -232,6 +236,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: 'まめ 軽',
     category: 'Kei car (軽自動車)',
     description: 'Tall-roof kei wagon: 660 cc, yellow-plate class. Upright seating, modest power.',
+    categoryJa: '軽自動車',
+    descriptionJa: '背の高い軽ワゴン。660cc・黄色ナンバー。座る位置が高く、パワーは控えめ。',
     body: 'kei',
     params: KEI,
     colors: [{ name: 'Mint', hex: '#a8d8c4' }, { name: 'Cream', hex: '#efe4c6' }, ...COLORS_GENERAL],
@@ -243,6 +249,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '雲 セダン',
     category: 'Mid-size sedan',
     description: 'Comfortable rear-drive saloon — the classic taxi and business car shape.',
+    categoryJa: 'ミドルセダン',
+    descriptionJa: '乗り心地のよい後輪駆動セダン。タクシーや社用車でおなじみの形。',
     body: 'sedan',
     params: SEDAN,
     colors: COLORS_GENERAL,
@@ -254,6 +262,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '家族 バン',
     category: 'Minivan',
     description: 'Boxy family minivan with sliding doors and a high driving position.',
+    categoryJa: 'ミニバン',
+    descriptionJa: 'スライドドアの箱型ファミリーミニバン。運転席が高く見晴らしがよい。',
     body: 'minivan',
     params: MINIVAN,
     colors: [{ name: 'Champagne', hex: '#cdbf9f' }, ...COLORS_GENERAL],
@@ -265,6 +275,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '疾風 クーペ',
     category: 'Sports coupé',
     description: 'Low, light rear-drive coupé with sharp steering and strong brakes.',
+    categoryJa: 'スポーツクーペ',
+    descriptionJa: '低くて軽い後輪駆動クーペ。鋭いハンドリングと強力なブレーキ。',
     body: 'sports',
     params: SPORTS,
     colors: [{ name: 'Racing red', hex: '#c21d1d' }, { name: 'Lime', hex: '#9ccf2f' }, ...COLORS_GENERAL],
@@ -276,6 +288,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '山 SUV',
     category: 'Compact SUV',
     description: 'High-riding crossover with roof rails and rugged black cladding. Commanding view of the road.',
+    categoryJa: 'コンパクトSUV',
+    descriptionJa: 'ルーフレールと黒いクラッディングの背の高いクロスオーバー。見晴らし抜群。',
     body: 'suv',
     params: SUV,
     colors: [{ name: 'Forest green', hex: '#2f4a3a' }, { name: 'Sand beige', hex: '#b8a98a' }, ...COLORS_GENERAL],
@@ -287,6 +301,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '旅 ワゴン',
     category: 'Station wagon',
     description: 'Long-roof estate with a big load space — calm, planted and easy to drive.',
+    categoryJa: 'ステーションワゴン',
+    descriptionJa: '荷室の広いロングルーフ。落ち着いた走りで運転しやすい。',
     body: 'wagon',
     params: WAGON,
     colors: [{ name: 'Steel blue', hex: '#4d6a86' }, ...COLORS_GENERAL],
@@ -298,6 +314,8 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     nameJa: '畑 軽トラ',
     category: 'Kei truck (軽トラック)',
     description: 'The farmer’s friend: cab-over 660 cc pickup with drop-side bed. Sits right over the front wheels.',
+    categoryJa: '軽トラック',
+    descriptionJa: '農家の相棒。660ccのキャブオーバー軽トラ。前輪の真上に座ります。',
     body: 'kei_truck',
     params: KEI_TRUCK,
     colors: [{ name: 'Work white', hex: '#f1f1ec' }, { name: 'Silver', hex: '#b4b9bf' }, { name: 'Tractor blue', hex: '#2a5ea8' }],

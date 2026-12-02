@@ -98,6 +98,8 @@ export type BehaviourEventType =
   | 'lesson_step'
   | 'lesson_deduction'
   | 'lesson_complete'
+  | 'predrive_step'
+  | 'predrive_complete'
   | 'parking_result';
 
 export type EventValue = number | string | boolean | null;

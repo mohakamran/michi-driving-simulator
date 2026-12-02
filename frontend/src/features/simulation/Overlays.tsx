@@ -34,6 +34,7 @@ export const controls = (t: T): [string, string][] => [
   [t('Mouse drag', 'マウスドラッグ'), t('Look around in the driver view', '運転席から見回す')],
   ['B', t('Rules manual (traffic rules, fines, police)', '交通ルール手帳（ルール・反則金・警察）')],
   ['N', t('Mute / unmute all sound', '音のオン / オフ')],
+  ['F · I · Shift', t('Lessons that start parked: seatbelt · engine (brake held) · P → D', '駐車状態から始まる教習：シートベルト · エンジン（ブレーキを踏んで） · P → D')],
   ['H', t('Show all keys', 'キー一覧を表示')],
   ['C', t('Change camera', '視点の切替')],
   ['Esc / P', t('Pause', '一時停止')],

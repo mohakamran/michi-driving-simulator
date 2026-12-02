@@ -29,6 +29,8 @@ export type WalkTone = 'cuckoo' | 'piyo';
 export interface SoundFrame {
   /** Simulation running (not paused / over). */
   active: boolean;
+  /** Engine running (off before the start-up routine's ignition step). */
+  engineOn: boolean;
   inCar: boolean;
   listener: { x: number; z: number };
   speed: number; // m/s
@@ -220,7 +222,7 @@ export class SoundSystem {
     if (ctx.state === 'suspended') void ctx.resume();
     const now = ctx.currentTime;
     this.set(this.master.gain, on ? s.volume : 0, 0.05);
-    this.set(this.bus.engine.gain, s.engine ? 1 : 0);
+    this.set(this.bus.engine.gain, s.engine && f.engineOn ? 1 : 0, f.engineOn ? 0.25 : 0.05);
     this.set(this.bus.signals.gain, s.signals ? 1 : 0);
     this.set(this.bus.pedestrians.gain, s.pedestrians ? 1 : 0);
     this.set(this.bus.effects.gain, s.effects ? 1 : 0);

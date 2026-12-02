@@ -14,7 +14,10 @@ export type ControlAction =
   | 'violations'
   | 'help'
   | 'manual'
-  | 'mute';
+  | 'mute'
+  | 'seatbelt'
+  | 'ignition'
+  | 'shift';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -43,6 +46,10 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyH: 'help',
   KeyB: 'manual',
   KeyN: 'mute',
+  KeyF: 'seatbelt',
+  KeyI: 'ignition',
+  ShiftLeft: 'shift',
+  ShiftRight: 'shift',
 };
 
 /** Held keys that turn the driver's head (glance through the side windows). */

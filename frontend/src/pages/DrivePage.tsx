@@ -73,7 +73,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       traffic: { density: lesson ? (setup.traffic === 'none' ? 'none' : lesson.traffic) : setup.traffic === 'high' ? 'medium' : setup.traffic, profileMix: { conservative: 0.8, normal: 0.2, aggressive: 0 } },
       pedestrians: { ...FREE_DRIVE.pedestrians, density: setup.pedestrians === 'high' ? 'medium' : setup.pedestrians },
       // Lessons run in clear daylight so scores are comparable between students.
-      environment: lesson ? { timeOfDay: 'day', weather: 'clear' } : setup.environment,
+      environment: lesson ? (lesson.environment ?? { timeOfDay: 'day', weather: 'clear' }) : setup.environment,
       rules: { ...FREE_DRIVE.rules, feedback: setup.penaltyFeedback ? 'notice' : 'none' },
       police: NO_POLICE,
       spawnMode: lesson ? 'fixed' : 'random',
@@ -214,6 +214,11 @@ export function DrivePage() {
           st.setSound({ enabled: !st.sound.enabled });
           break;
         }
+        case 'seatbelt':
+        case 'ignition':
+        case 'shift':
+          if (driving) engine.startupAction(a);
+          break;
       }
     },
     [engine, cycleCamera, applyEnvironment, scenario.allowEnvironmentChange],
@@ -318,6 +323,7 @@ export function DrivePage() {
           onNext={(() => {
             const i = LESSONS.findIndex((l) => `lesson:${l.id}` === setup.mode);
             const next = LESSONS[i + 1];
+            if (next?.challenge || LESSONS[i]?.challenge) return null;
             if (!next || engine.lesson?.status !== 'passed') return null;
             return () => {
               setSetup({ ...setup, mode: `lesson:${next.id}` });

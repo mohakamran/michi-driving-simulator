@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
 import { silhouettePath } from '../../simulation/vehicles/carModel';
@@ -12,6 +12,7 @@ import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { WheelSetup } from './WheelSetup';
 import { MAP_LIST } from '../../simulation/maps/registry';
 import { LESSONS, type LessonDef } from '../../simulation/lessons/lessons';
+import { RANK_COLOUR, loadChallengeRecords } from './challengeRecords';
 import { DRIVING_SCHOOL_MAP } from '../../simulation/maps/drivingSchool';
 import { SoundPanel } from './SoundPanel';
 
@@ -38,7 +39,10 @@ const DRIVE_JA: Record<string, string> = { 'Front-wheel drive': '前輪駆動 (F
 const SPEC_LABEL = (t: T): Record<string, string> => ({ engine: t('Engine', 'エンジン'), power: t('Power', '出力'), drive: t('Drive', '駆動'), mass: t('Mass', '車両重量'), size: t('Size', 'サイズ') });
 const specJa = (v: string) => DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド').replace('LPG', 'LPガス');
 const isKei = (m: VehicleModel) => m.params.length < 3.4 && m.params.width < 1.48;
-const stageLabel = (t: T, s: LessonDef['stage']) => (s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : t('Driving test', '技能検定'));
+const stageLabel = (t: T, s: LessonDef['stage']) =>
+  s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : s === 'チャレンジ' ? t('Challenge', 'チャレンジ') : t('Driving test', '技能検定');
+const COURSE_LESSONS = LESSONS.filter((l) => !l.challenge);
+const CHALLENGES = LESSONS.filter((l) => l.challenge);
 
 const card = (on: boolean) =>
   `rounded-2xl border text-left transition ${on ? 'border-sky-400 bg-sky-400/10 ring-2 ring-sky-400/30' : 'border-white/10 bg-white/[0.03] hover:border-white/30 hover:bg-white/[0.06]'}`;
@@ -358,8 +362,9 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               <div>
                 <div className="mb-2 text-sm font-semibold text-slate-200">{school ? `👨‍🏫 ${t('Lessons with the instructor', '教官との教習')}` : `🎯 ${t('Missions', 'ミッション')}`}</div>
                 {school ? (
+                  <>
                   <ol className="space-y-2">
-                    {LESSONS.map((l, i) => {
+                    {COURSE_LESSONS.map((l, i) => {
                       const on = setup.mode === `lesson:${l.id}`;
                       return (
                         <li key={l.id}>
@@ -371,12 +376,15 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                                 <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${l.stage === '検定' ? 'bg-amber-400/20 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{stageLabel(t, l.stage)}</span>
                               </span>
                               <span className="mt-0.5 block text-sm text-slate-300">{t(l.summary, l.summaryJa)}</span>
+                              {l.predrive && <span className="mt-1 block text-[11px] text-sky-200">🔑 {t('Starts with the engine off: the full start-up routine', 'エンジン停止から：乗車・発進の手順から始めます')}</span>}
                             </span>
                           </button>
                         </li>
                       );
                     })}
                   </ol>
+                  <ChallengeList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />
+                  </>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {MISSIONS.map((m) => (
@@ -627,6 +635,42 @@ export function KeyGrid() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Timed, ranked challenges with this browser's best rank for each. */
+function ChallengeList({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+  const t = useT();
+  const best = useMemo(() => loadChallengeRecords(), []);
+  return (
+    <div className="mt-5">
+      <div className="mb-2 text-sm font-semibold text-slate-200">🏁 {t('Challenges', 'チャレンジ')}</div>
+      <p className="mb-2 text-xs text-slate-400">{t('Timed runs ranked S / A / B / C on score and time.', '得点とタイムで S・A・B・C のランクがつきます。')}</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {CHALLENGES.map((l) => {
+          const on = current === `lesson:${l.id}`;
+          const b = best[l.id];
+          return (
+            <li key={l.id}>
+              <button type="button" onClick={() => onPick(l.id)} aria-pressed={on} className={`${card(on)} flex h-full w-full items-start gap-3 p-3`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 font-mono text-xl font-black ${b ? RANK_COLOUR[b.rank] : 'text-slate-600'}`} title={t('Best rank', 'ベストランク')}>
+                  {b ? b.rank : '–'}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t(l.title, l.titleJa)}</span>
+                  <span className="mt-0.5 block text-xs text-slate-300">{t(l.summary, l.summaryJa)}</span>
+                  <span className="mt-1 block text-[11px] text-slate-400">
+                    ⏱ {t('par', '目標')} {l.challenge!.parS} s{b ? ` · ${t('best', 'ベスト')} ${b.timeS.toFixed(1)} s` : ''}
+                    {l.environment && l.environment.timeOfDay === 'night' ? ` · 🌙` : ''}
+                    {l.environment && l.environment.weather === 'rain' ? ` · 🌧` : ''}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useT } from '../../i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { StartupAction } from '../../simulation/lessons/StartupRoutine';
+import { RANK_COLOUR, loadChallengeRecords, saveChallengeRecord } from './challengeRecords';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
 
@@ -50,8 +52,12 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
 
   const L = engine.lesson;
   if (!L) return null;
+  const su = engine.startup && !engine.startup.complete ? engine.startup : null;
   const total = L.def.steps.length;
   const recent = L.deductions.slice(-3).reverse();
+  const message = su ? su.message : L.message;
+  const kind = su ? su.messageKind : L.messageKind;
+  const ch = L.def.challenge;
   return (
     <div className="pointer-events-none absolute top-4 left-1/2 w-[520px] max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-12 rounded-2xl border border-white/15 bg-slate-950/80 p-3 text-white shadow-2xl backdrop-blur">
       <div className="flex items-start gap-3">
@@ -62,10 +68,15 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
               {t('Instructor', '教官')} · {t(L.def.title, L.def.titleJa)}
             </span>
             <span className="font-mono">
-              {Math.min(L.stepIndex + 1, total)}/{total}
+              {ch && (
+                <span className={`mr-2 ${L.elapsed > ch.parS ? 'text-red-300' : 'text-sky-200'}`}>
+                  ⏱ {L.elapsed.toFixed(1)} s / {t('par', '目標')} {ch.parS} s
+                </span>
+              )}
+              {su ? `${t('Before driving', '乗車前')} ${Math.min(su.index + 1, su.items.length)}/${su.items.length}` : `${Math.min(L.stepIndex + 1, total)}/${total}`}
             </span>
           </div>
-          <div className={`mt-0.5 text-base leading-6 font-semibold ${L.messageKind === 'feedback' ? 'text-amber-200' : ''}`}>{t(L.message.en, L.message.ja)}</div>
+          <div className={`mt-0.5 text-base leading-6 font-semibold ${kind === 'feedback' ? 'text-amber-200' : ''}`}>{t(message.en, message.ja)}</div>
         </div>
         <div className="shrink-0 text-right">
           <div className="text-[10px] tracking-wider text-slate-400 uppercase">{t('Score', '得点')}</div>
@@ -75,6 +86,7 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
       <div className="mt-2 h-1 overflow-hidden rounded bg-white/10">
         <div className="h-full bg-sky-400" style={{ width: `${(Math.min(L.stepIndex, total) / total) * 100}%` }} />
       </div>
+      {su && <StartupChecklist engine={engine} />}
       {recent.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {recent.map((d, i) => (
@@ -88,11 +100,60 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
   );
 }
 
+const ACTION_OF: Partial<Record<string, StartupAction>> = { seatbelt: 'seatbelt', ignition: 'ignition', shift: 'shift', release: 'release' };
+
+/** 乗車前の確認: the start-up checklist, with buttons for drivers without a keyboard to hand. */
+function StartupChecklist({ engine }: { engine: SimulationEngine }) {
+  const t = useT();
+  const su = engine.startup!;
+  const looked = su.lookedProgress;
+  return (
+    <ol className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+      {su.items.map((it, i) => {
+        const cur = i === su.index;
+        const act = ACTION_OF[it.id];
+        return (
+          <li key={it.id} className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${cur ? 'bg-sky-500/20 ring-1 ring-sky-300/50' : ''}`}>
+            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${it.done ? 'bg-emerald-500 text-slate-950' : 'bg-white/10 text-slate-300'}`}>
+              {it.done ? '✓' : i + 1}
+            </span>
+            <span className={`min-w-0 flex-1 ${it.done ? 'text-slate-400 line-through' : cur ? 'text-white' : 'text-slate-300'}`}>
+              {t(it.label.en, it.label.ja)}
+              {cur && (
+                <span className="block text-[10px] text-sky-200">
+                  {t(it.keys.en, it.keys.ja)}
+                  {it.id === 'look' && ` · ${looked.left ? '✓' : '○'}${t('L', '左')} ${looked.right ? '✓' : '○'}${t('R', '右')} ${looked.back ? '✓' : '○'}${t('Back', '後')}`}
+                </span>
+              )}
+            </span>
+            {cur && act && (
+              <button
+                type="button"
+                className="pointer-events-auto shrink-0 rounded bg-sky-600 px-2 py-0.5 text-[11px] font-semibold hover:bg-sky-500"
+                onClick={() => engine.startupAction(act)}
+              >
+                {t('Do it', '実行')}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function LessonResult(props: { engine: SimulationEngine; onRetry: () => void; onMenu: () => void; onNext: (() => void) | null }) {
   const L = props.engine.lesson;
   if (!L) return null;
   const ok = L.status === 'passed';
   const t = useT();
+  const ch = L.def.challenge;
+  // Read the previous best before saving this run, then save once.
+  const best = useMemo(() => {
+    const prev = loadChallengeRecords()[L.def.id] ?? null;
+    const isNew = !!(ch && L.rank && saveChallengeRecord(L.def.id, { rank: L.rank, timeS: L.elapsed, score: L.score }));
+    return { prev, isNew };
+  }, [L, ch]);
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-7 text-white shadow-2xl">
@@ -104,6 +165,23 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
           <div className={`font-mono text-6xl font-bold ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{L.score}</div>
           <div className="pb-2 text-slate-400">/ 100 · {t('pass', '合格')} {L.def.passScore}</div>
         </div>
+        {ch && (
+          <div className="mt-3 flex items-center gap-4 rounded-lg bg-white/5 px-4 py-3">
+            {L.rank && <div className={`font-mono text-5xl font-black ${RANK_COLOUR[L.rank]}`}>{L.rank}</div>}
+            <div className="text-sm">
+              <div>
+                ⏱ <span className="font-mono">{L.elapsed.toFixed(1)} s</span> <span className="text-slate-400">/ {t('par', '目標')} {ch.parS} s</span>
+              </div>
+              {best.isNew && <div className="font-semibold text-amber-300">{t('New personal best!', '自己ベスト更新！')}</div>}
+              {!best.isNew && best.prev && (
+                <div className="text-slate-400">
+                  {t('Best', 'ベスト')}: {best.prev.rank} · {best.prev.timeS.toFixed(1)} s
+                </div>
+              )}
+              <div className="text-[11px] text-slate-500">{t('S: 100 pts within par · A: 90+ within 1.3× par · B: 80+', 'S：満点かつ目標内 · A：90点以上かつ目標の1.3倍以内 · B：80点以上')}</div>
+            </div>
+          </div>
+        )}
         {L.failReason && !ok && <p className="mt-2 text-sm text-red-200">{t(L.failReason, L.failReasonJa || L.failReason)}</p>}
         <h3 className="mt-5 text-sm font-semibold text-slate-300">{t('Deductions', '減点')}</h3>
         {L.deductions.length === 0 ? (

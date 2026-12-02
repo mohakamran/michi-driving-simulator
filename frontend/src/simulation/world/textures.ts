@@ -100,6 +100,65 @@ export const grassTexture = () =>
     return finish(c, { repeat: true });
   });
 
+/** Rice paddy (田んぼ): rows of young rice over water, one tile ≈ 4 m. */
+export const paddyTexture = () =>
+  cached('paddy', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#56704a';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(21);
+    // Water glints between the rows.
+    for (let y = 0; y < 256; y += 16) {
+      g.fillStyle = 'rgba(120,150,160,0.35)';
+      g.fillRect(0, y + 10, 256, 5);
+    }
+    for (let y = 2; y < 256; y += 16) {
+      for (let x = 0; x < 256; x += 6) {
+        g.fillStyle = rng.pick(['#6f9a46', '#7fae52', '#5f8a3b', '#89b75e']);
+        g.fillRect(x + rng.range(-1, 1), y + rng.range(-1, 1), 3, 7);
+      }
+    }
+    return finish(c, { repeat: true });
+  });
+
+/** Dry vegetable field: brown ridges (畝) with green rows. */
+export const fieldTexture = () =>
+  cached('field', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#7a6448';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(22);
+    noise(g, 256, 256, rng, 0.12, 6000);
+    for (let x = 0; x < 256; x += 32) {
+      g.fillStyle = 'rgba(60,45,30,0.5)';
+      g.fillRect(x, 0, 8, 256);
+      for (let y = 0; y < 256; y += 9) {
+        g.fillStyle = rng.pick(['#5f8a3b', '#6f9a46', '#4f7a33']);
+        g.beginPath();
+        g.arc(x + 20 + rng.range(-2, 2), y + 4, rng.range(3, 5), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    return finish(c, { repeat: true });
+  });
+
+/** Plain brushed concrete (driving-school footpaths). */
+export const concreteTexture = () =>
+  cached('concrete', () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = '#bdbab2';
+    g.fillRect(0, 0, 256, 256);
+    const rng = new SeededRandom(23);
+    noise(g, 256, 256, rng, 0.07, 9000);
+    g.strokeStyle = 'rgba(60,60,60,0.35)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, 1);
+    g.lineTo(256, 1);
+    g.stroke();
+    return finish(c, { repeat: true });
+  });
+
 /**
  * Building facade tiles. One tile = one structural bay × one storey. The
  * bottom-left 8 % of every tile is plain wall so non-facade faces can sample it.
@@ -686,5 +745,56 @@ export const guideSignTexture = (lines: string[]) =>
     two(m, 512, 58, 56);
     two(l, 150, 230, 50);
     two(r, 874, 230, 50);
+    return finish(c);
+  });
+
+/** Yellow diamond warning sign (school / children) with a スクールゾーン speed plate. */
+export const schoolZoneSignTexture = (kmh: number) =>
+  cached(`schoolzone_${kmh}`, () => {
+    const [c, g] = canvas(256, 384);
+    g.clearRect(0, 0, 256, 384);
+    // Diamond.
+    g.save();
+    g.translate(128, 120);
+    g.rotate(Math.PI / 4);
+    g.fillStyle = '#111';
+    g.fillRect(-80, -80, 160, 160);
+    g.fillStyle = '#f5c400';
+    g.fillRect(-74, -74, 148, 148);
+    g.restore();
+    // Two children walking (simplified pictogram).
+    g.fillStyle = '#111';
+    for (const [x, s] of [
+      [104, 1],
+      [150, 0.8],
+    ] as [number, number][]) {
+      g.beginPath();
+      g.arc(x, 88 + (1 - s) * 20, 11 * s, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 10 * s;
+      g.strokeStyle = '#111';
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x, 102 + (1 - s) * 20);
+      g.lineTo(x - 3, 140);
+      g.lineTo(x - 14 * s, 168);
+      g.moveTo(x - 3, 140);
+      g.lineTo(x + 12 * s, 166);
+      g.stroke();
+    }
+    // Plate.
+    g.fillStyle = '#ffffff';
+    g.fillRect(28, 250, 200, 120);
+    g.strokeStyle = '#1f4fa8';
+    g.lineWidth = 6;
+    g.strokeRect(31, 253, 194, 114);
+    g.fillStyle = '#1f4fa8';
+    g.font = `bold 34px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('スクールゾーン', 128, 288, 186);
+    g.fillStyle = '#c62828';
+    g.font = `bold 40px ${JP_FONT}`;
+    g.fillText(`${kmh} km/h`, 128, 336);
     return finish(c);
   });

@@ -20,7 +20,16 @@ export interface CrossingLink {
   signal: { intersectionId: string; group: SignalGroup } | null;
 }
 
-export type PedMode = 'walk' | 'wait' | 'cross' | 'stunned';
+/**
+ * walk / wait / cross: normal behaviour. stagger: pushed at low speed;
+ * down: knocked over (sliding, then lying); rising: getting up; return:
+ * walking back to the sidewalk after an incident.
+ */
+export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return';
+export type PedKind = 'adult' | 'child' | 'elderly';
+
+export const PED_RADIUS = 0.28;
+export const PED_MASS = { adult: 70, child: 30, elderly: 62 } as const;
 
 export interface Pedestrian {
   id: number;
@@ -38,8 +47,21 @@ export interface Pedestrian {
   phase: number; // walk-cycle phase (rad)
   crossing: { link: number; from: number; t: number } | null;
   cooldown: number;
-  stunned: number;
   waitTime: number;
+  kind: PedKind;
+  /** Appearance variant seed (hair, clothing, accessories). */
+  look: number;
+  /** Velocity while being pushed / sliding (m/s, world). */
+  vel: Vec2;
+  /** Time spent in the current incident mode (s). */
+  modeTime: number;
+  /** Mode to resume after a stagger. */
+  resume: PedMode | null;
+  /** 0 = upright, 1 = lying (render blend). */
+  fall: number;
+  fallYaw: number;
+  /** True when blocked by a vehicle this step (stands still). */
+  blocked: boolean;
 }
 
 export interface VehicleState2D {
@@ -85,24 +107,33 @@ export class PedestrianSystem {
         }
       }
       const s = this.rng.range(0, path.length);
+      const kr = this.rng.next();
+      const kind: PedKind = kr < 0.16 ? 'child' : kr < 0.3 ? 'elderly' : 'adult';
       const ped: Pedestrian = {
         id: i,
         mode: 'walk',
         path: path.id,
         s,
         dir: this.rng.chance(0.5) ? 1 : -1,
-        speed: this.rng.range(1.05, 1.5),
+        speed: kind === 'elderly' ? this.rng.range(0.8, 1.05) : kind === 'child' ? this.rng.range(1.15, 1.45) : this.rng.range(1.1, 1.5),
         offset: this.rng.range(-0.45, 0.45),
         pose: { x: 0, z: 0, yaw: 0 },
         prev: { x: 0, z: 0, yaw: 0 },
         shirt: this.rng.pick(SHIRTS),
         trousers: this.rng.pick(TROUSERS),
-        height: this.rng.range(1.55, 1.82),
+        height: kind === 'child' ? this.rng.range(1.18, 1.38) : kind === 'elderly' ? this.rng.range(1.48, 1.64) : this.rng.range(1.55, 1.84),
         phase: this.rng.range(0, Math.PI * 2),
         crossing: null,
         cooldown: this.rng.range(0, 10),
-        stunned: 0,
         waitTime: 0,
+        kind,
+        look: this.rng.int(0, 1_000_000),
+        vel: { x: 0, z: 0 },
+        modeTime: 0,
+        resume: null,
+        fall: 0,
+        fallYaw: 0,
+        blocked: false,
       };
       this.placeOnPath(ped);
       ped.prev = { ...ped.pose };
@@ -195,35 +226,139 @@ export class PedestrianSystem {
     p.pose.yaw = yaw;
   }
 
-  update(dt: number, simTime: number, signals: Map<string, SignalController>, vehicles: VehicleState2D[]): void {
+  update(
+    dt: number,
+    simTime: number,
+    signals: Map<string, SignalController>,
+    vehicles: VehicleState2D[],
+    vehicleBoxes: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [],
+  ): void {
+    this.boxes = vehicleBoxes;
     for (const p of this.peds) {
       p.prev.x = p.pose.x;
       p.prev.z = p.pose.z;
       p.prev.yaw = p.pose.yaw;
     }
     for (const p of this.peds) {
-      if (p.stunned > 0) {
-        p.stunned -= dt;
-        if (p.stunned <= 0) p.mode = p.crossing ? 'cross' : 'walk';
-        continue;
-      }
       p.cooldown = Math.max(0, p.cooldown - dt);
-      if (p.mode === 'walk') this.walk(p, dt);
-      else if (p.mode === 'wait') this.waitAtKerb(p, dt, simTime, signals, vehicles);
-      else if (p.mode === 'cross') this.cross(p, dt, simTime, signals);
+      p.modeTime += dt;
+      switch (p.mode) {
+        case 'walk':
+          this.walk(p, dt);
+          break;
+        case 'wait':
+          this.waitAtKerb(p, dt, simTime, signals, vehicles);
+          break;
+        case 'cross':
+          this.cross(p, dt, simTime, signals);
+          break;
+        default:
+          this.incident(p, dt);
+      }
+      p.fall = p.mode === 'down' ? Math.min(1, p.fall + dt * 3.5) : p.mode === 'rising' ? Math.max(0, p.fall - dt * 0.8) : Math.max(0, p.fall - dt * 3);
     }
     this.busy.clear();
     for (const p of this.peds) {
-      if (!p.crossing || p.mode === 'walk') continue;
-      const link = this.links[p.crossing.link];
-      if (p.mode === 'cross' || p.mode === 'stunned' || (p.mode === 'wait' && !link.signal)) {
-        this.busy.set(link.crosswalk.id, true);
+      if (p.crossing && (p.mode === 'cross' || (p.mode === 'wait' && !this.links[p.crossing.link].signal))) {
+        this.busy.set(this.links[p.crossing.link].crosswalk.id, true);
       }
+      // Anyone lying or getting up in the carriageway blocks the crossing they are on (or the road).
+      if ((p.mode === 'down' || p.mode === 'rising' || p.mode === 'stagger') && p.crossing) {
+        this.busy.set(this.links[p.crossing.link].crosswalk.id, true);
+      }
+    }
+  }
+
+  private boxes: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [];
+
+  /** Would a pedestrian at q overlap (or nearly touch) a vehicle? Pedestrians wait rather than walk into cars. */
+  private blockedAt(q: Vec2): boolean {
+    for (const b of this.boxes) {
+      const dx = q.x - b.center.x;
+      const dz = q.z - b.center.z;
+      if (dx * dx + dz * dz > 36) continue;
+      const f = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
+      const l = { x: Math.cos(b.yaw), z: -Math.sin(b.yaw) };
+      const u = Math.abs(dx * f.x + dz * f.z) - b.halfU;
+      const v = Math.abs(dx * l.x + dz * l.z) - b.halfV;
+      const d = Math.hypot(Math.max(u, 0), Math.max(v, 0));
+      if (d < PED_RADIUS + 0.25) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Apply an impulse from a vehicle impact (world velocity change in m/s).
+   * Low-energy pushes make the pedestrian stagger; harder hits knock them down.
+   */
+  applyImpact(p: Pedestrian, dv: Vec2): 'stagger' | 'down' {
+    p.vel.x += dv.x;
+    p.vel.z += dv.z;
+    const sp = Math.hypot(p.vel.x, p.vel.z);
+    if (p.mode !== 'down' && p.mode !== 'stagger') p.resume = p.mode === 'return' || p.mode === 'rising' ? 'return' : p.mode;
+    if (sp > 2.2 || p.mode === 'down') {
+      if (p.mode !== 'down') p.fallYaw = Math.atan2(p.vel.x, p.vel.z);
+      p.mode = 'down';
+      p.modeTime = 0;
+      return 'down';
+    }
+    p.mode = 'stagger';
+    p.modeTime = 0;
+    return 'stagger';
+  }
+
+  private incident(p: Pedestrian, dt: number): void {
+    // Slide with friction (shoe/clothing on asphalt).
+    const sp = Math.hypot(p.vel.x, p.vel.z);
+    if (sp > 0) {
+      const decel = p.mode === 'down' ? 6.5 : 4.5;
+      const k = Math.max(0, sp - decel * dt) / sp;
+      p.vel.x *= k;
+      p.vel.z *= k;
+      p.pose.x += p.vel.x * dt;
+      p.pose.z += p.vel.z * dt;
+    }
+    if (p.mode === 'stagger' && p.modeTime > 1.2) {
+      p.mode = 'return';
+      p.modeTime = 0;
+    } else if (p.mode === 'down' && p.modeTime > 12) {
+      p.mode = 'rising';
+      p.modeTime = 0;
+    } else if (p.mode === 'rising' && p.modeTime > 2.5) {
+      p.mode = 'return';
+      p.modeTime = 0;
+    } else if (p.mode === 'return') {
+      // Walk back to the nearest point of the pedestrian's sidewalk path (or finish the crossing).
+      if (p.resume === 'cross' && p.crossing) {
+        p.mode = 'cross';
+        return;
+      }
+      const path = this.paths[p.path];
+      const pr = projectOnPolyline(path, p.pose);
+      const target = samplePolyline(path, pr.s);
+      const dx = target.x - p.pose.x;
+      const dz = target.z - p.pose.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.3) {
+        p.s = pr.s;
+        p.crossing = null;
+        p.mode = 'walk';
+        p.vel.x = p.vel.z = 0;
+        return;
+      }
+      const step = Math.min(d, p.speed * dt);
+      p.pose.x += (dx / d) * step;
+      p.pose.z += (dz / d) * step;
+      p.pose.yaw = Math.atan2(dx, dz);
+      p.phase += p.speed * dt * 5.2;
     }
   }
 
   private walk(p: Pedestrian, dt: number): void {
     const path = this.paths[p.path];
+    const ahead = { x: p.pose.x + Math.sin(p.pose.yaw) * 0.45, z: p.pose.z + Math.cos(p.pose.yaw) * 0.45 };
+    p.blocked = this.blockedAt(ahead);
+    if (p.blocked) return;
     const before = p.s;
     p.s += p.dir * p.speed * dt;
     p.phase += p.speed * dt * 5.2;
@@ -242,7 +377,7 @@ export class PedestrianSystem {
           if (end.path !== p.path) continue;
           const crossed = (before - end.s) * (p.s - end.s) <= 0 && Math.abs(before - p.s) < 5;
           if (!crossed) continue;
-          p.cooldown = 25;
+          p.cooldown = 10;
           if (this.rng.next() < this.crossingProbability) {
             p.mode = 'wait';
             p.waitTime = 0;
@@ -292,6 +427,9 @@ export class PedestrianSystem {
     const b = link.ends[1 - cr.from].kerb;
     const len = Math.hypot(b.x - a.x, b.z - a.z);
     const hurry = link.signal && this.signalFor(link, signals, t) !== 'walk' ? 1.35 : 1;
+    const ahead = { x: p.pose.x + Math.sin(p.pose.yaw) * 0.45, z: p.pose.z + Math.cos(p.pose.yaw) * 0.45 };
+    p.blocked = cr.t > 0 && this.blockedAt(ahead);
+    if (p.blocked) return;
     cr.t += (p.speed * hurry * dt) / len;
     p.phase += p.speed * hurry * dt * 5.2;
     const k = Math.min(cr.t, 1);
@@ -305,13 +443,14 @@ export class PedestrianSystem {
       p.dir = this.rng.chance(0.5) ? 1 : -1;
       p.mode = 'walk';
       p.crossing = null;
-      p.cooldown = 20;
+      p.cooldown = 12;
       this.placeOnPath(p);
     }
   }
 
   /** Pedestrians currently in the carriageway on a given crosswalk, or waiting to cross it. */
   pedsAt(crosswalkId: string): Pedestrian[] {
+    // Includes pedestrians knocked over on the crossing.
     return this.peds.filter((p) => p.crossing && this.links[p.crossing.link].crosswalk.id === crosswalkId);
   }
 }

@@ -23,12 +23,16 @@ function renderBase(engine: SimulationEngine): HTMLCanvasElement {
     g.fillStyle = '#4a4e4c';
     g.fillRect(X(b.min.x + s.minX), Z(b.min.z + s.minZ), (b.max.x - b.min.x - s.minX - s.maxX) * PX_PER_M, (b.max.z - b.min.z - s.minZ - s.maxZ) * PX_PER_M);
   }
+  for (const z of engine.map.zones ?? []) {
+    g.fillStyle = 'rgba(245,196,0,0.12)';
+    g.fillRect(X(z.min.x), Z(z.min.z), (z.max.x - z.min.x) * PX_PER_M, (z.max.z - z.min.z) * PX_PER_M);
+  }
   for (const a of engine.layout.groundAreas) {
-    g.fillStyle = a.kind === 'park_grass' ? '#3f6b3a' : '#3b3d40';
+    g.fillStyle = a.kind === 'park_grass' ? '#3f6b3a' : a.kind === 'schoolyard' ? '#8a7356' : '#3b3d40';
     g.fillRect(X(a.minX), Z(a.minZ), (a.maxX - a.minX) * PX_PER_M, (a.maxZ - a.minZ) * PX_PER_M);
   }
   for (const b of engine.layout.buildings) {
-    g.fillStyle = b.type === 'konbini' ? '#2a9d8f' : b.type === 'shop' ? '#8a7a6a' : '#767c82';
+    g.fillStyle = b.type === 'konbini' ? '#2a9d8f' : b.type === 'school' ? '#d6b25e' : b.type === 'koban' ? '#2a6bff' : b.type === 'shop' ? '#8a7a6a' : '#767c82';
     g.fillRect(X(b.minX), Z(b.minZ), (b.maxX - b.minX) * PX_PER_M, (b.maxZ - b.minZ) * PX_PER_M);
   }
   g.fillStyle = '#d9d9d6';
@@ -43,6 +47,36 @@ function renderBase(engine: SimulationEngine): HTMLCanvasElement {
     const p = ix.def.position;
     g.fillRect(X(p.x - ix.halfX), Z(p.z - ix.halfZ), ix.halfX * 2 * PX_PER_M, ix.halfZ * 2 * PX_PER_M);
   }
+  // Driving-school course elements, parking bays and level crossings.
+  g.strokeStyle = '#d9d9d6';
+  g.lineCap = 'square';
+  g.lineJoin = 'miter';
+  for (const c of engine.map.coursePieces ?? []) {
+    g.lineWidth = c.width * PX_PER_M;
+    g.beginPath();
+    c.points.forEach((p, i) => (i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))));
+    g.stroke();
+  }
+  g.lineWidth = 1.5;
+  g.strokeStyle = '#f5c400';
+  for (const b of engine.map.parkingBays ?? []) {
+    g.save();
+    g.translate(X(b.center.x), Z(b.center.z));
+    g.rotate(-b.yaw);
+    g.strokeRect((-b.width / 2) * PX_PER_M, (-b.length / 2) * PX_PER_M, b.width * PX_PER_M, b.length * PX_PER_M);
+    g.restore();
+  }
+  for (const rc of engine.map.railCrossings ?? []) {
+    const r = engine.network.road(rc.roadId);
+    const c = { x: r.fullStart.x + r.dir.x * rc.s, z: r.fullStart.z + r.dir.z * rc.s };
+    g.strokeStyle = '#555';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(X(c.x - r.left.x * 30), Z(c.z - r.left.z * 30));
+    g.lineTo(X(c.x + r.left.x * 30), Z(c.z + r.left.z * 30));
+    g.stroke();
+  }
+
   // Centre lines.
   g.strokeStyle = '#b9b9b4';
   g.lineWidth = 1;
@@ -69,6 +103,7 @@ const MANOEUVRE_TEXT: Record<string, string> = {
 export function Minimap({ engine }: { engine: SimulationEngine }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const expanded = useSimStore((s) => s.mapExpanded);
+  const cockpit = useSimStore((s) => s.cameraMode === 'driver');
   const toggleMap = useSimStore((s) => s.toggleMap);
   const nav = useSimStore((s) => s.hud.nav);
   const destinationId = useSimStore((s) => s.destinationId);
@@ -126,6 +161,18 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
         g.stroke();
       }
 
+      // Lesson target (instructor's next point).
+      const lt = engine.lesson?.status === 'active' ? engine.lesson.target() : null;
+      if (lt) {
+        g.fillStyle = '#39b6ff';
+        g.beginPath();
+        g.arc(lt.x, lt.z, 6 * px * dpr, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2 * px * dpr;
+        g.stroke();
+      }
+
       // Signals and stop control.
       for (const a of engine.network.approaches) {
         const c0 = a.stopLineCenter;
@@ -158,6 +205,15 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
         g.fillStyle = a.braking ? '#ff8a80' : '#f5f5f5';
         g.fillRect(-a.width / 2, -a.length / 2, a.width, a.length);
         g.restore();
+      }
+
+      // Patrol car (flashing red/blue).
+      const pu = engine.police.unit;
+      if (pu) {
+        g.fillStyle = Math.floor(t / 250) % 2 ? '#ff2a1a' : '#2a6bff';
+        g.beginPath();
+        g.arc(pu.pose.x, pu.pose.z, 4.5 * px * dpr, 0, Math.PI * 2);
+        g.fill();
       }
 
       // Participant arrow.
@@ -202,8 +258,8 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
   }, [engine, size, expanded, headingUp, zoom]);
 
   return (
-    <div className="pointer-events-auto absolute right-4 bottom-28 flex flex-col items-end gap-2 select-none">
-      {nav && (
+    <div className={`pointer-events-auto absolute right-4 flex flex-col items-end gap-2 select-none ${cockpit ? 'top-14' : 'bottom-28'}`}>
+      {nav && !engine.lesson && (
         <div className="flex items-center gap-3 rounded-md bg-blue-950/80 px-3 py-2 text-white backdrop-blur-sm" style={{ width: size }}>
           <span className="text-3xl leading-none">{MANOEUVRE_GLYPH[nav.manoeuvre]}</span>
           <div className="min-w-0 text-xs leading-4">
@@ -233,6 +289,7 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
           </button>
         </div>
       </div>
+      {!engine.lesson && (
       <select
         className="rounded-md border border-white/20 bg-slate-950/75 px-2 py-1 text-xs text-white"
         style={{ width: size }}
@@ -252,6 +309,7 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
           </option>
         ))}
       </select>
+      )}
     </div>
   );
 }

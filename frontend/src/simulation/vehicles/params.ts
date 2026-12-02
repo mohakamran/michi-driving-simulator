@@ -29,6 +29,7 @@ export interface VehicleParams {
   corneringStiffnessRear: number; // N/rad (axle)
   tyreFriction: number; // μ peak
   // Powertrain
+  driveLayout: 'FWD' | 'RWD';
   maxDriveForce: number; // N at the wheels
   maxPower: number; // W
   maxReverseSpeed: number; // m/s
@@ -67,6 +68,7 @@ export const COMPACT_RHD: VehicleParams = {
   corneringStiffnessFront: 60000,
   corneringStiffnessRear: 66000,
   tyreFriction: 0.95,
+  driveLayout: 'FWD',
   maxDriveForce: 4200,
   maxPower: 66000,
   maxReverseSpeed: 5.5,

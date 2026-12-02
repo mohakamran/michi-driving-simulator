@@ -103,6 +103,8 @@ export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; l
 export interface MarkingGeometries {
   white: THREE.BufferGeometry;
   yellow: THREE.BufferGeometry;
+  /** Green-painted pedestrian strips (グリーンベルト) in school zones. */
+  green: THREE.BufferGeometry;
   decals: { texture: string; kind: 'text' | 'symbol'; center: Vec2; dir: Vec2; width: number; length: number }[];
 }
 
@@ -111,7 +113,39 @@ const MARK_Y = 0.012;
 export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGeometries {
   const white = new QuadBatch();
   const yellow = new QuadBatch();
+  const green = new QuadBatch();
   const decals: MarkingGeometries['decals'] = [];
+  // School zones: green belt along both shoulders, スクールゾーン text at the entrances.
+  for (const z of net.map.zones ?? []) {
+    const inside = (p: Vec2) => p.x >= z.min.x && p.x <= z.max.x && p.z >= z.min.z && p.z <= z.max.z;
+    for (const r of net.roads) {
+      let a: number | null = null;
+      const spans: [number, number][] = [];
+      for (let s = 0; s <= r.length; s += 1) {
+        const inZ = inside(add(r.start, scale(r.dir, s)));
+        if (inZ && a === null) a = s;
+        if ((!inZ || s + 1 > r.length) && a !== null) {
+          spans.push([a, inZ ? s : s - 1]);
+          a = null;
+        }
+      }
+      for (const [s0, s1] of spans) {
+        if (s1 - s0 < 4) continue;
+        for (const side of [1, -1]) {
+          const t = side * (r.laneHalfWidth + r.def.shoulderWidth / 2);
+          green.strip(add(add(r.start, scale(r.dir, s0)), scale(r.left, t)), add(add(r.start, scale(r.dir, s1)), scale(r.left, t)), r.def.shoulderWidth - 0.1, MARK_Y - 0.001);
+        }
+        if (s1 - s0 > 30) {
+          for (const side of [1, -1] as const) {
+            const travel = side === 1 ? r.dir : scale(r.dir, -1);
+            const s = side === 1 ? s0 + 12 : s1 - 12;
+            const t = (r.def.lanesPerDirection - 0.5) * r.def.laneWidth * side;
+            decals.push({ texture: 'スクールゾーン', kind: 'text', center: add(add(r.start, scale(r.dir, s)), scale(r.left, t)), dir: travel, width: 1.6, length: 7 });
+          }
+        }
+      }
+    }
+  }
   const at = (start: Vec2, dir: Vec2, left: Vec2, s: number, t: number): Vec2 =>
     add(add(start, scale(dir, s)), scale(left, t));
 
@@ -264,7 +298,7 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
     (m.color === 'yellow' ? yellow : white).strip(m.a, m.b, m.width, CURB_HEIGHT + 0.012);
   }
 
-  return { white: white.build(), yellow: yellow.build(), decals };
+  return { white: white.build(), yellow: yellow.build(), green: green.build(), decals };
 }
 
 // ── Buildings ────────────────────────────────────────────────────────────
@@ -426,7 +460,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         height: 0.95,
       });
     } else {
-      const kind: FacadeKind = b.type === 'house' ? 'house' : b.type === 'office' ? 'office' : 'apartment';
+      const kind: FacadeKind = b.type === 'house' || b.type === 'koban' ? 'house' : b.type === 'office' ? 'office' : 'apartment';
       const bodyH = b.roof === 'gable' ? b.height : b.height;
       const g = facadeBox(w, bodyH, d, FACADE_TILE[kind], 0);
       g.translate(cx, bodyH / 2, cz);
@@ -439,6 +473,15 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         for (let i = 0; i < col.count; i++) if (nrm.getY(i) > 0.9) col.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
       }
       walls[kind].push(g);
+      if ((b.type === 'office' || b.type === 'school' || b.type === 'koban') && b.signText) {
+        signs.push({
+          building: b,
+          center: new THREE.Vector3(front.x + fwd.x * 0.06, b.type === 'koban' ? 3.4 : b.height - 1.6, front.z + fwd.z * 0.06),
+          yaw,
+          width: b.type === 'koban' ? faceWidth - 1 : Math.min(faceWidth - 2, 12),
+          height: b.type === 'koban' ? 0.9 : 1.7,
+        });
+      }
       if (b.roof === 'gable') {
         const { roof, gables } = gableRoof(b);
         colorize(roof, b.roofColor);
@@ -498,8 +541,9 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
 }
 
 /** Guardrails (white pedestrian fence), park fences and boundary walls as merged geometry. */
-export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeometry | null; walls: THREE.BufferGeometry | null } {
+export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeometry | null; walls: THREE.BufferGeometry | null; nets: THREE.BufferGeometry | null } {
   const rails: THREE.BufferGeometry[] = [];
+  const nets: THREE.BufferGeometry[] = [];
   const walls: THREE.BufferGeometry[] = [];
   const place = (g: THREE.BufferGeometry, yaw: number, x: number, z: number) => {
     g.rotateY(yaw);
@@ -522,6 +566,22 @@ export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeom
         post.translate(0, h / 2, -L / 2 + (i * L) / (n - 1));
         rails.push(place(post, p.yaw, p.pos.x, p.pos.z));
       }
+    } else if (p.kind === 'net_fence') {
+      const h = 3.0;
+      const n = Math.max(2, Math.round(L / 3) + 1);
+      for (let i = 0; i < n; i++) {
+        const post = new THREE.BoxGeometry(0.07, h, 0.07);
+        post.translate(0, h / 2, -L / 2 + (i * L) / (n - 1));
+        rails.push(place(post, p.yaw, p.pos.x, p.pos.z));
+      }
+      for (const y of [0.05, h]) {
+        const rail = new THREE.BoxGeometry(0.05, 0.05, L);
+        rail.translate(0, y, 0);
+        rails.push(place(rail, p.yaw, p.pos.x, p.pos.z));
+      }
+      const net = new THREE.BoxGeometry(0.02, h - 0.1, L);
+      net.translate(0, h / 2, 0);
+      nets.push(place(net, p.yaw, p.pos.x, p.pos.z));
     } else if (p.kind === 'wall') {
       const h = p.variant === 1 ? 1.2 : p.variant === 2 ? 1.05 : 2.4;
       const wall = new THREE.BoxGeometry(0.2, h, L);
@@ -532,5 +592,6 @@ export function buildLinearProps(layout: WorldLayout): { rails: THREE.BufferGeom
   return {
     rails: rails.length ? mergeGeometries(rails) : null,
     walls: walls.length ? mergeGeometries(walls) : null,
+    nets: nets.length ? mergeGeometries(nets) : null,
   };
 }

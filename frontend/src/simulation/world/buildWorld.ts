@@ -17,6 +17,9 @@ import {
   crosswalkSignTexture,
   facadeTexture,
   grassTexture,
+  paddyTexture,
+  fieldTexture,
+  concreteTexture,
   konbiniFrontTexture,
   konbiniSignTexture,
   lotTexture,
@@ -32,11 +35,14 @@ import {
   facadeNightTexture,
   glowTexture,
   pedLampTexture,
+  schoolZoneSignTexture,
 } from './textures';
-import { aiSpec, type CarBodyStyle } from '../vehicles/carModel';
+import { aiSpec } from '../vehicles/carModel';
 import { carParts, LIGHT_COLORS } from '../vehicles/carInstancing';
-import { CAR_STYLE_DIMS } from '../traffic/TrafficSystem';
+import { CAR_STYLE_DIMS, type CarStyle } from '../traffic/TrafficSystem';
 import type { EnvironmentConfig } from '../scenarios/types';
+import { treeGeometry, treeMaterials, type TreeKind } from './trees';
+import { buildCourse } from './courseRender';
 import {
   buildCurveMirror,
   buildFootbridge,
@@ -53,6 +59,10 @@ export interface WorldScene {
   root: THREE.Group;
   /** Update time-varying visuals (signal lamps). Cheap; call every frame. */
   update(simTime: number): void;
+  /** Lamp heads (x, z, height) for real-time light pooling near the camera. */
+  lamps: { x: number; z: number; h: number }[];
+  /** Convex road mirrors (カーブミラー): world position of the pair of heads and their mirror faces. */
+  curveMirrors: { pos: THREE.Vector3; faces: THREE.Mesh[] }[];
   /** Apply time-of-day / weather to emissive lamps, windows and road wetness. */
   setEnvironment(env: EnvironmentConfig): void;
   dispose(): void;
@@ -98,11 +108,34 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   const asphaltMat = track(std({ map: asphaltTexture(), roughness: 0.95 }));
   mesh(buildAsphalt(net, layout), asphaltMat);
   const blocks = buildBlocks(net);
-  mesh(blocks.paving, track(std({ map: pavingTexture() })));
-  mesh(blocks.lots, track(std({ map: lotTexture(), color: '#b5ad9a' })));
-  mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
+  const isSchool = engine.map.kind === 'school';
+  if (isSchool) {
+    // 教習所: plain concrete footpaths and mown lawns inside the course, farmland around it.
+    ground.material = track(std({ map: groundTex, color: '#7f9a62' }));
+    mesh(blocks.paving, track(std({ map: concreteTexture() })));
+    const lawnTex = grassTexture().clone();
+    lawnTex.needsUpdate = true;
+    mesh(blocks.lots, track(std({ map: lawnTex, color: '#b9d79a' })));
+    mesh(blocks.kerbs, track(std({ color: '#c9c7c0' })));
+    const paddy = new QuadBatch();
+    const field = new QuadBatch();
+    for (const a of layout.groundAreas) {
+      if (a.kind === 'paddy') paddy.rect(a, CURB_HEIGHT + 0.006, 4);
+      if (a.kind === 'field') field.rect(a, CURB_HEIGHT + 0.006, 5);
+    }
+    if (!paddy.empty) mesh(paddy.build(), track(std({ map: paddyTexture(), roughness: 0.55 })));
+    if (!field.empty) mesh(field.build(), track(std({ map: fieldTexture() })));
+    root.add(buildDistantHills(engine.map.bounds));
+  } else {
+    mesh(blocks.paving, track(std({ map: pavingTexture() })));
+    mesh(blocks.lots, track(std({ map: lotTexture(), color: '#b5ad9a' })));
+    mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
+  }
   const grass = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
+  const yard = new QuadBatch();
+  for (const a of layout.groundAreas) if (a.kind === 'schoolyard') yard.rect(a, CURB_HEIGHT + 0.004, 6);
+  if (!yard.empty) mesh(yard.build(), track(std({ map: lotTexture(), color: '#c9a77c' })));
   if (!grass.empty) mesh(grass.build(), track(std({ map: grassTexture() })));
 
   // ── Markings ───────────────────────────────────────────────────────────
@@ -111,6 +144,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     track(std({ color, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   mesh(marks.white, markMat('#f2f2ee'));
   mesh(marks.yellow, markMat('#e8b220'));
+  mesh(marks.green, markMat('#3f9a4e'));
   const decalGeo = track(new THREE.PlaneGeometry(1, 1));
   decalGeo.rotateX(-Math.PI / 2);
   const decalMats = new Map<string, THREE.Material>();
@@ -193,6 +227,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   const lin = buildLinearProps(layout);
   if (lin.rails) mesh(lin.rails, track(std({ color: '#f1f1ef', metalness: 0.3, roughness: 0.5 })), false, true);
   if (lin.walls) mesh(lin.walls, track(std({ color: '#9c9890' })), true, true);
+  if (lin.nets) mesh(lin.nets, track(std({ color: '#2f6b3f', transparent: true, opacity: 0.35, depthWrite: false })), false, false);
 
   // ── Instanced point props ──────────────────────────────────────────────
   const groups = new Map<string, Prop[]>();
@@ -219,6 +254,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         if (c) im.setColorAt(i, new THREE.Color(c));
       });
       im.castShadow = opts.shadows && part.cast !== false;
+      if (part.depth) im.customDepthMaterial = part.depth;
       im.receiveShadow = opts.shadows;
       im.computeBoundingSphere();
       root.add(im);
@@ -244,6 +280,12 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
           templates.tree(variant, kind === 'street_tree', kind === 'sakura_tree'),
           props,
           (p) => 0.85 + ((((p.pos.x * 7.13 + p.pos.z * 3.7) % 1) + 1) % 1) * 0.35,
+          (p) => {
+            // Subtle per-tree colour variation of the foliage.
+            const h = ((((p.pos.x * 12.9898 + p.pos.z * 78.233) % 1) + 1) % 1);
+            const c = new THREE.Color().setHSL(0, 0, 0.82 + h * 0.3);
+            return '#' + c.getHexString();
+          },
         );
         break;
       case 'torii':
@@ -266,6 +308,18 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         break;
       case 'guide_sign':
         for (const p of props) root.add(buildGuideSign(p));
+        break;
+      case 'school_zone_sign':
+        instanced(templates.schoolSign(Number(value)), props);
+        break;
+      case 'koban_lamp':
+        for (const p of props) {
+          const lampM = track(std({ color: '#7a0b0b', emissive: '#ff2a1a', emissiveIntensity: 1.2 }));
+          nightMats.push([lampM, 1.2, 3.5]);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), lampM);
+          lamp.position.set(p.pos.x, CURB_HEIGHT + 3.0, p.pos.z);
+          root.add(lamp);
+        }
         break;
       case 'vending_machine':
         instanced(templates.vending(variant), props);
@@ -304,8 +358,8 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // Parked cars: merged per-material geometry, instanced per body style.
-  const parkedStyles: CarBodyStyle[] = ['hatch', 'kei', 'sedan', 'kei'];
-  const byStyle = new Map<CarBodyStyle, Prop[]>();
+  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei'];
+  const byStyle = new Map<CarStyle, Prop[]>();
   parkedCars.forEach((p, i) => {
     const st = parkedStyles[i % parkedStyles.length];
     (byStyle.get(st) ?? byStyle.set(st, []).get(st)!).push(p);
@@ -328,16 +382,16 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // ── Street-light pools (visible at night) ──────────────────────────────
-  const lampSpots: { x: number; z: number; r: number }[] = [];
+  const lampSpots: { x: number; z: number; r: number; h: number }[] = [];
   for (const p of layout.props) {
     const f = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
-    if (p.kind === 'streetlight') lampSpots.push({ x: p.pos.x + f.x * 1.85, z: p.pos.z + f.z * 1.85, r: 7 });
-    if (p.kind === 'utility_pole') lampSpots.push({ x: p.pos.x + f.x * 1.05, z: p.pos.z + f.z * 1.05, r: 4.5 });
+    if (p.kind === 'streetlight') lampSpots.push({ x: p.pos.x + f.x * 1.85, z: p.pos.z + f.z * 1.85, r: 10, h: 8.1 });
+    if (p.kind === 'utility_pole') lampSpots.push({ x: p.pos.x + f.x * 1.05, z: p.pos.z + f.z * 1.05, r: 7, h: 6.2 });
   }
   const poolMat = track(
     new THREE.MeshBasicMaterial({
       map: glowTexture(),
-      color: '#ffcf8a',
+      color: '#ffe2b8',
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -356,6 +410,9 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   pools.visible = false;
   pools.renderOrder = 2;
   root.add(pools);
+
+  // ── Driving-school course elements ─────────────────────────────────────
+  if (engine.map.kind === 'school') root.add(buildCourse(engine.map, net, layout.props, opts.shadows));
 
   // ── Overhead cables ────────────────────────────────────────────────────
   const cablePts: number[] = [];
@@ -473,16 +530,36 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   const streetLamp = templates.lampMat;
+  root.updateMatrixWorld(true);
+  const curveMirrors: { pos: THREE.Vector3; faces: THREE.Mesh[] }[] = [];
+  root.traverse((o) => {
+    if (!o.userData.curveMirror) return;
+    const pole = o.parent?.parent;
+    if (!pole) return;
+    let cm = curveMirrors.find((c) => c.faces[0].parent?.parent === pole);
+    if (!cm) {
+      cm = { pos: new THREE.Vector3(), faces: [] };
+      curveMirrors.push(cm);
+    }
+    cm.faces.push(o as THREE.Mesh);
+  });
+  for (const cm of curveMirrors) {
+    const a = new THREE.Vector3();
+    for (const f of cm.faces) cm.pos.add(f.getWorldPosition(a));
+    cm.pos.divideScalar(cm.faces.length);
+  }
   return {
     root,
+    curveMirrors,
+    lamps: lampSpots.map((l) => ({ x: l.x, z: l.z, h: l.h })),
     update(simTime: number) {
       for (const s of lampSets) {
         const aspect = s.ctrl.aspect(s.group, simTime);
         for (const k of ['green', 'yellow', 'red'] as const) {
           const on = k === aspect;
-          s.mats[k].emissiveIntensity = on ? 3.2 : 0.03;
+          s.mats[k].emissiveIntensity = on ? 4.5 : 0.04;
           const h = halos.get(`${s.key}:${k}`);
-          if (h) h.opacity = on ? 0.9 : 0;
+          if (h) h.opacity = on ? 1 : 0;
         }
       }
       for (const h of pedHeads) {
@@ -497,7 +574,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       for (const [m, day, nightValue] of nightMats) m.emissiveIntensity = day + (nightValue - day) * night;
       streetLamp.emissiveIntensity = 0.3 + night * 3.2;
       pools.visible = night > 0;
-      poolMat.opacity = 0.55 * night;
+      poolMat.opacity = 0.65 * night;
       for (const v of templates.vendingFronts) v.emissiveIntensity = 0.18 + night * 0.9;
       for (const g of glowMeshes) g.visible = night > 0;
       const wet = env.weather === 'rain';
@@ -525,6 +602,8 @@ interface Part {
   local: THREE.Matrix4;
   tintable?: boolean;
   cast?: boolean;
+  /** Custom shadow-depth material (alpha-tested foliage). */
+  depth?: THREE.Material;
 }
 
 const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
@@ -545,8 +624,6 @@ function createTemplates() {
   const darkMetal = std({ color: '#3c4044', metalness: 0.4, roughness: 0.5 });
   const lampMat = std({ color: '#f5f3e8', emissive: '#fff6d8', emissiveIntensity: 0.6 });
   const signBack = std({ color: '#9aa0a6', metalness: 0.4 });
-  const trunk = std({ color: '#5b4636' });
-  const leaves = [std({ color: '#3f6b35', flatShading: true }), std({ color: '#4d7a3a', flatShading: true }), std({ color: '#2f5a33', flatShading: true })];
 
   const poleGeo = new THREE.CylinderGeometry(0.13, 0.17, 10, 10);
   const armGeo = new THREE.BoxGeometry(0.1, 0.1, 1.6);
@@ -572,22 +649,13 @@ function createTemplates() {
     { geometry: new THREE.BoxGeometry(0.34, 0.12, 0.7), material: lampMat, local: at(0, 7.95, 1.85), cast: false },
   ];
 
-  const foliageGeo = new THREE.IcosahedronGeometry(1, 0);
-  const sakura = [
-    std({ color: '#f4b8c8', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
-    std({ color: '#f7c9d4', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
-    std({ color: '#eaa3b6', flatShading: true, emissive: '#3a1a22', emissiveIntensity: 0.25 }),
-  ];
   const tree = (variant: number, street: boolean, blossom = false): Part[] => {
-    const tH = street ? 2.6 : 1.8;
-    const trunkGeo = new THREE.CylinderGeometry(0.11, 0.16, tH, 6);
-    const scaleM = (s: number, x: number, y: number, z: number) =>
-      new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 0.85, s));
+    const kind: TreeKind = blossom ? 'sakura' : street ? 'street' : variant === 2 ? 'pine' : 'garden';
+    const g = treeGeometry(kind, variant);
+    const m = treeMaterials(kind);
     return [
-      { geometry: trunkGeo, material: trunk, local: at(0, tH / 2, 0) },
-      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[variant % 3], local: scaleM(street || blossom ? 1.7 : 1.3, 0, tH + 0.9, 0) },
-      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[(variant + 1) % 3], local: scaleM(street || blossom ? 1.3 : 0.95, 0.6, tH + 1.6, 0.3) },
-      { geometry: foliageGeo, material: (blossom ? sakura : leaves)[(variant + 2) % 3], local: scaleM(street || blossom ? 1.2 : 0.8, -0.8, tH + 1.2, -0.4) },
+      { geometry: g.wood, material: m.wood, local: new THREE.Matrix4() },
+      { geometry: g.leaves, material: m.leaves, local: new THREE.Matrix4(), tintable: true, depth: m.depth },
     ];
   };
 
@@ -628,6 +696,16 @@ function createTemplates() {
     { geometry: slimPole, material: metal, local: at(0, 1.45, 0) },
     { geometry: new THREE.PlaneGeometry(0.6, 0.6), material: std({ map: tex, roughness: 0.4 }), local: at(0, 2.55, 0.05), cast: false },
     { geometry: new THREE.PlaneGeometry(0.6, 0.6), material: signBack, local: at(0, 2.55, 0.045, 0, Math.PI) },
+  ];
+
+  const schoolSign = (kmh: number): Part[] => [
+    { geometry: new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6), material: metal, local: at(0, 1.6, 0) },
+    {
+      geometry: new THREE.PlaneGeometry(0.8, 1.2),
+      material: std({ map: schoolZoneSignTexture(kmh), transparent: true, alphaTest: 0.4, roughness: 0.4, side: THREE.DoubleSide }),
+      local: at(0, 2.55, 0.05),
+      cast: false,
+    },
   ];
 
   const parkingSign: Part[] = [
@@ -685,6 +763,7 @@ function createTemplates() {
     stopSign,
     squareSign,
     parkingSign,
+    schoolSign,
     bench,
     bicycleGeo,
     bicycleMat,
@@ -852,40 +931,50 @@ function buildTrafficSignal(
   armMesh.rotation.x = Math.PI / 2;
   armMesh.position.set(0, 5.8, (arm + 0.3) / 2);
   g.add(armMesh);
-  const housingMat = std({ color: '#8b9095', metalness: 0.3, roughness: 0.6 });
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.58, 1.5), housingMat);
-  housing.position.set(0, 5.45, arm);
-  g.add(housing);
+  const housingMat = std({ color: '#7d8389', metalness: 0.3, roughness: 0.6 });
+  const lampGeo = new THREE.CircleGeometry(0.26, 28);
+  const haloGeo = new THREE.PlaneGeometry(2.8, 2.8);
+  const visorGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.22, 18, 1, true, 0, Math.PI);
+  const backGeo = new THREE.BoxGeometry(0.02, 0.8, 2.0);
   // Japanese order seen by the driver: green (left) – yellow – red (right).
   // Driver's right is local +Z here.
-  const lampGeo = new THREE.CircleGeometry(0.2, 24);
-  const haloGeo = new THREE.PlaneGeometry(1.4, 1.4);
-  const visorGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.24, 16, 1, true, 0, Math.PI);
   const order: [SignalAspect, number][] = [
-    ['green', -0.48],
+    ['green', -0.62],
     ['yellow', 0],
-    ['red', 0.48],
+    ['red', 0.62],
   ];
-  for (const [aspect, dz] of order) {
-    const lamp = new THREE.Mesh(lampGeo, mats[aspect]);
-    lamp.position.set(-0.165, 5.45, arm + dz);
-    lamp.rotation.y = -Math.PI / 2;
-    g.add(lamp);
-    const halo = new THREE.Mesh(haloGeo, halos[aspect]);
-    halo.position.set(-0.19, 5.45, arm + dz);
-    halo.rotation.y = -Math.PI / 2;
-    halo.renderOrder = 3;
-    g.add(halo);
-    const visor = new THREE.Mesh(visorGeo, housingMat);
-    visor.rotation.z = Math.PI / 2;
-    visor.rotation.y = Math.PI / 2;
-    visor.position.set(-0.27, 5.45, arm + dz);
-    g.add(visor);
-  }
-  // Back plate (sun shield) behind the lamps.
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.62, 1.5), std({ color: '#2a2c2e' }));
-  plate.position.set(0.17, 5.45, arm);
-  g.add(plate);
+  const head = (y: number, zc: number, scale: number) => {
+    const h = new THREE.Group();
+    h.position.set(0, y, zc);
+    h.scale.setScalar(scale);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.7, 1.95), housingMat);
+    h.add(housing);
+    // Black back plate (sun shield) makes the lit lamp stand out against the sky.
+    const plate = new THREE.Mesh(backGeo, std({ color: '#1d1f21' }));
+    plate.position.set(0.19, 0, 0);
+    h.add(plate);
+    for (const [aspect, dz] of order) {
+      const lamp = new THREE.Mesh(lampGeo, mats[aspect]);
+      lamp.position.set(-0.185, 0, dz);
+      lamp.rotation.y = -Math.PI / 2;
+      h.add(lamp);
+      const halo = new THREE.Mesh(haloGeo, halos[aspect]);
+      halo.position.set(-0.21, 0, dz);
+      halo.rotation.y = -Math.PI / 2;
+      halo.renderOrder = 3;
+      h.add(halo);
+      const visor = new THREE.Mesh(visorGeo, housingMat);
+      visor.rotation.z = Math.PI / 2;
+      visor.rotation.y = Math.PI / 2;
+      visor.position.set(-0.3, 0.02, dz);
+      h.add(visor);
+    }
+    g.add(h);
+  };
+  // Main overhead head above the lanes, plus a lower repeater on the pole
+  // (visible from the driver's seat below the windscreen header).
+  head(5.45, arm, 1);
+  head(3.1, 0.88, 0.7);
   g.traverse((o) => {
     o.castShadow = shadows;
   });
@@ -893,3 +982,30 @@ function buildTrafficSignal(
 }
 
 export type { WorldLayout };
+
+/** Low wooded hills on the horizon (門司 sits between mountains and the strait). */
+function buildDistantHills(bounds: { min: { x: number; z: number }; max: { x: number; z: number } }): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: '#4f6a4a', roughness: 1, flatShading: true });
+  const far = new THREE.MeshStandardMaterial({ color: '#6f8a86', roughness: 1, flatShading: true });
+  const cx = (bounds.min.x + bounds.max.x) / 2;
+  const cz = (bounds.min.z + bounds.max.z) / 2;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + Math.sin(i * 7.1) * 0.12;
+    const ring = i % 2 ? 520 : 390;
+    const h = 40 + ((i * 37) % 70);
+    const r = 120 + ((i * 53) % 110);
+    const geo = new THREE.ConeGeometry(r, h, 9, 3);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < pos.count; k++) {
+      const y = pos.getY(k);
+      if (y < h / 2 - 1) pos.setX(k, pos.getX(k) * (1 + 0.15 * Math.sin(k * 1.7)));
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, ring > 400 ? far : mat);
+    m.position.set(cx + Math.cos(a) * ring, h / 2 - 6, cz + Math.sin(a) * ring);
+    m.scale.y = 0.75;
+    g.add(m);
+  }
+  return g;
+}

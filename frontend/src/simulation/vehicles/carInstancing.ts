@@ -22,7 +22,7 @@ export function carParts(spec: CarSpec): CarPart[] {
   const key = `${spec.style}:${spec.length}:${spec.width}:${spec.bodyCentre}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const car = buildCarModel(spec, '#ffffff', { interior: false, lights: true });
+  const car = buildCarModel(spec, '#ffffff', { lights: true, lod: 'low' });
   car.root.updateMatrixWorld(true);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   car.root.traverse((o) => {
@@ -41,6 +41,8 @@ export function carParts(spec: CarSpec): CarPart[] {
     const name = material.name;
     if (lightRoles[name]) {
       parts.push({ role: lightRoles[name], geometry: merged, material: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) });
+    } else if (name === 'glass') {
+      parts.push({ role: 'static', geometry: merged, material: new THREE.MeshStandardMaterial({ color: '#141c22', metalness: 0.4, roughness: 0.1 }) });
     } else if (name === 'paint') {
       parts.push({ role: 'paint', geometry: merged, material });
     } else if (name === 'plate') {

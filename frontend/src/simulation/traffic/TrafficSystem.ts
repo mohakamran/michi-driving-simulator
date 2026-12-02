@@ -6,17 +6,23 @@ import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/typ
 import { SeededRandom } from '../../utils/rng';
 import type { Vec2 } from '../../utils/math';
 
-export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi';
+export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck';
 
 export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }> = {
   hatch: { length: 3.99, width: 1.695 },
   kei: { length: 3.395, width: 1.475 },
   sedan: { length: 4.6, width: 1.75 },
   taxi: { length: 4.6, width: 1.75 },
+  minivan: { length: 4.69, width: 1.695 },
+  suv: { length: 4.6, width: 1.855 },
+  wagon: { length: 4.65, width: 1.75 },
+  kei_truck: { length: 3.395, width: 1.475 },
 };
 
 export interface TrafficAgent {
   id: number;
+  /** Driving-school training car (roof sign). */
+  trainer?: boolean;
   style: CarStyle;
   color: string;
   length: number;
@@ -39,6 +45,9 @@ export interface TrafficAgent {
   stopCleared: boolean;
   /** Yellow-light decision latched for the current lane. */
   yellowDecision: 'stop' | 'go' | null;
+  /** Level crossing already stopped at on the current lane (and dwell timer). */
+  railCleared: string | null;
+  railTimer: number;
 }
 
 /** Information about the participant vehicle the traffic system needs. */
@@ -56,11 +65,16 @@ export interface TrafficContext {
   player: PlayerInfo;
   /** True if pedestrians occupy (or, for unsignalised crossings, wait at) the crosswalk. */
   crosswalkBusy: (id: string) => boolean;
+  /** Points to stop for (e.g. a fallen pedestrian in the road). */
+  hazards?: Vec2[];
 }
 
-const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'sedan', 'taxi'];
+const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'sedan', 'taxi', 'minivan', 'suv', 'wagon', 'kei_truck'];
 const COLORS = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#8b1e24', '#27466e', '#d9d4c5', '#4f5b4a', '#c9c2b0', '#2f6f73', '#e6e1d3'];
 const TAXI_COLORS = ['#1b1c1f', '#e8c33a', '#2c5f3a'];
+/** Driving-school fleet: white training sedans / hatchbacks with a roof sign. */
+const SCHOOL_STYLES: CarStyle[] = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch'];
+const SCHOOL_COLORS = ['#f4f4f2', '#f1f1ee', '#eceee9'];
 
 /**
  * Autonomous traffic following the lane graph. Longitudinal control uses the
@@ -110,12 +124,14 @@ export class TrafficSystem {
           break;
         }
       }
-      const style = this.rng.pick(STYLES);
+      const school = config.fleet === 'school';
+      const style = this.rng.pick(school ? SCHOOL_STYLES : STYLES);
       const dims = CAR_STYLE_DIMS[style];
       const agent: TrafficAgent = {
         id: this.agents.length,
         style,
-        color: style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
+        color: school ? this.rng.pick(SCHOOL_COLORS) : style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
+        trainer: school,
         length: dims.length,
         width: dims.width,
         profile: DRIVER_PROFILES[profileName],
@@ -132,6 +148,8 @@ export class TrafficSystem {
         stopTimer: 0,
         stopCleared: false,
         yellowDecision: null,
+        railCleared: null,
+        railTimer: 0,
       };
       agent.planned = this.chooseNext(lane);
       this.agents.push(agent);
@@ -174,6 +192,17 @@ export class TrafficSystem {
     const wf = this.weather === 'rain' ? 0.9 : this.weather === 'fog' ? 0.85 : 1;
     let v0 = el.speedLimit * a.profile.speedFactor * wf;
     if (el.kind === 'connector' && el.turn !== 'straight') v0 = Math.min(v0, a.profile.turnSpeed);
+    // Respect zone limits (school zones), with the profile's usual margin.
+    // Look ahead by the braking distance so the car is already slow when it enters the zone.
+    const look = (a.v * a.v) / (2 * a.profile.decel) + 4;
+    const ax = a.pose.x + Math.sin(a.pose.yaw) * look;
+    const az = a.pose.z + Math.cos(a.pose.yaw) * look;
+    for (const z of this.graph.network.map.zones ?? []) {
+      const inside = (x: number, zz: number) => x >= z.min.x && x <= z.max.x && zz >= z.min.z && zz <= z.max.z;
+      if (inside(a.pose.x, a.pose.z) || inside(ax, az)) {
+        v0 = Math.min(v0, (z.speedLimitKmh / 3.6) * Math.min(a.profile.speedFactor, 1));
+      }
+    }
     return Math.max(v0, 1);
   }
 
@@ -248,6 +277,18 @@ export class TrafficSystem {
       break;
     }
 
+    // 2b) Hazards on the path (pedestrians in the road after an incident).
+    for (const h of ctx.hazards ?? []) {
+      if (Math.abs(h.x - a.pose.x) > 60 || Math.abs(h.z - a.pose.z) > 60) continue;
+      for (const { el: e, off } of seq) {
+        const pr = projectOnPolyline(e, h);
+        if (pr.dist > 1.8) continue;
+        const along = off + pr.s;
+        if (along > -0.5 && along < 60) consider(along - half - 0.4, a.v);
+        break;
+      }
+    }
+
     // 3) Stop lines (signals and 止まれ) on the current lane.
     if (el.kind === 'lane' && el.approach && el.stopS !== undefined) {
       const ap = el.approach;
@@ -272,6 +313,29 @@ export class TrafficSystem {
           mustStop = true;
         }
         if (mustStop) considerLine(toLine);
+      }
+    }
+
+    // 3b) Level crossings (踏切): full stop before the line, then proceed.
+    if (el.kind === 'lane') {
+      for (const rc of this.graph.network.map.railCrossings ?? []) {
+        if (rc.roadId !== el.roadId || a.railCleared === rc.id) continue;
+        const road = this.graph.network.road(rc.roadId);
+        const trimStart = road.fullLength - road.length - this.trimEnd(road);
+        const sRoad = rc.s - trimStart;
+        const sCentre = el.side === 'with' ? sRoad : road.length - sRoad;
+        const stopS = sCentre - (rc.width / 2 + 3);
+        const toLine = stopS - a.s - half;
+        if (toLine < -1) continue;
+        if (toLine < 2.5 && a.v < 0.3) {
+          a.railTimer += 1 / 120;
+          if (a.railTimer > 1.5) {
+            a.railCleared = rc.id;
+            a.railTimer = 0;
+            continue;
+          }
+        }
+        considerLine(toLine);
       }
     }
 
@@ -335,6 +399,11 @@ export class TrafficSystem {
     return false;
   }
 
+  private trimEnd(r: { def: { to: string }; dir: { x: number } }): number {
+    const ix = this.graph.network.intersection(r.def.to);
+    return Math.abs(r.dir.x) > 0.5 ? ix.halfX : ix.halfZ;
+  }
+
   private integrate(a: TrafficAgent, dt: number): void {
     if (a.stunned > 0) {
       a.stunned = Math.max(0, a.stunned - dt);
@@ -370,6 +439,8 @@ export class TrafficSystem {
         a.stopCleared = false;
         a.stopTimer = 0;
         a.yellowDecision = null;
+        a.railCleared = null;
+        a.railTimer = 0;
       }
       el = this.graph.el(a.el);
     }

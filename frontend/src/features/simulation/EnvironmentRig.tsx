@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Sky, Stars } from '@react-three/drei';
+import { Environment, Lightformer, Sky, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import type { EnvironmentConfig } from '../../simulation/scenarios/types';
 
@@ -147,8 +147,23 @@ export function EnvironmentRig(props: {
   }, [preset, sunRef]);
 
   const sunPos: [number, number, number] = [preset.sunDir.x * 100, preset.sunDir.y * 100, preset.sunDir.z * 100];
+  const envIntensity = preset.night >= 1 ? 0.12 : preset.night > 0.3 ? 0.4 : 0.75;
+  useEffect(() => {
+    scene.environmentIntensity = envIntensity;
+  }, [scene, envIntensity]);
   return (
     <>
+      {/* Locally generated reflection environment (no downloaded HDRI): sky dome, sun strip and street-level fill. */}
+      <Environment resolution={128} frames={1} background={false}>
+        <mesh scale={100}>
+          <sphereGeometry args={[1, 32, 16]} />
+          <meshBasicMaterial color={preset.sky ? '#a9c4e0' : preset.background} side={THREE.BackSide} />
+        </mesh>
+        <Lightformer form="rect" intensity={preset.night >= 1 ? 0.3 : 3} color={preset.sunColor} position={[preset.sunDir.x * 50, Math.max(preset.sunDir.y, 0.2) * 50, preset.sunDir.z * 50]} scale={[30, 8, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.2} color={preset.hemiSky} position={[0, 40, 0]} rotation-x={Math.PI / 2} scale={[80, 80, 1]} />
+        <Lightformer form="rect" intensity={0.5} color="#8a8478" position={[0, -10, 0]} rotation-x={-Math.PI / 2} scale={[80, 80, 1]} />
+        <Lightformer form="ring" intensity={0.8} color="#d9dde2" position={[40, 6, 0]} rotation-y={-Math.PI / 2} scale={[12, 12, 1]} />
+      </Environment>
       {preset.sky && (
         <Sky distance={4500} sunPosition={sunPos} turbidity={preset.turbidity} rayleigh={preset.rayleigh} mieCoefficient={0.004} mieDirectionalG={0.85} />
       )}

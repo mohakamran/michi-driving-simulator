@@ -41,10 +41,13 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
 
       {showPenalties && (
         <div className="absolute left-4 top-[124px] rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
-          <span className="text-slate-300">違反点数 Points </span>
-          <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints}</span>
-          <span className="ml-3 text-slate-300">反則金 Fines </span>
-          <span className="font-mono">¥{hud.finesJpy.toLocaleString('ja-JP')}</span>
+          <span className="text-slate-300">違反 Violations </span>
+          <span className="font-mono font-semibold">{hud.violations}</span>
+          <span className="ml-3 text-slate-300">点数 </span>
+          <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints} pt</span>
+          <span className="ml-3 text-slate-300">反則金 </span>
+          <span className="font-mono font-semibold">¥{hud.finesJpy.toLocaleString('ja-JP')}</span>
+          <span className="ml-3 text-slate-500">V details · H keys</span>
           {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">6+ points: licence suspension (免許停止) for a first offender</div>}
         </div>
       )}

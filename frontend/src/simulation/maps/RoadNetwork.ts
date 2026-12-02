@@ -74,7 +74,7 @@ export interface Block {
   edgeKind: { minX: RoadKind | null; maxX: RoadKind | null; minZ: RoadKind | null; maxZ: RoadKind | null };
 }
 
-export type LocationKind = 'road' | 'intersection' | 'sidewalk' | 'parking_lot' | 'offroad';
+export type LocationKind = 'road' | 'intersection' | 'sidewalk' | 'parking_lot' | 'course' | 'offroad';
 
 export interface LocationInfo {
   kind: LocationKind;
@@ -87,6 +87,10 @@ export interface LocationInfo {
   speedLimitKmh: number | null;
   /** Signed lateral offset from road centreline, positive to the left of from→to. */
   lateral: number;
+  /** Special-rules zone the point lies in (e.g. 'school'), if any. */
+  zone?: string | null;
+  /** Driving-school course element (S字 / クランク / 坂道) the point lies on. */
+  courseId?: string | null;
 }
 
 export const CURB_HEIGHT = 0.15;
@@ -302,8 +306,23 @@ export class RoadNetwork {
     }
   }
 
-  /** Classify a world point: which road / lane / intersection / sidewalk it lies on. */
+  /** Classify a world point, applying any zone speed limit (e.g. school zone 20 km/h). */
   locate(p: Vec2): LocationInfo {
+    const loc = this.locateRaw(p);
+    for (const z of this.map.zones ?? []) {
+      if (p.x >= z.min.x && p.x <= z.max.x && p.z >= z.min.z && p.z <= z.max.z) {
+        return {
+          ...loc,
+          zone: z.kind,
+          speedLimitKmh: loc.speedLimitKmh === null ? null : Math.min(loc.speedLimitKmh, z.speedLimitKmh),
+        };
+      }
+    }
+    return loc;
+  }
+
+  /** Classify a world point: which road / lane / intersection / sidewalk it lies on. */
+  private locateRaw(p: Vec2): LocationInfo {
     for (const ix of this.intersections) {
       const dx = Math.abs(p.x - ix.def.position.x);
       const dz = Math.abs(p.z - ix.def.position.z);

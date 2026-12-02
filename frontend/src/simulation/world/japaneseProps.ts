@@ -98,6 +98,7 @@ export function buildCurveMirror(p: Prop): THREE.Group {
     const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, 0.55), MIRROR);
     face.rotation.x = Math.PI / 2;
     face.position.z = -0.25;
+    face.userData.curveMirror = true;
     head.add(face);
     const back = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), ORANGE);
     back.position.z = -0.03;

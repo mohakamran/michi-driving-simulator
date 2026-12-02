@@ -74,7 +74,62 @@ export interface PlaceDef {
   roadId: string;
 }
 
+/** Area with special rules, e.g. a school zone (スクールゾーン) with a lower limit. */
+export interface ZoneDef {
+  id: string;
+  kind: 'school';
+  name: string;
+  min: Vec2;
+  max: Vec2;
+  speedLimitKmh: number;
+}
+
+/** Driving-school course element laid out as a centreline polyline (entry → exit). */
+export interface CoursePieceDef {
+  id: string;
+  kind: 'scurve' | 'crank' | 'hill';
+  name: string;
+  nameJa: string;
+  points: Vec2[];
+  /** Paved width (m). Leaving it with a wheel is 脱輪 (wheel off the course). */
+  width: number;
+  speedLimitKmh: number;
+  /** Hill profile along the centreline (arc length → height): rise between up0..up1, flat, fall between down0..down1. */
+  hill?: { rise: number; up0: number; up1: number; down0: number; down1: number };
+}
+
+/** Level crossing (踏切) across a road at arc length s from the road's `from` end. */
+export interface RailCrossingDef {
+  id: string;
+  roadId: string;
+  s: number;
+  /** Track band width along the road (m). */
+  width: number;
+}
+
+/** Marked bay with corner poles for parking practice. */
+export interface ParkingBayDef {
+  id: string;
+  kind: 'parallel' | 'garage';
+  name: string;
+  nameJa: string;
+  center: Vec2;
+  /** Direction of the bay's long axis (rad, yaw convention). */
+  yaw: number;
+  length: number;
+  width: number;
+}
+
 export interface MapDef {
+  /** 'urban' street network or 'school' (enclosed driving-school course). */
+  kind?: 'urban' | 'school';
+  /** Fenced campus area (school maps): blocks inside are not filled with houses. */
+  campus?: { min: Vec2; max: Vec2 };
+  coursePieces?: CoursePieceDef[];
+  railCrossings?: RailCrossingDef[];
+  parkingBays?: ParkingBayDef[];
+  /** Name shown on the school building. */
+  schoolName?: { ja: string; en: string };
   id: string;
   name: string;
   /** World bounds (inclusive) of the drivable/visible area. */
@@ -84,6 +139,7 @@ export interface MapDef {
   midblockCrosswalks: MidblockCrosswalkDef[];
   reserved: ReservedArea[];
   places: PlaceDef[];
+  zones: ZoneDef[];
   /** Default player spawn. */
   spawn: { position: Vec2; yaw: number };
   /** Seed for procedural dressing (buildings, trees). */

@@ -2,14 +2,14 @@ import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/Road
 import type { RoadKind } from '../maps/types';
 import { SpatialHash, type ObstacleTag, type Shape } from '../physics/collision';
 import { SeededRandom } from '../../utils/rng';
-import { type Vec2, add, scale, yawFromDir } from '../../utils/math';
+import { type Vec2, add, scale, sub, yawFromDir } from '../../utils/math';
 
 /**
  * Deterministic world dressing generated from the road network and a seed.
  * The same layout feeds the renderer (what you see) and the collision world
  * (what you hit), so visuals and physics can never disagree.
  */
-export type BuildingType = 'house' | 'apartment' | 'shop' | 'office' | 'konbini';
+export type BuildingType = 'house' | 'apartment' | 'shop' | 'office' | 'konbini' | 'school' | 'koban';
 export type Facing = '+x' | '-x' | '+z' | '-z';
 
 export interface Rect {
@@ -59,7 +59,18 @@ export type PropKind =
   | 'curve_mirror'
   | 'post_box'
   | 'footbridge'
-  | 'guide_sign';
+  | 'guide_sign'
+  | 'school_zone_sign'
+  | 'koban_lamp'
+  | 'net_fence'
+  | 'bay_pole'
+  | 'rail_gate'
+  | 'school_sign_board'
+  | 'flag_pole'
+  | 'course_number'
+  | 'control_tower'
+  | 'traffic_cone'
+  | 'farmhouse_shed';
 
 export interface Prop {
   kind: PropKind;
@@ -80,7 +91,7 @@ export interface Prop {
 }
 
 export interface GroundArea extends Rect {
-  kind: 'asphalt_lot' | 'park_grass';
+  kind: 'asphalt_lot' | 'park_grass' | 'schoolyard' | 'paddy' | 'field';
 }
 
 export interface LineMark {
@@ -164,6 +175,32 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       case 'garden_tree':
       case 'sakura_tree':
         addCircle('tree', p.pos, 0.3);
+        break;
+      case 'school_zone_sign':
+      case 'school_sign_board':
+      case 'flag_pole':
+        addCircle('sign', p.pos, 0.1);
+        break;
+      case 'bay_pole':
+        addCircle('pole', p.pos, 0.08);
+        break;
+      case 'course_number':
+        addCircle('sign', p.pos, 0.08);
+        break;
+      case 'traffic_cone':
+        addCircle('street_furniture', p.pos, 0.18);
+        break;
+      case 'control_tower':
+        addBox('building', p.pos, 2.6, 2.6, p.yaw);
+        break;
+      case 'farmhouse_shed':
+        addBox('building', p.pos, 2.5, 2.0, p.yaw);
+        break;
+      case 'rail_gate':
+        addCircle('signal_pole', p.pos, 0.18);
+        break;
+      case 'net_fence':
+        addBox('guardrail', p.pos, (p.length ?? 2) / 2, 0.06, p.yaw);
         break;
       case 'curve_mirror':
       case 'post_box':
@@ -269,13 +306,22 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       });
   const inRanges = (s: number, ranges: [number, number][]) => ranges.some(([a, b]) => s >= a && s <= b);
 
+  const isSchool = map.kind === 'school';
+  const campus = map.campus;
+
   // ── Feature sites ──────────────────────────────────────────────────────
-  buildKonbini();
-  buildCoinParking();
-  buildVendingCorner();
-  buildPark();
-  buildBusStop();
-  buildExtras();
+  if (isSchool) {
+    buildDrivingSchool();
+  } else {
+    buildKonbini();
+    buildCoinParking();
+    buildVendingCorner();
+    buildPark();
+    buildBusStop();
+    buildExtras();
+    buildOffice();
+    buildSchoolKobanClinic();
+  }
 
   // ── Road-side furniture ────────────────────────────────────────────────
   for (const r of network.roads) {
@@ -299,9 +345,19 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       value: r.def.speedLimitKmh,
     });
 
-    if (r.def.kind === 'arterial') {
+    if (isSchool) {
+      // Course roads: a light every ~60 m, alternating kerbs, nothing else at the roadside.
+      for (let s = s0 + 8, k = 0; s < s1 - 6; s += 30, k++) {
+        for (const side of [k % 2 ? 1 : -1]) {
+          if (inRanges(s, xw)) continue;
+          const p = roadPoint(r, s, side * (curb + 0.7));
+          if (network.locate(p).kind === 'road') continue;
+          addProp({ kind: 'streetlight', pos: p, yaw: yawFromDir(scale(r.left, -side)) });
+        }
+      }
+    } else if (r.def.kind === 'arterial') {
       // Streetlights both sides; street trees in between; pedestrian guard fence.
-      for (let s = s0 + 12; s < s1 - 6; s += 30) {
+      for (let s = s0 + 10; s < s1 - 6; s += 24) {
         for (const side of [1, -1]) {
           if (inRanges(s, xw)) continue;
           const p = roadPoint(r, s, side * (curb + 0.45));
@@ -367,6 +423,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         run.push(p);
       }
       if (run.length > 1) cableRuns.push({ points: run, heights: [9.2, 8.6, 7.6, 5.8] });
+      // Street lights on the opposite kerb, staggered between the pole lamps.
+      for (let s = s0 + 22; s < s1 - 8; s += 31) {
+        if (inRanges(s, xw)) continue;
+        const p = roadPoint(r, s, -(curb + 0.45));
+        if (reserved.some((rr) => pointInRect(p, rr, 0.5))) continue;
+        addProp({ kind: 'streetlight', pos: p, yaw: yawFromDir(r.left), variant: 1 });
+      }
     }
   }
 
@@ -412,7 +475,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   }
 
   // ── Buildings along every road-facing block edge, then interior fill ──
-  for (const b of network.blocks) fillBlock(b);
+  // (School maps: only the town outside the fenced campus.)
+  for (const b of network.blocks) {
+    if (isSchool) continue; // the school has lawns inside and farmland outside (see buildDrivingSchool)
+    fillBlock(b);
+  }
 
   // ── Map boundary walls ─────────────────────────────────────────────────
   const { min, max } = map.bounds;
@@ -594,7 +661,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
   function buildKonbini(): void {
     // Store "HIKARI MART" (fictional brand) with a car park facing Main Road.
-    const lot: Rect = { minX: 14, maxX: 58, minZ: 10.75, maxZ: 30.5 };
+    const lot: Rect = { minX: 14, maxX: 55, minZ: 10.75, maxZ: 30.5 };
     groundAreas.push({ kind: 'asphalt_lot', ...lot });
     addBuilding({
       minX: 25,
@@ -691,6 +758,224 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     addProp({ kind: 'fence', pos: { x: p.maxX, z: -79 }, yaw: 0, length: 38 });
   }
 
+  function buildOffice(): void {
+    // Five-storey head office facing Minami-dōri, with a forecourt.
+    addBuilding({
+      minX: -86,
+      maxX: -58,
+      minZ: 86,
+      maxZ: 100,
+      type: 'office',
+      floors: 5,
+      height: 16.6,
+      facing: '+z',
+      wallColor: '#c6ccd3',
+      roofColor: '#7d7d7a',
+      roof: 'flat',
+      signText: '桜ロジスティクス本社',
+      signColor: '#14365f',
+    });
+  }
+
+  function buildDrivingSchool(): void {
+    const c = campus!;
+    // Perimeter fence (with the town beyond), leaving the outer loop inside.
+    const W2 = c.max.x - c.min.x;
+    const H2 = c.max.z - c.min.z;
+    addProp({ kind: 'net_fence', pos: { x: (c.min.x + c.max.x) / 2, z: c.min.z }, yaw: Math.PI / 2, length: W2 });
+    addProp({ kind: 'net_fence', pos: { x: (c.min.x + c.max.x) / 2, z: c.max.z }, yaw: Math.PI / 2, length: W2 });
+    addProp({ kind: 'net_fence', pos: { x: c.min.x, z: (c.min.z + c.max.z) / 2 }, yaw: 0, length: H2 });
+    addProp({ kind: 'net_fence', pos: { x: c.max.x, z: (c.min.z + c.max.z) / 2 }, yaw: 0, length: H2 });
+
+    // 校舎 (school building), student car park and entrance plaza.
+    addBuilding({
+      minX: -122, maxX: -82, minZ: 52, maxZ: 80,
+      type: 'school', floors: 3, height: 11.4, facing: '-z',
+      wallColor: '#eef0f2', roofColor: '#7d8188', roof: 'flat',
+      signText: map.schoolName?.ja ?? '自動車教習所', signColor: '#0d4a8f',
+    });
+    groundAreas.push({ kind: 'asphalt_lot', minX: -124, maxX: -70, minZ: 5.2, maxZ: 48 });
+    for (let i = 0; i <= 14; i++) {
+      const x = -121 + i * 3.4;
+      lotMarkings.push({ a: { x, z: 36 }, b: { x, z: 46 }, width: 0.12, color: 'white' });
+      lotMarkings.push({ a: { x, z: 14 }, b: { x, z: 24 }, width: 0.12, color: 'white' });
+    }
+    const cols = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#27466e', '#8b1e24', '#d9d4c5'];
+    for (let i = 0; i < 14; i += 2) addProp({ kind: 'parked_car', pos: { x: -121 + i * 3.4 + 1.7, z: 41 }, yaw: 0, color: cols[i % cols.length] });
+    addProp({ kind: 'school_sign_board', pos: { x: -72, z: 50 }, yaw: Math.PI });
+    // Entrance plaza: vending machines, benches and the students' bicycle rack.
+    addProp({ kind: 'vending_machine', pos: { x: -86.5, z: 50.8 }, yaw: Math.PI, variant: 0 });
+    addProp({ kind: 'vending_machine', pos: { x: -88.0, z: 50.8 }, yaw: Math.PI, variant: 1 });
+    addProp({ kind: 'recycle_bin', pos: { x: -89.3, z: 50.8 }, yaw: Math.PI });
+    addProp({ kind: 'bench', pos: { x: -95, z: 50.5 }, yaw: Math.PI });
+    addProp({ kind: 'bench', pos: { x: -100, z: 50.5 }, yaw: Math.PI });
+    addProp({ kind: 'bicycle_rack', pos: { x: -112, z: 50.2 }, yaw: Math.PI });
+    addProp({ kind: 'bicycle_rack', pos: { x: -116, z: 50.2 }, yaw: Math.PI });
+    addCurveMirrors();
+    addProp({ kind: 'flag_pole', pos: { x: -78, z: 50.5 }, yaw: 0 });
+    for (const [x, z] of [
+      [-76, 58],
+      [-70, 72],
+      [-124, 30],
+    ]) addProp({ kind: 'sakura_tree', pos: { x, z }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+
+    // Lawns with trees on the open inner blocks (away from the course elements).
+    const treeSpots: Vec2[] = [
+      { x: -40, z: -70 }, { x: -20, z: -60 }, { x: -35, z: -30 }, { x: -15, z: -20 },
+      { x: -50, z: -25 }, { x: 62, z: -45 }, { x: 115, z: -20 }, { x: 115, z: -70 }, { x: -118, z: -70 },
+      { x: -78, z: -20 }, { x: -78, z: -70 }, { x: -40, z: 30 }, { x: -20, z: 60 }, { x: -45, z: 75 },
+    ];
+    treeSpots.forEach((p, i) => addProp({ kind: i % 3 === 0 ? 'sakura_tree' : 'garden_tree', pos: p, yaw: rng.range(0, 6), variant: i % 3 }));
+
+    // Parking-practice bays: four corner poles each.
+    for (const bay of map.parkingBays ?? []) {
+      const f = { x: Math.sin(bay.yaw), z: Math.cos(bay.yaw) };
+      const l = { x: Math.cos(bay.yaw), z: -Math.sin(bay.yaw) };
+      for (const su of [-1, 1]) {
+        for (const sv of [-1, 1]) {
+          addProp({
+            kind: 'bay_pole',
+            pos: { x: bay.center.x + f.x * su * (bay.length / 2) + l.x * sv * (bay.width / 2 + 0.15), z: bay.center.z + f.z * su * (bay.length / 2) + l.z * sv * (bay.width / 2 + 0.15) },
+            yaw: 0,
+          });
+        }
+      }
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([su, sv]) => ({ x: bay.center.x + f.x * su * (bay.length / 2) + l.x * sv * (bay.width / 2), z: bay.center.z + f.z * su * (bay.length / 2) + l.z * sv * (bay.width / 2) }));
+      for (let i = 0; i < 4; i++) lotMarkings.push({ a: corners[i], b: corners[(i + 1) % 4], width: 0.15, color: 'yellow' });
+    }
+    groundAreas.push({ kind: 'asphalt_lot', minX: 6, maxX: 124, minZ: 4.0, maxZ: 86 });
+
+    // Level crossing hardware: a gate (barrier + alarm lights) on each side.
+    for (const rc of map.railCrossings ?? []) {
+      const r = network.road(rc.roadId);
+      const centre = add(r.fullStart, scale(r.dir, rc.s));
+      for (const side of [1, -1]) {
+        const travel = scale(r.dir, side);
+        const pos = add(sub(centre, scale(travel, rc.width / 2 + 1.5)), scale(leftOf(travel), r.halfWidth + 0.6));
+        addProp({ kind: 'rail_gate', pos, yaw: yawFromDir(scale(travel, -1)) });
+      }
+    }
+
+    // コース管理塔: the instructors' observation tower overlooking the course.
+    addProp({ kind: 'control_tower', pos: { x: -24, z: 30 }, yaw: Math.PI / 4 });
+
+    // 番号標識: every junction carries a numbered board (instructors direct students by number).
+    network.intersections.forEach((ix, i) => {
+      for (const a of network.approaches.filter((x) => x.intersectionId === ix.def.id)) {
+        const road = network.road(a.roadId);
+        const l = leftOf(a.inboundDir);
+        const pos = add(add(a.stopLineCenter, scale(l, road.halfWidth - a.stopLineHalfSpan + 0.9)), scale(a.inboundDir, -4.5));
+        if (network.locate(pos).kind === 'road') continue;
+        addProp({ kind: 'course_number', pos, yaw: yawFromDir(scale(a.inboundDir, -1)), value: i + 1 });
+      }
+    });
+
+    // Pylons marking the mouths of the S字 and クランク.
+    for (const piece of map.coursePieces ?? []) {
+      if (piece.kind === 'hill') continue;
+      for (const end of [piece.points[0], piece.points[piece.points.length - 1]]) {
+        for (const side of [-1, 1]) addProp({ kind: 'traffic_cone', pos: { x: end.x + side * (piece.width / 2 + 0.9), z: end.z + (end.z > -40 ? -0.8 : 0.8) }, yaw: 0 });
+      }
+    }
+
+    // Outside the fence: rice paddies and fields with a few farmhouses (a typical edge-of-town 教習所).
+    const fence = { minX: c.min.x - 2, maxX: c.max.x + 2, minZ: c.min.z - 2, maxZ: c.max.z + 2 };
+    const { min: bmin, max: bmax } = map.bounds;
+    const strips: Rect[] = [
+      { minX: bmin.x, maxX: bmax.x, minZ: bmin.z, maxZ: fence.minZ },
+      { minX: bmin.x, maxX: bmax.x, minZ: fence.maxZ, maxZ: bmax.z },
+      { minX: bmin.x, maxX: fence.minX, minZ: fence.minZ, maxZ: fence.maxZ },
+      { minX: fence.maxX, maxX: bmax.x, minZ: fence.minZ, maxZ: fence.maxZ },
+    ];
+    for (const st of strips) {
+      // Divide each strip into ~30 m plots separated by 1.5 m farm paths (あぜ道).
+      const nx = Math.max(1, Math.round((st.maxX - st.minX) / 32));
+      const nz = Math.max(1, Math.round((st.maxZ - st.minZ) / 32));
+      const dx = (st.maxX - st.minX) / nx;
+      const dz = (st.maxZ - st.minZ) / nz;
+      for (let i = 0; i < nx; i++) {
+        for (let j = 0; j < nz; j++) {
+          const plot = { minX: st.minX + i * dx + 0.75, maxX: st.minX + (i + 1) * dx - 0.75, minZ: st.minZ + j * dz + 0.75, maxZ: st.minZ + (j + 1) * dz - 0.75 };
+          if (plot.maxX - plot.minX < 4 || plot.maxZ - plot.minZ < 4) continue;
+          const roll = rng.next();
+          if (roll < 0.08 && plot.maxX - plot.minX > 14 && plot.maxZ - plot.minZ > 14) {
+            // Farmhouse with a shed.
+            const cx = (plot.minX + plot.maxX) / 2;
+            const cz = (plot.minZ + plot.maxZ) / 2;
+            addBuilding({
+              minX: cx - 6, maxX: cx + 6, minZ: cz - 4.5, maxZ: cz + 4.5,
+              type: 'house', floors: 2, height: 6.6, facing: cz > 0 ? '-z' : '+z',
+              wallColor: rng.pick(['#e9e2d2', '#d8ccb4', '#efe9dd']), roofColor: rng.pick(['#3b4045', '#5a4134', '#2d3d55']), roof: 'gable',
+            });
+            addProp({ kind: 'farmhouse_shed', pos: { x: cx + 9, z: cz }, yaw: 0 });
+            addProp({ kind: 'garden_tree', pos: { x: cx - 9, z: cz + 2 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+          } else {
+            groundAreas.push({ kind: roll < 0.7 ? 'paddy' : 'field', ...plot });
+          }
+        }
+      }
+    }
+  }
+
+  function buildSchoolKobanClinic(): void {
+    // 桜ヶ丘小学校: three-storey school facing its schoolyard, net fence around the yard.
+    addBuilding({
+      minX: 10, maxX: 54, minZ: -100, maxZ: -86,
+      type: 'school', floors: 3, height: 11.4, facing: '+z',
+      wallColor: '#ece6d6', roofColor: '#8a8a86', roof: 'flat',
+      signText: '桜ヶ丘小学校', signColor: '#2f5d3a',
+    });
+    groundAreas.push({ kind: 'schoolyard', minX: 10, maxX: 54, minZ: -82, maxZ: -30 });
+    addProp({ kind: 'net_fence', pos: { x: 32, z: -29.5 }, yaw: Math.PI / 2, length: 44 });
+    addProp({ kind: 'net_fence', pos: { x: 54.5, z: -56 }, yaw: 0, length: 52 });
+    // West side towards Hinode-chō Street with a gate gap in the middle.
+    addProp({ kind: 'net_fence', pos: { x: 9.5, z: -73 }, yaw: 0, length: 18 });
+    addProp({ kind: 'net_fence', pos: { x: 9.5, z: -40 }, yaw: 0, length: 20 });
+    for (const x of [18, 46]) addProp({ kind: 'sakura_tree', pos: { x, z: -33 }, yaw: 0, variant: x % 3 });
+    // 交番 police box at the junction corner, red lamp over the door.
+    addBuilding({
+      minX: 8, maxX: 16, minZ: -22, maxZ: -14,
+      type: 'koban', floors: 2, height: 6.4, facing: '-x',
+      wallColor: '#d9d6cf', roofColor: '#6d6d6a', roof: 'flat',
+      signText: '交番 KOBAN', signColor: '#1f3f7a',
+    });
+    addProp({ kind: 'koban_lamp', pos: { x: 7.6, z: -18 }, yaw: -Math.PI / 2 });
+    // Clinic on Main Road east.
+    addBuilding({
+      minX: 104, maxX: 128, minZ: 30, maxZ: 46,
+      type: 'office', floors: 3, height: 10.2, facing: '-z',
+      wallColor: '#f2f2ee', roofColor: '#8a8a86', roof: 'flat',
+      signText: 'さくら内科クリニック ✚', signColor: '#1f7a4d',
+    });
+    // School-zone warning signs at the zone entrances, facing incoming drivers.
+    for (const z of network.map.zones ?? []) {
+      for (const r of network.roads) {
+        for (const side of [1, -1] as const) {
+          const travel = side === 1 ? r.dir : scale(r.dir, -1);
+          // Point where this lane enters the zone.
+          for (let s = 0; s <= r.length; s += 2) {
+            const sAlong = side === 1 ? s : r.length - s;
+            const p = add(r.start, scale(r.dir, sAlong));
+            const prev = add(p, scale(travel, -2));
+            const inside = (q: Vec2) => q.x >= z.min.x && q.x <= z.max.x && q.z >= z.min.z && q.z <= z.max.z;
+            if (inside(p) && !inside(prev)) {
+              const pos = add(add(p, scale(travel, 6)), scale(leftOf(travel), r.halfWidth + 0.5));
+              const k = network.locate(pos).kind;
+              if (k === 'road' || k === 'intersection') break;
+              addProp({ kind: 'school_zone_sign', pos, yaw: yawFromDir(scale(travel, -1)), value: z.speedLimitKmh });
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
   function buildExtras(): void {
     // Pedestrian footbridge (歩道橋) over Main Road east.
     addProp({ kind: 'footbridge', pos: { x: 120.8, z: 0 }, yaw: Math.PI / 2, span: 19.6 });
@@ -705,21 +990,26 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     });
     addProp({
       kind: 'guide_sign',
-      pos: { x: 66, z: 0 },
+      pos: { x: 25, z: 0 },
       yaw: -Math.PI / 2,
       span: 16.2,
       variant: 1,
       text: ['南通り Minami-dōri', '西通り Nishi-dōri', '北通り Kita-dōri'],
     });
     // Red post box (〒) on the sidewalk by the convenience store.
-    addProp({ kind: 'post_box', pos: { x: 60.5, z: 9.6 }, yaw: Math.PI });
-    // Curve mirrors (カーブミラー) opposite every stop-controlled arm.
+    addProp({ kind: 'post_box', pos: { x: 11.5, z: 9.8 }, yaw: Math.PI });
+    addCurveMirrors();
+  }
+
+  /** Curve mirrors (カーブミラー) opposite every stop-controlled arm. */
+  function addCurveMirrors(): void {
     for (const a of network.approaches.filter((x) => x.control === 'stop')) {
       const ix = network.intersection(a.intersectionId);
       const alongX = Math.abs(a.inboundDir.x) > 0.5;
       const boxHalf = alongX ? ix.halfX : ix.halfZ;
       const road = network.road(a.roadId);
       const pos = add(add(ix.def.position, scale(a.inboundDir, boxHalf + 1.1)), scale(leftOf(a.inboundDir), road.halfWidth + 1.5));
+      if (network.locate(pos).kind === 'road') continue;
       addProp({ kind: 'curve_mirror', pos, yaw: yawFromDir(scale(a.inboundDir, -1)) });
     }
   }

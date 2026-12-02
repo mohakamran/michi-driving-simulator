@@ -3,6 +3,7 @@ import type { CameraMode } from '../simulation/cameras/CameraRig';
 import type { BehaviourEvent } from '../simulation/telemetry/types';
 import type { EnvironmentConfig } from '../simulation/scenarios/types';
 import type { Manoeuvre } from '../simulation/navigation/Navigator';
+import type { PoliceState, ArrestRecord } from '../simulation/police/PoliceSystem';
 
 export interface PenaltyNotice {
   id: number;
@@ -41,10 +42,26 @@ export interface HudSnapshot {
   indicator: 'left' | 'right' | null;
   penaltyPoints: number;
   finesJpy: number;
+  violations: number;
+  police: PoliceState | null;
   nav: { manoeuvre: Manoeuvre; distanceM: number; roadName: string; remainingM: number; destination: string } | null;
 }
 
-export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'ended';
+export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'ended';
+
+export interface MissionHud {
+  title: string;
+  titleJa: string;
+  clock: string;
+  deadline: string;
+  timeLeft: string;
+  timeLeftS: number;
+  destination: string;
+  rules: string[];
+  status: 'active' | 'success' | 'failed';
+  reason: string;
+  stars: number;
+}
 
 interface SimUiState {
   phase: SessionPhase;
@@ -56,6 +73,16 @@ interface SimUiState {
   destinationId: string | null;
   notices: PenaltyNotice[];
   mapExpanded: boolean;
+  mission: MissionHud | null;
+  arrest: ArrestRecord | null;
+  setArrest: (a: ArrestRecord | null) => void;
+  showViolations: boolean;
+  showHelp: boolean;
+  showManual: boolean;
+  setManual: (v: boolean) => void;
+  setMission: (m: MissionHud | null) => void;
+  toggleViolations: () => void;
+  toggleHelp: () => void;
   setEnvironment: (e: EnvironmentConfig) => void;
   setDestinationId: (id: string | null) => void;
   pushNotice: (n: Omit<PenaltyNotice, 'id' | 'shownAt'>) => void;
@@ -92,6 +119,8 @@ const EMPTY_HUD: HudSnapshot = {
   indicator: null,
   penaltyPoints: 0,
   finesJpy: 0,
+  violations: 0,
+  police: null,
   nav: null,
 };
 
@@ -107,6 +136,16 @@ export const useSimStore = create<SimUiState>((set) => ({
   destinationId: null,
   notices: [],
   mapExpanded: false,
+  mission: null,
+  arrest: null,
+  setArrest: (arrest) => set({ arrest }),
+  showViolations: false,
+  showHelp: false,
+  showManual: false,
+  setManual: (showManual) => set({ showManual }),
+  setMission: (mission) => set({ mission }),
+  toggleViolations: () => set((s) => ({ showViolations: !s.showViolations })),
+  toggleHelp: () => set((s) => ({ showHelp: !s.showHelp })),
   setEnvironment: (environment) => set({ environment }),
   setDestinationId: (destinationId) => set({ destinationId }),
   pushNotice: (n) => set((s) => ({ notices: [...s.notices, { ...n, id: noticeId++, shownAt: performance.now() }].slice(-3) })),
@@ -117,5 +156,5 @@ export const useSimStore = create<SimUiState>((set) => ({
   toggleDebug: () => set((s) => ({ showDebug: !s.showDebug })),
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),
-  resetSession: () => set({ phase: 'briefing', hud: EMPTY_HUD, recentEvents: [], notices: [], destinationId: null }),
+  resetSession: () => set({ phase: 'briefing', hud: EMPTY_HUD, recentEvents: [], notices: [], destinationId: null, mission: null, arrest: null, showViolations: false }),
 }));

@@ -1,102 +1,89 @@
-# MICHI 道 — Traffic Behaviour Research Simulator
+# MICHI 道 — Japanese Driving & Traffic-Behaviour Simulator
 
-A browser-based 3-D driving simulator for traffic-psychology research and road-safety
-education, set in a fictional Japanese urban neighbourhood (left-hand traffic,
-right-hand-drive vehicle). Original, independent project.
+A browser-based 3-D driving simulator for road-safety education and traffic-psychology
+research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
+and rules. It runs entirely in the browser — no install, no back end.
 
-**Status: Phase 2 — traffic, pedestrians, Japanese rules, navigation, day/night & weather.** No back end yet; data stays in the browser tab.
+**Live demo:** _coming soon_
+
+![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
+
+## Highlights
+
+- **Two maps**
+  - **教習所 Driving school** — an original course modelled on a Japanese designated
+    driving school: outer loop, signalised crossroads, 止まれ junctions, 踏切 level crossing,
+    S字, クランク, 坂道 hill start, 縦列駐車 and 方向変換 bays, numbered course boards and
+    other 教習車 training cars.
+  - **桜ヶ丘 Town** — a Japanese neighbourhood with shops, houses, a shrine, a school
+    zone, AI traffic and pedestrians.
+- **Lessons with an instructor** — spoken instructions (Japanese or English) and
+  deduction scoring from 100 points (pass ≥ 70), like a 技能検定.
+- **Realistic cockpit** — RHD dashboard with live gauges and navigation, driver's hands on
+  the wheel, live rear-view, door and curve mirrors, look-around.
+- **Japanese rules & penalties** — demerit points (違反点数) and fines (反則金); serious
+  offences in town bring a police pursuit that ends in arrest.
+- **Living world** — AI traffic (car-following, signals, gap acceptance), pedestrians who
+  use crossings, day / dusk / night, rain and fog with reduced grip.
+- **Research tooling** — 120 Hz physics, 20 Hz telemetry, behavioural event log, CSV/JSON
+  export.
+- **Input** — keyboard, or a USB steering wheel and pedals (Logitech G29/G923,
+  Thrustmaster, …) with a calibration wizard.
+- **Sound** — engine, signals (カッコー / ピヨピヨ), pedestrians and siren, all synthesised,
+  each with its own switch.
+
+All 3-D models, textures and sounds are generated in code — no third-party assets.
+
+## Screenshots
+
+| Driving-school course | Driver's view at the school |
+| --- | --- |
+| ![Driving school](docs/screenshots/school-course.jpg) | ![School cockpit](docs/screenshots/school-cockpit.jpg) |
+| **Garage: map, lesson, car and conditions** | **Town streets** |
+| ![Garage](docs/screenshots/garage.jpg) | ![Town](docs/screenshots/town-street.jpg) |
 
 ## Quick start
 
-Requirements: Node.js ≥ 20 (developed on Node 26 / npm 11), a WebGL2 browser
-(Chrome, Edge, Firefox or Safari, current versions).
+Requires Node.js 20+ and a WebGL2 browser (current Chrome, Edge, Firefox or Safari).
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev        # http://localhost:5173
 ```
-
-Open http://localhost:5173 and choose **Start practice drive**.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Development server with hot reload |
-| `npm test` | Unit/integration tests (Vitest, headless — no browser needed) |
-| `npm run typecheck` | TypeScript type check |
+| `npm run dev` | Development server |
+| `npm test` | Unit and integration tests (Vitest) |
 | `npm run build` | Production build into `frontend/dist` |
-| `npm run preview` | Serve the production build locally |
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| W / ↑ | Accelerate |
-| S / ↓ | Brake; hold at a standstill to engage reverse |
-| A / ← · D / → | Steer left / right |
+| W / S (↑ / ↓) | Accelerate / brake (hold brake at a stop for reverse) |
+| A / D (← / →) | Steer |
+| Q / E | Left / right indicator |
 | Space | Handbrake |
-| R | Reset vehicle to the nearest lane |
-| Q / E | Left / right indicator (self-cancels after a turn) |
-| C | Cycle camera: chase → driver's eye (RHD) → overhead |
-| M | Enlarge / shrink the map |
-| Esc / P | Pause (the pause button on screen does the same) |
-| F3 | Debug overlay (FPS, position, recent events) |
+| C | Camera: chase → driver's eye → overhead |
+| Z / X / G | Look out of the left / right window / over the shoulder |
+| M | Enlarge map |
+| T / Y | Time of day / weather |
+| B · V · H | Rules manual · violations · key help |
+| N | Mute |
+| R | Reset car to the nearest lane |
+| Esc | Pause |
 
-## What Phase 1 contains
+## Tech stack
 
-- **Map** — "Sakuragaoka", 420 × 340 m, built from data (`maps/japaneseUrban.ts`) by a
-  reusable road-network module: 4-lane arterial (50 km/h), 2-lane ring road forming an
-  880 m loop (40 km/h), residential Zone-30 street (30 km/h), a signalised four-way
-  intersection, four stop-controlled T-junctions, zebra crossings (signalised and
-  mid-block with advance ◇ markings), stop lines, 止まれ road text, lane-use arrows,
-  painted speed numerals, speed-limit / stop / crossing signs.
-- **Japanese street dressing** — procedurally placed (seeded) houses with gable roofs,
-  apartment blocks with balconies, offices and shops with signage; the fictional
-  *HIKARI MART* convenience store with car park; coin-parking lot; vending machines;
-  utility poles with overhead cables and street lamps; streetlights; white pedestrian
-  guard fences; bus stop; bicycle parking; street and garden trees; a park.
-  All assets are procedural (code-generated geometry and canvas textures): no third-party
-  models or images.
-- **Vehicle** — right-hand-drive compact hatchback with a dynamic bicycle model, speed-
-  sensitive steering, load transfer, tyre saturation, rolling resistance, aero drag,
-  engine braking, automatic D/R, handbrake, suspension pitch/roll/heave, wheel spin,
-  kerb climbing, collision response with damage indicator.
-- **Traffic signals** — fixed-time controller (green/yellow/all-red per phase group),
-  Japanese horizontal signal heads (green–yellow–red, left to right).
-- **Cameras** — chase, driver's eye at the right-hand seat, overhead debug.
-- **Instrumentation (in-browser)** — 120 Hz fixed-step simulation, 20 Hz telemetry,
-  immediate behavioural events (collisions, red-light violations, entering on yellow,
-  stopping at red with wait time, stop-sign compliance/violation, speeding episodes,
-  hard braking, sudden acceleration, off-road, wrong-side, lane changes). End-of-session
-  summary with CSV/JSON download.
-- **UI** — landing page, documentation page, pre-drive briefing, HUD, pause menu,
-  session summary, graphics quality presets (low / medium / high).
+React 19 · TypeScript · Vite · three.js / React Three Fiber · Zustand · Tailwind CSS ·
+Vitest. The simulation core (`frontend/src/simulation`) is framework-free TypeScript:
+road network, vehicle dynamics, traffic, pedestrians, rules, lessons and telemetry.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
-## What Phase 2 adds
+## Notes
 
-- **AI traffic** — 8 / 16 / 26 cars (low / medium / high): compacts, kei cars, sedans and
-  taxis following a lane graph with left-hand traffic. Intelligent Driver Model car-following,
-  stopping for red (yellow-light stop/go decision), full stops at 止まれ with gap acceptance,
-  right turns yielding to oncoming traffic, yielding to pedestrians, indicators and brake
-  lights. Three explicit parameter profiles: conservative / normal / aggressive. Seeded.
-- **Pedestrians** — 14 / 28 / 48 walkers on sidewalks who cross at zebra crossings; at the
-  signalised junction they obey pedestrian signals (walk / flashing / don't walk), at
-  mid-block crossings they wait for a gap. Umbrellas in the rain.
-- **Japanese traffic rules & penalties** — violations scored with demerit points (違反点数)
-  and fines (反則金) for ordinary cars: red light, 止まれ, failing to yield to pedestrians,
-  wrong side / sidewalk driving, speeding tiers, following too closely, turning or changing
-  lane without indicating, collisions. On-screen notices (can be hidden as an experimental
-  manipulation), running total and licence-suspension warning at 6 points.
-- **Navigation map** — minimap (heading-up / north-up, zoom, enlarge with M) showing roads,
-  live signal states, stop lines, AI cars, pedestrians, your car, and a route to a chosen
-  destination with turn-by-turn instructions.
-- **Time of day & weather** — day, dusk, night × clear, rain, fog. At night street lamps,
-  pole lamps, lit windows, lanterns, vending machines and headlights come on; rain adds
-  falling rain, a wet road and **reduced tyre grip (μ × 0.72)**; fog shortens visibility.
-- **Clearer signals** — larger lamps with glow halos and bloom (medium/high quality).
-- **More Japan** — Shinto shrine with torii and stone lanterns, sakura trees, pedestrian
-  footbridge (歩道橋), blue overhead guide signs (案内標識), curve mirrors at T-junctions,
-  concrete-block walls, red post box, izakaya lanterns, manhole covers.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, coordinate system,
-physics, telemetry design and known limitations.
+This is an independent, original project for education and research prototyping. The
+rules and fines are a simplified reference for training feedback, not legal advice, and
+the simulator has not been validated against real-world driving.

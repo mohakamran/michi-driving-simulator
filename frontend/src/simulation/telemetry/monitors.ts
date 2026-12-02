@@ -189,6 +189,7 @@ export class SpeedLimitMonitor implements Monitor {
   private start = 0;
   private maxKmh = 0;
   private limitAtStart = 0;
+  private zone: string | null = null;
 
   constructor(private readonly th: BehaviourThresholds) {}
 
@@ -205,7 +206,8 @@ export class SpeedLimitMonitor implements Monitor {
         this.start = f.simTime;
         this.maxKmh = kmh;
         this.limitAtStart = limit!;
-        emit('speeding_start', { speed_limit_kmh: limit, speed_kmh: round(kmh, 2), road_id: f.location.roadId });
+        this.zone = f.location.zone ?? null;
+        emit('speeding_start', { speed_limit_kmh: limit, speed_kmh: round(kmh, 2), road_id: f.location.roadId, zone: this.zone });
       }
     } else {
       this.over = 0;
@@ -217,6 +219,7 @@ export class SpeedLimitMonitor implements Monitor {
             speed_limit_kmh: this.limitAtStart,
             duration_s: round(f.simTime - this.start, 3),
             max_speed_kmh: round(this.maxKmh, 2),
+            zone: this.zone,
           });
         }
       }
@@ -249,7 +252,8 @@ export class LaneMonitor implements Monitor {
 
     // Wrong side: on a road, moving, but on the side opposite to the travel direction.
     let wrong = false;
-    if (loc.kind === 'road' && loc.roadId && loc.side && f.speed > 1.0) {
+    // Reversing is not wrong-side driving: only judge forward travel.
+    if (loc.kind === 'road' && loc.roadId && loc.side && f.speed > 1.0 && f.vx > 0) {
       const road = this.network.road(loc.roadId);
       const fwd = forwardFromYaw(f.yaw);
       const travel = dot(fwd, road.dir) * Math.sign(f.vx || 1);

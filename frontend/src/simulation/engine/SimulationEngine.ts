@@ -1,8 +1,9 @@
 import { RoadNetwork, type LocationInfo } from '../maps/RoadNetwork';
-import { JAPANESE_URBAN_MAP } from '../maps/japaneseUrban';
+import { MAPS } from '../maps/registry';
 import type { MapDef, PlaceDef } from '../maps/types';
 import { generateLayout, type WorldLayout } from '../world/layout';
-import { COMPACT_RHD, type VehicleParams } from '../vehicles/params';
+import type { VehicleParams } from '../vehicles/params';
+import { VEHICLES_BY_ID } from '../vehicles/catalog';
 import {
   type DriverInput,
   type VehicleState,
@@ -27,6 +28,9 @@ import {
   TurnMonitor,
 } from '../telemetry/monitors';
 import { PedestrianMonitor } from '../telemetry/pedestrianMonitor';
+import { CourseMonitor } from '../telemetry/courseMonitor';
+import { CourseGeometry } from '../course/CourseGeometry';
+import { CURB_HEIGHT } from '../maps/RoadNetwork';
 import type { BehaviourEventType, EventValue } from '../telemetry/types';
 import {
   FREE_DRIVE,
@@ -37,13 +41,19 @@ import {
 } from '../scenarios/types';
 import { LaneGraph } from '../traffic/LaneGraph';
 import { TrafficSystem, type TrafficAgent } from '../traffic/TrafficSystem';
-import { PedestrianSystem, type VehicleState2D } from '../pedestrians/PedestrianSystem';
+import { PED_MASS, PED_RADIUS, PedestrianSystem, type VehicleState2D } from '../pedestrians/PedestrianSystem';
 import { PenaltySystem, type Penalty } from '../rules/PenaltySystem';
 import { Navigator, type RoutePlan } from '../navigation/Navigator';
-import { deriveSeed } from '../../utils/rng';
+import { MissionTracker } from '../missions/missions';
+import { DEFAULT_POLICE, PoliceSystem } from '../police/PoliceSystem';
+import { LessonSystem } from '../lessons/LessonSystem';
+import { LESSONS_BY_ID } from '../lessons/lessons';
+import type { Say } from '../lessons/lessons';
+import { SeededRandom, deriveSeed } from '../../utils/rng';
 import {
   type Vec2,
   add,
+  crossY,
   dot,
   forwardFromYaw,
   leftFromYaw,
@@ -61,8 +71,6 @@ const MAX_FRAME_TIME = 0.25;
 /** Tyre-friction multiplier on wet asphalt (engineering estimate). */
 export const WET_FRICTION_SCALE = 0.72;
 
-const MAPS: Record<string, MapDef> = { [JAPANESE_URBAN_MAP.id]: JAPANESE_URBAN_MAP };
-const VEHICLES: Record<string, VehicleParams> = { 'compact-rhd': COMPACT_RHD };
 
 export interface Pose {
   x: number;
@@ -109,6 +117,17 @@ export class SimulationEngine {
   route: RoutePlan | null = null;
   lead: { gap: number; headway: number; agent: TrafficAgent } | null = null;
   nearestPedestrian: number | null = null;
+  readonly mission: MissionTracker | null;
+  readonly police: PoliceSystem;
+  readonly course: CourseGeometry;
+  readonly lesson: LessonSystem | null;
+  /** Instructor lines not yet consumed by the UI (speech / captions). */
+  readonly instructorQueue: { say: Say; kind: 'instruction' | 'feedback' | 'result' }[] = [];
+  private lessonStep = -1;
+  private lessonStatus = 'active';
+  private courseMonitor: CourseMonitor;
+  /** Where this session started (random or fixed). */
+  readonly spawn: { position: Vec2; yaw: number };
   /** Pose at the previous fixed step, for render interpolation. */
   readonly prevPose: Pose;
 
@@ -127,11 +146,12 @@ export class SimulationEngine {
     this.scenario = scenario;
     const map = MAPS[scenario.mapId];
     if (!map) throw new Error(`Unknown map ${scenario.mapId}`);
-    const params = VEHICLES[scenario.vehicleId];
+    const params = VEHICLES_BY_ID[scenario.vehicleId]?.params;
     if (!params) throw new Error(`Unknown vehicle ${scenario.vehicleId}`);
     this.map = map;
     this.params = params;
     this.network = new RoadNetwork(map);
+    this.course = new CourseGeometry(map);
     this.layout = generateLayout(this.network, map.dressingSeed);
     this.environment = { ...scenario.environment };
 
@@ -142,14 +162,22 @@ export class SimulationEngine {
       }
     }
 
-    const spawn = scenario.spawn ?? map.spawn;
+    this.laneGraph = new LaneGraph(this.network);
+    this.navigator = new Navigator(this.network);
+    const missionDest = scenario.mission ? map.places.find((p) => p.id === scenario.mission!.destinationId) : undefined;
+    const lessonDef = scenario.lessonId ? LESSONS_BY_ID[scenario.lessonId] : undefined;
+    const spawn = lessonDef
+      ? lessonDef.start
+      : scenario.spawnMode === 'random'
+        ? this.pickRandomSpawn(scenario.spawnSeed ?? scenario.seed, missionDest?.position)
+        : (scenario.spawn ?? map.spawn);
+    this.spawn = spawn;
     this.vehicle = createVehicleState(spawn.position, spawn.yaw);
     this.prevPose = { x: spawn.position.x, z: spawn.position.z, yaw: spawn.yaw };
 
-    this.laneGraph = new LaneGraph(this.network);
     this.traffic = new TrafficSystem(
       this.laneGraph,
-      scenario.traffic,
+      { ...scenario.traffic, fleet: this.map.kind === 'school' ? 'school' : 'town' },
       TRAFFIC_COUNTS[scenario.traffic.density],
       deriveSeed(scenario.seed, 'traffic'),
       [spawn.position],
@@ -162,7 +190,7 @@ export class SimulationEngine {
       scenario.pedestrians.crossingProbability,
     );
     this.penalties = new PenaltySystem(scenario.rules);
-    this.navigator = new Navigator(this.network);
+    this.police = new PoliceSystem(scenario.police ?? DEFAULT_POLICE);
 
     this.location = this.locate(this.vehicle.pos);
     this.telemetry = new TelemetryRecorder(scenario.telemetryHz, PHYSICS_HZ);
@@ -175,6 +203,19 @@ export class SimulationEngine {
       new FollowingMonitor(),
     ];
     this.pedMonitor = new PedestrianMonitor(this.pedestrians);
+    this.courseMonitor = new CourseMonitor(this.course, this.network, params);
+    let missionDef = scenario.mission;
+    if (missionDef && scenario.spawnMode === 'random' && missionDest) {
+      // Time limit scales with the route from the random start: ~6.5 m/s average plus 30 s, rounded to 10 s.
+      const plan = this.navigator.plan(spawn.position, spawn.yaw, missionDest);
+      const route = plan?.remainingM ?? 300;
+      const limit = Math.min(420, Math.max(90, Math.ceil((route / 6.5 + 30) / 10) * 10));
+      missionDef = { ...missionDef, spawn, timeLimitS: limit };
+    }
+    this.mission = missionDef ? new MissionTracker(missionDef) : null;
+    this.lesson = lessonDef
+      ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
+      : null;
     this.emit('session_start', {
       scenario_id: scenario.id,
       scenario_version: scenario.version,
@@ -191,12 +232,63 @@ export class SimulationEngine {
       time_of_day: this.environment.timeOfDay,
       weather: this.environment.weather,
       penalties_enabled: scenario.rules.penaltiesEnabled,
+      spawn_mode: scenario.spawnMode ?? 'fixed',
+      spawn_seed: scenario.spawnMode === 'random' ? (scenario.spawnSeed ?? scenario.seed) : null,
+      spawn_x_m: round(spawn.position.x, 3),
+      spawn_z_m: round(spawn.position.z, 3),
+      spawn_yaw_rad: round(spawn.yaw, 5),
     });
+    if (this.lesson) {
+      this.emit('lesson_start', { lesson_id: this.lesson.def.id, steps: this.lesson.def.steps.length, pass_score: this.lesson.def.passScore });
+      this.lesson.start();
+      this.lessonStep = 0;
+    }
+    if (this.mission) {
+      const m = this.mission.def;
+      this.emit('mission_start', {
+        mission_id: m.id,
+        destination_id: m.destinationId,
+        time_limit_s: m.timeLimitS,
+        start_clock: m.startClock,
+        deadline_clock: this.mission.deadlineClock,
+      });
+      this.setDestination(m.destinationId);
+    }
     this.recordSample();
+  }
+
+  /**
+   * A random kerb-lane start: any lane at least 50 m long, ≥ 15 m from
+   * junctions, clear of crosswalks, and (for missions) ≥ 150 m from the goal.
+   */
+  private pickRandomSpawn(seed: number, avoid?: Vec2): { position: Vec2; yaw: number } {
+    const rng = new SeededRandom(seed);
+    const lanes = this.laneGraph.lanes.filter((l) => l.length > 50 && l.lane === 1);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const lane = rng.pick(lanes);
+      const s = rng.range(15, lane.length - 25);
+      if (lane.crosswalks.some((c) => s > c.s0 - 10 && s < c.s1 + 6)) continue;
+      const a = lane.points[0];
+      const b = lane.points[lane.points.length - 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const dir = { x: (b.x - a.x) / len, z: (b.z - a.z) / len };
+      const position = { x: a.x + dir.x * s, z: a.z + dir.z * s };
+      if (avoid && Math.hypot(position.x - avoid.x, position.z - avoid.z) < 150) continue;
+      return { position, yaw: yawFromDir(dir) };
+    }
+    return this.map.spawn;
   }
 
   setControls(raw: RawControls): void {
     this.raw = raw;
+  }
+
+  /** Analog wheel/pedal input (null = use the keyboard). */
+  private analog: DriverInput | null = null;
+  /** The driver command applied in the last step (for cockpit and telemetry). */
+  lastInput: DriverInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+  setAnalog(a: DriverInput | null): void {
+    this.analog = a;
   }
 
   setPaused(p: boolean): void {
@@ -258,10 +350,13 @@ export class SimulationEngine {
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
 
-    const input = this.shaper.step(this.raw, dt);
-    const ground = this.network.groundHeight(v.pos);
+    const input = this.analog ?? this.shaper.step(this.raw, dt);
+    this.lastInput = input;
+    const ground = this.groundHeight(v.pos);
     const friction = this.environment.weather === 'rain' ? WET_FRICTION_SCALE : 1;
-    stepVehicle(v, input, p, dt, ground, friction);
+    const grade = this.course.gradeAt(v.pos, v.yaw);
+    v.slope = grade;
+    stepVehicle(v, input, p, dt, ground, friction, grade);
     this.step += 1;
     this.simTime = this.step * dt;
 
@@ -279,8 +374,11 @@ export class SimulationEngine {
         inIntersection: preLoc.kind === 'intersection' ? preLoc.intersectionId : null,
       },
       crosswalkBusy: (id) => this.pedestrians.crosswalkBusy(id),
+      hazards: this.police.unit ? [...this.pedestrianHazards(), { x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : this.pedestrianHazards(),
     });
-    this.pedestrians.update(dt, this.simTime, this.signals, this.vehicleStates());
+    this.police.recordTrail(v.pos);
+    for (const pe of this.police.update(dt, { pos: v.pos, speed: playerSpeed }, (pose) => this.blockedAhead(pose))) this.emit(pe.type, pe.data);
+    this.pedestrians.update(dt, this.simTime, this.signals, this.vehicleStates(), this.vehicleBoxes());
 
     this.resolveCollisions();
 
@@ -304,9 +402,51 @@ export class SimulationEngine {
     const emit = (type: BehaviourEventType, data: Record<string, EventValue>) => this.emit(type, data);
     for (const m of this.monitors) m.update(frame, emit);
     this.pedMonitor.update(frame, this.bodyBox(), this.signals, emit);
+    this.courseMonitor.update(frame, emit);
 
     if (this.destination && this.step % 30 === 0) this.updateRoute();
+    if (this.mission) {
+      const st = this.mission.step(dt, this.penalties.points);
+      if (st) this.emitMissionEnd();
+    }
+    if (this.lesson) this.updateLesson(dt);
     if (this.telemetry.shouldSample(this.step)) this.recordSample(input);
+  }
+
+  /** Distance to the nearest AI car ahead of a pose (within a narrow cone), for the patrol car. */
+  private blockedAhead(pose: { x: number; z: number; yaw: number }): number {
+    const f = forwardFromYaw(pose.yaw);
+    const l = leftFromYaw(pose.yaw);
+    let best = Infinity;
+    for (const a of this.traffic.agents) {
+      const rel = { x: a.pose.x - pose.x, z: a.pose.z - pose.z };
+      const along = dot(rel, f);
+      if (along <= 0 || along > 30 || Math.abs(dot(rel, l)) > 1.8) continue;
+      best = Math.min(best, along - a.length / 2);
+    }
+    return best;
+  }
+
+  /** Police events raised while emitting (flushed right after, to keep event order sane). */
+  private deferred: { type: BehaviourEventType; data: Record<string, EventValue> }[] = [];
+
+  private boxesCache: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [];
+  private vehicleBoxes() {
+    const out = this.boxesCache;
+    out.length = 0;
+    const b = this.bodyBox();
+    out.push({ center: b.center, halfU: b.halfU, halfV: b.halfV, yaw: b.yaw });
+    for (const a of this.traffic.agents) out.push({ center: { x: a.pose.x, z: a.pose.z }, halfU: a.length / 2, halfV: a.width / 2, yaw: a.pose.yaw });
+    return out;
+  }
+
+  /** Pedestrians off their normal paths (fallen, staggering, returning) are hazards for AI traffic. */
+  private pedestrianHazards(): Vec2[] {
+    const out: Vec2[] = [];
+    for (const p of this.pedestrians.peds) {
+      if (p.mode === 'down' || p.mode === 'rising' || p.mode === 'stagger' || p.mode === 'return') out.push({ x: p.pose.x, z: p.pose.z });
+    }
+    return out;
   }
 
   private vehicleStates(): VehicleState2D[] {
@@ -381,7 +521,27 @@ export class SimulationEngine {
   }
 
   /** Road-network location, refined with map car parks (which are not carriageway). */
+  /** Surface height: course elements (incl. hills) sit at kerb level plus their profile. */
+  groundHeight(p: Vec2): number {
+    const hit = this.course.locate(p);
+    if (hit?.paved) return CURB_HEIGHT + (hit.piece.hill ? CourseGeometry.hillHeight(hit.piece, hit.s) : 0);
+    return this.network.groundHeight(p);
+  }
+
   locate(p: Vec2): LocationInfo {
+    const ch = this.course.locate(p);
+    if (ch?.paved) {
+      return {
+        kind: 'course',
+        roadId: null,
+        intersectionId: null,
+        side: null,
+        lane: null,
+        speedLimitKmh: ch.piece.speedLimitKmh,
+        lateral: 0,
+        courseId: ch.piece.id,
+      };
+    }
     const loc = this.network.locate(p);
     if (loc.kind === 'road') this.lastRoadLimit = loc.speedLimitKmh;
     else if (loc.kind === 'intersection' && this.lastRoadLimit !== null) return { ...loc, speedLimitKmh: this.lastRoadLimit };
@@ -421,6 +581,7 @@ export class SimulationEngine {
       this.damage += dmg;
       this.collisionCount += 1;
       this.lastCollisionTime = this.simTime;
+      const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type));
       this.emit('collision', {
         ...data,
         impact_speed_mps: round(impactSpeed, 3),
@@ -429,6 +590,7 @@ export class SimulationEngine {
         contact_z_m: round(point.z, 3),
         damage_increment_pct: round(dmg, 2),
       });
+      if (pe) this.emit(pe.type, pe.data);
     }
     this.recentContacts.set(key, this.simTime);
   }
@@ -468,22 +630,75 @@ export class SimulationEngine {
           ai_profile: a.profile.name,
         });
       }
+      const pu = this.police.unit;
+      if (pu && Math.abs(pu.pose.x - box.center.x) < 7 && Math.abs(pu.pose.z - box.center.z) < 7) {
+        const shape: OBB = { kind: 'obb', center: { x: pu.pose.x, z: pu.pose.z }, halfU: this.police.length / 2, halfV: this.police.width / 2, yaw: pu.pose.yaw };
+        const c = collide(this.bodyBox(), shape);
+        if (c) {
+          any = true;
+          const speedBefore = speedOf(v);
+          const pf = forwardFromYaw(pu.pose.yaw);
+          const { impactSpeed } = resolveStaticContact(v, c, this.params);
+          const closing = Math.max(0, impactSpeed + dot({ x: pf.x * pu.v, z: pf.z * pu.v }, c.normal));
+          pu.v = 0;
+          this.registerImpact('police', closing, speedBefore, c.point, { obstacle_id: 'police', obstacle_type: 'police_vehicle' });
+        }
+      }
       if (!any) break;
     }
-    // Pedestrians: detect contact (no rigid response; the vehicle is slowed).
+    // Pedestrians: impulse exchange between the car (rigid body) and the pedestrian (point mass).
     const box = this.bodyBox();
     for (const ped of this.pedestrians.peds) {
-      if (ped.mode === 'stunned') continue;
       const q = { x: ped.pose.x, z: ped.pose.z };
       if (Math.abs(q.x - box.center.x) > 4 || Math.abs(q.z - box.center.z) > 4) continue;
       const cp = closestPointOnOBB(q, box);
-      if (Math.hypot(cp.x - q.x, cp.z - q.z) > 0.3) continue;
-      const speed = speedOf(v);
-      if (speed < 0.3) continue;
-      ped.mode = 'stunned';
-      ped.stunned = 8;
-      v.vx *= 0.7;
-      this.registerImpact(`p${ped.id}`, Math.max(speed, 0.31), speed, q, { obstacle_id: `ped_${ped.id}`, obstacle_type: 'pedestrian' });
+      let n = { x: q.x - cp.x, z: q.z - cp.z };
+      let dist = Math.hypot(n.x, n.z);
+      if (dist > PED_RADIUS) continue;
+      if (dist < 1e-6) {
+        n = { x: q.x - box.center.x, z: q.z - box.center.z };
+        dist = 0;
+      }
+      const nl = Math.hypot(n.x, n.z) || 1;
+      n = { x: n.x / nl, z: n.z / nl }; // from car toward pedestrian
+      // Separate: the pedestrian is displaced (much lighter than the car).
+      const pen = PED_RADIUS - dist + 0.01;
+      ped.pose.x += n.x * pen;
+      ped.pose.z += n.z * pen;
+      // Relative normal velocity at the contact point.
+      const f = forwardFromYaw(v.yaw);
+      const l = leftFromYaw(v.yaw);
+      const r = { x: cp.x - v.pos.x, z: cp.z - v.pos.z };
+      const vc = { x: f.x * v.vx + l.x * v.vy + v.yawRate * r.z, z: f.z * v.vx + l.z * v.vy - v.yawRate * r.x };
+      const vn = dot({ x: vc.x - ped.vel.x, z: vc.z - ped.vel.z }, n);
+      if (vn <= 0.05) continue;
+      const mPed = PED_MASS[ped.kind];
+      const rn = crossY(r, n);
+      const j = (1.15 * vn) / (1 / this.params.mass + 1 / mPed + (rn * rn) / this.params.inertiaZ);
+      // Car loses momentum, pedestrian gains it (thrown slightly upward/forward in reality).
+      const wv = { x: f.x * v.vx + l.x * v.vy - (n.x * j) / this.params.mass, z: f.z * v.vx + l.z * v.vy - (n.z * j) / this.params.mass };
+      v.vx = dot(wv, f);
+      v.vy = dot(wv, l);
+      v.yawRate -= (rn * j) / this.params.inertiaZ;
+      const outcome = this.pedestrians.applyImpact(ped, { x: (n.x * j) / mPed, z: (n.z * j) / mPed });
+      const impactSpeed = vn;
+      if (impactSpeed > 0.4) {
+        this.registerImpact(`p${ped.id}`, impactSpeed, speedOf(v), q, {
+          obstacle_id: `ped_${ped.id}`,
+          obstacle_type: 'pedestrian',
+          pedestrian_kind: ped.kind,
+          outcome,
+        });
+        if (outcome === 'down' && this.simTime - (this.recentContacts.get(`pd${ped.id}`) ?? -Infinity) > 5) {
+          this.recentContacts.set(`pd${ped.id}`, this.simTime);
+          this.emit('pedestrian_knocked_down', {
+            pedestrian_id: ped.id,
+            pedestrian_kind: ped.kind,
+            impact_speed_kmh: round(impactSpeed * MS_TO_KMH, 2),
+            throw_speed_mps: round(Math.hypot(ped.vel.x, ped.vel.z), 3),
+          });
+        }
+      }
     }
   }
 
@@ -512,6 +727,7 @@ export class SimulationEngine {
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
     this.shaper.reset();
+    this.police.clearTrail(v.pos);
     this.emit('vehicle_reset', { from_x_m: round(from.x, 3), from_z_m: round(from.z, 3) });
   }
 
@@ -520,11 +736,55 @@ export class SimulationEngine {
     return this.penalties.penalties[this.penalties.penalties.length - 1] ?? null;
   }
 
+  private updateLesson(dt: number): void {
+    const L = this.lesson!;
+    const v = this.vehicle;
+    L.update(dt, this.simTime, {
+      pos: v.pos,
+      yaw: v.yaw,
+      vx: v.vx,
+      speed: speedOf(v),
+      indicator: this.indicator,
+      gear: v.gear,
+      corners: LessonSystem.corners(v.pos, v.yaw, this.params.length, this.params.width, this.params.bodyCentreOffset),
+    });
+    if (L.stepIndex !== this.lessonStep) {
+      this.lessonStep = L.stepIndex;
+      this.emit('lesson_step', { lesson_id: L.def.id, step: L.stepIndex, score: L.score });
+    }
+    if (L.status !== this.lessonStatus) {
+      this.lessonStatus = L.status;
+      this.emit('lesson_complete', { lesson_id: L.def.id, status: L.status, score: L.score, deductions: L.deductions.length, reason: L.failReason });
+    }
+  }
+
+  private emitMissionEnd(): void {
+    const m = this.mission!;
+    const r = m.result(this.penalties.points);
+    this.emit(r.status === 'success' ? 'mission_complete' : 'mission_failed', {
+      mission_id: m.def.id,
+      reason: r.reason,
+      elapsed_s: round(r.elapsedS, 3),
+      time_left_s: round(r.timeLeftS, 3),
+      stars: r.stars,
+      penalty_points: this.penalties.points,
+      fines_jpy: this.penalties.fines,
+    });
+  }
+
   private emit(type: BehaviourEventType, data: Record<string, EventValue>): void {
     const e = this.events.emit(type, round(this.simTime, 6), this.step, this.vehicle.pos, speedOf(this.vehicle), data);
+    if (this.mission && !type.startsWith('mission_') && this.mission.onEvent(type, data)) this.emitMissionEnd();
+    if (this.lesson && !type.startsWith('lesson_')) {
+      if (type === 'railroad_stop_compliance') this.lesson.onRail(true);
+      const d = this.lesson.onEvent(e);
+      if (d) this.emit('lesson_deduction', { points: d.points, reason_ja: d.ja, reason_en: d.en, score: this.lesson.score, source_event_type: type });
+    }
     if (type === 'penalty') return;
     const pen = this.penalties.assess(e);
     if (pen) {
+      const pe = this.police.onPenalty(pen);
+      if (pe) this.deferred.push(pe);
       this.emit('penalty', {
         rule_code: pen.rule.code,
         rule_ja: pen.rule.nameJa,
@@ -536,6 +796,10 @@ export class SimulationEngine {
         total_points: this.penalties.points,
         detail: pen.detail,
       });
+      while (this.deferred.length) {
+        const d = this.deferred.shift()!;
+        this.emit(d.type, d.data);
+      }
     }
   }
 

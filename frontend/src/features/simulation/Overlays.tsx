@@ -2,14 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import type { SessionSummary } from '../../simulation/telemetry/summary';
-import type { Density, EnvironmentConfig, TimeOfDay, Weather } from '../../simulation/scenarios/types';
+import type { EnvironmentConfig, TimeOfDay, Weather } from '../../simulation/scenarios/types';
+import { SoundPanel } from './SoundPanel';
 
-export interface SessionSetup {
-  traffic: Density;
-  pedestrians: Density;
-  environment: EnvironmentConfig;
-  penaltyFeedback: boolean;
-}
 
 function Panel({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -29,6 +24,15 @@ export const CONTROLS: [string, string][] = [
   ['Q / E', 'Left / right indicator (self-cancels after a turn)'],
   ['R', 'Reset vehicle to nearest lane'],
   ['M', 'Enlarge / shrink the map'],
+  ['T', 'Change time of day (day → dusk → night)'],
+  ['Y', 'Change weather (clear → rain → fog)'],
+  ['V', 'Show violations and fines'],
+  ['Z / X (hold)', 'Look left / right through the side windows'],
+  ['G (hold)', 'Look back over your shoulder'],
+  ['Mouse drag', 'Look around in the driver view'],
+  ['B', 'Rules manual (traffic rules, fines, police)'],
+  ['N', 'Mute / unmute all sound'],
+  ['H', 'Show all keys'],
   ['C', 'Change camera'],
   ['Esc / P', 'Pause'],
   ['F3', 'Debug overlay'],
@@ -69,6 +73,18 @@ function QualityPicker() {
   );
 }
 
+function FovPicker() {
+  const fov = useSettings((s) => s.driverFov);
+  const setFov = useSettings((s) => s.setDriverFov);
+  return (
+    <label className="flex items-center gap-3 text-sm">
+      <span className="text-slate-600">Driver view width</span>
+      <input type="range" min={55} max={95} step={1} value={fov} onChange={(e) => setFov(Number(e.target.value))} className="w-40" />
+      <span className="font-mono text-xs text-slate-500">{fov}°</span>
+    </label>
+  );
+}
+
 function Segmented<T extends string>(props: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -87,12 +103,6 @@ function Segmented<T extends string>(props: { label: string; value: T; options: 
   );
 }
 
-const DENSITY: [Density, string][] = [
-  ['none', 'None'],
-  ['low', 'Low'],
-  ['medium', 'Medium'],
-  ['high', 'High'],
-];
 const TIMES: [TimeOfDay, string][] = [
   ['day', 'Day'],
   ['dusk', 'Dusk'],
@@ -113,58 +123,6 @@ export function EnvironmentPicker({ value, onChange }: { value: EnvironmentConfi
   );
 }
 
-export function BriefingOverlay({ onStart, setup, onSetup }: { onStart: () => void; setup: SessionSetup; onSetup: (s: SessionSetup) => void }) {
-  return (
-    <Panel wide>
-      <p className="text-xs font-semibold tracking-widest text-blue-800 uppercase">Practice drive</p>
-      <h1 className="mt-1 text-2xl font-semibold text-slate-900">Japanese urban neighbourhood</h1>
-      <p className="mt-3 text-sm leading-6 text-slate-600">
-        Drive around Sakuragaoka among other traffic and pedestrians. Traffic in Japan keeps to the <strong>left</strong>, and
-        this car is right-hand drive. Obey the signals, the 止まれ (stop) signs and the posted speed limits, give way to
-        pedestrians at crossings, and indicate before turning. Violations are scored with Japanese demerit points (違反点数)
-        and fines (反則金).
-      </p>
-      <div className="mt-5 grid gap-6 md:grid-cols-2">
-        <div>
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">Session</h3>
-          <div className="space-y-2">
-            <Segmented label="Traffic" value={setup.traffic} options={DENSITY} onChange={(traffic) => onSetup({ ...setup, traffic })} />
-            <Segmented label="Pedestrians" value={setup.pedestrians} options={DENSITY} onChange={(pedestrians) => onSetup({ ...setup, pedestrians })} />
-            <EnvironmentPicker value={setup.environment} onChange={(environment) => onSetup({ ...setup, environment })} />
-            <Segmented
-              label="Penalty notices"
-              value={setup.penaltyFeedback ? 'on' : 'off'}
-              options={[
-                ['on', 'Show'],
-                ['off', 'Hide'],
-              ]}
-              onChange={(v) => onSetup({ ...setup, penaltyFeedback: v === 'on' })}
-            />
-          </div>
-        </div>
-        <div>
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">Controls</h3>
-          <ControlsTable />
-        </div>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <QualityPicker />
-        <button
-          type="button"
-          onClick={onStart}
-          autoFocus
-          className="rounded-md bg-blue-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900"
-        >
-          Start driving
-        </button>
-      </div>
-      <p className="mt-4 text-xs text-slate-500">
-        Driving data from this practice session stays in this browser tab; nothing is uploaded.
-      </p>
-    </Panel>
-  );
-}
-
 export function PauseOverlay(props: {
   onResume: () => void;
   onReset: () => void;
@@ -172,6 +130,7 @@ export function PauseOverlay(props: {
   onEnd: () => void;
   environment: EnvironmentConfig;
   onEnvironment: ((e: EnvironmentConfig) => void) | null;
+  onManual: () => void;
 }) {
   return (
     <Panel>
@@ -187,9 +146,15 @@ export function PauseOverlay(props: {
         <button type="button" onClick={props.onCamera} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
           Change camera
         </button>
+        <button type="button" onClick={props.onManual} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+          📖 Rules manual (B)
+        </button>
         <button type="button" onClick={props.onEnd} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
           End session
         </button>
+      </div>
+      <div className="mt-5">
+        <SoundPanel />
       </div>
       {props.onEnvironment && (
         <div className="mt-5">
@@ -198,6 +163,9 @@ export function PauseOverlay(props: {
       )}
       <div className="mt-3">
         <QualityPicker />
+      </div>
+      <div className="mt-3">
+        <FovPicker />
       </div>
       <div className="mt-5">
         <ControlsTable />

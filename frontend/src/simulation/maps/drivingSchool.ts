@@ -1,0 +1,146 @@
+import type { MapDef, RoadDef } from './types';
+import type { Vec2 } from '../../utils/math';
+
+/**
+ * Map 2 — driving-school course (場内コース) laid out like a standard Japanese
+ * 指定自動車教習所: an outer loop (外周), a signalised crossroads and a
+ * stop-controlled crossroads, a level crossing (踏切), and the skill elements
+ * S字, クランク, 坂道 (hill start), 縦列駐車 and 方向変換. The town around the
+ * fenced campus is generic Japanese housing.
+ *
+ * Layout (north = −Z):
+ *
+ *   A ───── N1 ─────── N0 ─────────── B        z = −90
+ *   │       │(踏切)     │  S字   クランク  │
+ *   │ 坂道   │          │                 │
+ *   Wm(信)─ Y(止) ──── X(信号) ─────── Em(信)    z = 0
+ *   │  校舎  │          │  縦列 / 方向変換   │
+ *   D ───── S1(信) ──── S0 ─────────── C        z = +90
+ *  x=−130  −60          0                130
+ */
+const course = (id: string, name: string, from: string, to: string, limit: number): RoadDef => ({
+  id,
+  name,
+  from,
+  to,
+  kind: limit >= 40 ? 'collector' : 'residential',
+  lanesPerDirection: 1,
+  laneWidth: 3.5,
+  shoulderWidth: 0.5,
+  sidewalkWidth: 1.2,
+  speedLimitKmh: limit,
+  centreLine: limit >= 40 ? 'white-solid' : 'white-dashed',
+});
+
+/** S-curve centreline from (x, z0) to (x, z1) with lateral amplitude `amp`. */
+function sCurve(x: number, z0: number, z1: number, amp: number): Vec2[] {
+  const pts: Vec2[] = [];
+  const n = 48;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    // Straight lead-in/out, two opposite bends in the middle.
+    const u = Math.min(1, Math.max(0, (t - 0.12) / 0.76));
+    pts.push({ x: x + amp * Math.sin(u * Math.PI * 2) * (u > 0 && u < 1 ? 1 : 0), z: z0 + (z1 - z0) * t });
+  }
+  return pts;
+}
+
+/** Crank: two right-angle doglegs (90° left then right). */
+function crank(x: number, z0: number, z1: number, jog: number): Vec2[] {
+  const a = z0 + (z1 - z0) * 0.28;
+  const b = z0 + (z1 - z0) * 0.72;
+  return [
+    { x, z: z0 },
+    { x, z: a },
+    { x: x + jog, z: a },
+    { x: x + jog, z: b },
+    { x, z: b },
+    { x, z: z1 },
+  ];
+}
+
+export const DRIVING_SCHOOL_MAP: MapDef = {
+  id: 'jp-school-01',
+  kind: 'school',
+  name: 'Driving-school course (場内コース)',
+  schoolName: { ja: 'アイルモータースクール門司', en: "I'LL MOTOR SCHOOL MOJI" },
+  bounds: { min: { x: -175, z: -135 }, max: { x: 175, z: 135 } },
+  campus: { min: { x: -137, z: -97 }, max: { x: 137, z: 97 } },
+  intersections: [
+    { id: 'X', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['cw', 'ce'], signalTiming: { greenA: 20, greenB: 16, yellow: 3, allRed: 2, offset: 0 }, crosswalks: true },
+    { id: 'Y', position: { x: -60, z: 0 }, control: 'stop', stopRoads: ['yn', 'ys'] },
+    { id: 'N0', position: { x: 0, z: -90 }, control: 'stop', stopRoads: ['xn'] },
+    { id: 'S0', position: { x: 0, z: 90 }, control: 'stop', stopRoads: ['xs'] },
+    { id: 'N1', position: { x: -60, z: -90 }, control: 'stop', stopRoads: ['yn'] },
+    // Signalised T-junctions on the outer loop (信号交差点), each with pedestrian crossings.
+    { id: 'S1', position: { x: -60, z: 90 }, control: 'signal', signalGroupA: ['o_s1', 'o_s2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 7 }, crosswalks: true },
+    { id: 'Wm', position: { x: -130, z: 0 }, control: 'signal', signalGroupA: ['o_w1', 'o_w2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 15 }, crosswalks: true },
+    { id: 'Em', position: { x: 130, z: 0 }, control: 'signal', signalGroupA: ['o_e1', 'o_e2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 3 }, crosswalks: true },
+    { id: 'A', position: { x: -130, z: -90 }, control: 'none' },
+    { id: 'B', position: { x: 130, z: -90 }, control: 'none' },
+    { id: 'C', position: { x: 130, z: 90 }, control: 'none' },
+    { id: 'D', position: { x: -130, z: 90 }, control: 'none' },
+  ],
+  roads: [
+    // Outer loop (外周), 40 km/h.
+    course('o_n1', '外周 Outer loop', 'A', 'N1', 40),
+    course('o_n2', '外周 Outer loop', 'N1', 'N0', 40),
+    course('o_n3', '外周 Outer loop', 'N0', 'B', 40),
+    course('o_e1', '外周 Outer loop', 'B', 'Em', 40),
+    course('o_e2', '外周 Outer loop', 'Em', 'C', 40),
+    course('o_s3', '外周 Outer loop', 'S0', 'C', 40),
+    course('o_s2', '外周 Outer loop', 'S1', 'S0', 40),
+    course('o_s1', '外周 Outer loop', 'D', 'S1', 40),
+    course('o_w1', '外周 Outer loop', 'A', 'Wm', 40),
+    course('o_w2', '外周 Outer loop', 'Wm', 'D', 40),
+    // Inner course roads, 30 km/h.
+    course('cww', '中央通り Centre road', 'Wm', 'Y', 30),
+    course('cw', '中央通り Centre road', 'Y', 'X', 30),
+    course('ce', '中央通り Centre road', 'X', 'Em', 30),
+    course('yn', '踏切通り Crossing road', 'N1', 'Y', 30),
+    course('ys', '西通り West road', 'Y', 'S1', 30),
+    course('xn', '北通り North road', 'N0', 'X', 30),
+    course('xs', '南通り South road', 'X', 'S0', 30),
+  ],
+  midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 30, width: 4 }],
+  railCrossings: [{ id: 'rail1', roadId: 'yn', s: 45, width: 6 }],
+  coursePieces: [
+    { id: 'scurve', kind: 'scurve', name: 'S-curve', nameJa: 'S字', points: sCurve(40, -4.0, -86.0, 7.5), width: 4.2, speedLimitKmh: 15 },
+    { id: 'crank', kind: 'crank', name: 'Crank', nameJa: 'クランク', points: crank(92, -4.0, -86.0, 11), width: 4.0, speedLimitKmh: 10 },
+    {
+      id: 'hill',
+      kind: 'hill',
+      name: 'Hill start',
+      nameJa: '坂道',
+      points: [
+        { x: -97, z: -4.0 },
+        { x: -97, z: -86.0 },
+      ],
+      width: 4.5,
+      speedLimitKmh: 20,
+      hill: { rise: 2.6, up0: 12, up1: 34, down0: 50, down1: 72 },
+    },
+  ],
+  parkingBays: [
+    // 縦列駐車: bays along a practice lane, entered forward then reversed in.
+    { id: 'par1', kind: 'parallel', name: 'Parallel parking 1', nameJa: '縦列駐車 1', center: { x: 40, z: 30 }, yaw: Math.PI / 2, length: 7.0, width: 2.6 },
+    { id: 'par2', kind: 'parallel', name: 'Parallel parking 2', nameJa: '縦列駐車 2', center: { x: 75, z: 30 }, yaw: Math.PI / 2, length: 7.0, width: 2.6 },
+    // 方向変換: reverse into a side garage.
+    { id: 'gar1', kind: 'garage', name: 'Garage (reverse in) 1', nameJa: '方向変換 1', center: { x: 30, z: 70 }, yaw: 0, length: 5.8, width: 3.0 },
+    { id: 'gar2', kind: 'garage', name: 'Garage (reverse in) 2', nameJa: '方向変換 2', center: { x: 60, z: 70 }, yaw: 0, length: 5.8, width: 3.0 },
+    { id: 'gar3', kind: 'garage', name: 'Garage (reverse in) 3', nameJa: '方向変換 3', center: { x: 90, z: 70 }, yaw: 0, length: 5.8, width: 3.0 },
+  ],
+  reserved: [
+    { id: 'school_building', min: { x: -125, z: 10 }, max: { x: -66, z: 84 } },
+    { id: 'practice_lot', min: { x: 6, z: 6 }, max: { x: 124, z: 84 } },
+  ],
+  zones: [],
+  places: [
+    { id: 'school_gate', name: 'School building (校舎)', nameJa: '校舎前', position: { x: -95, z: 1.75 }, roadId: 'cww' },
+    { id: 'scurve_entry', name: 'S-curve entry', nameJa: 'S字入口', position: { x: 36, z: -1.75 }, roadId: 'ce' },
+    { id: 'crank_entry', name: 'Crank entry', nameJa: 'クランク入口', position: { x: 88, z: -1.75 }, roadId: 'ce' },
+    { id: 'rail', name: 'Level crossing', nameJa: '踏切', position: { x: -58.25, z: -30 }, roadId: 'yn' },
+  ],
+  spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },
+  dressingSeed: 20261202,
+};

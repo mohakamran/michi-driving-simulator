@@ -1,6 +1,20 @@
 import type { RawControls } from './InputShaper';
+import { HEAD_LOOK } from './headLook';
 
-export type ControlAction = 'reset' | 'camera' | 'pause' | 'debug' | 'indicator_left' | 'indicator_right' | 'map';
+export type ControlAction =
+  | 'reset'
+  | 'camera'
+  | 'pause'
+  | 'debug'
+  | 'indicator_left'
+  | 'indicator_right'
+  | 'map'
+  | 'time_of_day'
+  | 'weather'
+  | 'violations'
+  | 'help'
+  | 'manual'
+  | 'mute';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -23,6 +37,19 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyQ: 'indicator_left',
   KeyE: 'indicator_right',
   KeyM: 'map',
+  KeyT: 'time_of_day',
+  KeyY: 'weather',
+  KeyV: 'violations',
+  KeyH: 'help',
+  KeyB: 'manual',
+  KeyN: 'mute',
+};
+
+/** Held keys that turn the driver's head (glance through the side windows). */
+const LOOK_KEYS: Record<string, 'left' | 'right' | 'back'> = {
+  KeyZ: 'left',
+  KeyX: 'right',
+  KeyG: 'back',
 };
 
 /**
@@ -48,6 +75,12 @@ export class KeyboardControls {
       e.preventDefault();
       return;
     }
+    const lk = LOOK_KEYS[e.code];
+    if (lk) {
+      HEAD_LOOK[lk] = true;
+      e.preventDefault();
+      return;
+    }
     const a = ACTION_KEYS[e.code];
     if (a) {
       e.preventDefault();
@@ -56,6 +89,8 @@ export class KeyboardControls {
   };
 
   private keyup = (e: KeyboardEvent) => {
+    const lk = LOOK_KEYS[e.code];
+    if (lk) HEAD_LOOK[lk] = false;
     const k = DRIVE_KEYS[e.code];
     if (k) {
       this.state[k] = false;
@@ -84,6 +119,7 @@ export class KeyboardControls {
 
   releaseAll(): void {
     this.state.up = this.state.down = this.state.left = this.state.right = this.state.handbrake = false;
+    HEAD_LOOK.left = HEAD_LOOK.right = HEAD_LOOK.back = false;
   }
 }
 

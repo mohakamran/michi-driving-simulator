@@ -20,6 +20,9 @@ export interface CameraTarget {
   speed: number;
   /** +1 forward, −1 reverse gear. */
   direction: number;
+  /** Body-frame accelerations (m/s²) for driver head motion. */
+  axLong?: number;
+  ayLat?: number;
 }
 
 /**
@@ -36,6 +39,15 @@ export class CameraRig {
   private readonly tmpEuler = new THREE.Euler();
   private readonly tmpQuat = new THREE.Quaternion();
   private readonly tmpVec = new THREE.Vector3();
+  /** Smoothed head offset in the vehicle frame (inertia under acceleration / cornering). */
+  private head = new THREE.Vector3();
+  private time = 0;
+  /** Driver-view field of view (deg). */
+  driverFov = 70;
+  /** Smoothed head turn (rad, + = left) and tilt. */
+  private lookYaw = 0;
+  private lookPitch = 0;
+  lookTarget = { yaw: 0, pitch: 0 };
 
   constructor(private readonly params: VehicleParams) {}
 
@@ -66,16 +78,34 @@ export class CameraRig {
       cam.near = 0.1;
     } else if (this.mode === 'driver') {
       const e = this.params.driverEye;
+      this.time += dt;
+      // Head inertia: lean back when accelerating, forward under braking, outward in corners;
+      // plus a faint road vibration that grows with speed.
+      const target = new THREE.Vector3(
+        -(t.ayLat ?? 0) * 0.004,
+        Math.sin(this.time * 23) * 0.0015 * Math.min(t.speed / 15, 1),
+        -(t.axLong ?? 0) * 0.005,
+      );
+      // Head turn (glance through the side windows / over the shoulder).
+      const kl = 1 - Math.exp(-dt * 7);
+      this.lookYaw += (this.lookTarget.yaw - this.lookYaw) * kl;
+      this.lookPitch += (this.lookTarget.pitch - this.lookPitch) * kl;
+      // Turning the head also moves it: lean toward the side being checked, and forward to see past the pillar.
+      target.x += Math.sin(this.lookYaw) * 0.09;
+      target.z += Math.abs(Math.sin(this.lookYaw)) * 0.06;
+      this.head.lerp(target, 1 - Math.exp(-dt * 6));
       // Eye position in the vehicle frame (+X left, +Y up, +Z forward), rotated by body attitude.
       this.tmpEuler.set(-t.pitch, t.yaw, t.roll, 'YXZ');
       this.tmpQuat.setFromEuler(this.tmpEuler);
-      this.tmpVec.set(-e.right, this.params.cgHeight + e.up, e.forward).applyQuaternion(this.tmpQuat);
+      this.tmpVec
+        .set(-e.right + this.head.x, this.params.cgHeight + e.up + this.head.y, e.forward + this.head.z)
+        .applyQuaternion(this.tmpQuat);
       cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
       // Look straight ahead with a slight downward tilt.
-      this.tmpEuler.set(t.pitch - 0.06, t.yaw + Math.PI, -t.roll, 'YXZ');
+      this.tmpEuler.set(t.pitch - 0.11 + this.lookPitch, t.yaw + Math.PI + this.lookYaw, -t.roll, 'YXZ');
       cam.quaternion.setFromEuler(this.tmpEuler);
       cam.up.set(0, 1, 0);
-      this.setFov(cam, 72);
+      this.setFov(cam, this.driverFov);
       cam.near = 0.05;
     } else {
       cam.position.set(t.x, 85, t.z + 0.001);

@@ -26,32 +26,34 @@ describe('road network', () => {
   const net = new RoadNetwork(JAPANESE_URBAN_MAP);
 
   it('places eastbound traffic on the −Z side (left-hand traffic)', () => {
-    const loc = net.locate({ x: -100, z: -4.875 });
+    const loc = net.locate({ x: -125, z: -4.875 });
     expect(loc.kind).toBe('road');
     expect(loc.roadId).toBe('main_w');
     expect(loc.side).toBe('with'); // main_w runs W→C (+X); left of +X is −Z
     expect(loc.lane).toBe(1); // kerb lane
     expect(loc.speedLimitKmh).toBe(50);
-    expect(net.locate({ x: -100, z: -1.6 }).lane).toBe(2);
-    expect(net.locate({ x: -100, z: 4.875 }).side).toBe('against');
+    expect(net.locate({ x: -125, z: -1.6 }).lane).toBe(2);
+    expect(net.locate({ x: -125, z: 4.875 }).side).toBe('against');
   });
 
   it('classifies intersections, sidewalks and off-road', () => {
     expect(net.locate({ x: 0, z: 0 }).kind).toBe('intersection');
-    expect(net.locate({ x: -100, z: 9 }).kind).toBe('sidewalk');
+    expect(net.locate({ x: -125, z: 9 }).kind).toBe('sidewalk');
     expect(net.locate({ x: -60, z: -50 }).kind).toBe('offroad');
-    expect(net.groundHeight({ x: -100, z: 9 })).toBeGreaterThan(0);
-    expect(net.groundHeight({ x: -100, z: 0 })).toBe(0);
+    expect(net.groundHeight({ x: -125, z: 9 })).toBeGreaterThan(0);
+    expect(net.groundHeight({ x: -125, z: 0 })).toBe(0);
   });
 
   it('creates signal approaches on all four arms of C and stop approaches on T-junction minor arms', () => {
     const c = net.approaches.filter((a) => a.intersectionId === 'C');
     expect(c).toHaveLength(4);
-    expect(c.filter((a) => a.signalGroup === 'A').map((a) => a.roadId).sort()).toEqual(['main_e', 'main_w']);
+    expect(c.filter((a) => a.signalGroup === 'A').map((a) => a.roadId).sort()).toEqual(['main_ec', 'main_wc']);
     const stops = net.approaches.filter((a) => a.control === 'stop').map((a) => a.roadId).sort();
-    expect(stops).toEqual(['cen_n', 'cen_s', 'main_e', 'main_w']);
+    for (const r of ['cen_n', 'cen_s', 'main_e', 'main_w', 'nis_n', 'nis_s', 'hig_n', 'hig_s']) expect(stops).toContain(r);
+    // The second signalised junction (Momiji St.) has four signal approaches too.
+    expect(net.approaches.filter((a) => a.intersectionId === 'EM' && a.control === 'signal')).toHaveLength(4);
     // Stop line for eastbound main_w lies west of the intersection, on the −Z side.
-    const eb = c.find((a) => a.roadId === 'main_w')!;
+    const eb = c.find((a) => a.roadId === 'main_wc')!;
     expect(eb.stopLineCenter.x).toBeLessThan(-6);
     expect(eb.stopLineCenter.z).toBeLessThan(0);
   });
@@ -151,12 +153,12 @@ describe('simulation engine', () => {
         signalTimingOverrides: { C: { offset } },
       });
     const red = make(30); // starts during group-B green → main road red
-    steps(red, 9, W);
+    steps(red, 7, W);
     expect(red.events.count('red_light_violation')).toBe(1);
     expect(red.events.count('stop_line_crossed')).toBe(1);
 
     const green = make(0);
-    steps(green, 9, W);
+    steps(green, 7, W);
     expect(green.events.count('stop_line_crossed')).toBe(1);
     expect(green.events.count('red_light_violation')).toBe(0);
   });
@@ -185,6 +187,14 @@ describe('simulation engine', () => {
     expect(e.events.count('stop_sign_compliance')).toBe(0);
   });
 
+  it('does not count reversing in your own lane as wrong-side driving', () => {
+    const e = new SimulationEngine({ ...QUIET, spawn: { position: { x: -125, z: -4.875 }, yaw: Math.PI / 2 } });
+    steps(e, 6, S); // hold brake at a standstill → reverse
+    expect(e.vehicle.gear).toBe('R');
+    expect(e.vehicle.vx).toBeLessThan(-1);
+    expect(e.events.count('wrong_side_start')).toBe(0);
+  });
+
   it('flags speeding above the posted limit', () => {
     const e = new SimulationEngine({ ...QUIET, spawn: { position: { x: -140, z: -4.875 }, yaw: Math.PI / 2 } });
     steps(e, 9, W); // exceeds 50 km/h on Main Road
@@ -193,7 +203,7 @@ describe('simulation engine', () => {
 
   it('resets to the nearest lane centre at rest', () => {
     const e = new SimulationEngine(QUIET);
-    e.vehicle.pos.x = -100;
+    e.vehicle.pos.x = -125;
     e.vehicle.pos.z = -8;
     e.vehicle.yaw = Math.PI / 2 + 0.6;
     e.vehicle.vx = 5;

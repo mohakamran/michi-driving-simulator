@@ -83,7 +83,22 @@ export type BehaviourEventType =
   | 'penalty'
   | 'environment_change'
   | 'destination_set'
-  | 'destination_reached';
+  | 'destination_reached'
+  | 'mission_start'
+  | 'mission_complete'
+  | 'mission_failed'
+  | 'pedestrian_knocked_down'
+  | 'police_dispatched'
+  | 'police_arrest'
+  | 'wheel_off_course'
+  | 'wheel_touch_edge'
+  | 'railroad_stop_compliance'
+  | 'railroad_stop_violation'
+  | 'lesson_start'
+  | 'lesson_step'
+  | 'lesson_deduction'
+  | 'lesson_complete'
+  | 'parking_result';
 
 export type EventValue = number | string | boolean | null;
 

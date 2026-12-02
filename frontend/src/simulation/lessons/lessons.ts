@@ -1,0 +1,214 @@
+import type { Vec2 } from '../../utils/math';
+
+/**
+ * Instructor-led lessons for the driving-school course. Each lesson is a list
+ * of steps; the instructor speaks each step's instruction, and the step
+ * completes when its condition is met. Deductions (減点) follow the style of
+ * the Japanese skill test (技能検定): start at 100, pass at 70 or more.
+ *
+ * Course lanes (left-hand traffic): centre road z = −1.75 eastbound / +1.75
+ * westbound; x = 0 roads x = +1.75 southbound / −1.75 northbound; x = −60
+ * roads x = −58.25 southbound / −61.75 northbound; loop north z = −91.75
+ * eastbound / −88.25 westbound; loop south z = +88.25 eastbound / +91.75
+ * westbound; loop west x = −128.25 southbound; loop east x = +131.75 southbound.
+ */
+export type Say = { ja: string; en: string };
+
+export type LessonStep =
+  | { kind: 'goto'; say: Say; target: Vec2; radius?: number }
+  | { kind: 'speed'; say: Say; minKmh: number; maxKmh: number; holdS: number }
+  | { kind: 'stop_at'; say: Say; target: Vec2; tolerance: number }
+  | { kind: 'indicate'; say: Say; side: 'left' | 'right'; before: Vec2; radius?: number }
+  | { kind: 'course'; say: Say; courseId: string }
+  | { kind: 'hill_start'; say: Say; courseId: string }
+  | { kind: 'rail'; say: Say; crossingId: string }
+  | { kind: 'park'; say: Say; bayId: string; facing: 'any' | 'out' };
+
+export interface LessonDef {
+  id: string;
+  title: string;
+  titleJa: string;
+  summary: string;
+  stage: '第1段階' | '第2段階' | '検定';
+  start: { position: Vec2; yaw: number };
+  steps: LessonStep[];
+  passScore: number;
+  /** Other student cars on the course. */
+  traffic: 'none' | 'low';
+}
+
+const E = Math.PI / 2; // facing east
+const W = -Math.PI / 2;
+const S = 0;
+
+const say = (ja: string, en: string): Say => ({ ja, en });
+
+const HILL_STEPS: LessonStep[] = [
+  { kind: 'indicate', side: 'left', before: { x: -102, z: -1.75 }, say: say('坂道に入ります。手前で左の合図を出してください。', 'We will enter the hill. Signal left before the turn.') },
+  { kind: 'hill_start', courseId: 'hill', say: say('坂の途中で一度停止し、後退しないように発進してください。', 'Stop part-way up the slope, then pull away without rolling back.') },
+  { kind: 'goto', target: { x: -112, z: -88.25 }, radius: 7, say: say('坂を下りたら左折して外周に出てください。', 'After the hill, turn left onto the outer loop.') },
+];
+const SCURVE_STEPS: LessonStep[] = [
+  { kind: 'indicate', side: 'left', before: { x: 34, z: -1.75 }, say: say('S字に入ります。左の合図を出して、速度を落としてください。', 'S-curve ahead. Signal left and slow right down.') },
+  { kind: 'course', courseId: 'scurve', say: say('縁石に乗り上げないように、ゆっくり進んでください。', 'Go slowly and keep your wheels off the kerbs.') },
+];
+const CRANK_STEPS: LessonStep[] = [
+  { kind: 'indicate', side: 'right', before: { x: 98, z: 1.75 }, say: say('クランクに入ります。右の合図を出してください。', 'Crank ahead. Signal right.') },
+  { kind: 'course', courseId: 'crank', say: say('角の手前で止まれる速度で、内輪差に注意して曲がってください。', 'Creep through each corner and watch the inner rear wheel.') },
+];
+
+export const LESSONS: LessonDef[] = [
+  {
+    id: 'basics',
+    title: 'Basic operation',
+    titleJa: '基本操作・外周',
+    stage: '第1段階',
+    summary: 'Pull away, hold a steady speed, stop precisely, turn at the signalised crossroads and stop at 止まれ.',
+    start: { position: { x: -115, z: -1.75 }, yaw: E },
+    traffic: 'low',
+    passScore: 70,
+    steps: [
+      { kind: 'speed', minKmh: 20, maxKmh: 30, holdS: 3, say: say('ゆっくり発進して、時速20から30キロで走ってください。', 'Pull away gently and drive at 20–30 km/h.') },
+      { kind: 'stop_at', target: { x: -40, z: -1.75 }, tolerance: 2.5, say: say('前方の横断歩道の手前で、停止線に合わせて止まってください。', 'Stop just before the crossing ahead.') },
+      { kind: 'indicate', side: 'left', before: { x: -14, z: -1.75 }, say: say('次の信号交差点を左折します。30メートル手前で左の合図。', 'Turn left at the signals ahead. Signal left 30 m before.') },
+      { kind: 'goto', target: { x: -1.75, z: -30 }, radius: 6, say: say('信号に従って左折してください。', 'Follow the signal and turn left.') },
+      { kind: 'goto', target: { x: -1.75, z: -78 }, radius: 6, say: say('この先の「止まれ」で一時停止します。', 'Stop at the 止まれ line ahead.') },
+      { kind: 'goto', target: { x: -30, z: -88.25 }, radius: 7, say: say('安全を確認して左折し、外周に出てください。', 'Check it is clear, then turn left onto the outer loop.') },
+    ],
+  },
+  {
+    id: 'intersections',
+    title: 'Intersections',
+    titleJa: '交差点の通行',
+    stage: '第1段階',
+    summary: 'Signals, right turns across oncoming traffic, stop signs and the indicator rule (30 m before).',
+    start: { position: { x: -115, z: -1.75 }, yaw: E },
+    traffic: 'low',
+    passScore: 70,
+    steps: [
+      { kind: 'goto', target: { x: -70, z: -1.75 }, radius: 6, say: say('交差点を直進します。左右の安全を確認してください。', 'Go straight over the crossroads. Check left and right.') },
+      { kind: 'indicate', side: 'right', before: { x: -14, z: -1.75 }, say: say('信号交差点を右折します。右の合図を出し、中央に寄せてください。', 'Turn right at the signals. Signal right and keep to the centre.') },
+      { kind: 'goto', target: { x: 1.75, z: 30 }, radius: 6, say: say('対向車を待ってから右折してください。', 'Wait for oncoming traffic, then turn right.') },
+      { kind: 'goto', target: { x: 1.75, z: 78 }, radius: 6, say: say('「止まれ」で確実に停止してください。', 'Make a full stop at 止まれ.') },
+      { kind: 'indicate', side: 'left', before: { x: 1.75, z: 80 }, say: say('左折して外周に出ます。左の合図。', 'Turn left onto the loop. Signal left.') },
+      { kind: 'goto', target: { x: 40, z: 88.25 }, radius: 7, say: say('左折したら外周を走ってください。', 'Turn left and follow the outer loop.') },
+    ],
+  },
+  {
+    id: 'scurve',
+    title: 'S-curve',
+    titleJa: 'S字',
+    stage: '第1段階',
+    summary: 'Narrow S-bend: slow speed, look far ahead, keep the wheels off the kerbs.',
+    start: { position: { x: 14, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    steps: [...SCURVE_STEPS, { kind: 'goto', target: { x: 25, z: -88.25 }, radius: 7, say: say('出口で左折して外周に出てください。', 'At the exit, turn left onto the loop.') }],
+  },
+  {
+    id: 'crank',
+    title: 'Crank',
+    titleJa: 'クランク',
+    stage: '第1段階',
+    summary: 'Two right-angle turns in a narrow lane: crawl, judge the inner wheel path.',
+    start: { position: { x: 122, z: 1.75 }, yaw: W },
+    traffic: 'none',
+    passScore: 70,
+    steps: [...CRANK_STEPS, { kind: 'goto', target: { x: 70, z: -88.25 }, radius: 7, say: say('出口で左折して外周に出てください。', 'At the exit, turn left onto the loop.') }],
+  },
+  {
+    id: 'hill',
+    title: 'Hill start',
+    titleJa: '坂道発進',
+    stage: '第1段階',
+    summary: 'Stop on the slope and pull away without rolling back (use the brake, then throttle; handbrake if needed).',
+    start: { position: { x: -122, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    steps: HILL_STEPS,
+  },
+  {
+    id: 'rail',
+    title: 'Level crossing',
+    titleJa: '踏切の通過',
+    stage: '第1段階',
+    summary: 'Stop before the crossing, look and listen, cross without changing gear.',
+    start: { position: { x: -58.25, z: -80 }, yaw: S },
+    traffic: 'low',
+    passScore: 70,
+    steps: [
+      { kind: 'rail', crossingId: 'rail1', say: say('踏切の手前で一時停止し、左右の安全を確認してから通過してください。', 'Stop before the crossing, look both ways, then cross.') },
+      { kind: 'goto', target: { x: -58.25, z: -12 }, radius: 6, say: say('この先の交差点の手前まで進んでください。', 'Continue to just before the crossroads.') },
+    ],
+  },
+  {
+    id: 'parallel',
+    title: 'Parallel parking',
+    titleJa: '縦列駐車',
+    stage: '第2段階',
+    summary: 'Pull alongside, then reverse into the bay between the poles without touching them.',
+    start: { position: { x: 12, z: 22 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    steps: [
+      { kind: 'goto', target: { x: 50, z: 25.5 }, radius: 3, say: say('枠の横を通り過ぎて、前方で一度停止してください。', 'Drive past the bay and stop just ahead of it.') },
+      { kind: 'park', bayId: 'par1', facing: 'any', say: say('後退して枠の中に入れてください。ポールに接触しないように。', 'Reverse into the bay without touching the poles.') },
+    ],
+  },
+  {
+    id: 'garage',
+    title: 'Reverse into a garage',
+    titleJa: '方向変換',
+    stage: '第2段階',
+    summary: 'Drive past the garage, reverse in, then drive out the other way.',
+    start: { position: { x: 12, z: 60 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    steps: [
+      { kind: 'goto', target: { x: 68, z: 61 }, radius: 3, say: say('車庫の前を通り過ぎて停止してください。', 'Drive past the garage and stop.') },
+      { kind: 'park', bayId: 'gar2', facing: 'out', say: say('後退して車庫に入れてください。', 'Reverse into the garage.') },
+      { kind: 'goto', target: { x: 40, z: 60 }, radius: 4, say: say('前進で出て、左に進んでください。', 'Drive out forwards and turn left.') },
+    ],
+  },
+  {
+    id: 'exam',
+    title: 'Skill test (技能検定)',
+    titleJa: '技能検定',
+    stage: '検定',
+    summary: 'Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. 100 points, pass at 70.',
+    start: { position: { x: -122, z: -1.75 }, yaw: E },
+    traffic: 'low',
+    passScore: 70,
+    steps: [
+      ...HILL_STEPS,
+      { kind: 'goto', target: { x: -128.25, z: -55 }, radius: 7, say: say('角を左折して、外周を南へ進んでください。', 'Turn left at the corner and go south on the loop.') },
+      { kind: 'goto', target: { x: -128.25, z: 60 }, radius: 7, say: say('そのまま直進してください。', 'Continue straight on.') },
+      { kind: 'goto', target: { x: -95, z: 88.25 }, radius: 7, say: say('角を左折してください。', 'Turn left at the corner.') },
+      { kind: 'indicate', side: 'left', before: { x: -68, z: 88.25 }, say: say('次の信号交差点を左折します。合図を出してください。', 'Turn left at the next signals. Signal left.') },
+      { kind: 'goto', target: { x: -61.75, z: 50 }, radius: 7, say: say('左折して北へ進んでください。', 'Turn left and head north.') },
+      { kind: 'goto', target: { x: -61.75, z: -10 }, radius: 7, say: say('「止まれ」で一時停止し、直進してください。', 'Stop at 止まれ, then go straight.') },
+      { kind: 'rail', crossingId: 'rail1', say: say('踏切です。一時停止して安全確認。', 'Level crossing: stop and check.') },
+      { kind: 'indicate', side: 'right', before: { x: -61.75, z: -80 }, say: say('突き当たりを右折します。右の合図。', 'Turn right at the end. Signal right.') },
+      { kind: 'goto', target: { x: -30, z: -91.75 }, radius: 7, say: say('一時停止してから右折してください。', 'Stop, then turn right.') },
+      { kind: 'indicate', side: 'right', before: { x: -8, z: -91.75 }, say: say('次の交差点を右折します。', 'Turn right at the next junction.') },
+      { kind: 'goto', target: { x: 1.75, z: -60 }, radius: 7, say: say('右折して南へ進んでください。', 'Turn right and head south.') },
+      { kind: 'indicate', side: 'left', before: { x: 1.75, z: -12 }, say: say('信号交差点を左折します。', 'Turn left at the signals.') },
+      { kind: 'goto', target: { x: 22, z: -1.75 }, radius: 6, say: say('信号に従って左折してください。', 'Follow the signal and turn left.') },
+      ...SCURVE_STEPS,
+      { kind: 'goto', target: { x: 60, z: -91.75 }, radius: 7, say: say('出口を右折して外周に出てください。', 'At the exit, turn right onto the loop.') },
+      { kind: 'goto', target: { x: 131.75, z: -50 }, radius: 7, say: say('角を右折してください。', 'Turn right at the corner.') },
+      { kind: 'indicate', side: 'right', before: { x: 131.75, z: -8 }, say: say('突き当たりを右折します。', 'Turn right at the junction.') },
+      { kind: 'goto', target: { x: 112, z: 1.75 }, radius: 7, say: say('信号に従って右折してください。', 'Follow the signal and turn right.') },
+      ...CRANK_STEPS,
+      { kind: 'goto', target: { x: 70, z: -88.25 }, radius: 7, say: say('出口で左折してください。', 'At the exit, turn left.') },
+      { kind: 'indicate', side: 'left', before: { x: 8, z: -88.25 }, say: say('次の交差点を左折します。', 'Turn left at the next junction.') },
+      { kind: 'goto', target: { x: 1.75, z: -60 }, radius: 7, say: say('一時停止してから左折してください。', 'Stop, then turn left.') },
+      { kind: 'goto', target: { x: 1.75, z: 40 }, radius: 7, say: say('信号を直進してください。', 'Go straight over at the signals.') },
+      { kind: 'goto', target: { x: 18, z: 60 }, radius: 6, say: say('左折して練習場に入ってください。', 'Turn left into the practice area.') },
+      { kind: 'goto', target: { x: 42, z: 61 }, radius: 3, say: say('車庫の前を通り過ぎて停止。', 'Drive past the garage and stop.') },
+      { kind: 'park', bayId: 'gar1', facing: 'out', say: say('後退して車庫に入れてください。', 'Reverse into the garage.') },
+    ],
+  },
+];
+
+export const LESSONS_BY_ID: Record<string, LessonDef> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));

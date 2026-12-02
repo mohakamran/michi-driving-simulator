@@ -37,7 +37,7 @@ export class PedestrianMonitor {
       const onRoad = lat <= c.halfSpan + 0.5;
       const inBand = onRoad && Math.abs(along) <= c.width / 2;
       const atCrossing = this.peds.pedsAt(c.id).filter(
-        (p) => p.mode === 'cross' || p.mode === 'stunned' || (p.mode === 'wait' && (!link.signal || this.peds.signalFor(link, signals, f.simTime) === 'walk')),
+        (p) => p.mode === 'cross' || p.mode === 'down' || p.mode === 'stagger' || p.mode === 'rising' || (p.mode === 'wait' && (!link.signal || this.peds.signalFor(link, signals, f.simTime) === 'walk')),
       );
 
       // Encounter tracking.

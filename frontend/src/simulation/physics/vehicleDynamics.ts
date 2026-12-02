@@ -17,6 +17,12 @@ export interface DriverInput {
   brake: number; // 0..1
   steer: number; // −1..1
   handbrake: boolean;
+  /**
+   * Pedal/wheel mode: the gear is chosen explicitly (D / R buttons), the
+   * accelerator always drives and the brake always brakes. When absent, the
+   * keyboard convention applies (hold brake at a standstill to reverse).
+   */
+  gearRequest?: Gear;
 }
 
 export const NEUTRAL_INPUT: DriverInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
@@ -50,6 +56,8 @@ export interface VehicleState {
   wheelSpinFront: number;
   wheelSpinRear: number;
   odometer: number; // m travelled (absolute)
+  /** Road grade under the car (rad), for display pitch. */
+  slope: number;
   /** Applied (post-gear) commands for telemetry. */
   appliedDrive: number;
   appliedBrake: number;
@@ -76,6 +84,7 @@ export function createVehicleState(pos: Vec2, yaw: number): VehicleState {
     wheelSpinFront: 0,
     wheelSpinRear: 0,
     odometer: 0,
+    slope: 0,
     appliedDrive: 0,
     appliedBrake: 0,
   };
@@ -101,13 +110,18 @@ export function stepVehicle(
   groundHeight = 0,
   /** Multiplier on tyre friction (e.g. 0.72 on wet asphalt). */
   frictionScale = 1,
+  /** Road grade along the heading (rad, + = uphill). Gravity acts along the slope. */
+  grade = 0,
 ): void {
   const speed = speedOf(s);
   const L = p.cgToFront + p.cgToRear;
 
-  // ── Gear selection (automatic, game-style) ─────────────────────────────
+  // ── Gear selection ─────────────────────────────────────────────────────
   const stationary = Math.abs(s.vx) < 0.3;
-  if (s.gear === 'D') {
+  if (input.gearRequest) {
+    // Wheel/pedal mode: shift only when (nearly) stopped, like a real automatic.
+    if (input.gearRequest !== s.gear && Math.abs(s.vx) < 0.6) s.gear = input.gearRequest;
+  } else if (s.gear === 'D') {
     if (stationary && input.brake > 0.1 && input.throttle < 0.05) {
       s.reverseHold += dt;
       if (s.reverseHold > 0.35) {
@@ -119,8 +133,9 @@ export function stepVehicle(
     s.gear = 'D';
     s.reverseHold = 0;
   }
-  const drive = s.gear === 'D' ? input.throttle : input.brake;
-  const brake = s.gear === 'D' ? input.brake : input.throttle;
+  const pedalMode = !!input.gearRequest;
+  const drive = pedalMode || s.gear === 'D' ? input.throttle : input.brake;
+  const brake = pedalMode || s.gear === 'D' ? input.brake : input.throttle;
   const dirSign = s.gear === 'D' ? 1 : -1;
   s.appliedDrive = drive;
   s.appliedBrake = brake;
@@ -140,7 +155,8 @@ export function stepVehicle(
   // ── Longitudinal forces ─────────────────────────────────────────────────
   let Fdrive = drive * Math.min(p.maxDriveForce, p.maxPower / Math.max(Math.abs(s.vx), 1));
   if (s.gear === 'R') Fdrive *= clamp((p.maxReverseSpeed - Math.abs(s.vx)) / 1.0, 0, 1);
-  Fdrive = Math.min(Fdrive, mu * Fzf) * dirSign; // FWD traction limit
+  const rwd = p.driveLayout === 'RWD';
+  Fdrive = Math.min(Fdrive, mu * (rwd ? Fzr : Fzf)) * dirSign; // traction limit on the driven axle
 
   const brakeForce = Math.min(brake * p.maxBrakeForce, mu * W);
   const handbrakeForce = input.handbrake ? Math.min(p.handbrakeForce, mu * Fzr) : 0;
@@ -159,34 +175,38 @@ export function stepVehicle(
   const vLongF = cosD * s.vx + sinD * vyf;
   const vLatF = -sinD * s.vx + cosD * vyf;
   const alphaF = Math.atan2(vLatF, Math.max(Math.abs(vLongF), 0.5));
-  const FxFrontLong = Fdrive; // FWD: drive acts along the front wheel
+  const FxFrontLong = rwd ? 0 : Fdrive; // FWD: drive acts along the steered front wheels
+  const FxRear = rwd ? Fdrive : 0; // RWD: drive acts along the body axis at the rear
   const FyfMax = Math.sqrt(Math.max(0, (mu * Fzf) ** 2 - FxFrontLong ** 2));
   const Fyf = clamp(-p.corneringStiffnessFront * alphaF, -FyfMax, FyfMax);
 
   const vyr = s.vy - p.cgToRear * s.yawRate;
   const alphaR = Math.atan2(vyr, Math.max(Math.abs(s.vx), 0.5));
-  let FyrMax = mu * Fzr;
+  let FyrMax = Math.sqrt(Math.max(0, (mu * Fzr) ** 2 - FxRear ** 2));
   if (input.handbrake && Math.abs(s.vx) > 1) FyrMax *= 0.3; // locked rear wheels lose lateral grip
   const Fyr = clamp(-p.corneringStiffnessRear * alphaR, -FyrMax, FyrMax);
 
   // Body-frame resultant (front wheel forces rotated by δ).
-  const FxTyres = FxFrontLong * cosD - Fyf * sinD;
+  const FxTyres = FxFrontLong * cosD - Fyf * sinD + FxRear;
   const FyBody = FxFrontLong * sinD + Fyf * cosD + Fyr;
   const yawMoment = p.cgToFront * (FxFrontLong * sinD + Fyf * cosD) - p.cgToRear * Fyr;
 
   // ── Longitudinal integration with stiction handling ────────────────────
   const vxPrev = s.vx;
   let vxNew: number;
+  // Gravity along the slope (rolls the car back on a hill unless held by brakes/throttle).
+  const Fgrav = -p.mass * GRAVITY * Math.sin(grade);
+  const Fext = FxTyres + Fgrav;
   if (Math.abs(vxPrev) < STATIONARY_EPS) {
-    // Static friction: the car only moves if the tractive force beats the resistances.
-    const net = Math.abs(FxTyres) - resist;
-    vxNew = net > 0 ? vxPrev + (Math.sign(FxTyres) * net * dt) / p.mass : 0;
-    if (net > 0 && vxPrev !== 0 && Math.sign(vxNew) !== Math.sign(vxPrev) && Math.sign(vxNew) !== Math.sign(FxTyres)) vxNew = 0;
+    // Static friction: the car only moves if the net driving force beats the resistances.
+    const net = Math.abs(Fext) - resist;
+    vxNew = net > 0 ? vxPrev + (Math.sign(Fext) * net * dt) / p.mass : 0;
+    if (net > 0 && vxPrev !== 0 && Math.sign(vxNew) !== Math.sign(vxPrev) && Math.sign(vxNew) !== Math.sign(Fext)) vxNew = 0;
   } else {
-    const ax = (FxTyres - Math.sign(vxPrev) * resist) / p.mass + s.vy * s.yawRate;
+    const ax = (Fext - Math.sign(vxPrev) * resist) / p.mass + s.vy * s.yawRate;
     vxNew = vxPrev + ax * dt;
     // Resistive forces cannot reverse the direction of travel.
-    if (Math.sign(vxNew) !== Math.sign(vxPrev) && Math.sign(FxTyres) !== Math.sign(vxNew)) vxNew = 0;
+    if (Math.sign(vxNew) !== Math.sign(vxPrev) && Math.sign(Fext) !== Math.sign(vxNew)) vxNew = 0;
   }
 
   // ── Lateral / yaw integration (dynamic) ────────────────────────────────

@@ -110,12 +110,13 @@ describe('navigation', () => {
   const net = new RoadNetwork(JAPANESE_URBAN_MAP);
   const nav = new Navigator(net);
 
-  it('routes from the spawn to the shrine via the north ring road', () => {
+  it('routes to the shrine via Momiji Street (shortest path through the new junction)', () => {
     const shrine = JAPANESE_URBAN_MAP.places.find((p) => p.id === 'shrine')!;
-    const plan = nav.plan({ x: -110, z: -4.875 }, Math.PI / 2, shrine)!;
+    const plan = nav.plan({ x: -60, z: -4.875 }, Math.PI / 2, shrine)!;
     expect(plan).toBeTruthy();
-    // Eastbound on Main Road: next junction is C, turn left onto the residential street (north).
-    expect(plan.next.manoeuvre).toBe('left');
+    // Eastbound on Main Road: straight over C, then left at EM onto Momiji Street (north).
+    expect(plan.next.manoeuvre).toBe('straight');
+    expect(plan.points.length).toBeGreaterThan(4);
     expect(plan.remainingM).toBeGreaterThan(200);
     expect(plan.remainingM).toBeLessThan(400);
   });

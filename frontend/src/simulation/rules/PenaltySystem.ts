@@ -45,6 +45,10 @@ export class PenaltySystem {
         code = 'pedestrian_obstruction';
         detail = `${e.data.pedestrians} pedestrian(s) at the crossing`;
         break;
+      case 'railroad_stop_violation':
+        code = 'railroad_stop';
+        detail = `slowest ${e.data.min_speed_in_zone_kmh} km/h — stop before every crossing`;
+        break;
       case 'wrong_side_start':
         code = 'lane_division';
         break;
@@ -71,9 +75,11 @@ export class PenaltySystem {
         break;
       case 'speeding_end': {
         const excess = Number(e.data.max_speed_kmh) - Number(e.data.speed_limit_kmh);
-        if (excess > this.config.speedingPenaltyToleranceKmh) {
+        // School zones are enforced strictly: no tolerance.
+        const school = e.data.zone === 'school';
+        if (excess > (school ? 0 : this.config.speedingPenaltyToleranceKmh)) {
           code = speedingRule(excess);
-          detail = `max ${Number(e.data.max_speed_kmh).toFixed(0)} km/h in a ${e.data.speed_limit_kmh} zone`;
+          detail = `max ${Number(e.data.max_speed_kmh).toFixed(0)} km/h in a ${e.data.speed_limit_kmh} ${school ? 'school zone (スクールゾーン)' : 'zone'}`;
         }
         break;
       }

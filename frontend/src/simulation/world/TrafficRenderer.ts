@@ -7,6 +7,31 @@ import { wrapAngle } from '../../utils/math';
 interface StyleBatch {
   agents: TrafficAgent[];
   parts: { part: CarPart; mesh: THREE.InstancedMesh }[];
+  /** 教習車 roof sign (driving-school fleet), placed at roof height. */
+  sign: { mesh: THREE.InstancedMesh; y: number; z: number } | null;
+}
+
+const ROOF: Partial<Record<CarStyle, number>> = { sedan: 1.43, hatch: 1.5, minivan: 1.83, kei: 1.73, suv: 1.66, wagon: 1.47 };
+let signTex: THREE.Texture | null = null;
+function trainerSignTexture(): THREE.Texture {
+  if (signTex) return signTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 256, 64);
+  g.fillStyle = '#1b3f8f';
+  g.fillRect(0, 0, 256, 10);
+  g.fillRect(0, 54, 256, 10);
+  g.fillStyle = '#c0161d';
+  g.font = 'bold 40px "Hiragino Sans", "Yu Gothic", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('教 習 車', 128, 33);
+  signTex = new THREE.CanvasTexture(c);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  return signTex;
 }
 
 /** Instanced rendering of AI vehicles with brake lights, headlights and indicators. */
@@ -36,7 +61,24 @@ export class TrafficRenderer {
         this.root.add(mesh);
         return { part, mesh };
       });
-      this.batches.push({ agents, parts });
+      let sign: StyleBatch['sign'] = null;
+      if (agents.some((a) => a.trainer)) {
+        // A-frame roof board facing forward and back, plus side faces with the same sign.
+        const geo = new THREE.BoxGeometry(0.72, 0.2, 0.16);
+        const mats = [
+          new THREE.MeshStandardMaterial({ color: '#ffffff' }),
+          new THREE.MeshStandardMaterial({ color: '#ffffff' }),
+          new THREE.MeshStandardMaterial({ color: '#ffffff' }),
+          new THREE.MeshStandardMaterial({ color: '#ffffff' }),
+          new THREE.MeshStandardMaterial({ map: trainerSignTexture() }),
+          new THREE.MeshStandardMaterial({ map: trainerSignTexture() }),
+        ];
+        const mesh = new THREE.InstancedMesh(geo, mats, agents.length);
+        mesh.frustumCulled = false;
+        this.root.add(mesh);
+        sign = { mesh, y: (ROOF[style] ?? 1.5) + 0.12, z: -agents[0].length * 0.06 };
+      }
+      this.batches.push({ agents, parts, sign });
     }
   }
 
@@ -49,6 +91,10 @@ export class TrafficRenderer {
         const z = a.prev.z + (a.pose.z - a.prev.z) * alpha;
         const yaw = a.prev.yaw + wrapAngle(a.pose.yaw - a.prev.yaw) * alpha;
         this.m.compose(this.p.set(x, 0, z), this.q.setFromAxisAngle(this.up, yaw), this.one);
+        if (b.sign) {
+          const sm = new THREE.Matrix4().makeTranslation(0, a.trainer ? b.sign.y : -10, b.sign.z);
+          b.sign.mesh.setMatrixAt(i, sm.premultiply(this.m));
+        }
         for (const { part, mesh } of b.parts) {
           mesh.setMatrixAt(i, this.m);
           switch (part.role) {
@@ -67,6 +113,7 @@ export class TrafficRenderer {
           }
         }
       });
+      if (b.sign) b.sign.mesh.instanceMatrix.needsUpdate = true;
       for (const { mesh, part } of b.parts) {
         mesh.instanceMatrix.needsUpdate = true;
         if (part.role !== 'static' && part.role !== 'paint' && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

@@ -6,9 +6,15 @@ import * as THREE from 'three';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildCarModel } from '../../simulation/vehicles/carModel';
+import { CarInterior } from '../../simulation/vehicles/interior';
+import { VEHICLES_BY_ID } from '../../simulation/vehicles/catalog';
 import { TrafficRenderer } from '../../simulation/world/TrafficRenderer';
 import { PedestrianRenderer } from '../../simulation/world/PedestrianRenderer';
+import { PoliceRenderer } from '../../simulation/world/PoliceRenderer';
+import { SoundSystem, type SoundFrame } from './sound';
+import { WheelInput, type WheelAction } from '../../simulation/controls/GamepadControls';
 import { CameraRig } from '../../simulation/cameras/CameraRig';
+import { HEAD_LOOK, headTarget } from '../../simulation/controls/headLook';
 import { speedOf } from '../../simulation/physics/vehicleDynamics';
 import { useSimStore } from '../../stores/simStore';
 import { QUALITY_PROFILES, useSettings } from '../../stores/settingsStore';
@@ -21,7 +27,10 @@ import { EnvironmentRig, lightingFor } from './EnvironmentRig';
  * updates the car, traffic, pedestrians, signals, camera and lights. React
  * state is touched only at ~10 Hz for the HUD.
  */
-export function SimulationScene({ engine }: { engine: SimulationEngine }) {
+const NAV_GLYPH: Record<string, string> = { left: '↰', right: '↱', straight: '↑', arrive: '◎', u_turn: '⤺' };
+const formatSimClock = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+export function SimulationScene({ engine, onAction }: { engine: SimulationEngine; onAction?: (a: WheelAction) => void }) {
   const quality = useSettings((s) => s.quality);
   const profile = QUALITY_PROFILES[quality];
   const environment = useSimStore((s) => s.environment);
@@ -34,22 +43,130 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
 
   const traffic = useMemo(() => new TrafficRenderer(engine.traffic, profile.shadows), [engine, profile.shadows]);
   const peds = useMemo(() => new PedestrianRenderer(engine.pedestrians, profile.shadows), [engine, profile.shadows]);
-
-  const car = useMemo(
-    () => buildCarModel(engine.params, '#c9d6e3', { interior: true, lights: true, driverEye: engine.params.driverEye }),
+  const police = useMemo(() => new PoliceRenderer(engine.police), [engine]);
+  const sound = useMemo(() => new SoundSystem(), []);
+  useEffect(() => () => sound.dispose(), [sound]);
+  const soundFrame = useMemo<SoundFrame>(
+    () => ({ active: false, inCar: false, listener: { x: 0, z: 0 }, speed: 0, throttle: 0, reverse: false, blink: null, rain: false, walk: [], peds: [], cars: [], siren: 0, impacts: [] }),
+    [],
+  );
+  // Signalised crossings and their accessible-signal tone (by walking direction).
+  const walkLinks = useMemo(
+    () =>
+      engine.pedestrians.links
+        .filter((l) => l.signal)
+        .map((l) => ({ link: l, x: l.crosswalk.center.x, z: l.crosswalk.center.z, tone: (Math.abs(l.crosswalk.roadDir.x) > 0.7 ? 'piyo' : 'cuckoo') as 'piyo' | 'cuckoo' })),
     [engine],
   );
+  const eventIdx = useRef(0);
+
+  const model = VEHICLES_BY_ID[engine.scenario.vehicleId];
+  const car = useMemo(
+    () => buildCarModel(engine.params, engine.scenario.vehicleColor ?? model.colors[0].hex, { lights: true, style: model.body }),
+    [engine, model],
+  );
+  // Live mirror views: rear-view mirror plus one camera per door mirror, each looking
+  // back from the mirror's own position (so the left and right mirrors differ).
+  const mirror = useMemo(() => {
+    const res = quality === 'low' ? 0.5 : 1;
+    const mk = (w: number, h: number) => {
+      const rt = new THREE.WebGLRenderTarget(Math.round(w * res), Math.round(h * res), { samples: 0 });
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      return rt;
+    };
+    const pr = car.profile;
+    const rear = { rt: mk(448, 128), cam: new THREE.PerspectiveCamera(30, 3.5, 0.3, 500) };
+    rear.cam.position.set(0, pr.roof - 0.1, pr.zc - pr.length / 2 - 0.15);
+    rear.cam.lookAt(new THREE.Vector3(0, pr.roof - 0.55, pr.zc - pr.length / 2 - 30));
+    const sides = car.mirrors.map((m) => {
+      const s = { rt: mk(256, 160), cam: new THREE.PerspectiveCamera(24, 1.6, 0.2, 400) };
+      s.cam.position.set(m.x, m.y, m.z - 0.08);
+      // Aimed back and a little outward, like a correctly adjusted door mirror (own flank just visible).
+      s.cam.lookAt(new THREE.Vector3(m.x + Math.sign(m.x) * 3.2, m.y - 0.55, m.z - 25));
+      return s;
+    });
+    return { rear, sides, all: [rear, ...sides] };
+  }, [car, quality]);
+  useEffect(() => {
+    for (const m of mirror.all) car.body.add(m.cam);
+    return () => {
+      for (const m of mirror.all) {
+        car.body.remove(m.cam);
+        m.rt.dispose();
+      }
+    };
+  }, [car, mirror]);
+  // Live reflection for the nearest curve mirror (カーブミラー).
+  const curve = useMemo(() => {
+    const rt = new THREE.WebGLCubeRenderTarget(quality === 'low' ? 64 : 128);
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const cam = new THREE.CubeCamera(0.5, 160, rt);
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.03, envMap: rt.texture, envMapIntensity: 1.1 });
+    return { rt, cam, mat, active: null as null | { faces: THREE.Mesh[]; saved: THREE.Material[] } };
+  }, [quality]);
+  useEffect(() => () => {
+    curve.rt.dispose();
+    curve.mat.dispose();
+  }, [curve]);
+  const interior = useMemo(() => {
+    const it = new CarInterior(engine.params, car, { rear: mirror.rear.rt.texture, side: mirror.sides.map((m) => m.rt.texture) });
+    if (engine.lesson) it.addInstructor();
+    return it;
+  }, [engine, car, mirror]);
+  useEffect(() => {
+    car.body.add(interior.group);
+    if (import.meta.env.DEV) (window as unknown as { __interior?: CarInterior }).__interior = interior;
+    return () => {
+      car.body.remove(interior.group);
+    };
+  }, [car, interior]);
+  const mirrorFrame = useRef(0);
+  const curveFrame = useRef(0);
+  // Destination beacon: a soft light column and ground ring at the target.
+  const beacon = useMemo(() => {
+    const g = new THREE.Group();
+    const colMat = new THREE.MeshBasicMaterial({ color: '#39b6ff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 40, 24, 1, true), colMat);
+    col.position.y = 20;
+    g.add(col);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.4, 40), new THREE.MeshBasicMaterial({ color: '#39b6ff', transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    g.add(ring);
+    g.visible = false;
+    return { g, colMat, ring };
+  }, []);
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   // Headlight beam (a real spot light, only at night / in poor weather).
   const headlight = useMemo(() => {
     const l = new THREE.SpotLight('#fff3d6', 0, 90, 0.55, 0.6, 1);
     l.position.set(0, 0.8, engine.params.bodyCentreOffset + engine.params.length / 2);
     l.target.position.set(0, 0, 30);
-    car.root.add(l);
-    car.root.add(l.target);
     return l;
-  }, [car, engine]);
+  }, [engine]);
+  useEffect(() => {
+    car.root.add(headlight, headlight.target);
+    return () => {
+      car.root.remove(headlight, headlight.target);
+    };
+  }, [car, headlight]);
 
+  // Street-light pool: a fixed number of real point lights moved to the lamps nearest the
+  // camera (the shader count never changes), on top of the cheap glow decals for far lamps.
+  const lightCount = quality === 'high' ? 12 : quality === 'medium' ? 8 : 0;
+  const lampLights = useMemo(
+    () => Array.from({ length: lightCount }, () => new THREE.PointLight('#ffe6c4', 0, 32, 1.6)),
+    [lightCount],
+  );
+  const lampTick = useRef(0);
+  const lessonEndTicks = useRef(0);
   const rig = useMemo(() => new CameraRig(engine.params), [engine]);
+  // Steering wheel & pedals (Gamepad API), when enabled in the garage.
+  const wheelCfg = useSettings((s) => s.wheel);
+  const wheel = useMemo(() => new WheelInput(wheelCfg), [wheelCfg]);
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const hudTimer = useRef(0);
   const fpsAcc = useRef({ frames: 0, time: 0, fps: 0 });
@@ -86,6 +203,7 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
   useFrame((_, delta) => {
     const ui = useSimStore.getState();
     engine.setPaused(ui.phase !== 'driving');
+    engine.setAnalog(wheel.read((a) => onActionRef.current?.(a)));
     const alpha = engine.advance(delta);
     const v = engine.vehicle;
     const pp = engine.prevPose;
@@ -100,7 +218,6 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
     car.body.rotation.set(-v.pitch, 0, v.roll);
     for (const w of car.wheels) w.mesh.rotation.x = w.front ? v.wheelSpinFront : v.wheelSpinRear;
     for (const p of car.frontWheelPivots) p.rotation.y = v.steerAngle;
-    if (car.steeringWheel) car.steeringWheel.rotation.z = -v.steerAngle * 14;
     if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : preset.night > 0.3 ? 1.2 : 0.25;
     if (car.reverseLights) car.reverseLights.emissiveIntensity = v.gear === 'R' ? 2 : 0;
     car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 3 : 0;
@@ -109,16 +226,161 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
     headlight.intensity = preset.headlights ? 26 : 0;
 
     world.update(engine.simTime);
+    if (lampLights.length && ++lampTick.current % 15 === 0) {
+      const cx = camera.position.x;
+      const cz = camera.position.z;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      // Prefer lamps ahead of the car: weight distance by direction.
+      const ranked = world.lamps
+        .map((l) => {
+          const dx = l.x - cx;
+          const dz = l.z - cz;
+          const d = Math.hypot(dx, dz);
+          const ahead = (dx * fx + dz * fz) / (d || 1);
+          return { l, score: d * (ahead > -0.2 ? 1 : 2.5) };
+        })
+        .sort((a, b) => a.score - b.score);
+      lampLights.forEach((pl, i) => {
+        const r = ranked[i];
+        if (!r) return;
+        pl.position.set(r.l.x, r.l.h - 0.3, r.l.z);
+        pl.intensity = preset.night * (r.l.h > 7 ? 75 : 40);
+      });
+    }
+    const lessonTarget = engine.lesson?.status === 'active' ? engine.lesson.target() : null;
+    const dest = lessonTarget ? { position: lessonTarget } : engine.destination;
+    beacon.g.visible = !!dest;
+    if (dest) {
+      beacon.g.position.set(dest.position.x, engine.groundHeight(dest.position), dest.position.z);
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+      beacon.colMat.opacity = 0.16 + pulse * 0.16;
+      beacon.ring.scale.setScalar(1 + pulse * 0.15);
+    }
     traffic.update(alpha, engine.simTime, preset.night);
     peds.rain = ui.environment.weather === 'rain';
-    peds.update(alpha);
+    peds.update(alpha, delta);
+    police.update(alpha, engine.simTime, preset.night);
+    const pu = engine.police.unit;
+    const sirenVol = pu && engine.police.sirenOn ? Math.max(0, 1 - Math.hypot(pu.pose.x - x, pu.pose.z - z) / 160) : 0;
+
+    // Sound.
+    const sf = soundFrame;
+    sf.active = ui.phase === 'driving';
+    sf.inCar = rig.mode === 'driver';
+    sf.listener.x = x;
+    sf.listener.z = z;
+    sf.speed = speedOf(v);
+    sf.throttle = engine.lastInput.throttle;
+    sf.reverse = v.gear === 'R';
+    sf.blink = engine.indicator ? blink : null;
+    sf.rain = ui.environment.weather === 'rain';
+    sf.siren = sirenVol;
+    sf.walk.length = 0;
+    for (const w of walkLinks) {
+      if (Math.abs(w.x - x) > 75 || Math.abs(w.z - z) > 75) continue;
+      if (engine.pedestrians.signalFor(w.link, engine.signals, engine.simTime) === 'walk') sf.walk.push(w);
+    }
+    sf.peds.length = 0;
+    for (const p of engine.pedestrians.peds) {
+      if (Math.abs(p.pose.x - x) < 32 && Math.abs(p.pose.z - z) < 32) sf.peds.push({ x: p.pose.x, z: p.pose.z, moving: p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return' });
+    }
+    sf.cars.length = 0;
+    for (const a of engine.traffic.agents) {
+      if (Math.abs(a.pose.x - x) < 46 && Math.abs(a.pose.z - z) < 46) sf.cars.push({ x: a.pose.x, z: a.pose.z, v: a.v });
+    }
+    sf.impacts.length = 0;
+    const evs = engine.events.events;
+    if (eventIdx.current > evs.length) eventIdx.current = 0;
+    for (; eventIdx.current < evs.length; eventIdx.current++) {
+      const e = evs[eventIdx.current];
+      if (e.type === 'collision') sf.impacts.push(Number(e.data.impact_speed_mps));
+    }
+    sound.update(sf, useSettings.getState().sound);
 
     // Camera.
+    if (!HEAD_LOOK.dragging) {
+      const decay = Math.exp(-delta * 2.5);
+      HEAD_LOOK.mouseYaw *= decay;
+      HEAD_LOOK.mousePitch *= decay;
+    }
+    rig.lookTarget = headTarget();
+    rig.driverFov = useSettings.getState().driverFov;
     if (rig.mode !== ui.cameraMode) {
       rig.mode = ui.cameraMode;
       rig.snap();
     }
-    rig.update(camera, { x, y: v.height, z, yaw, pitch: v.pitch, roll: v.roll, speed: speedOf(v), direction: v.gear === 'D' ? 1 : -1 }, delta);
+    rig.update(camera, { x, y: v.height, z, yaw, pitch: v.pitch, roll: v.roll, speed: speedOf(v), direction: v.gear === 'D' ? 1 : -1, axLong: v.axLong, ayLat: v.ayLat }, delta);
+
+    // Cockpit: glass nearly clear from inside, instruments live.
+    const inCar = rig.mode === 'driver';
+    car.glass.opacity = inCar ? 0.06 : 0.88;
+    if (car.root.userData.inCar !== inCar) {
+      // From inside, the car body must not darken the cabin with its own shadow.
+      car.root.userData.inCar = inCar;
+      car.body.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && !interior.group.getObjectById(o.id)) o.castShadow = !inCar;
+      });
+    }
+    if (inCar) {
+      const route = engine.route;
+      const m = ui.mission;
+      interior.update(
+        {
+          speedKmh: speedOf(v) * MS_TO_KMH,
+          throttle: engine.lastInput.throttle,
+          steerInput: engine.lastInput.steer,
+          gear: v.gear,
+          handbrake: engine.lastInput.handbrake,
+          indicator: engine.indicator,
+          blinkOn: blink,
+          headlights: preset.headlights,
+          limitKmh: engine.location.speedLimitKmh,
+          clock: m ? m.clock : formatSimClock(engine.simTime),
+          navLine1: engine.lesson ? `教習 ${engine.lesson.def.titleJa}` : route ? `${NAV_GLYPH[route.next.manoeuvre]} ${Math.round(route.next.distanceM)} m` : '',
+          navLine2: engine.lesson ? engine.lesson.message.en : route ? (route.next.manoeuvre === 'arrive' ? route.destination.name : route.next.roadName) : 'No destination set',
+          missionLine: engine.lesson ? `Score ${engine.lesson.score} / 100` : m ? `${m.title} · ${m.timeLeft}` : '',
+        },
+        performance.now(),
+      );
+      // Mirrors render round-robin (one per frame) to keep the cost low.
+      const mi = mirrorFrame.current++ % mirror.all.length;
+      const mm = mirror.all[mi];
+      // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.
+      interior.group.visible = false;
+      const prevTarget = gl.getRenderTarget();
+      gl.setRenderTarget(mm.rt);
+      gl.render(scene, mm.cam);
+      gl.setRenderTarget(prevTarget);
+      interior.group.visible = true;
+    }
+
+    // Curve mirror: the nearest one within 60 m reflects the live scene.
+    if (++curveFrame.current % 5 === 0) {
+      let best: (typeof world.curveMirrors)[number] | null = null;
+      let bd = 60;
+      for (const cm of world.curveMirrors) {
+        const d = Math.hypot(cm.pos.x - x, cm.pos.z - z);
+        if (d < bd) {
+          bd = d;
+          best = cm;
+        }
+      }
+      if (curve.active && (!best || curve.active.faces !== best.faces)) {
+        curve.active.faces.forEach((f, i) => (f.material = curve.active!.saved[i]));
+        curve.active = null;
+      }
+      if (best) {
+        if (!curve.active) {
+          curve.active = { faces: best.faces, saved: best.faces.map((f) => f.material as THREE.Material) };
+          for (const f of best.faces) f.material = curve.mat;
+        }
+        for (const f of best.faces) f.visible = false;
+        curve.cam.position.copy(best.pos);
+        curve.cam.update(gl, scene);
+        for (const f of best.faces) f.visible = true;
+      }
+    }
 
     // Shadow light follows the car so a small shadow frustum covers the view.
     const sun = sunRef.current;
@@ -162,8 +424,13 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
               : loc.kind === 'sidewalk'
                 ? `Sidewalk — ${road}`
                 : loc.kind === 'parking_lot'
-                  ? 'Car park'
-                  : 'Off road',
+                  ? engine.map.kind === 'school' ? '練習場 Practice area' : 'Car park'
+                  : loc.kind === 'course'
+                    ? (() => {
+                        const c = engine.map.coursePieces?.find((p) => p.id === loc.courseId);
+                        return c ? `${c.nameJa} ${c.name}` : 'Course';
+                      })()
+                    : 'Off road',
         lane: loc.lane,
         control: engine.upcomingControl(),
         fps: f.fps,
@@ -177,6 +444,8 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
         indicator: engine.indicator,
         penaltyPoints: engine.penalties.points,
         finesJpy: engine.penalties.fines,
+        violations: engine.penalties.penalties.length,
+        police: engine.police.state === 'idle' ? null : engine.police.state,
         nav:
           route && engine.destination
             ? {
@@ -189,6 +458,39 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
             : null,
       });
       if (!engine.destination && ui.destinationId) ui.setDestinationId(null);
+      const m = engine.mission;
+      if (m) {
+        const r = m.result(engine.penalties.points);
+        const rules: string[] = [];
+        if (m.def.rules.maxPenaltyPoints !== undefined) rules.push(`Max ${m.def.rules.maxPenaltyPoints} points (now ${engine.penalties.points})`);
+        if (m.def.rules.failOnCollision) rules.push('No collisions');
+        if (m.def.rules.failOnPedestrianCollision) rules.push('Never hit a pedestrian');
+        if (m.def.rules.failOnRedLight) rules.push('No red lights');
+        const left = m.timeLeft();
+        ui.setMission({
+          title: m.def.title,
+          titleJa: m.def.titleJa,
+          clock: m.clock(),
+          deadline: m.deadlineClock,
+          timeLeft: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`,
+          timeLeftS: left,
+          destination: engine.map.places.find((p) => p.id === m.def.destinationId)?.name ?? '',
+          rules,
+          status: m.status,
+          reason: m.reason,
+          stars: r.stars,
+        });
+        if (m.status !== 'active' && ui.phase === 'driving') ui.setPhase('mission_result');
+      }
+      if (engine.lesson && engine.lesson.status !== 'active' && ui.phase === 'driving' && engine.instructorQueue.length === 0) {
+        if (++lessonEndTicks.current > 25) ui.setPhase('lesson_result');
+      }
+      // Game over when the police catch the participant.
+      const ar = engine.police.arrest;
+      if (ar && ar !== ui.arrest && ui.phase === 'driving') {
+        ui.setArrest(ar);
+        ui.setPhase('arrested');
+      }
     }
   });
 
@@ -198,7 +500,12 @@ export function SimulationScene({ engine }: { engine: SimulationEngine }) {
       <primitive object={world.root} />
       <primitive object={traffic.root} />
       <primitive object={peds.root} />
+      <primitive object={police.root} />
       <primitive object={car.root} />
+      <primitive object={beacon.g} />
+      {lampLights.map((l, i) => (
+        <primitive key={i} object={l} />
+      ))}
       {quality !== 'low' && (
         <EffectComposer multisampling={profile.antialias ? 4 : 0}>
           <Bloom mipmapBlur luminanceThreshold={1.0} luminanceSmoothing={0.2} intensity={preset.night > 0.3 ? 0.9 : 0.45} />

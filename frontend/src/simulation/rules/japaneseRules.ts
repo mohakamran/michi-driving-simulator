@@ -18,7 +18,8 @@ export type RuleCode =
   | 'speeding_15_19'
   | 'speeding_20_24'
   | 'speeding_25_29'
-  | 'speeding_30_plus';
+  | 'speeding_30_plus'
+  | 'railroad_stop';
 
 export interface RuleDef {
   code: RuleCode;
@@ -44,6 +45,7 @@ export const RULES: Record<RuleCode, RuleDef> = {
   following_distance: { code: 'following_distance', nameJa: '車間距離不保持', nameEn: 'Following too closely', points: 1, fineJpy: 6000 },
   signal_failure: { code: 'signal_failure', nameJa: '合図不履行', nameEn: 'Turned / changed lane without indicating', points: 1, fineJpy: 6000 },
   safe_driving: { code: 'safe_driving', nameJa: '安全運転義務違反', nameEn: 'Unsafe driving (collision)', points: 2, fineJpy: 9000 },
+  railroad_stop: { code: 'railroad_stop', nameJa: '踏切不停止等', nameEn: 'Did not stop before the level crossing', points: 2, fineJpy: 9000 },
   speeding_lt15: { code: 'speeding_lt15', nameJa: '速度超過（15km/h未満）', nameEn: 'Speeding (< 15 km/h over)', points: 1, fineJpy: 9000 },
   speeding_15_19: { code: 'speeding_15_19', nameJa: '速度超過（15〜20km/h未満）', nameEn: 'Speeding (15–19 km/h over)', points: 1, fineJpy: 12000 },
   speeding_20_24: { code: 'speeding_20_24', nameJa: '速度超過（20〜25km/h未満）', nameEn: 'Speeding (20–24 km/h over)', points: 2, fineJpy: 15000 },

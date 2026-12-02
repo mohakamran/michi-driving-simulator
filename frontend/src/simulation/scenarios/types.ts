@@ -1,5 +1,7 @@
 import type { Vec2 } from '../../utils/math';
 import type { SignalTiming } from '../maps/types';
+import type { MissionDef } from '../missions/missions';
+import type { PoliceConfig } from '../police/PoliceSystem';
 
 /**
  * Declarative scenario/experiment configuration. Phase 1 uses only a subset
@@ -30,6 +32,8 @@ export interface ScenarioConfig {
   version: string;
   mapId: string;
   vehicleId: string;
+  /** Paint colour of the participant's car (cosmetic). */
+  vehicleColor?: string;
   seed: number;
   /** Scenario duration in simulated seconds; null = unlimited (free drive). */
   durationS: number | null;
@@ -37,10 +41,22 @@ export interface ScenarioConfig {
   thresholds: BehaviourThresholds;
   signalTimingOverrides?: Record<string, Partial<SignalTiming>>;
   spawn?: { position: Vec2; yaw: number };
+  /**
+   * 'random' places the car at a random kerb-lane position on any road each
+   * session (seeded by spawnSeed, which is logged); 'fixed' uses `spawn` or the map default.
+   */
+  spawnMode?: 'fixed' | 'random';
+  spawnSeed?: number;
   environment: EnvironmentConfig;
   traffic: TrafficConfig;
   pedestrians: PedestrianConfig;
   rules: RulesConfig;
+  /** Police response to violations (dispatch, pull-over, tickets, chases). */
+  police?: PoliceConfig;
+  /** Driving-school lesson with an instructor (school map). */
+  lessonId?: string;
+  /** Optional timed mission (destination + deadline + rules). */
+  mission?: MissionDef;
   /** Whether the participant may change time of day / weather during the drive (practice only). */
   allowEnvironmentChange: boolean;
 }
@@ -59,6 +75,8 @@ export interface TrafficConfig {
   density: Density;
   /** Relative share of each AI driving profile (normalised internally). */
   profileMix: Record<DriverProfileName, number>;
+  /** 'school' = white training cars (教習車) with roof signs; set by the engine from the map. */
+  fleet?: 'town' | 'school';
 }
 
 export interface PedestrianConfig {
@@ -101,7 +119,7 @@ export const FREE_DRIVE: ScenarioConfig = {
   thresholds: DEFAULT_THRESHOLDS,
   environment: { timeOfDay: 'day', weather: 'clear' },
   traffic: { density: 'medium', profileMix: { conservative: 0.25, normal: 0.6, aggressive: 0.15 } },
-  pedestrians: { density: 'medium', crossingProbability: 0.5 },
+  pedestrians: { density: 'medium', crossingProbability: 0.8 },
   rules: { penaltiesEnabled: true, feedback: 'notice', speedingPenaltyToleranceKmh: 5 },
   allowEnvironmentChange: true,
 };

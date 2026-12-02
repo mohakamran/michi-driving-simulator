@@ -163,7 +163,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       <div className="p-3">
                         <div className="font-semibold">{m.nameJa}</div>
                         <div className="text-xs text-slate-400">{m.name}</div>
-                        <p className="mt-1 text-xs leading-4 text-slate-300">{isSchool ? 'Course, lessons with an instructor. No police.' : 'Traffic, pedestrians, missions, police.'}</p>
+                        <p className="mt-1 text-xs leading-4 text-slate-300">{isSchool ? 'Course with signals, 教習車 and optional pedestrians. Lessons, no police.' : 'Traffic, pedestrians, missions, police.'}</p>
                       </div>
                     </button>
                   );
@@ -180,12 +180,40 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 <div className="font-semibold">{school ? '自由練習 Free practice' : '自由走行 Free drive'}</div>
                 <p className="mt-1 text-sm text-slate-300">
                   {school
-                    ? 'Practise anywhere on the course at your own pace, with other student cars.'
+                    ? 'Practise anywhere on the course at your own pace. Switch pedestrians and other student cars on or off below.'
                     : 'Explore Sakuragaoka at your own pace. Pick any destination on the map and change time and weather with T / Y.'}
                 </p>
               </button>
               {school ? (
                 <>
+                  <div className="mb-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
+                    {(
+                      [
+                        ['pedestrians', '🚶 Pedestrians on the course', '歩行者 — walk the pavements and use the crossings'],
+                        ['traffic', '🚗 Other student cars (教習車)', 'Training cars with roof signs drive the course'],
+                      ] as const
+                    ).map(([k, label, hint]) => {
+                      const on = setup[k] !== 'none';
+                      return (
+                        <label key={k} className="flex cursor-pointer items-center gap-3">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={on}
+                            aria-label={label}
+                            onClick={() => set({ [k]: on ? 'none' : 'low' } as Partial<DriveSetup>)}
+                            className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? 'bg-sky-500' : 'bg-slate-400/60'}`}
+                          >
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+                          </button>
+                          <span>
+                            {label} <span className="block text-xs text-slate-400">{hint}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                    <p className="text-xs text-slate-500">More or fewer: Conditions tab.</p>
+                  </div>
                   <div className="mt-5 mb-2">
                     <div className="mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">教習 Lessons with instructor</div>
                     <span className="flex flex-wrap items-center gap-1 text-xs">

@@ -12,16 +12,16 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * cuff (plus a wristwatch on the left hand).
  */
 export const SKIN_MAT = new THREE.MeshPhysicalMaterial({
-  color: '#d7a98a',
+  color: '#bf8463',
   roughness: 0.52,
-  sheen: 0.6,
+  sheen: 0.25,
   sheenRoughness: 0.5,
-  sheenColor: new THREE.Color('#ffd8c2'),
+  sheenColor: new THREE.Color('#e8b096'),
   clearcoat: 0.08,
   clearcoatRoughness: 0.6,
 });
-const KNUCKLE_MAT = new THREE.MeshPhysicalMaterial({ color: '#cf9c80', roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#ffd2bc') });
-const NAIL_MAT = new THREE.MeshStandardMaterial({ color: '#f0cfc4', roughness: 0.25, metalness: 0 });
+const KNUCKLE_MAT = new THREE.MeshPhysicalMaterial({ color: '#b07454', roughness: 0.6, sheen: 0.2, sheenColor: new THREE.Color('#e0a88c') });
+const NAIL_MAT = new THREE.MeshStandardMaterial({ color: '#e2b3a2', roughness: 0.3, metalness: 0 });
 const CUFF_MAT = new THREE.MeshStandardMaterial({ color: '#eef1f5', roughness: 0.85 });
 const WATCH_STRAP = new THREE.MeshStandardMaterial({ color: '#2a2018', roughness: 0.6 });
 const WATCH_CASE = new THREE.MeshStandardMaterial({ color: '#c7cace', roughness: 0.25, metalness: 0.9 });

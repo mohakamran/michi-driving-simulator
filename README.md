@@ -35,6 +35,9 @@ and rules. It runs entirely in the browser — no install, no back end.
   offences in town bring a police pursuit that ends in arrest.
 - **Living world** — AI traffic (car-following, signals, gap acceptance), pedestrians who
   use crossings, day / dusk / night, rain and fog with reduced grip.
+- **Results dashboard** — after each drive: headline figures, driving-style meters, linked
+  speed / pedal / acceleration charts, a route map coloured by speed with every event marked,
+  and a one-click PDF report (Japanese or English) plus CSV and JSON downloads.
 - **Research tooling** — 120 Hz physics, 20 Hz telemetry, behavioural event log, CSV/JSON
   export.
 - **Input** — keyboard, or a USB steering wheel and pedals (Logitech G29/G923,

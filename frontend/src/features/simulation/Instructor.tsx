@@ -142,7 +142,7 @@ function StartupChecklist({ engine }: { engine: SimulationEngine }) {
   );
 }
 
-export function LessonResult(props: { engine: SimulationEngine; onRetry: () => void; onMenu: () => void; onNext: (() => void) | null }) {
+export function LessonResult(props: { engine: SimulationEngine; onRetry: () => void; onMenu: () => void; onNext: (() => void) | null; onSummary: () => void }) {
   const L = props.engine.lesson;
   if (!L) return null;
   const ok = L.status === 'passed';
@@ -203,6 +203,9 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={props.onMenu} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             {t('Garage', 'ガレージ')}
+          </button>
+          <button type="button" onClick={props.onSummary} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
+            📊 {t('Full report', '詳細レポート')}
           </button>
           <button type="button" onClick={props.onRetry} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             {t('Retry', 'もう一度')} ↻

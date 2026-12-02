@@ -57,6 +57,8 @@ export const COCKPIT_THEMES: Record<CarBodyStyle, CockpitTheme> = {
   sports: { ...BASE, upper: '#18191b', soft: '#232427', trim: '#2b2d31', trimMetal: 0.5, fabric: '#1d1e20', headliner: '#2a2b2e', stitch: '#d0302a', leather: '#1b1b1d', cluster: 'sport', accent: '#ff3b2f' },
   suv: { ...BASE, upper: '#2a2c2f', soft: '#4b4f55', trim: '#8d939a', trimMetal: 0.8, fabric: '#3c3f44', cluster: 'digital', accent: '#4fb3ff' },
   wagon: { ...BASE, upper: '#232427', soft: '#3a3c40', trim: '#0e0f10', trimMetal: 0.2, fabric: '#55575c', cluster: 'digital', accent: '#ff8a3d' },
+  kei_van: { ...BASE, upper: '#5d5f61', soft: '#8b8d8f', trim: '#4e5052', trimMetal: 0, fabric: '#55585c', headliner: '#b8b9ba', leather: '#3a3b3d', cluster: 'center', centerMeter: true, dashShift: true, screen: false, grain: false, accent: '#9fd3ff' },
+  liftback: { ...BASE, upper: '#2c2e31', soft: '#d9dbdc', trim: '#e8e9ea', trimMetal: 0.15, fabric: '#4a4e55', headliner: '#c6c3bc', cluster: 'center', centerMeter: true, accent: '#58c8ff' },
   kei_truck: { ...BASE, upper: '#6e6f70', soft: '#7d7e7f', trim: '#5a5b5d', trimMetal: 0, fabric: '#4a4c50', headliner: '#9c9d9e', leather: '#3a3b3d', cluster: 'basic', screen: false, grain: false, accent: '#ff7a1a' },
 };
 

@@ -19,6 +19,10 @@ and rules. It runs entirely in the browser — no install, no back end.
     zone, AI traffic and pedestrians.
 - **Lessons with an instructor** — spoken instructions (Japanese or English) and
   deduction scoring from 100 points (pass ≥ 70), like a 技能検定.
+- **12 Japanese-style cars** — kei wagon, kei van, 軽トラ, kei sports, hatchback, hybrid,
+  sedan, taxi, minivan, SUV, wagon and coupé, each with its own handling and dashboard.
+- **Step-by-step garage** — Place → What to do → Car → Conditions → Start, in Japanese or
+  English.
 - **Realistic cockpit** — RHD dashboard with live gauges and navigation, driver's hands on
   the wheel, live rear-view, door and curve mirrors, look-around.
 - **Japanese rules & penalties** — demerit points (違反点数) and fines (反則金); serious
@@ -39,7 +43,7 @@ All 3-D models, textures and sounds are generated in code — no third-party ass
 | Driving-school course | Driver's view at the school |
 | --- | --- |
 | ![Driving school](docs/screenshots/school-course.jpg) | ![School cockpit](docs/screenshots/school-cockpit.jpg) |
-| **Garage: map, lesson, car and conditions** | **Town streets** |
+| **Garage: choose your car** | **Town streets** |
 | ![Garage](docs/screenshots/garage.jpg) | ![Town](docs/screenshots/town-street.jpg) |
 
 ## Quick start

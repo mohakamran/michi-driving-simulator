@@ -4,7 +4,7 @@ A browser-based 3-D driving simulator for road-safety education and traffic-psyc
 research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
 and rules. It runs entirely in the browser — no install, no back end.
 
-**Live demo:** _coming soon_
+**▶ Live demo: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
 
 ![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
 

@@ -14,11 +14,13 @@ import { KeyboardControls, type ControlAction } from '../simulation/controls/Key
 import { CAMERA_MODES } from '../simulation/cameras/CameraRig';
 import { samplesToCsv } from '../simulation/telemetry/TelemetryRecorder';
 import { eventsToCsv, summarise, type SessionSummary } from '../simulation/telemetry/summary';
+import { summaryToCsv } from '../simulation/telemetry/report';
+import { ResultsDashboard } from '../features/results/ResultsDashboard';
 import { useSimStore } from '../stores/simStore';
 import { SimulationCanvas } from '../features/simulation/SimulationCanvas';
 import { DebugOverlay, Hud } from '../features/simulation/Hud';
 import { Minimap } from '../features/simulation/Minimap';
-import { PauseOverlay, SummaryOverlay } from '../features/simulation/Overlays';
+import { PauseOverlay } from '../features/simulation/Overlays';
 import { GarageMenu, type DriveSetup } from '../features/simulation/GarageMenu';
 import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
 import { downloadText } from '../utils/download';
@@ -320,6 +322,7 @@ export function DrivePage() {
           engine={engine}
           onRetry={() => restart(false)}
           onMenu={() => restart(true)}
+          onSummary={endSession}
           onNext={(() => {
             const i = LESSONS.findIndex((l) => `lesson:${l.id}` === setup.mode);
             const next = LESSONS[i + 1];
@@ -336,12 +339,22 @@ export function DrivePage() {
         <MissionResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />
       )}
       {phase === 'ended' && summary && (
-        <SummaryOverlay
+        <ResultsDashboard
+          engine={engine}
           summary={summary}
-          onDownloadTelemetry={() => downloadText(`${fileBase}_telemetry.csv`, samplesToCsv(engine.telemetry.samples), 'text/csv')}
-          onDownloadEvents={() => downloadText(`${fileBase}_events.csv`, eventsToCsv(engine.events.events), 'text/csv')}
-          onDownloadMetadata={() => downloadText(`${fileBase}_metadata.json`, JSON.stringify(metadata(), null, 2), 'application/json')}
+          title={scenarioName}
           onRestart={() => restart(true)}
+          downloads={{
+            telemetry: () => downloadText(`${fileBase}_telemetry.csv`, samplesToCsv(engine.telemetry.samples), 'text/csv'),
+            events: () => downloadText(`${fileBase}_events.csv`, eventsToCsv(engine.events.events), 'text/csv'),
+            metadata: () => downloadText(`${fileBase}_metadata.json`, JSON.stringify(metadata(), null, 2), 'application/json'),
+            summaryCsv: (report) => downloadText(`${fileBase}_summary.csv`, summaryToCsv(summary, report), 'text/csv'),
+            pdf: async (report, root, outcome) => {
+              const { makePdfReport } = await import('../features/results/pdfReport');
+              const bytes = await makePdfReport({ engine, summary, report, root, title: scenarioName, outcome, t: tr });
+              downloadText(`${fileBase}_report.pdf`, bytes, 'application/pdf');
+            },
+          }}
         />
       )}
     </div>

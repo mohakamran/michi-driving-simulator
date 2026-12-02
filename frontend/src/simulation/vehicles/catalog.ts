@@ -1,11 +1,12 @@
 import { COMPACT_RHD, type VehicleParams } from './params';
+import type { CarBodyStyle } from './carModel';
 
 /**
  * Selectable player vehicles. All are ORIGINAL, unbranded designs typical of
  * Japanese roads; parameters are plausible engineering estimates (not data
  * for any real model) and must be calibrated before research use.
  */
-export type BodyStyle = 'kei' | 'hatch' | 'sedan' | 'minivan' | 'sports' | 'suv' | 'wagon' | 'kei_truck';
+export type BodyStyle = CarBodyStyle;
 
 export interface VehicleModel {
   id: string;
@@ -208,6 +209,82 @@ const KEI_TRUCK: VehicleParams = {
   driverEye: { right: 0.33, up: 0.76, forward: 0.45 },
 };
 
+const KEI_VAN: VehicleParams = {
+  ...KEI,
+  name: 'Kei van 軽バン (RHD, RWD)',
+  mass: 920,
+  inertiaZ: 1100,
+  height: 1.88,
+  cgToFront: 0.88,
+  cgToRear: 1.47,
+  cgHeight: 0.68,
+  bodyCentreOffset: -0.3,
+  driveLayout: 'RWD',
+  corneringStiffnessFront: 40000,
+  corneringStiffnessRear: 56000,
+  maxPower: 36000,
+  maxDriveForce: 2900,
+  dragArea: 0.86,
+  rollPerAccel: 0.011,
+  driverEye: { right: 0.33, up: 0.84, forward: 0.05 },
+};
+
+const HYBRID: VehicleParams = {
+  ...COMPACT_RHD,
+  name: 'Hybrid liftback (RHD, FWD)',
+  mass: 1370,
+  inertiaZ: 2200,
+  length: 4.54,
+  width: 1.76,
+  height: 1.43,
+  cgToFront: 1.17,
+  cgToRear: 1.58,
+  cgHeight: 0.5,
+  trackWidth: 1.53,
+  wheelRadius: 0.32,
+  bodyCentreOffset: -0.1,
+  maxSteerAngle: 0.6,
+  corneringStiffnessFront: 72000,
+  corneringStiffnessRear: 80000,
+  tyreFriction: 0.95,
+  maxDriveForce: 5400,
+  maxPower: 90000,
+  maxBrakeForce: 13000,
+  dragArea: 0.55,
+  driverEye: { right: 0.37, up: 0.6, forward: -0.5 },
+};
+
+const TAXI: VehicleParams = { ...SEDAN, name: 'Taxi sedan (RHD, FR)', mass: 1450, maxPower: 85000, maxDriveForce: 5000 };
+
+const KEI_SPORT: VehicleParams = {
+  ...COMPACT_RHD,
+  name: 'Kei sports (RHD, MR-like)',
+  mass: 850,
+  inertiaZ: 900,
+  length: 3.395,
+  width: 1.475,
+  height: 1.18,
+  cgToFront: 1.08,
+  cgToRear: 1.3,
+  cgHeight: 0.42,
+  trackWidth: 1.3,
+  wheelRadius: 0.29,
+  bodyCentreOffset: -0.05,
+  maxSteerAngle: 0.6,
+  steerRate: 2.1,
+  corneringStiffnessFront: 46000,
+  corneringStiffnessRear: 52000,
+  tyreFriction: 1.0,
+  driveLayout: 'RWD',
+  maxDriveForce: 3300,
+  maxPower: 47000,
+  maxBrakeForce: 8800,
+  dragArea: 0.56,
+  pitchPerAccel: 0.003,
+  rollPerAccel: 0.005,
+  driverEye: { right: 0.3, up: 0.64, forward: -0.5 },
+};
+
 const COLORS_GENERAL = [
   { name: 'Pearl white', hex: '#eeeeea' },
   { name: 'Silver', hex: '#b4b9bf' },
@@ -320,6 +397,58 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     params: KEI_TRUCK,
     colors: [{ name: 'Work white', hex: '#f1f1ec' }, { name: 'Silver', hex: '#b4b9bf' }, { name: 'Tractor blue', hex: '#2a5ea8' }],
     specs: { engine: '0.66 L petrol', power: '37 kW', drive: 'Rear-wheel drive', mass: '760 kg', size: '3.40 × 1.48 m' },
+  },
+  {
+    id: 'kei-van',
+    name: 'Hakobu Kei Van',
+    nameJa: '運ぶ 軽バン',
+    category: 'Kei van (軽バン)',
+    description: 'The delivery workhorse: tall, square 660 cc van with a flat floor. You sit over the front wheels.',
+    categoryJa: '軽バン',
+    descriptionJa: '配達の主役。背が高く四角い660ccのバン。前輪の上に座る見晴らしのよい運転席。',
+    body: 'kei_van',
+    params: KEI_VAN,
+    colors: [{ name: 'Work white', hex: '#f1f1ec' }, { name: 'Silver', hex: '#b4b9bf' }, { name: 'Post red', hex: '#c8222a' }, { name: 'Pale blue', hex: '#9fbcd6' }],
+    specs: { engine: '0.66 L petrol', power: '36 kW', drive: 'Rear-wheel drive', mass: '920 kg', size: '3.40 × 1.48 m' },
+  },
+  {
+    id: 'hybrid',
+    name: 'Midori Hybrid',
+    nameJa: 'みどり ハイブリッド',
+    category: 'Hybrid liftback',
+    description: 'Wedge-shaped petrol-electric hatch — quiet, frugal and everywhere in Japan, from family cars to ride-hailing.',
+    categoryJa: 'ハイブリッドカー',
+    descriptionJa: 'くさび形のハイブリッド車。静かで燃費がよく、自家用車からタクシーまで日本中で見かける。',
+    body: 'liftback',
+    params: HYBRID,
+    colors: [{ name: 'Emerald', hex: '#2f7d6a' }, { name: 'Pearl white', hex: '#eeeeea' }, { name: 'Silver', hex: '#b4b9bf' }, { name: 'Midnight black', hex: '#17181b' }, { name: 'Sky blue', hex: '#5d8fc4' }],
+    specs: { engine: '1.8 L hybrid', power: '90 kW', drive: 'Front-wheel drive', mass: '1,370 kg', size: '4.54 × 1.76 m' },
+  },
+  {
+    id: 'taxi',
+    name: 'Machi Taxi',
+    nameJa: '街 タクシー',
+    category: 'Taxi (タクシー)',
+    description: 'A classic Japanese taxi with roof lamp (行灯) and side stripe. Smooth and easy, but not fast.',
+    categoryJa: 'タクシー',
+    descriptionJa: '屋根の行灯とサイドストライプの、日本の定番タクシー。なめらかで扱いやすいが速くはない。',
+    body: 'taxi',
+    params: TAXI,
+    colors: [{ name: 'Taxi black', hex: '#141518' }, { name: 'Taxi yellow', hex: '#e8b520' }, { name: 'Taxi green', hex: '#2e6b4a' }, { name: 'Taxi orange', hex: '#d9661f' }],
+    specs: { engine: '2.0 L LPG', power: '85 kW', drive: 'Rear-wheel drive', mass: '1,450 kg', size: '4.69 × 1.80 m' },
+  },
+  {
+    id: 'kei-sport',
+    name: 'Kogarashi Kei Sport',
+    nameJa: '木枯らし 軽スポーツ',
+    category: 'Kei sports (軽スポーツ)',
+    description: 'A tiny two-seat 660 cc turbo coupé. Low, nimble and fun — within the kei-car rules.',
+    categoryJa: '軽スポーツ',
+    descriptionJa: '2人乗り660ccターボの小さなクーペ。低くて軽快。軽自動車規格の中で楽しむ一台。',
+    body: 'sports',
+    params: KEI_SPORT,
+    colors: [{ name: 'Sunny yellow', hex: '#f2c230' }, { name: 'Racing red', hex: '#c21d1d' }, { name: 'Pearl white', hex: '#eeeeea' }, { name: 'Midnight black', hex: '#17181b' }],
+    specs: { engine: '0.66 L turbo', power: '47 kW', drive: 'Rear-wheel drive', mass: '850 kg', size: '3.40 × 1.48 m' },
   },
 ];
 

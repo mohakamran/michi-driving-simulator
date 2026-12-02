@@ -13,7 +13,7 @@ import { licensePlateTexture } from '../world/textures';
  * Light materials are named ('head', 'tail', 'reverse', 'blinkL', 'blinkR',
  * 'paint') so the AI renderer can drive them per instance.
  */
-export type CarBodyStyle = 'hatch' | 'kei' | 'sedan' | 'minivan' | 'sports' | 'taxi' | 'suv' | 'wagon' | 'kei_truck';
+export type CarBodyStyle = 'hatch' | 'kei' | 'sedan' | 'minivan' | 'sports' | 'taxi' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback';
 
 export type { Profile };
 
@@ -71,8 +71,30 @@ const PROFILES: Record<CarBodyStyle, Profile> = {
   suv: { yb: 0.3, bumperTop: 0.64, hoodFront: 0.9, belt: 1.06, roof: 1.66, uWs: 0.22, uRoofF: 0.06, uRoofR: -0.41, uRearBase: -0.48, tumble: 0.86 },
   wagon: { yb: 0.18, bumperTop: 0.5, hoodFront: 0.68, belt: 0.9, roof: 1.47, uWs: 0.2, uRoofF: 0.05, uRoofR: -0.42, uRearBase: -0.48, tumble: 0.85 },
   kei_truck: { yb: 0.26, bumperTop: 0.58, hoodFront: 0.96, belt: 1.0, roof: 1.78, uWs: 0.4, uRoofF: 0.33, uRoofR: 0.1, uRearBase: 0.08, bed: 0.74, tumble: 0.93 },
+  // 軽バン: near-vertical windscreen over a stub nose, flat roof to a square tail.
+  kei_van: { yb: 0.24, bumperTop: 0.56, hoodFront: 0.84, belt: 0.98, roof: 1.86, uWs: 0.4, uRoofF: 0.31, uRoofR: -0.485, uRearBase: -0.495, tumble: 0.95 },
+  // Hybrid liftback: low nose, long windscreen and a long sloping tail with a kamm cut.
+  liftback: { yb: 0.17, bumperTop: 0.48, hoodFront: 0.64, belt: 0.88, roof: 1.45, uWs: 0.22, uRoofF: 0.02, uRoofR: -0.14, uRearBase: -0.45, tumble: 0.83 },
   sports: { yb: 0.14, bumperTop: 0.45, hoodFront: 0.58, belt: 0.82, roof: 1.27, uWs: 0.1, uRoofF: -0.06, uRoofR: -0.24, uRearBase: -0.43, tumble: 0.8 },
 };
+
+/**
+ * Side silhouette of a body style as an SVG path (front to the right) in a
+ * 100 × 40 box, for menu cards. Wheel centres are returned separately.
+ */
+export function silhouettePath(style: CarBodyStyle): { d: string; wheels: number[]; r: number } {
+  const P = PROFILES[style];
+  const x = (u: number) => ((u + 0.5) * 96 + 2).toFixed(1);
+  const y = (h: number) => (40 - h * 19).toFixed(1);
+  const pts: string[] = [`M${x(-0.5)},${y(P.yb + 0.1)}`];
+  if (P.bed !== undefined) pts.push(`L${x(-0.5)},${y(P.bed + 0.3)}`, `L${x(P.uRearBase - 0.02)},${y(P.bed + 0.3)}`, `L${x(P.uRearBase)},${y(P.roof)}`);
+  else if (P.trunk) pts.push(`L${x(-0.5)},${y(P.trunk.y - 0.1)}`, `L${x(P.trunk.u)},${y(P.trunk.y)}`, `L${x(P.uRearBase)},${y(P.belt + 0.05)}`);
+  else pts.push(`L${x(-0.5)},${y(P.belt - 0.15)}`, `L${x(P.uRearBase)},${y(P.belt + 0.05)}`);
+  pts.push(`Q${x(P.uRoofR - 0.02)},${y(P.roof)} ${x(P.uRoofR)},${y(P.roof)}`, `L${x(P.uRoofF)},${y(P.roof)}`, `Q${x(P.uRoofF + 0.03)},${y(P.roof - 0.02)} ${x(P.uWs)},${y(P.belt + 0.03)}`);
+  pts.push(`L${x(0.44)},${y(P.hoodFront)}`, `Q${x(0.5)},${y(P.hoodFront - 0.02)} ${x(0.5)},${y(P.bumperTop - 0.05)}`, `L${x(0.5)},${y(P.yb + 0.1)}`, 'Z');
+  const short = style === 'kei' || style === 'kei_truck' || style === 'kei_van';
+  return { d: pts.join(' '), wheels: short ? [Number(x(-0.34)), Number(x(0.33))] : [Number(x(-0.32)), Number(x(0.31))], r: style === 'suv' ? 7 : short ? 5.4 : 6.2 };
+}
 
 export function specFromParams(p: VehicleParams, style: CarBodyStyle = 'hatch'): CarSpec {
   return {
@@ -89,7 +111,7 @@ export function specFromParams(p: VehicleParams, style: CarBodyStyle = 'hatch'):
 
 /** Spec for an AI car whose origin is the body centre. */
 export function aiSpec(style: CarBodyStyle, length: number, width: number): CarSpec {
-  const short = style === 'kei' || style === 'kei_truck';
+  const short = style === 'kei' || style === 'kei_truck' || style === 'kei_van';
   return {
     style,
     length,
@@ -395,6 +417,25 @@ export function buildCarModel(
     const spoiler = new THREE.Mesh(RB(W * 0.8, 0.04, 0.22, 2, 0.015), darkMat);
     spoiler.position.set(0, P.belt + 0.1, xr + 0.15);
     body.add(spoiler);
+  }
+  if (s.style === 'liftback') {
+    // Split-tail spoiler at the kamm edge.
+    const lip = new THREE.Mesh(RB(W * 0.86, 0.035, 0.1, 2, 0.012), paint);
+    lip.position.set(0, P.belt + 0.02, X(P.uRearBase) - 0.02);
+    body.add(lip);
+  }
+  if (s.style === 'kei_van') {
+    // Roof bars for ladders / boxes and a sliding-door rail.
+    for (const u of [P.uRoofF - 0.05, (P.uRoofF + P.uRoofR) / 2, P.uRoofR + 0.05]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(W * P.tumble - 0.12, 0.03, 0.04), darkMat);
+      bar.position.set(0, P.roof + 0.07, X(u));
+      body.add(bar);
+    }
+    for (const sx of [1, -1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, L * 0.28), darkMat);
+      rail.position.set(sx * (W / 2 + 0.002), P.belt - 0.03, X(-0.3));
+      body.add(rail);
+    }
   }
   if (s.style === 'taxi') {
     const andon = new THREE.Mesh(

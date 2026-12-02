@@ -358,7 +358,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // Parked cars: merged per-material geometry, instanced per body style.
-  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei'];
+  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'kei_van', 'liftback'];
   const byStyle = new Map<CarStyle, Prop[]>();
   parkedCars.forEach((p, i) => {
     const st = parkedStyles[i % parkedStyles.length];

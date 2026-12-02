@@ -6,7 +6,7 @@ import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/typ
 import { SeededRandom } from '../../utils/rng';
 import type { Vec2 } from '../../utils/math';
 
-export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck';
+export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback';
 
 export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }> = {
   hatch: { length: 3.99, width: 1.695 },
@@ -17,6 +17,8 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   suv: { length: 4.6, width: 1.855 },
   wagon: { length: 4.65, width: 1.75 },
   kei_truck: { length: 3.395, width: 1.475 },
+  kei_van: { length: 3.395, width: 1.475 },
+  liftback: { length: 4.54, width: 1.76 },
 };
 
 export interface TrafficAgent {
@@ -69,7 +71,7 @@ export interface TrafficContext {
   hazards?: Vec2[];
 }
 
-const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'sedan', 'taxi', 'minivan', 'suv', 'wagon', 'kei_truck'];
+const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'kei_van', 'sedan', 'taxi', 'liftback', 'liftback', 'minivan', 'suv', 'wagon', 'kei_truck'];
 const COLORS = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#8b1e24', '#27466e', '#d9d4c5', '#4f5b4a', '#c9c2b0', '#2f6f73', '#e6e1d3'];
 const TAXI_COLORS = ['#1b1c1f', '#e8c33a', '#2c5f3a'];
 /** Driving-school fleet: white training sedans / hatchbacks with a roof sign. */

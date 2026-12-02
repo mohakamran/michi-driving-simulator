@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { VEHICLE_MODELS, VEHICLES_BY_ID } from '../../simulation/vehicles/catalog';
+import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
+import { silhouettePath } from '../../simulation/vehicles/carModel';
 import { MISSIONS, type MissionDef } from '../../simulation/missions/missions';
 import type { Density, EnvironmentConfig } from '../../simulation/scenarios/types';
 import { useSettings, type Quality } from '../../stores/settingsStore';
@@ -10,7 +11,7 @@ import { useLang, useT, type T } from '../../i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { WheelSetup } from './WheelSetup';
 import { MAP_LIST } from '../../simulation/maps/registry';
-import { LESSONS } from '../../simulation/lessons/lessons';
+import { LESSONS, type LessonDef } from '../../simulation/lessons/lessons';
 import { DRIVING_SCHOOL_MAP } from '../../simulation/maps/drivingSchool';
 import { SoundPanel } from './SoundPanel';
 
@@ -26,68 +27,165 @@ export interface DriveSetup {
   penaltyFeedback: boolean;
 }
 
-type Tab = 'mode' | 'car' | 'conditions' | 'sound' | 'controls';
+type Step = 'map' | 'mode' | 'car' | 'conditions' | 'ready';
+const STEPS: Step[] = ['map', 'mode', 'car', 'conditions', 'ready'];
+const SEEN_KEY = 'michi.garage.seen';
 
 const timeLabel = (t: T) => ({ day: t('Day', '昼'), dusk: t('Dusk', '夕方'), night: t('Night', '夜') }) as const;
 const weatherLabel = (t: T) => ({ clear: t('Clear', '晴れ'), rain: t('Rain', '雨'), fog: t('Fog', '霧') }) as const;
 const densityLabel = (t: T): Record<Density, string> => ({ none: t('None', 'なし'), low: t('Low', '少ない'), medium: t('Medium', 'ふつう'), high: t('High', '多い') });
 const DRIVE_JA: Record<string, string> = { 'Front-wheel drive': '前輪駆動 (FF)', 'Rear-wheel drive': '後輪駆動 (FR)', 'All-wheel drive': '四輪駆動 (4WD)' };
 const SPEC_LABEL = (t: T): Record<string, string> => ({ engine: t('Engine', 'エンジン'), power: t('Power', '出力'), drive: t('Drive', '駆動'), mass: t('Mass', '車両重量'), size: t('Size', 'サイズ') });
+const specJa = (v: string) => DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド').replace('LPG', 'LPガス');
+const isKei = (m: VehicleModel) => m.params.length < 3.4 && m.params.width < 1.48;
+const stageLabel = (t: T, s: LessonDef['stage']) => (s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : t('Driving test', '技能検定'));
 
-function Chip<T extends string>(props: { value: T; current: T; label: string; onPick: (v: T) => void; disabled?: boolean }) {
+const card = (on: boolean) =>
+  `rounded-2xl border text-left transition ${on ? 'border-sky-400 bg-sky-400/10 ring-2 ring-sky-400/30' : 'border-white/10 bg-white/[0.03] hover:border-white/30 hover:bg-white/[0.06]'}`;
+
+function Option<V extends string>(props: { value: V; current: V; icon?: string; label: string; onPick: (v: V) => void; disabled?: boolean }) {
   const on = props.value === props.current;
   return (
     <button
       type="button"
+      role="radio"
+      aria-checked={on}
       disabled={props.disabled}
       onClick={() => props.onPick(props.value)}
-      className={`rounded-full border px-3.5 py-1.5 text-sm transition ${
-        on ? 'border-sky-400 bg-sky-400/15 text-sky-100' : 'border-white/15 text-slate-300 hover:border-white/35 hover:text-white'
+      className={`flex min-w-[88px] flex-col items-center gap-1 rounded-xl border px-4 py-2.5 text-sm transition ${
+        on ? 'border-sky-400 bg-sky-400/15 text-white' : 'border-white/12 text-slate-300 hover:border-white/35 hover:text-white'
       } disabled:cursor-not-allowed disabled:opacity-40`}
     >
-      {props.label}
+      {props.icon && <span className="text-xl leading-none">{props.icon}</span>}
+      <span>{props.label}</span>
     </button>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Group({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="mb-5">
-      <div className="mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{label}</div>
-      <div className="flex flex-wrap gap-2">{children}</div>
+    <div className="mb-6">
+      <div className="mb-2 flex items-baseline gap-2">
+        <span className="text-sm font-semibold text-slate-200">{label}</span>
+        {hint && <span className="text-xs text-slate-500">{hint}</span>}
+      </div>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+        {children}
+      </div>
     </div>
+  );
+}
+
+function Switch({ on, label, hint, onToggle }: { on: boolean; label: string; hint: string; onToggle: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={onToggle}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-sky-500' : 'bg-slate-500/60'}`}
+      >
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+      </button>
+      <span className="text-sm">
+        {label} <span className="block text-xs text-slate-400">{hint}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Small side-view drawing of a car's body style, in its colour. */
+function Silhouette({ model, color }: { model: VehicleModel; color: string }) {
+  const s = silhouettePath(model.body);
+  return (
+    <svg viewBox="0 0 100 42" className="h-12 w-full" aria-hidden>
+      <ellipse cx="50" cy="40.5" rx="46" ry="1.6" fill="rgba(0,0,0,0.45)" />
+      <path d={s.d} fill={color} stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" strokeLinejoin="round" />
+      {s.wheels.map((x) => (
+        <g key={x}>
+          <circle cx={x} cy={40 - s.r} r={s.r} fill="#121417" />
+          <circle cx={x} cy={40 - s.r} r={s.r * 0.5} fill="#9aa1a8" />
+        </g>
+      ))}
+      {model.body === 'taxi' && <rect x="44" y={40 - 1.43 * 19 - 3} width="8" height="3" rx="0.8" fill="#f4efe0" />}
+    </svg>
   );
 }
 
 function MissionCard({ m, selected, onPick }: { m: MissionDef; selected: boolean; onPick: () => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={`w-full rounded-xl border p-4 text-left transition ${
-        selected ? 'border-sky-400 bg-sky-400/10' : 'border-white/10 bg-white/[0.03] hover:border-white/30'
-      }`}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-semibold text-white">{t(m.title, m.titleJa)}</span>
-      </div>
+    <button type="button" onClick={onPick} aria-pressed={selected} className={`${card(selected)} p-4`}>
+      <div className="font-semibold text-white">🎯 {t(m.title, m.titleJa)}</div>
       <p className="mt-1 text-sm leading-5 text-slate-300">{t(m.brief, m.briefJa)}</p>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-400">
-        <span className="rounded bg-white/5 px-2 py-0.5">⏱ {t('timed from your start', 'スタートから計測')}</span>
+      <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-slate-400">
         <span className="rounded bg-white/5 px-2 py-0.5">{timeLabel(t)[m.environment.timeOfDay]}</span>
         <span className="rounded bg-white/5 px-2 py-0.5">{weatherLabel(t)[m.environment.weather]}</span>
-        <span className="rounded bg-white/5 px-2 py-0.5">{t('Traffic', '交通量')} {densityLabel(t)[m.traffic]}</span>
+        <span className="rounded bg-white/5 px-2 py-0.5">
+          {t('Traffic', '交通量')} {densityLabel(t)[m.traffic]}
+        </span>
+        <span className="rounded bg-white/5 px-2 py-0.5">⏱ {t('timed', '時間制限あり')}</span>
       </div>
     </button>
   );
 }
 
-export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: DriveSetup; onSetup: (s: DriveSetup) => void; onStart: () => void; onManual: () => void }) {
-  const [tab, setTab] = useState<Tab>('mode');
+function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const [tab, setTab] = useState<'sound' | 'controls' | 'graphics'>('sound');
   const quality = useSettings((s) => s.quality);
   const setQuality = useSettings((s) => s.setQuality);
-  const model = VEHICLES_BY_ID[setup.vehicleId];
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal aria-label={t('Settings', '設定')} onClick={onClose}>
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+          <div className="flex gap-1 rounded-full bg-white/5 p-1">
+            {(
+              [
+                ['sound', `🔊 ${t('Sound', '音')}`],
+                ['controls', `🎮 ${t('Controls', '操作')}`],
+                ['graphics', `🖥 ${t('Graphics', '画質')}`],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-full px-4 py-1.5 text-sm ${tab === k ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-sm text-slate-300 ring-1 ring-white/15 hover:bg-white/10">
+            {t('Done', '閉じる')}
+          </button>
+        </div>
+        <div className="overflow-y-auto p-6">
+          {tab === 'sound' && <SoundPanel dark />}
+          {tab === 'controls' && (
+            <>
+              <WheelSetup />
+              <div className="mt-6">
+                <KeyGrid />
+              </div>
+            </>
+          )}
+          {tab === 'graphics' && (
+            <Group label={t('Graphics quality', '画質')} hint={t('Lower it if the drive stutters.', 'カクつく場合は下げてください。')}>
+              {(['low', 'medium', 'high'] as Quality[]).map((q) => (
+                <Option key={q} value={q} current={quality} label={{ low: t('Low', '低'), medium: t('Medium', '中'), high: t('High', '高') }[q]} onPick={setQuality} />
+              ))}
+            </Group>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: DriveSetup; onSetup: (s: DriveSetup) => void; onStart: () => void; onManual: () => void }) {
+  // Returning players land on the summary, first-timers walk through the steps.
+  const [step, setStep] = useState<Step>(() => (localStorage.getItem(SEEN_KEY) ? 'ready' : 'map'));
+  const [settings, setSettings] = useState(false);
+  const model = VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0];
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
   const mission = setup.mode.startsWith('mission:') ? (MISSIONS.find((m) => `mission:${m.id}` === setup.mode) ?? null) : null;
   const lesson = setup.mode.startsWith('lesson:') ? (LESSONS.find((l) => `lesson:${l.id}` === setup.mode) ?? null) : null;
@@ -99,314 +197,413 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const TIME_LABEL = timeLabel(t);
   const WEATHER_LABEL = weatherLabel(t);
   const DENSITY_LABEL = densityLabel(t);
-  const mapName = (m: { name: string; nameJa: string }) => (lang === 'ja' ? m.nameJa : m.name);
+  const nameOf = (m: { name: string; nameJa: string }) => (lang === 'ja' ? m.nameJa : m.name);
+  const idx = STEPS.indexOf(step);
+  const stepName: Record<Step, string> = {
+    map: t('Place', '場所'),
+    mode: t('What to do', 'やること'),
+    car: t('Car', '車'),
+    conditions: t('Conditions', '条件'),
+    ready: t('Start', 'スタート'),
+  };
+  const start = () => {
+    localStorage.setItem(SEEN_KEY, '1');
+    onStart();
+  };
+  const activity = lesson
+    ? `${t('Lesson', '教習')}: ${t(lesson.title, lesson.titleJa)}`
+    : mission
+      ? `${t('Mission', 'ミッション')}: ${t(mission.title, mission.titleJa)}`
+      : school
+        ? t('Free practice', '自由練習')
+        : t('Free drive', '自由走行');
+  const env = mission?.environment ?? setup.environment;
+  const traffic = mission?.traffic ?? setup.traffic;
+  const peds = mission?.pedestrians ?? setup.pedestrians;
+  const conditionsText = school
+    ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${setup.pedestrians === 'none' ? t('off', 'なし') : t('on', 'あり')} · ${t('other cars', '他の車')} ${setup.traffic === 'none' ? t('off', 'なし') : t('on', 'あり')}`
+    : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('traffic', '交通量')} ${DENSITY_LABEL[traffic]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[peds]}`;
+  const startLabel = lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#16233d,#070b14_70%)] text-white">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-8 pt-6">
+      {/* Header: brand, step tracker, help */}
+      <header className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 lg:px-8">
         <Link to="/" className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/20 text-xl font-bold text-sky-200 ring-1 ring-sky-400/40">道</span>
           <div>
             <div className="text-sm font-semibold tracking-[0.25em]">MICHI</div>
-            <div className="text-xs text-slate-400">{t('Garage & drive setup', 'ガレージ・運転の準備')}</div>
+            <div className="text-xs text-slate-400">{t('Get ready to drive', '運転の準備')}</div>
           </div>
         </Link>
-        <div className="flex items-center gap-2 rounded-full bg-white/5 p-1 ring-1 ring-white/10" role="radiogroup" aria-label={t('Map', 'マップ')}>
-          {MAP_LIST.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={setup.mapId === m.id}
-              onClick={() => setup.mapId !== m.id && set({ mapId: m.id, mode: 'free' })}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition ${setup.mapId === m.id ? 'bg-sky-500 text-white' : 'text-slate-300 hover:text-white'}`}
-            >
-              {m.id === DRIVING_SCHOOL_MAP.id ? `🏫 ${t('Driving school', '教習所')}` : `🏙 ${t('Town', '市街地')}`}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={onManual} className="rounded-full px-4 py-1.5 text-sm whitespace-nowrap text-slate-200 ring-1 ring-white/15 hover:bg-white/10">
-          📖 {t('Rules manual', '交通ルール手帳')}
-        </button>
-        <LanguageSwitch />
-        <nav className="flex gap-1 rounded-full bg-white/5 p-1 ring-1 ring-white/10">
-          {(
-            [
-              ['mode', t('Drive mode', '走行モード')],
-              ['car', t('Car', '車')],
-              ['conditions', t('Conditions', '条件')],
-              ['sound', t('Sound', '音')],
-              ['controls', t('Controls', '操作')],
-            ] as [Tab, string][]
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setTab(k)}
-              className={`rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition ${tab === k ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}
-            >
-              {label}
-            </button>
-          ))}
+        <nav aria-label={t('Steps', 'ステップ')} className="order-last flex w-full items-center justify-center gap-1 xl:order-none xl:w-auto">
+          {STEPS.map((k, i) => {
+            const on = k === step;
+            const done = i < idx;
+            return (
+              <div key={k} className="flex items-center gap-1">
+                {i > 0 && <span className={`h-px w-4 sm:w-8 ${done || on ? 'bg-sky-400' : 'bg-white/15'}`} />}
+                <button
+                  type="button"
+                  onClick={() => setStep(k)}
+                  aria-current={on ? 'step' : undefined}
+                  className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm transition ${on ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+                >
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${on ? 'bg-sky-500 text-white' : done ? 'bg-sky-500/30 text-sky-100' : 'bg-white/10'}`}>
+                    {done ? '✓' : i + 1}
+                  </span>
+                  <span className="hidden sm:inline">{stepName[k]}</span>
+                </button>
+              </div>
+            );
+          })}
         </nav>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onManual} className="rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap text-slate-200 ring-1 ring-white/15 hover:bg-white/10">
+            📖 {t('Rules', 'ルール')}
+          </button>
+          <button type="button" onClick={() => setSettings(true)} className="rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap text-slate-200 ring-1 ring-white/15 hover:bg-white/10">
+            ⚙ {t('Settings', '設定')}
+          </button>
+          <LanguageSwitch />
+        </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-8 py-6 lg:grid-cols-[440px_1fr] lg:overflow-hidden">
-        <section className="rounded-2xl lg:min-h-0 lg:overflow-y-auto border border-white/10 bg-white/[0.04] p-6 backdrop-blur">
-          {tab === 'mode' && (
-            <>
-              <h2 className="mb-3 text-lg font-semibold">1 · {t('Choose the map', 'マップを選ぶ')}</h2>
-              <div className="mb-6 grid grid-cols-2 gap-3">
-                {MAP_LIST.map((m) => {
-                  const isSchool = m.id === DRIVING_SCHOOL_MAP.id;
-                  const on = setup.mapId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => !on && set({ mapId: m.id, mode: 'free' })}
-                      aria-pressed={on}
-                      className={`overflow-hidden rounded-xl border text-left transition ${on ? 'border-sky-400 ring-2 ring-sky-400/40' : 'border-white/10 hover:border-white/30'}`}
-                    >
-                      <div className={`flex h-20 items-center justify-center text-4xl ${isSchool ? 'bg-gradient-to-br from-emerald-700/60 to-sky-800/60' : 'bg-gradient-to-br from-indigo-800/60 to-rose-800/50'}`}>
-                        {isSchool ? '🏫' : '🏙'}
+      <main className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-8">
+        {/* ── 1 · Place ───────────────────────────────────────────────── */}
+        {step === 'map' && (
+          <div className="mx-auto max-w-5xl">
+            <h1 className="text-2xl font-semibold">{t('Where do you want to drive?', 'どこで運転しますか？')}</h1>
+            <p className="mt-1 text-sm text-slate-400">{t('New to driving in Japan? Start at the driving school.', '日本での運転がはじめてなら、教習所からはじめましょう。')}</p>
+            <div className="mt-5 grid gap-5 md:grid-cols-2" role="radiogroup" aria-label={t('Map', 'マップ')}>
+              {MAP_LIST.map((m) => {
+                const isSchool = m.id === DRIVING_SCHOOL_MAP.id;
+                const on = setup.mapId === m.id;
+                const points = isSchool
+                  ? [t('Lessons with an instructor, scored out of 100', '教官による教習（100点満点で採点）'), t('S-curve, crank, hill start, level crossing, parking', 'S字・クランク・坂道発進・踏切・駐車'), t('Calm: optional pedestrians and student cars', '落ち着いた環境：歩行者と教習車は選択可')]
+                  : [t('Real-life traffic, pedestrians and signals', '実際に近い交通・歩行者・信号'), t('Missions with deadlines', '制限時間つきのミッション'), t('Fines, demerit points and police', '反則金・違反点数・警察')];
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={isSchool ? `🏫 ${t('Driving school', '教習所')}` : `🏙 ${t('Town', '市街地')}`}
+                    onClick={() => {
+                      if (!on) set({ mapId: m.id, mode: 'free' });
+                      setStep('mode');
+                    }}
+                    className={`${card(on)} overflow-hidden`}
+                  >
+                    <div className="relative aspect-[16/8] overflow-hidden">
+                      <img src={isSchool ? '/img/school-course.jpg' : '/img/town-cockpit.jpg'} alt="" className="h-full w-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/10 to-transparent" />
+                      <div className="absolute bottom-3 left-4">
+                        <div className="text-xs font-semibold tracking-widest text-sky-300 uppercase">{isSchool ? t('Beginner friendly', '初心者向け') : t('For practice on real roads', '路上練習向け')}</div>
+                        <div className="text-2xl font-semibold">
+                          {isSchool ? '🏫' : '🏙'} {isSchool ? t('Driving school', '教習所') : t('Town', '市街地')}
+                        </div>
+                        <div className="text-xs text-slate-300">{nameOf(m)}</div>
                       </div>
-                      <div className="p-3">
-                        <div className="font-semibold">{mapName(m)}</div>
-                        <p className="mt-1 text-xs leading-4 text-slate-300">
-                          {isSchool
-                            ? t('Course with signals, training cars and optional pedestrians. Lessons, no police.', '信号・教習車・歩行者（選択可）のあるコース。教習あり、警察なし。')
-                            : t('Traffic, pedestrians, missions, police.', '交通・歩行者・ミッション・警察。')}
-                        </p>
+                      {on && <span className="absolute top-3 right-3 rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-semibold">✓ {t('Selected', '選択中')}</span>}
+                    </div>
+                    <ul className="space-y-1.5 p-4 text-sm text-slate-300">
+                      {points.map((p) => (
+                        <li key={p} className="flex gap-2">
+                          <span className="text-sky-400">•</span>
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ── 2 · What to do ──────────────────────────────────────────── */}
+        {step === 'mode' && (
+          <div className="mx-auto max-w-5xl">
+            <h1 className="text-2xl font-semibold">{school ? t('Practise freely, or take a lesson?', '自由練習にしますか？教習を受けますか？') : t('Drive freely, or take on a mission?', '自由に走りますか？ミッションに挑戦しますか？')}</h1>
+            <p className="mt-1 text-sm text-slate-400">
+              {school ? t('Lessons go in order, like a real 教習所. Each one is scored by the instructor.', '本物の教習所のように順番に進みます。教官が採点します。') : t('Missions have a destination and a deadline. Free drive has neither.', 'ミッションには目的地と制限時間があります。自由走行にはありません。')}
+            </p>
+            <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+              <div className="space-y-4">
+                <button type="button" onClick={() => set({ mode: 'free' })} aria-pressed={setup.mode === 'free'} className={`${card(setup.mode === 'free')} w-full p-5`}>
+                  <div className="text-lg font-semibold">🚗 {school ? t('Free practice', '自由練習') : t('Free drive', '自由走行')}</div>
+                  <p className="mt-1 text-sm text-slate-300">
+                    {school
+                      ? t('Drive anywhere on the course at your own pace. No score.', 'コースを自分のペースで自由に走ります。採点なし。')
+                      : t('Explore Sakuragaoka. Pick any destination on the map; change time and weather with T / Y.', '桜ヶ丘を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。')}
+                  </p>
+                </button>
+                {school && (
+                  <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="text-sm font-semibold text-slate-200">{t('On the course', 'コース内')}</div>
+                    <Switch on={setup.pedestrians !== 'none'} label={`🚶 ${t('Pedestrians', '歩行者')}`} hint={t('Walk the pavements and use the crossings', '歩道を歩き、横断歩道を渡ります')} onToggle={() => set({ pedestrians: setup.pedestrians === 'none' ? 'low' : 'none' })} />
+                    <Switch on={setup.traffic !== 'none'} label={`🚘 ${t('Other student cars', '他の教習車')}`} hint={t('Training cars with roof signs', '屋根に「教習車」の表示がある車')} onToggle={() => set({ traffic: setup.traffic === 'none' ? 'low' : 'none' })} />
+                    <div className="border-t border-white/10 pt-3">
+                      <div className="mb-2 text-sm text-slate-300">{t('Instructor voice', '教官の声')}</div>
+                      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Instructor voice', '教官の声')}>
+                        {(['ja', 'en', 'off'] as const).map((v) => (
+                          <Option key={v} value={v} current={voice} label={v === 'ja' ? '日本語' : v === 'en' ? 'English' : t('Off', 'オフ')} icon={v === 'off' ? '🔇' : '🔊'} onPick={setVoice} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="mb-2 text-sm font-semibold text-slate-200">{school ? `👨‍🏫 ${t('Lessons with the instructor', '教官との教習')}` : `🎯 ${t('Missions', 'ミッション')}`}</div>
+                {school ? (
+                  <ol className="space-y-2">
+                    {LESSONS.map((l, i) => {
+                      const on = setup.mode === `lesson:${l.id}`;
+                      return (
+                        <li key={l.id}>
+                          <button type="button" onClick={() => set({ mode: `lesson:${l.id}` })} aria-pressed={on} className={`${card(on)} flex w-full items-start gap-3 p-3`}>
+                            <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${on ? 'bg-sky-500' : 'bg-white/10'}`}>{i + 1}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-2">
+                                <span className="font-semibold">{t(l.title, l.titleJa)}</span>
+                                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${l.stage === '検定' ? 'bg-amber-400/20 text-amber-200' : 'bg-white/10 text-slate-300'}`}>{stageLabel(t, l.stage)}</span>
+                              </span>
+                              <span className="mt-0.5 block text-sm text-slate-300">{t(l.summary, l.summaryJa)}</span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {MISSIONS.map((m) => (
+                      <MissionCard key={m.id} m={m} selected={setup.mode === `mission:${m.id}`} onPick={() => set({ mode: `mission:${m.id}` })} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── 3 · Car ─────────────────────────────────────────────────── */}
+        {step === 'car' && (
+          <div className="grid h-full gap-5 lg:grid-cols-[minmax(380px,1fr)_1.2fr]">
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+              <h1 className="text-2xl font-semibold">{t('Choose your car', '車を選ぶ')}</h1>
+              <p className="mt-1 mb-4 text-sm text-slate-400">{t('All right-hand drive, automatic. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル・AT車。「軽」は軽自動車（黄色ナンバー）。')}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {VEHICLE_MODELS.map((m) => {
+                  const on = setup.vehicleId === m.id;
+                  return (
+                    <button key={m.id} type="button" aria-pressed={on} onClick={() => set({ vehicleId: m.id, color: m.colors[0].hex })} className={`${card(on)} p-3`}>
+                      <Silhouette model={m} color={on ? setup.color : m.colors[0].hex} />
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <span className="truncate font-semibold">{nameOf(m)}</span>
+                        {isKei(m) && <span className="shrink-0 rounded bg-yellow-300 px-1 text-[10px] font-bold text-slate-900">軽</span>}
+                      </div>
+                      <div className="truncate text-xs text-slate-400">{t(m.category, m.categoryJa)}</div>
+                      <div className="mt-1.5 flex gap-1.5 text-[11px] text-slate-300">
+                        <span className="rounded bg-white/5 px-1.5 py-0.5">{m.specs.power}</span>
+                        <span className="rounded bg-white/5 px-1.5 py-0.5">{lang === 'ja' ? specJa(m.specs.drive) : m.specs.drive.replace(' drive', '')}</span>
                       </div>
                     </button>
                   );
                 })}
               </div>
-              <h2 className="mb-3 text-lg font-semibold">2 · {t('Choose what to do', 'やることを選ぶ')}</h2>
-              <button
-                type="button"
-                onClick={() => set({ mode: 'free' })}
-                className={`mb-3 w-full rounded-xl border p-4 text-left transition ${
-                  setup.mode === 'free' ? 'border-sky-400 bg-sky-400/10' : 'border-white/10 bg-white/[0.03] hover:border-white/30'
-                }`}
-              >
-                <div className="font-semibold">{school ? t('Free practice', '自由練習') : t('Free drive', '自由走行')}</div>
-                <p className="mt-1 text-sm text-slate-300">
-                  {school
-                    ? t('Practise anywhere on the course at your own pace. Switch pedestrians and other student cars on or off below.', 'コースを自分のペースで練習できます。歩行者と他の教習車は下でオン / オフできます。')
-                    : t('Explore Sakuragaoka at your own pace. Pick any destination on the map and change time and weather with T / Y.', '桜ヶ丘を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。')}
-                </p>
-              </button>
+            </div>
+            <div className="flex min-h-[460px] flex-col overflow-hidden rounded-2xl border border-white/10">
+              <div className="relative min-h-0 flex-1">
+                <CarPreview model={model} color={setup.color} />
+                <div className="pointer-events-none absolute top-4 left-5 right-5">
+                  <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
+                  <div className="text-3xl font-semibold">{nameOf(model)}</div>
+                  <p className="mt-1 max-w-md text-sm text-slate-300">{t(model.description, model.descriptionJa)}</p>
+                </div>
+              </div>
+              <div className="border-t border-white/10 bg-slate-950/60 p-4">
+                <div className="mb-3 flex flex-wrap items-center gap-3">
+                  <span className="text-sm text-slate-300">{t('Colour', 'ボディカラー')}</span>
+                  {model.colors.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      title={c.name}
+                      aria-label={c.name}
+                      aria-pressed={setup.color === c.hex}
+                      onClick={() => set({ color: c.hex })}
+                      className={`h-8 w-8 rounded-full ring-2 transition ${setup.color === c.hex ? 'ring-sky-400 ring-offset-2 ring-offset-slate-900' : 'ring-white/20'}`}
+                      style={{ background: c.hex }}
+                    />
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
+                  {Object.entries(model.specs).map(([k, v]) => (
+                    <div key={k} className="rounded-lg bg-white/5 px-2 py-1.5 ring-1 ring-white/10">
+                      <div className="text-[10px] tracking-widest text-slate-400 uppercase">{SPEC_LABEL(t)[k] ?? k}</div>
+                      <div className="text-xs font-medium">{lang === 'ja' ? specJa(v) : v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── 4 · Conditions ──────────────────────────────────────────── */}
+        {step === 'conditions' && (
+          <div className="mx-auto max-w-3xl">
+            <h1 className="text-2xl font-semibold">{t('Set the conditions', '条件を設定')}</h1>
+            <p className="mt-1 mb-5 text-sm text-slate-400">
+              {mission
+                ? t(`Fixed by the mission “${mission.title}”.`, `ミッション「${mission.titleJa}」で決まっています。`)
+                : t('Beginners: daytime, clear weather and light traffic. You can also press T / Y while driving.', 'はじめは昼・晴れ・交通量少なめがおすすめ。運転中も T / Y で変更できます。')}
+            </p>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <Group label={t('Time of day', '時間帯')}>
+                {(['day', 'dusk', 'night'] as const).map((d) => (
+                  <Option key={d} value={d} current={env.timeOfDay} icon={{ day: '☀️', dusk: '🌇', night: '🌙' }[d]} label={TIME_LABEL[d]} disabled={!!mission} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
+                ))}
+              </Group>
+              <Group label={t('Weather', '天気')} hint={t('Rain lowers grip; fog lowers visibility.', '雨はグリップ、霧は視界が低下します。')}>
+                {(['clear', 'rain', 'fog'] as const).map((w) => (
+                  <Option key={w} value={w} current={env.weather} icon={{ clear: '🌤', rain: '🌧', fog: '🌫' }[w]} label={WEATHER_LABEL[w]} disabled={!!mission} onPick={(weather) => set({ environment: { ...setup.environment, weather } })} />
+                ))}
+              </Group>
               {school ? (
-                <>
-                  <div className="mb-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
-                    {(
-                      [
-                        ['pedestrians', `🚶 ${t('Pedestrians on the course', 'コース内の歩行者')}`, t('Walk the pavements and use the crossings', '歩道を歩き、横断歩道を渡ります')],
-                        ['traffic', `🚗 ${t('Other student cars', '他の教習車')}`, t('Training cars with roof signs drive the course', '屋根に「教習車」の表示がある車が走ります')],
-                      ] as const
-                    ).map(([k, label, hint]) => {
-                      const on = setup[k] !== 'none';
-                      return (
-                        <label key={k} className="flex cursor-pointer items-center gap-3">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={on}
-                            aria-label={label}
-                            onClick={() => set({ [k]: on ? 'none' : 'low' } as Partial<DriveSetup>)}
-                            className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? 'bg-sky-500' : 'bg-slate-400/60'}`}
-                          >
-                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
-                          </button>
-                          <span>
-                            {label} <span className="block text-xs text-slate-400">{hint}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                    <p className="text-xs text-slate-500">{t('More or fewer: Conditions tab.', '量の調整は「条件」タブで。')}</p>
-                  </div>
-                  <div className="mt-5 mb-2">
-                    <div className="mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Lessons with instructor', '教官との教習')}</div>
-                    <span className="flex flex-wrap items-center gap-1 text-xs">
-                      <span className="mr-1 text-slate-400">{t('Instructor voice', '教官の声')}</span>
-                      {(['ja', 'en', 'off'] as const).map((v) => (
-                        <Chip key={v} value={v} current={voice} label={v === 'ja' ? '🔊 日本語' : v === 'en' ? '🔊 English' : `🔇 ${t('Off', 'オフ')}`} onPick={setVoice} />
-                      ))}
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {LESSONS.map((l) => (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => set({ mode: `lesson:${l.id}` })}
-                        className={`w-full rounded-xl border p-3 text-left transition ${
-                          setup.mode === `lesson:${l.id}` ? 'border-sky-400 bg-sky-400/10' : 'border-white/10 bg-white/[0.03] hover:border-white/30'
-                        }`}
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-semibold">
-                            {t(l.title, l.titleJa)}
-                          </span>
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">{lang === 'ja' ? l.stage : l.stage === '第1段階' ? 'Stage 1' : l.stage === '第2段階' ? 'Stage 2' : 'Test'}</span>
-                        </div>
-                        <p className="mt-1 text-sm text-slate-300">{t(l.summary, l.summaryJa)}</p>
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <div className="mb-6 space-y-3">
+                  <Switch on={setup.pedestrians !== 'none'} label={`🚶 ${t('Pedestrians', '歩行者')}`} hint={t('On the course pavements and crossings', 'コースの歩道と横断歩道')} onToggle={() => set({ pedestrians: setup.pedestrians === 'none' ? 'low' : 'none' })} />
+                  <Switch on={setup.traffic !== 'none'} label={`🚘 ${t('Other student cars', '他の教習車')}`} hint={t('Training cars driving the course', 'コースを走る教習車')} onToggle={() => set({ traffic: setup.traffic === 'none' ? 'low' : 'none' })} />
+                </div>
               ) : (
                 <>
-                  <div className="mt-5 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Missions', 'ミッション')}</div>
-                  <div className="space-y-3">
-                    {MISSIONS.map((m) => (
-                      <MissionCard key={m.id} m={m} selected={setup.mode === `mission:${m.id}`} onPick={() => set({ mode: `mission:${m.id}` })} />
+                  <Group label={t('Traffic', '交通量')}>
+                    {(['none', 'low', 'medium', 'high'] as const).map((d) => (
+                      <Option key={d} value={d} current={traffic} icon={{ none: '∅', low: '🚗', medium: '🚗🚙', high: '🚗🚙🚕' }[d]} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(v) => set({ traffic: v })} />
                     ))}
-                  </div>
+                  </Group>
+                  <Group label={t('Pedestrians', '歩行者')}>
+                    {(['none', 'low', 'medium', 'high'] as const).map((d) => (
+                      <Option key={d} value={d} current={peds} icon={{ none: '∅', low: '🚶', medium: '🚶🚶', high: '🚶🚶🚶' }[d]} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(v) => set({ pedestrians: v })} />
+                    ))}
+                  </Group>
                 </>
               )}
-            </>
-          )}
-          {tab === 'car' && (
-            <>
-              <h2 className="mb-4 text-lg font-semibold">{t('Choose your car', '車を選ぶ')}</h2>
-              <div className="space-y-2">
-                {VEHICLE_MODELS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => set({ vehicleId: m.id, color: m.colors[0].hex })}
-                    className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition ${
-                      setup.vehicleId === m.id ? 'border-sky-400 bg-sky-400/10' : 'border-white/10 bg-white/[0.03] hover:border-white/30'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold">
-                        {mapName(m)}
-                      </div>
-                      <div className="text-sm text-slate-400">{t(m.category, m.categoryJa)}</div>
-                    </div>
-                    <div className="text-right text-xs text-slate-400">
-                      {m.specs.power}
-                      <br />
-                      {lang === 'ja' ? (DRIVE_JA[m.specs.drive] ?? m.specs.drive) : m.specs.drive.replace(' drive', '')}
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <div className="mt-6 mb-2 text-xs font-semibold tracking-widest text-slate-400 uppercase">{t('Colour', 'ボディカラー')}</div>
-              <div className="flex flex-wrap gap-3">
-                {model.colors.map((c) => (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    title={c.name}
-                    onClick={() => set({ color: c.hex })}
-                    className={`h-9 w-9 rounded-full ring-2 transition ${setup.color === c.hex ? 'ring-sky-400 ring-offset-2 ring-offset-slate-900' : 'ring-white/20'}`}
-                    style={{ background: c.hex }}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          {tab === 'conditions' && (
-            <>
-              <h2 className="mb-1 text-lg font-semibold">{t('Conditions', '条件')}</h2>
-              {mission && <p className="mb-4 text-sm text-amber-300">{t(`Set by the mission “${mission.title}”.`, `ミッション「${mission.titleJa}」で決まっています。`)}</p>}
-              {!mission && <p className="mb-4 text-sm text-slate-400">{t('You can also change time (T) and weather (Y) while driving.', '運転中も T（時間帯）と Y（天気）で変更できます。')}</p>}
-              <Row label={t('Time of day', '時間帯')}>
-                {(['day', 'dusk', 'night'] as const).map((d) => (
-                  <Chip key={d} value={d} current={mission?.environment.timeOfDay ?? setup.environment.timeOfDay} label={TIME_LABEL[d]} disabled={!!mission} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
-                ))}
-              </Row>
-              <Row label={t('Weather', '天気')}>
-                {(['clear', 'rain', 'fog'] as const).map((w) => (
-                  <Chip key={w} value={w} current={mission?.environment.weather ?? setup.environment.weather} label={WEATHER_LABEL[w]} disabled={!!mission} onPick={(weather) => set({ environment: { ...setup.environment, weather } })} />
-                ))}
-              </Row>
-              <Row label={t('Traffic', '交通量')}>
-                {(['none', 'low', 'medium', 'high'] as const).map((d) => (
-                  <Chip key={d} value={d} current={mission?.traffic ?? setup.traffic} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(traffic) => set({ traffic })} />
-                ))}
-              </Row>
-              <Row label={t('Pedestrians', '歩行者')}>
-                {(['none', 'low', 'medium', 'high'] as const).map((d) => (
-                  <Chip key={d} value={d} current={mission?.pedestrians ?? setup.pedestrians} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(pedestrians) => set({ pedestrians })} />
-                ))}
-              </Row>
-              <Row label={t('Penalty notices', '違反の通知')}>
-                <Chip value="on" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Show', '表示')} onPick={() => set({ penaltyFeedback: true })} />
-                <Chip value="off" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Hide', '非表示')} onPick={() => set({ penaltyFeedback: false })} />
-              </Row>
-              <Row label={t('Graphics quality', '画質')}>
-                {(['low', 'medium', 'high'] as Quality[]).map((q) => (
-                  <Chip key={q} value={q} current={quality} label={{ low: t('Low', '低'), medium: t('Medium', '中'), high: t('High', '高') }[q]} onPick={setQuality} />
-                ))}
-              </Row>
-            </>
-          )}
-          {tab === 'sound' && (
-            <>
-              <h2 className="mb-3 text-lg font-semibold">{t('Sound', '音')}</h2>
-              <SoundPanel dark />
-            </>
-          )}
-          {tab === 'controls' && (
-            <>
-              <WheelSetup />
-              <div className="mt-6">
-                <KeyGrid />
-              </div>
-            </>
-          )}
-        </section>
+              <Group label={t('Violation pop-ups', '違反の通知')} hint={t('Violations are always recorded.', '違反は常に記録されます。')}>
+                <Option value="on" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Show', '表示')} onPick={() => set({ penaltyFeedback: true })} />
+                <Option value="off" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Hide', '非表示')} onPick={() => set({ penaltyFeedback: false })} />
+              </Group>
+            </div>
+          </div>
+        )}
 
-        <section className="relative min-h-[460px] overflow-hidden rounded-2xl border border-white/10">
-          <CarPreview model={model} color={setup.color} />
-          <div className="pointer-events-none absolute top-5 left-6">
-            <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
-            <div className="text-3xl font-semibold">{mapName(model)}</div>
-            <p className="mt-1 max-w-md text-sm text-slate-300">{t(model.description, model.descriptionJa)}</p>
-          </div>
-          <div className="pointer-events-none absolute right-6 bottom-24 left-6 hidden grid-cols-5 gap-3 text-center xl:grid">
-            {Object.entries(model.specs).map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-black/40 px-2 py-2 ring-1 ring-white/10 backdrop-blur">
-                <div className="text-[10px] tracking-widest text-slate-400 uppercase">{SPEC_LABEL(t)[k] ?? k}</div>
-                <div className="text-sm font-medium">{lang === 'ja' ? (DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド')) : v}</div>
+        {/* ── 5 · Ready ───────────────────────────────────────────────── */}
+        {step === 'ready' && (
+          <div className="grid h-full gap-5 lg:grid-cols-[minmax(360px,0.9fr)_1.2fr]">
+            <div className="lg:min-h-0 lg:overflow-y-auto">
+              <h1 className="text-2xl font-semibold">{t('Ready to drive', '準備OK')}</h1>
+              <p className="mt-1 mb-4 text-sm text-slate-400">{t('Check your choices, then press Start.', '内容を確認して「スタート」を押してください。')}</p>
+              <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
+                {(
+                  [
+                    ['map', school ? '🏫' : '🏙', stepName.map, school ? t('Driving school', '教習所') : t('Town', '市街地')],
+                    ['mode', lesson ? '👨‍🏫' : mission ? '🎯' : '🚗', stepName.mode, activity],
+                    ['car', '🚙', stepName.car, nameOf(model)],
+                    ['conditions', '🌤', stepName.conditions, conditionsText],
+                  ] as [Step, string, string, string][]
+                ).map(([k, icon, label, value]) => (
+                  <div key={k} className="flex items-center gap-3 px-4 py-3">
+                    <span className="text-xl">{icon}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs text-slate-400">{label}</div>
+                      <div className="truncate font-medium">{value}</div>
+                    </div>
+                    <button type="button" onClick={() => setStep(k)} className="rounded-full px-3 py-1 text-xs text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-400/10">
+                      {t('Change', '変更')}
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="absolute right-6 bottom-6 left-6 flex items-center justify-between gap-4">
-            <div className="text-sm text-slate-300">
-              {lesson ? (
-                <>
-                  {t('Lesson', '教習')}: <span className="font-semibold text-white">{t(lesson.title, lesson.titleJa)}</span> · {t('instructor beside you', '教官が助手席に乗ります')}
-                </>
-              ) : mission ? (
-                <>
-                  {t('Mission', 'ミッション')}: <span className="font-semibold text-white">{t(mission.title, mission.titleJa)}</span> · {t('random start, deadline set from your route', 'スタート地点はランダム、制限時間はルートから決定')}
-                </>
-              ) : (
-                `${school ? t('Free practice on the course', 'コースで自由練習') : t('Free drive', '自由走行')} · ${t('you start somewhere new every time', '毎回ちがう場所からスタート')}`
+              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm">
+                <div className="mb-2 font-semibold text-slate-200">⌨ {t('Basic keys', '基本の操作')}</div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-slate-300">
+                  {(
+                    [
+                      ['W / ↑', t('Accelerate', 'アクセル')],
+                      ['S / ↓', t('Brake / reverse', 'ブレーキ / 後退')],
+                      ['A D / ← →', t('Steer', 'ハンドル')],
+                      ['Q / E', t('Indicators', 'ウインカー')],
+                      ['C', t('Camera', '視点')],
+                      ['Esc', t('Pause / end', '一時停止 / 終了')],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <kbd className="min-w-[64px] rounded border border-white/20 bg-white/10 px-1.5 text-center font-mono text-xs">{k}</kbd>
+                      <span>{v}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-slate-500">{t('Remember: in Japan you drive on the LEFT.', '日本は左側通行です。')}</p>
+              </div>
+            </div>
+            <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-white/10">
+              <CarPreview model={model} color={setup.color} />
+              <div className="pointer-events-none absolute top-4 left-5">
+                <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
+                <div className="text-2xl font-semibold">{nameOf(model)}</div>
+              </div>
+              {lesson && (
+                <div className="absolute right-5 bottom-5 left-5 rounded-xl bg-slate-950/70 p-3 text-sm backdrop-blur">
+                  <span className="font-semibold">👨‍🏫 {t(lesson.title, lesson.titleJa)}</span> — {t('the instructor sits beside you and scores the drive out of 100.', '教官が助手席に乗り、100点満点で採点します。')}
+                </div>
+              )}
+              {mission && (
+                <div className="absolute right-5 bottom-5 left-5 rounded-xl bg-slate-950/70 p-3 text-sm backdrop-blur">
+                  <span className="font-semibold">🎯 {t(mission.title, mission.titleJa)}</span> — {t(mission.brief, mission.briefJa)}
+                </div>
               )}
             </div>
-            <button
-              type="button"
-              autoFocus
-              onClick={onStart}
-              className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3.5 text-base font-semibold shadow-lg shadow-sky-900/40 transition hover:brightness-110"
-            >
-              {lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶')}
-            </button>
           </div>
-        </section>
-      </div>
-      <p className="px-8 pb-4 text-xs text-slate-500">
-        {t('All cars are original designs. Driving data stays in this browser tab until you download it.', '車はすべてオリジナルデザインです。走行データはダウンロードするまでこのタブ内にのみ保存されます。')}
-      </p>
+        )}
+      </main>
+
+      {/* Footer: back / next / start */}
+      <footer className="flex items-center justify-between gap-3 border-t border-white/10 bg-slate-950/50 px-6 py-3 lg:px-8">
+        <button
+          type="button"
+          onClick={() => setStep(STEPS[Math.max(0, idx - 1)])}
+          disabled={idx === 0}
+          className="rounded-xl px-4 py-2.5 text-sm text-slate-200 ring-1 ring-white/15 hover:bg-white/10 disabled:invisible"
+        >
+          ← {t('Back', '戻る')}
+        </button>
+        <div className="hidden min-w-0 flex-1 truncate text-center text-xs text-slate-400 md:block">
+          {school ? '🏫' : '🏙'} {activity} · {nameOf(model)} · {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
+        </div>
+        <div className="flex items-center gap-2">
+          {step !== 'ready' && (
+            <button type="button" onClick={() => setStep(STEPS[idx + 1])} className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-200">
+              {t('Next', '次へ')}: {stepName[STEPS[idx + 1]]} →
+            </button>
+          )}
+          <button
+            type="button"
+            autoFocus={step === 'ready'}
+            onClick={start}
+            className={
+              step === 'ready'
+                ? 'rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3 text-base font-semibold shadow-lg shadow-sky-900/40 transition hover:brightness-110'
+                : 'rounded-xl px-4 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/50 hover:bg-sky-400/10'
+            }
+          >
+            {startLabel}
+          </button>
+        </div>
+      </footer>
+      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
     </div>
   );
 }

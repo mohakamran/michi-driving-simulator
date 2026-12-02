@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildDoorMirrorHousing } from './mirrors';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { VehicleParams } from './params';
 import { licensePlateTexture } from '../world/textures';
@@ -42,6 +43,7 @@ export interface CarModel {
   mirrors: THREE.Vector3[];
   /** Silhouette numbers the interior builder needs. */
   profile: Profile & { length: number; width: number; zc: number };
+  style: CarBodyStyle;
 }
 
 /** Side-profile control values. u = fraction of length from centre (+ = front). */
@@ -322,15 +324,8 @@ export function buildCarModel(
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), darkMat);
     handle.position.set(sx * (W / 2 + 0.005), P.belt - 0.12, X(bU) + 0.18);
     body.add(handle);
-    // Side mirror.
-    // Housing: wide laterally, shallow front-to-back, glass facing rearward.
-    const mirror = new THREE.Mesh(RB(0.22, 0.14, 0.1, 2, 0.035), paint);
-    mirror.position.set(sx * (W / 2 + 0.13), P.belt + 0.11, X(P.uWs) - 0.07);
-    mirror.rotation.y = sx * 0.12;
-    body.add(mirror);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.06), darkMat);
-    arm.position.set(sx * (W / 2 + 0.03), P.belt + 0.07, X(P.uWs) - 0.08);
-    body.add(arm);
+    // Side mirror: shaped housing with bezel, arm and sail panel (glass is added by the cockpit).
+    body.add(buildDoorMirrorHousing(mirrors[mirrors.length - 1], W / 2, paint));
   }
   if (s.style === 'minivan') {
     for (const sx of [1, -1]) {
@@ -496,5 +491,6 @@ export function buildCarModel(
     glass,
     mirrors,
     profile: { ...P, length: L, width: W, zc },
+    style: s.style,
   };
 }

@@ -971,10 +971,8 @@ function buildTrafficSignal(
     }
     g.add(h);
   };
-  // Main overhead head above the lanes, plus a lower repeater on the pole
-  // (visible from the driver's seat below the windscreen header).
+  // One overhead head above the lanes (Japanese signals have no pole-mounted repeater).
   head(5.45, arm, 1);
-  head(3.1, 0.88, 0.7);
   g.traverse((o) => {
     o.castShadow = shadows;
   });

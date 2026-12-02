@@ -203,7 +203,7 @@ const KEI_TRUCK: VehicleParams = {
   maxBrakeForce: 7600,
   dragArea: 0.9,
   rollPerAccel: 0.011,
-  driverEye: { right: 0.33, up: 0.82, forward: 0.45 },
+  driverEye: { right: 0.33, up: 0.76, forward: 0.45 },
 };
 
 const COLORS_GENERAL = [

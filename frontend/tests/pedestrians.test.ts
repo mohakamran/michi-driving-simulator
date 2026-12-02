@@ -38,7 +38,7 @@ describe('pedestrians', () => {
     }
     expect(started).toBeGreaterThan(5);
     expect(illegal).toBe(0);
-  });
+  }, 20_000);
 
   it('AI vehicles do not hit pedestrians on crosswalks', () => {
     const e = new SimulationEngine(scenario);

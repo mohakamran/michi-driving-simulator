@@ -68,7 +68,7 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   campus: { min: { x: -137, z: -97 }, max: { x: 137, z: 97 } },
   intersections: [
     { id: 'X', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['cw', 'ce'], signalTiming: { greenA: 20, greenB: 16, yellow: 3, allRed: 2, offset: 0 }, crosswalks: true },
-    { id: 'Y', position: { x: -60, z: 0 }, control: 'stop', stopRoads: ['yn', 'ys'] },
+    { id: 'Y', position: { x: -60, z: 0 }, control: 'signal', signalGroupA: ['cww', 'cw'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 10 }, crosswalks: true },
     { id: 'N0', position: { x: 0, z: -90 }, control: 'stop', stopRoads: ['xn'] },
     { id: 'S0', position: { x: 0, z: 90 }, control: 'stop', stopRoads: ['xs'] },
     { id: 'N1', position: { x: -60, z: -90 }, control: 'stop', stopRoads: ['yn'] },

@@ -22,7 +22,7 @@ export interface PenaltyNotice {
 export interface HudSnapshot {
   speedKmh: number;
   limitKmh: number | null;
-  gear: 'D' | 'R';
+  gear: 'P' | 'D' | 'R';
   simTime: number;
   distanceM: number;
   damagePct: number;

@@ -30,12 +30,28 @@ export interface LessonDef {
   titleJa: string;
   summary: string;
   summaryJa: string;
-  stage: '第1段階' | '第2段階' | '検定';
+  stage: '第1段階' | '第2段階' | '検定' | 'チャレンジ';
   start: { position: Vec2; yaw: number };
   steps: LessonStep[];
   passScore: number;
   /** Other student cars on the course. */
   traffic: 'none' | 'low';
+  /** Begin parked with the engine off: the 乗車前の確認 / start-up routine comes first. */
+  predrive?: boolean;
+  /** Lighting / weather for the lesson (default: day, clear). */
+  environment?: { timeOfDay: 'day' | 'dusk' | 'night'; weather: 'clear' | 'rain' | 'fog' };
+  /** Challenge: timed and ranked (S / A / B / C) against a par time. */
+  challenge?: { parS: number };
+}
+
+export type Rank = 'S' | 'A' | 'B' | 'C';
+
+/** Rank for a passed challenge: S = perfect score inside par, A = 90+ within 1.3× par, B = 80+, else C. */
+export function rankFor(score: number, timeS: number, parS: number): Rank {
+  if (score >= 100 && timeS <= parS) return 'S';
+  if (score >= 90 && timeS <= parS * 1.3) return 'A';
+  if (score >= 80) return 'B';
+  return 'C';
 }
 
 const E = Math.PI / 2; // facing east
@@ -58,7 +74,34 @@ const CRANK_STEPS: LessonStep[] = [
   { kind: 'course', courseId: 'crank', say: say('角の手前で止まれる速度で、内輪差に注意して曲がってください。', 'Creep through each corner and watch the inner rear wheel.') },
 ];
 
+const BASICS_STEPS: LessonStep[] = [
+  { kind: 'speed', minKmh: 20, maxKmh: 30, holdS: 3, say: say('ゆっくり発進して、時速20から30キロで走ってください。', 'Pull away gently and drive at 20–30 km/h.') },
+  { kind: 'stop_at', target: { x: -40, z: -1.75 }, tolerance: 2.5, say: say('前方の横断歩道の手前で、停止線に合わせて止まってください。', 'Stop just before the crossing ahead.') },
+  { kind: 'indicate', side: 'left', before: { x: -14, z: -1.75 }, say: say('次の信号交差点を左折します。30メートル手前で左の合図。', 'Turn left at the signals ahead. Signal left 30 m before.') },
+  { kind: 'goto', target: { x: -1.75, z: -30 }, radius: 6, say: say('信号に従って左折してください。', 'Follow the signal and turn left.') },
+  { kind: 'goto', target: { x: -1.75, z: -78 }, radius: 6, say: say('この先の「止まれ」で一時停止します。', 'Stop at the 止まれ line ahead.') },
+  { kind: 'goto', target: { x: -30, z: -88.25 }, radius: 7, say: say('安全を確認して左折し、外周に出てください。', 'Check it is clear, then turn left onto the outer loop.') },
+];
+
 export const LESSONS: LessonDef[] = [
+  {
+    id: 'getting-started',
+    title: 'Getting in and moving off',
+    titleJa: '乗車・発進の手順',
+    stage: '第1段階',
+    summary: 'The first-day routine: look round the car, seatbelt, brake, engine, D, parking brake, signal, check and pull away. Then a short drive and a smooth stop.',
+    summaryJa: '最初の教習：車の周りの確認、シートベルト、ブレーキ、エンジン始動、D、サイドブレーキ、合図と確認、発進。その後、短い走行と停止。',
+    start: { position: { x: -115, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    predrive: true,
+    steps: [
+      { kind: 'speed', minKmh: 10, maxKmh: 25, holdS: 3, say: say('アクセルをゆっくり踏んで、時速10から25キロで進んでください。', 'Ease onto the throttle and hold 10–25 km/h.') },
+      { kind: 'stop_at', target: { x: -73, z: -1.75 }, tolerance: 3, say: say('信号の手前の停止線で、なめらかに止まってください。', 'Make a smooth stop at the line before the signals.') },
+      { kind: 'goto', target: { x: -40, z: -1.75 }, radius: 6, say: say('信号が青になったら、安全を確認して直進してください。', 'When the light is green, check both ways and go straight over.') },
+    ],
+  },
+
   {
     id: 'basics',
     title: 'Basic operation',
@@ -69,14 +112,7 @@ export const LESSONS: LessonDef[] = [
     start: { position: { x: -115, z: -1.75 }, yaw: E },
     traffic: 'low',
     passScore: 70,
-    steps: [
-      { kind: 'speed', minKmh: 20, maxKmh: 30, holdS: 3, say: say('ゆっくり発進して、時速20から30キロで走ってください。', 'Pull away gently and drive at 20–30 km/h.') },
-      { kind: 'stop_at', target: { x: -40, z: -1.75 }, tolerance: 2.5, say: say('前方の横断歩道の手前で、停止線に合わせて止まってください。', 'Stop just before the crossing ahead.') },
-      { kind: 'indicate', side: 'left', before: { x: -14, z: -1.75 }, say: say('次の信号交差点を左折します。30メートル手前で左の合図。', 'Turn left at the signals ahead. Signal left 30 m before.') },
-      { kind: 'goto', target: { x: -1.75, z: -30 }, radius: 6, say: say('信号に従って左折してください。', 'Follow the signal and turn left.') },
-      { kind: 'goto', target: { x: -1.75, z: -78 }, radius: 6, say: say('この先の「止まれ」で一時停止します。', 'Stop at the 止まれ line ahead.') },
-      { kind: 'goto', target: { x: -30, z: -88.25 }, radius: 7, say: say('安全を確認して左折し、外周に出てください。', 'Check it is clear, then turn left onto the outer loop.') },
-    ],
+    steps: BASICS_STEPS,
   },
   {
     id: 'intersections',
@@ -184,6 +220,7 @@ export const LESSONS: LessonDef[] = [
     title: 'Skill test (技能検定)',
     titleJa: '技能検定',
     stage: '検定',
+    predrive: true,
     summary: 'Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. 100 points, pass at 70.',
     summaryJa: '全コース：坂道発進、踏切、一時停止、S字、クランク、方向変換。100点から減点、70点以上で合格。',
     start: { position: { x: -122, z: -1.75 }, yaw: E },
@@ -196,7 +233,7 @@ export const LESSONS: LessonDef[] = [
       { kind: 'goto', target: { x: -95, z: 88.25 }, radius: 7, say: say('角を左折してください。', 'Turn left at the corner.') },
       { kind: 'indicate', side: 'left', before: { x: -68, z: 88.25 }, say: say('次の信号交差点を左折します。合図を出してください。', 'Turn left at the next signals. Signal left.') },
       { kind: 'goto', target: { x: -61.75, z: 50 }, radius: 7, say: say('左折して北へ進んでください。', 'Turn left and head north.') },
-      { kind: 'goto', target: { x: -61.75, z: -10 }, radius: 7, say: say('「止まれ」で一時停止し、直進してください。', 'Stop at 止まれ, then go straight.') },
+      { kind: 'goto', target: { x: -61.75, z: -10 }, radius: 7, say: say('信号に従って交差点を直進してください。', 'Follow the signals and go straight over.') },
       { kind: 'rail', crossingId: 'rail1', say: say('踏切です。一時停止して安全確認。', 'Level crossing: stop and check.') },
       { kind: 'indicate', side: 'right', before: { x: -61.75, z: -80 }, say: say('突き当たりを右折します。右の合図。', 'Turn right at the end. Signal right.') },
       { kind: 'goto', target: { x: -30, z: -91.75 }, radius: 7, say: say('一時停止してから右折してください。', 'Stop, then turn right.') },
@@ -218,6 +255,77 @@ export const LESSONS: LessonDef[] = [
       { kind: 'goto', target: { x: 42, z: 61 }, radius: 3, say: say('車庫の前を通り過ぎて停止。', 'Drive past the garage and stop.') },
       { kind: 'park', bayId: 'gar1', facing: 'out', say: say('後退して車庫に入れてください。', 'Reverse into the garage.') },
     ],
+  },
+  // ── Challenges (チャレンジ): timed, ranked S / A / B / C ──
+  {
+    id: 'ch-crank',
+    title: 'Crank time attack',
+    titleJa: 'クランク タイムアタック',
+    stage: 'チャレンジ',
+    summary: 'Through the crank and out to the loop as quickly as you can — without touching a kerb.',
+    summaryJa: '縁石に触れずに、できるだけ早くクランクを抜けて外周へ。',
+    start: { position: { x: 122, z: 1.75 }, yaw: W },
+    traffic: 'none',
+    passScore: 70,
+    challenge: { parS: 45 },
+    steps: [...CRANK_STEPS, { kind: 'goto', target: { x: 70, z: -88.25 }, radius: 7, say: say('出口で左折して、ゴールへ。', 'Turn left at the exit — that is the finish.') }],
+  },
+  {
+    id: 'ch-scurve',
+    title: 'S-curve: no mistakes',
+    titleJa: 'S字 ノーミス',
+    stage: 'チャレンジ',
+    summary: 'One deduction and it is over: the S-curve with a perfect score.',
+    summaryJa: '減点1つで不合格。満点でS字を通過。',
+    start: { position: { x: 12, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 100,
+    challenge: { parS: 40 },
+    steps: [...SCURVE_STEPS, { kind: 'goto', target: { x: 60, z: -91.75 }, radius: 7, say: say('出口を右折して、ゴールへ。', 'Turn right at the exit — that is the finish.') }],
+  },
+  {
+    id: 'ch-precision',
+    title: 'Precision stops',
+    titleJa: '停止位置ピタリ',
+    stage: 'チャレンジ',
+    summary: 'Stop with the front of the car within 1 m of each line. Pass at 90.',
+    summaryJa: '停止線から1m以内にピタリと止める。90点以上で合格。',
+    start: { position: { x: -115, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 90,
+    challenge: { parS: 50 },
+    steps: [
+      { kind: 'stop_at', target: { x: -85, z: -1.75 }, tolerance: 1, say: say('前方の目印にピタリと止まってください。', 'Stop exactly on the mark ahead.') },
+      { kind: 'stop_at', target: { x: -40, z: -1.75 }, tolerance: 1, say: say('交差点を直進し、横断歩道の手前でピタリと停止。', 'Cross the junction and stop exactly before the crossing.') },
+    ],
+  },
+  {
+    id: 'ch-night',
+    title: 'Night drive',
+    titleJa: '夜間教習',
+    stage: 'チャレンジ',
+    summary: 'The basic course after dark: headlights, slower speeds and a careful eye at each junction.',
+    summaryJa: '夜の基本コース。ライトを点け、速度を控えめに、交差点では慎重に。',
+    start: { position: { x: -115, z: -1.75 }, yaw: E },
+    traffic: 'low',
+    passScore: 70,
+    environment: { timeOfDay: 'night', weather: 'clear' },
+    challenge: { parS: 90 },
+    steps: BASICS_STEPS,
+  },
+  {
+    id: 'ch-rain-hill',
+    title: 'Hill start in the rain',
+    titleJa: '雨の坂道発進',
+    stage: 'チャレンジ',
+    summary: 'A wet slope and less grip: stop, then pull away without rolling back.',
+    summaryJa: '濡れた坂道でグリップが低下。停止して、後退せずに発進。',
+    start: { position: { x: -122, z: -1.75 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    environment: { timeOfDay: 'day', weather: 'rain' },
+    challenge: { parS: 60 },
+    steps: HILL_STEPS,
   },
 ];
 

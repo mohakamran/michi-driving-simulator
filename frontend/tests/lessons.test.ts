@@ -40,7 +40,11 @@ describe('lesson definitions', () => {
 });
 
 describe('lesson runtime', () => {
-  const lesson = (id: string) => new LessonSystem(LESSONS.find((l) => l.id === id)!, DRIVING_SCHOOL_MAP, geo, () => {});
+  const lesson = (id: string) => {
+    const L = new LessonSystem(LESSONS.find((l) => l.id === id)!, DRIVING_SCHOOL_MAP, geo, () => {});
+    L.start();
+    return L;
+  };
 
   it('scores deductions like a skill test and fails on serious errors', () => {
     const L = lesson('basics');
@@ -84,5 +88,94 @@ describe('lesson runtime', () => {
     e.setControls({ up: false, down: false, left: false, right: false, handbrake: false });
     for (let i = 0; i < PHYSICS_HZ; i++) e.fixedStep();
     expect(e.lesson!.status).toBe('active');
+  });
+});
+
+describe('start-up routine (乗車前の確認)', () => {
+  const school = (lessonId: string) =>
+    new SimulationEngine({ ...FREE_DRIVE, mapId: DRIVING_SCHOOL_MAP.id, lessonId, traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' } });
+  const run = (e: SimulationEngine, s: number) => {
+    for (let i = 0; i < Math.round(s * PHYSICS_HZ); i++) e.fixedStep();
+  };
+  const NO = { up: false, down: false, left: false, right: false, handbrake: false };
+
+  it('holds the car until the routine is done, then starts the lesson', async () => {
+    const { HEAD_LOOK } = await import('../src/simulation/controls/headLook');
+    const e = school('getting-started');
+    const su = e.startup!;
+    expect(su).not.toBeNull();
+    expect(e.engineOn).toBe(false);
+    expect(e.gearShown).toBe('P');
+    // Throttle does nothing while parked.
+    e.setControls({ ...NO, up: true });
+    run(e, 2);
+    expect(Math.abs(e.vehicle.vx)).toBeLessThan(0.01);
+    expect(e.lesson!.started).toBe(false);
+    // Out of order: ignition before the seatbelt → deduction.
+    e.startupAction('ignition');
+    expect(e.lesson!.score).toBe(95);
+    // 1. look left, right, back.
+    e.setControls(NO);
+    for (const k of ['left', 'right', 'back'] as const) {
+      HEAD_LOOK[k] = true;
+      run(e, 0.1);
+      HEAD_LOOK[k] = false;
+    }
+    expect(su.current!.id).toBe('seatbelt');
+    e.startupAction('seatbelt');
+    // 3–6. brake, ignition, D, parking brake.
+    e.setControls({ ...NO, down: true });
+    run(e, 1);
+    e.startupAction('ignition');
+    e.startupAction('shift');
+    expect(e.engineOn).toBe(true);
+    expect(e.gearShown).toBe('D');
+    e.setControls({ ...NO, down: true, handbrake: true });
+    run(e, 0.1);
+    e.setControls({ ...NO, down: true });
+    run(e, 0.1);
+    expect(su.current!.id).toBe('signal');
+    // 7. right indicator and a look over the right shoulder.
+    e.toggleIndicator('right');
+    HEAD_LOOK.right = true;
+    run(e, 0.1);
+    HEAD_LOOK.right = false;
+    expect(su.current!.id).toBe('go');
+    // 8. pull away.
+    e.setControls({ ...NO, up: true });
+    run(e, 4);
+    expect(su.complete).toBe(true);
+    expect(e.lesson!.started).toBe(true);
+    expect(e.vehicle.vx).toBeGreaterThan(1.5);
+    expect(e.events.events.some((x) => x.type === 'predrive_complete')).toBe(true);
+  });
+
+  it('only lessons marked predrive use the routine', () => {
+    expect(school('basics').startup).toBeNull();
+    expect(school('exam').startup).not.toBeNull();
+  });
+});
+
+describe('challenges', () => {
+  it('ranks by score and time against par', async () => {
+    const { rankFor } = await import('../src/simulation/lessons/lessons');
+    expect(rankFor(100, 40, 45)).toBe('S');
+    expect(rankFor(100, 50, 45)).toBe('A');
+    expect(rankFor(95, 70, 45)).toBe('B');
+    expect(rankFor(75, 30, 45)).toBe('C');
+  });
+
+  it('the no-mistake S-curve ends on the first deduction', () => {
+    const L = new LessonSystem(LESSONS.find((l) => l.id === 'ch-scurve')!, DRIVING_SCHOOL_MAP, geo, () => {});
+    L.start();
+    L.onEvent(ev('wheel_touch_edge'));
+    expect(L.status).toBe('failed');
+  });
+
+  it('every challenge has a par time and a lesson environment where needed', () => {
+    const ch = LESSONS.filter((l) => l.stage === 'チャレンジ');
+    expect(ch.length).toBeGreaterThanOrEqual(5);
+    for (const l of ch) expect(l.challenge!.parS).toBeGreaterThan(0);
+    expect(ch.find((l) => l.id === 'ch-night')!.environment!.timeOfDay).toBe('night');
   });
 });

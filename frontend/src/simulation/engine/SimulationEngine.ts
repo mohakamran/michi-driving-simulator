@@ -48,6 +48,8 @@ import { MissionTracker } from '../missions/missions';
 import { DEFAULT_POLICE, PoliceSystem } from '../police/PoliceSystem';
 import { LessonSystem } from '../lessons/LessonSystem';
 import { LESSONS_BY_ID } from '../lessons/lessons';
+import { StartupRoutine, type StartupAction } from '../lessons/StartupRoutine';
+import { headTarget } from '../controls/headLook';
 import type { Say } from '../lessons/lessons';
 import { SeededRandom, deriveSeed } from '../../utils/rng';
 import {
@@ -121,6 +123,11 @@ export class SimulationEngine {
   readonly police: PoliceSystem;
   readonly course: CourseGeometry;
   readonly lesson: LessonSystem | null;
+  /** 乗車前の確認 / start-up routine (lessons that begin with the engine off). */
+  readonly startup: StartupRoutine | null;
+  private prevRawHandbrake = false;
+  /** The driver's own brake pedal (before the start-up routine holds the car). */
+  private driverBrake = 0;
   /** Instructor lines not yet consumed by the UI (speech / captions). */
   readonly instructorQueue: { say: Say; kind: 'instruction' | 'feedback' | 'result' }[] = [];
   private lessonStep = -1;
@@ -216,6 +223,15 @@ export class SimulationEngine {
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
+    this.startup = lessonDef?.predrive
+      ? new StartupRoutine(
+          (say, kind) => this.instructorQueue.push({ say, kind }),
+          (ja, en) => {
+            const d = this.lesson?.penalise(this.simTime, 5, `手順不良（${ja}）`, `Routine out of order (${en})`);
+            if (d) this.emit('lesson_deduction', { points: d.points, reason_ja: d.ja, reason_en: d.en, score: this.lesson!.score, source_event_type: 'predrive' });
+          },
+        )
+      : null;
     this.emit('session_start', {
       scenario_id: scenario.id,
       scenario_version: scenario.version,
@@ -240,7 +256,8 @@ export class SimulationEngine {
     });
     if (this.lesson) {
       this.emit('lesson_start', { lesson_id: this.lesson.def.id, steps: this.lesson.def.steps.length, pass_score: this.lesson.def.passScore });
-      this.lesson.start();
+      if (this.startup) this.startup.start();
+      else this.lesson.start();
       this.lessonStep = 0;
     }
     if (this.mission) {
@@ -311,6 +328,26 @@ export class SimulationEngine {
     this.emit(side ? 'indicator_on' : 'indicator_off', { side: side ?? 'none' });
   }
 
+  /** A start-up routine control (seatbelt, ignition, shift, parking brake). */
+  startupAction(a: StartupAction): void {
+    const su = this.startup;
+    if (!su || su.complete) return;
+    const before = su.index;
+    su.action(a, this.driverBrake);
+    if (su.index !== before) this.emit('predrive_step', { step: su.index, item: su.items[before]?.id ?? '' });
+  }
+
+  /** Engine running (false until the start-up routine's ignition step). */
+  get engineOn(): boolean {
+    return !this.startup || this.startup.engineOn;
+  }
+
+  /** Selector position shown to the driver (P until the routine shifts to D). */
+  get gearShown(): 'P' | 'D' | 'R' {
+    if (this.startup && this.startup.gear === 'P') return 'P';
+    return this.vehicle.gear;
+  }
+
   setEnvironment(env: Partial<EnvironmentConfig>): void {
     const next = { ...this.environment, ...env };
     if (next.timeOfDay === this.environment.timeOfDay && next.weather === this.environment.weather) return;
@@ -350,7 +387,21 @@ export class SimulationEngine {
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
 
-    const input = this.analog ?? this.shaper.step(this.raw, dt);
+    let input = this.analog ?? this.shaper.step(this.raw, dt);
+    const su = this.startup;
+    if (su && !su.complete) {
+      const hb = this.raw.handbrake || input.handbrake;
+      if (hb && !this.prevRawHandbrake) su.action('release', input.brake);
+      this.prevRawHandbrake = hb;
+      su.update(dt, { brake: input.brake, speed: speedOf(v), indicator: this.indicator, headYaw: headTarget().yaw });
+      // Parked, engine off or in P: the car cannot move until the routine says "pull away".
+      this.driverBrake = input.brake;
+      if (su.holdsCar) input = { throttle: 0, brake: 1, steer: input.steer, handbrake: su.parkingBrake, gearRequest: 'D' };
+      if (su.complete) {
+        this.emit('predrive_complete', { mistakes: su.mistakes });
+        this.lesson?.start();
+      }
+    }
     this.lastInput = input;
     const ground = this.groundHeight(v.pos);
     const friction = this.environment.weather === 'rain' ? WET_FRICTION_SCALE : 1;
@@ -409,7 +460,7 @@ export class SimulationEngine {
       const st = this.mission.step(dt, this.penalties.points);
       if (st) this.emitMissionEnd();
     }
-    if (this.lesson) this.updateLesson(dt);
+    if (this.lesson && this.lesson.started) this.updateLesson(dt);
     if (this.telemetry.shouldSample(this.step)) this.recordSample(input);
   }
 

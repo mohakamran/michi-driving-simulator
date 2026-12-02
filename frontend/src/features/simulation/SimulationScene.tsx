@@ -49,7 +49,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   const sound = useMemo(() => new SoundSystem(), []);
   useEffect(() => () => sound.dispose(), [sound]);
   const soundFrame = useMemo<SoundFrame>(
-    () => ({ active: false, inCar: false, listener: { x: 0, z: 0 }, speed: 0, throttle: 0, reverse: false, blink: null, rain: false, walk: [], peds: [], cars: [], siren: 0, impacts: [] }),
+    () => ({ active: false, engineOn: true, inCar: false, listener: { x: 0, z: 0 }, speed: 0, throttle: 0, reverse: false, blink: null, rain: false, walk: [], peds: [], cars: [], siren: 0, impacts: [] }),
     [],
   );
   // Signalised crossings and their accessible-signal tone (by walking direction).
@@ -270,6 +270,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     const sf = soundFrame;
     sf.active = ui.phase === 'driving';
     sf.inCar = rig.mode === 'driver';
+    sf.engineOn = engine.engineOn;
     sf.listener.x = x;
     sf.listener.z = z;
     sf.speed = speedOf(v);
@@ -412,7 +413,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       ui.setHud({
         speedKmh: speedOf(v) * MS_TO_KMH,
         limitKmh: loc.speedLimitKmh,
-        gear: v.gear,
+        gear: engine.gearShown,
         simTime: engine.simTime,
         distanceM: v.odometer,
         damagePct: engine.damage,

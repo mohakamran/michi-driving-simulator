@@ -1,4 +1,4 @@
-import type { LessonDef, LessonStep, Say } from './lessons';
+import { type LessonDef, type LessonStep, type Say, type Rank, rankFor } from './lessons';
 import type { CourseGeometry } from '../course/CourseGeometry';
 import type { MapDef, ParkingBayDef } from '../maps/types';
 import type { BehaviourEvent } from '../telemetry/types';
@@ -45,6 +45,11 @@ export class LessonSystem {
   private course = { entered: false, maxS: 0 };
   private park = { stillFor: 0, reversals: 0, lastGear: 'D' as 'D' | 'R' };
   private indicated = false;
+  /** Driving time since the lesson started (challenges are timed on it). */
+  elapsed = 0;
+  /** Challenge rank once passed. */
+  rank: Rank | null = null;
+  started = false;
 
   constructor(
     readonly def: LessonDef,
@@ -85,6 +90,7 @@ export class LessonSystem {
   }
 
   start(): void {
+    this.started = true;
     this.say(this.def.steps[0].say, 'instruction');
   }
 
@@ -103,7 +109,14 @@ export class LessonSystem {
     this.deductions.push(d);
     this.score = Math.max(0, this.score - points);
     if (speak) this.say({ ja: `${ja}。${points}点減点です。`, en: `${en} — minus ${points}.` }, 'feedback');
+    if (this.def.passScore >= 100 && this.status === 'active') this.fail(simTime, `${ja}（ノーミス失敗）`, `${en} (no-mistake run over)`);
     return d;
+  }
+
+  /** A deduction from outside the step logic (e.g. the start-up routine done out of order). */
+  penalise(simTime: number, points: number, ja: string, en: string): Deduction | null {
+    if (this.status !== 'active') return null;
+    return this.deduct(simTime, points, ja, en, false);
   }
 
   private fail(simTime: number, ja: string, en: string): void {
@@ -118,7 +131,7 @@ export class LessonSystem {
 
   /** Feed behavioural events; returns a deduction if one was applied. */
   onEvent(e: BehaviourEvent): Deduction | null {
-    if (this.status !== 'active') return null;
+    if (this.status !== 'active' || !this.started) return null;
     const t = e.sim_time_s;
     switch (e.type) {
       case 'wheel_off_course':
@@ -162,6 +175,7 @@ export class LessonSystem {
     const s = this.step;
     if (!s) return;
     this.stepTime += dt;
+    this.elapsed += dt;
     let done = false;
     const dist = (p: Vec2) => Math.hypot(p.x - car.pos.x, p.z - car.pos.z);
     switch (s.kind) {
@@ -290,8 +304,12 @@ export class LessonSystem {
       this.failReason = `Score ${this.score} below ${this.def.passScore}`;
       this.failReasonJa = `得点 ${this.score} 点（合格は ${this.def.passScore} 点以上）`;
     }
+    if (this.status === 'passed' && this.def.challenge) this.rank = rankFor(this.score, this.elapsed, this.def.challenge.parS);
+    const t = this.elapsed.toFixed(1);
     this.say(
-      this.status === 'passed'
+      this.rank
+        ? { ja: `ゴール！ ${t}秒、${this.score}点。ランク${this.rank}です。`, en: `Finish! ${t} s, ${this.score} points — rank ${this.rank}.` }
+        : this.status === 'passed'
         ? { ja: `お疲れさまでした。${this.score}点で合格です。`, en: `Well done — ${this.score} points, passed.` }
         : { ja: `お疲れさまでした。${this.score}点で不合格です。`, en: `${this.score} points — not a pass this time.` },
       'result',

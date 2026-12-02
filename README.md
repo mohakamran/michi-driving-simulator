@@ -20,7 +20,11 @@ and rules. It runs entirely in the browser — no install, no back end.
     ramen and soba shops with noren and lanterns, vertical shop signs, AC units and
     rooftop water tanks, a shrine, a school zone, AI traffic and pedestrians.
 - **Lessons with an instructor** — spoken instructions (Japanese or English) and
-  deduction scoring from 100 points (pass ≥ 70), like a 技能検定.
+  deduction scoring from 100 points (pass ≥ 70), like a 技能検定. The first lesson and the
+  skill test start parked with the engine off: 乗車前の確認 — look round, seatbelt (F), brake,
+  engine (I, brake held), P → D (Shift), parking brake (Space), signal and shoulder check.
+- **Challenges** — crank time attack, no-mistake S-curve, precision stops, night drive and a
+  rainy hill start, ranked S / A / B / C on score and time, with personal bests.
 - **12 Japanese-style cars** — kei wagon, kei van, 軽トラ, kei sports, hatchback, hybrid,
   sedan, taxi, minivan, SUV, wagon and coupé, each with its own handling and dashboard.
 - **Step-by-step garage** — Place → What to do → Car → Conditions → Start, in Japanese or
@@ -78,6 +82,7 @@ npm run dev        # http://localhost:5173
 | T / Y | Time of day / weather |
 | B · V · H | Rules manual · violations · key help |
 | N | Mute |
+| F · I · Shift | Start-up routine: seatbelt · engine (brake held) · P → D |
 | R | Reset car to the nearest lane |
 | Esc | Pause |
 

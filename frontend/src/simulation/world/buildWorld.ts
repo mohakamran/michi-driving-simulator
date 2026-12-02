@@ -20,8 +20,11 @@ import {
   paddyTexture,
   fieldTexture,
   concreteTexture,
+  konbiniBrand,
   konbiniFrontTexture,
   konbiniSignTexture,
+  verticalSignTexture,
+  norenTexture,
   lotTexture,
   parkingSignTexture,
   pavingTexture,
@@ -51,6 +54,7 @@ import {
   buildShrine,
   buildStoneLantern,
   buildTorii,
+  buildPhoneBooth,
 } from './japaneseProps';
 import type { SignalAspect, SignalController } from '../traffic-lights/SignalController';
 import { yawFromDir } from '../../utils/math';
@@ -206,6 +210,31 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     m.rotation.y = s.yaw;
     root.add(m);
   }
+  for (const v of bg.vsigns) {
+    const tex = verticalSignTexture(v.building.signText ?? '', v.building.signColor ?? '#333');
+    const m = std({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.08, roughness: 0.5 });
+    nightMats.push([m, 0.08, 0.9]);
+    // Two back-to-back planes so the text reads correctly from both directions.
+    for (const flip of [0, Math.PI]) {
+      const pl = new THREE.Mesh(unitPlane, m);
+      pl.scale.set(v.width, v.height, 1);
+      pl.position.copy(v.center);
+      pl.rotation.y = v.yaw + flip;
+      pl.translateZ(0.03);
+      root.add(pl);
+    }
+    const box = new THREE.Mesh(new THREE.BoxGeometry(v.width + 0.06, v.height + 0.06, 0.05), track(std({ color: '#d8d8d4' })));
+    box.position.copy(v.center);
+    box.rotation.y = v.yaw;
+    root.add(box);
+  }
+  for (const n of bg.noren) {
+    const m = new THREE.Mesh(unitPlane, std({ map: norenTexture(n.word, n.color), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
+    m.scale.set(n.width, n.height, 1);
+    m.position.copy(n.center);
+    m.rotation.y = n.yaw;
+    root.add(m);
+  }
   for (const b of layout.buildings.filter((x) => x.type === 'konbini')) {
     const k = buildKonbini(b, opts.shadows);
     k.traverse((o) => {
@@ -302,6 +331,16 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         break;
       case 'post_box':
         for (const p of props) root.add(buildPostBox(p));
+        break;
+      case 'phone_booth':
+        for (const p of props) {
+          const b = buildPhoneBooth(p);
+          b.traverse((o) => {
+            const mm = (o as THREE.Mesh).material;
+            for (const m of Array.isArray(mm) ? mm : mm ? [mm] : []) if ((m as THREE.MeshStandardMaterial).emissiveMap) nightMats.push([m as THREE.MeshStandardMaterial, 0.35, 1.2]);
+          });
+          root.add(b);
+        }
         break;
       case 'footbridge':
         for (const p of props) root.add(buildFootbridge(p));
@@ -857,29 +896,32 @@ function buildKonbiniPoleSign(p: Prop): THREE.Group {
   return g;
 }
 
-function buildKonbini(b: { minX: number; maxX: number; minZ: number; maxZ: number; height: number }, shadows: boolean): THREE.Group {
+function buildKonbini(b: { minX: number; maxX: number; minZ: number; maxZ: number; height: number; facing: '+x' | '-x' | '+z' | '-z'; signText?: string }, shadows: boolean): THREE.Group {
   const g = new THREE.Group();
-  const w = b.maxX - b.minX;
-  const d = b.maxZ - b.minZ;
+  const brand = konbiniBrand(b.signText);
+  // Work in a local frame whose front faces −Z, then rotate to the building's facing.
+  const sideways = b.facing === '+x' || b.facing === '-x';
+  const w = sideways ? b.maxZ - b.minZ : b.maxX - b.minX;
+  const d = sideways ? b.maxX - b.minX : b.maxZ - b.minZ;
   const h = b.height;
   g.position.set((b.minX + b.maxX) / 2, CURB_HEIGHT, (b.minZ + b.maxZ) / 2);
+  g.rotation.y = b.facing === '-z' ? 0 : b.facing === '+z' ? Math.PI : b.facing === '-x' ? Math.PI / 2 : -Math.PI / 2;
   const white = std({ color: '#f3f3f0' });
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), white);
   body.position.y = h / 2;
   body.castShadow = shadows;
   body.receiveShadow = shadows;
   g.add(body);
-  // Front faces −Z (toward Main Road).
   const front = new THREE.Mesh(
     new THREE.PlaneGeometry(w - 1, 2.9),
-    std({ map: konbiniFrontTexture(), emissive: '#ffffff', emissiveMap: konbiniFrontTexture(), emissiveIntensity: 0.35, roughness: 0.2 }),
+    std({ map: konbiniFrontTexture(brand.name), emissive: '#ffffff', emissiveMap: konbiniFrontTexture(brand.name), emissiveIntensity: 0.35, roughness: 0.2 }),
   );
   front.position.set(0, 1.5, -d / 2 - 0.02);
   front.rotation.y = Math.PI;
   g.add(front);
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(w, 1.3),
-    std({ map: konbiniSignTexture(), emissive: '#ffffff', emissiveMap: konbiniSignTexture(), emissiveIntensity: 0.3 }),
+    std({ map: konbiniSignTexture(brand.name), emissive: '#ffffff', emissiveMap: konbiniSignTexture(brand.name), emissiveIntensity: 0.3 }),
   );
   sign.position.set(0, h - 0.8, -d / 2 - 0.03);
   sign.rotation.y = Math.PI;
@@ -890,21 +932,20 @@ function buildKonbini(b: { minX: number; maxX: number; minZ: number; maxZ: numbe
     [-w / 2 - 0.02, 0, -Math.PI / 2, d],
     [0, d / 2 + 0.02, 0, w],
   ] as number[][]) {
-    const teal = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.35), std({ color: '#0f8f86' }));
-    teal.position.set(sx, h - 0.6, sz);
-    teal.rotation.y = ry;
-    g.add(teal);
-    const orange = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.18), std({ color: '#f39a1e' }));
-    orange.position.set(sx, h - 0.92, sz);
-    orange.rotation.y = ry;
-    g.add(orange);
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.35), std({ color: brand.primary }));
+    band.position.set(sx, h - 0.6, sz);
+    band.rotation.y = ry;
+    g.add(band);
+    const accent = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.18), std({ color: brand.accent }));
+    accent.position.set(sx, h - 0.92, sz);
+    accent.rotation.y = ry;
+    g.add(accent);
   }
-  // Entrance canopy.
+  // Entrance canopy, rooftop units and a little roof-edge parapet.
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(w - 2, 0.12, 1.4), white);
   canopy.position.set(0, 3.05, -d / 2 - 0.7);
   canopy.castShadow = shadows;
   g.add(canopy);
-  // Rooftop units.
   const unit = new THREE.Mesh(new THREE.BoxGeometry(3, 1.1, 2), std({ color: '#a2a4a6' }));
   unit.position.set(w / 4, h + 0.55, d / 5);
   g.add(unit);

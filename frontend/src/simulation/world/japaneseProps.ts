@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CURB_HEIGHT } from '../maps/RoadNetwork';
 import type { Prop } from './layout';
-import { guideSignTexture } from './textures';
+import { guideSignTexture, phoneBoothSignTexture } from './textures';
 
 /**
  * Bespoke models for one-off Japanese street features. Each returns a group
@@ -182,5 +182,48 @@ export function buildGuideSign(p: Prop): THREE.Group {
   const back = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.4), grey);
   back.position.set(half / 2, 6.0, -0.13);
   g.add(back);
+  return g;
+}
+
+/**
+ * 公衆電話: glass phone booth with a green roof band and a green phone on a
+ * shelf inside. Door on the local +Z side.
+ */
+export function buildPhoneBooth(p: Prop): THREE.Group {
+  const g = base(p);
+  const green = std({ color: '#1e8a4c', roughness: 0.5 });
+  const frame = std({ color: '#d9ddd8', metalness: 0.5, roughness: 0.35 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#cfe3df', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+  const W = 0.95;
+  const H = 2.1;
+  add(g, new THREE.BoxGeometry(W + 0.1, 0.1, W + 0.1), CONCRETE, 0, 0.05, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, new THREE.BoxGeometry(0.05, H, 0.05), frame, (sx * W) / 2, 0.1 + H / 2, (sz * W) / 2);
+  // Glass walls.
+  for (const [x, z, ry] of [
+    [0, -W / 2, 0],
+    [0, W / 2, 0],
+    [-W / 2, 0, Math.PI / 2],
+    [W / 2, 0, Math.PI / 2],
+  ] as number[][]) {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.05, H - 0.35), glassMat);
+    pane.position.set(x, 0.1 + (H - 0.35) / 2 + 0.05, z);
+    pane.rotation.y = ry;
+    pane.renderOrder = 2;
+    g.add(pane);
+  }
+  // Green roof band with 公衆電話 on all four sides, and the roof cap.
+  const signMat = std({ map: phoneBoothSignTexture(), emissive: '#ffffff', emissiveMap: phoneBoothSignTexture(), emissiveIntensity: 0.35 });
+  const band = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.28, W + 0.06), [signMat, signMat, green, green, signMat, signMat]);
+  band.position.y = H - 0.05;
+  g.add(band);
+  add(g, new THREE.BoxGeometry(W + 0.16, 0.06, W + 0.16), frame, 0, H + 0.12, 0);
+  // Door handle bar.
+  add(g, new THREE.BoxGeometry(0.03, 0.5, 0.03), frame, W / 2 - 0.12, 1.05, W / 2 + 0.03);
+  // Shelf, phone and directory inside (against the back wall).
+  add(g, new THREE.BoxGeometry(W - 0.15, 0.04, 0.32), frame, 0, 1.0, -W / 2 + 0.2);
+  add(g, new THREE.BoxGeometry(0.26, 0.34, 0.2), green, 0, 1.2, -W / 2 + 0.16);
+  add(g, new THREE.BoxGeometry(0.22, 0.06, 0.08), std({ color: '#155f35' }), 0, 1.4, -W / 2 + 0.22);
+  add(g, new THREE.BoxGeometry(0.12, 0.08, 0.02), std({ color: '#d8f0dc', emissive: '#9be8b0', emissiveIntensity: 0.3 }), 0, 1.25, -W / 2 + 0.265);
+  add(g, new THREE.BoxGeometry(0.22, 0.04, 0.28), std({ color: '#efe6c8' }), 0.28, 1.04, -W / 2 + 0.2);
   return g;
 }

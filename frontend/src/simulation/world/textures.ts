@@ -452,35 +452,60 @@ export const busStopSignTexture = () =>
   });
 
 /** Fictional convenience store brand "HIKARI MART" (original design). */
-export const konbiniSignTexture = () =>
-  cached('konbini_sign', () => {
+/**
+ * Fictional convenience-store brands (original names and colours; they only
+ * echo the look of a Japanese konbini, not any real chain).
+ */
+export interface KonbiniBrand {
+  name: string;
+  ja: string;
+  primary: string;
+  accent: string;
+  logo: 'sun' | 'drop' | 'leaf';
+}
+export const KONBINI_BRANDS: Record<string, KonbiniBrand> = {
+  'HIKARI MART': { name: 'HIKARI MART', ja: 'ヒカリマート', primary: '#0f8f86', accent: '#f39a1e', logo: 'sun' },
+  'AOZORA STATION': { name: 'AOZORA STATION', ja: 'あおぞらステーション', primary: '#1f5fae', accent: '#8fc8ee', logo: 'drop' },
+  'MINORI 24': { name: 'MINORI 24', ja: 'みのり24', primary: '#d0342c', accent: '#2f9a48', logo: 'leaf' },
+};
+export const konbiniBrand = (name?: string): KonbiniBrand => KONBINI_BRANDS[name ?? ''] ?? KONBINI_BRANDS['HIKARI MART'];
+
+export const konbiniSignTexture = (brandName?: string) => {
+  const b = konbiniBrand(brandName);
+  return cached(`konbini_sign_${b.name}`, () => {
     const [c, g] = canvas(1024, 160);
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, 1024, 160);
-    g.fillStyle = '#0f8f86';
+    g.fillStyle = b.primary;
     g.fillRect(0, 0, 1024, 26);
-    g.fillStyle = '#f39a1e';
+    g.fillStyle = b.accent;
     g.fillRect(0, 26, 1024, 14);
-    g.fillStyle = '#0f8f86';
+    g.fillStyle = b.primary;
     g.fillRect(0, 134, 1024, 26);
-    g.fillStyle = '#0f8f86';
-    g.font = 'bold 76px "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+    g.fillStyle = b.primary;
+    g.font = 'bold 72px "Avenir Next", "Helvetica Neue", Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('HIKARI MART', 380, 90);
-    g.fillStyle = '#f39a1e';
-    g.font = `bold 44px ${JP_FONT}`;
-    g.fillText('ヒカリマート', 820, 90);
-    // Sun-ray logo.
-    g.fillStyle = '#f39a1e';
+    g.fillText(b.name, 400, 90, 560);
+    g.fillStyle = b.accent === '#8fc8ee' ? b.primary : b.accent;
+    g.font = `bold 40px ${JP_FONT}`;
+    g.fillText(b.ja, 840, 90, 300);
+    g.fillStyle = b.accent;
     g.beginPath();
-    g.arc(70, 88, 34, 0, Math.PI * 2);
+    if (b.logo === 'sun') g.arc(70, 88, 34, 0, Math.PI * 2);
+    else if (b.logo === 'drop') {
+      g.moveTo(70, 48);
+      g.quadraticCurveTo(108, 100, 70, 124);
+      g.quadraticCurveTo(32, 100, 70, 48);
+    } else g.ellipse(70, 88, 38, 20, -0.6, 0, Math.PI * 2);
     g.fill();
     return finish(c);
   });
+};
 
-export const konbiniFrontTexture = () =>
-  cached('konbini_front', () => {
+export const konbiniFrontTexture = (brandName?: string) => {
+  const b = konbiniBrand(brandName);
+  return cached(`konbini_front_${b.name}`, () => {
     const [c, g] = canvas(1024, 256);
     g.fillStyle = '#e6eef0';
     g.fillRect(0, 0, 1024, 256);
@@ -489,7 +514,7 @@ export const konbiniFrontTexture = () =>
     grd.addColorStop(1, '#e8e2cf');
     g.fillStyle = grd;
     g.fillRect(10, 10, 1004, 236);
-    const rng = new SeededRandom(4);
+    const rng = new SeededRandom(b.name.length * 7 + 4);
     for (let i = 0; i < 400; i++) {
       g.fillStyle = `hsl(${rng.range(0, 360)},50%,${rng.range(40, 70)}%)`;
       const shelf = rng.int(0, 3);
@@ -504,11 +529,80 @@ export const konbiniFrontTexture = () =>
     g.fillRect(760, 16, 120, 230);
     g.fillStyle = '#5a6066';
     g.fillRect(818, 16, 4, 230);
-    // Posters.
-    g.fillStyle = '#f39a1e';
+    // Posters (in brand colours) and an ATM sign.
+    g.fillStyle = b.accent;
     g.fillRect(40, 24, 70, 50);
-    g.fillStyle = '#0f8f86';
+    g.fillStyle = b.primary;
     g.fillRect(130, 24, 70, 50);
+    g.fillStyle = '#ffffff';
+    g.fillRect(560, 24, 90, 36);
+    g.fillStyle = b.primary;
+    g.font = 'bold 26px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('ATM', 605, 43);
+    return finish(c);
+  });
+};
+
+/** 公衆電話 header band for the phone booth (white on green). */
+export const phoneBoothSignTexture = () =>
+  cached('phone_booth_sign', () => {
+    const [c, g] = canvas(256, 64);
+    g.fillStyle = '#1e8a4c';
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = '#ffffff';
+    g.font = `bold 36px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('公衆電話', 128, 34);
+    return finish(c);
+  });
+
+/** Vertical projecting shop sign (袖看板): the name top-to-bottom, lit at night. */
+export const verticalSignTexture = (text: string, bg: string) =>
+  cached(`vsign_${text}_${bg}`, () => {
+    const name = text.replace(/\s+/g, '');
+    const chars = [...name].slice(0, 7);
+    const [c, g] = canvas(96, 384);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 96, 384);
+    g.fillStyle = bg;
+    g.fillRect(6, 6, 84, 372);
+    g.fillStyle = '#ffffff';
+    const size = Math.min(60, 360 / chars.length - 4);
+    g.font = `bold ${size}px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    chars.forEach((ch, i) => {
+      const y = 192 + (i - (chars.length - 1) / 2) * (size + 4);
+      // Long-vowel marks and dashes stand upright in vertical writing.
+      if (ch === 'ー' || ch === '－') {
+        g.save();
+        g.translate(48, y);
+        g.rotate(Math.PI / 2);
+        g.fillText(ch, 0, 0);
+        g.restore();
+      } else g.fillText(ch, 48, y);
+    });
+    return finish(c);
+  });
+
+/** Shop-door curtain (暖簾): split indigo panels with a single word in white. */
+export const norenTexture = (word: string, color = '#1d2b4f') =>
+  cached(`noren_${word}_${color}`, () => {
+    const [c, g] = canvas(256, 128);
+    g.clearRect(0, 0, 256, 128);
+    g.fillStyle = color;
+    const n = 3;
+    const pw = 256 / n;
+    for (let i = 0; i < n; i++) g.fillRect(i * pw + 2, 0, pw - 4, 128);
+    g.fillStyle = '#f5f1e6';
+    g.font = `bold 50px ${JP_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const chars = [...word].slice(0, n);
+    chars.forEach((ch, i) => g.fillText(ch, 128 + (i - (chars.length - 1) / 2) * pw, 70));
     return finish(c);
   });
 

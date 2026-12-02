@@ -1,6 +1,6 @@
 import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/RoadNetwork';
 import type { RoadKind } from '../maps/types';
-import { SpatialHash, type ObstacleTag, type Shape } from '../physics/collision';
+import { SpatialHash, boundingRadius, closestPointOnOBB, type ObstacleTag, type Shape } from '../physics/collision';
 import { SeededRandom } from '../../utils/rng';
 import { type Vec2, add, scale, sub, yawFromDir } from '../../utils/math';
 
@@ -70,7 +70,8 @@ export type PropKind =
   | 'course_number'
   | 'control_tower'
   | 'traffic_cone'
-  | 'farmhouse_shed';
+  | 'farmhouse_shed'
+  | 'phone_booth';
 
 export interface Prop {
   kind: PropKind;
@@ -133,6 +134,12 @@ const SHOP_NAMES = [
   'コインランドリー',
   '和菓子 つきみ',
   '自転車 スズラン',
+  'ドラッグ ミナト',
+  'ゲームセンター ポップ',
+  '100円ショップ ニコ',
+  'たばこ 塩田',
+  'ラーメン 龍',
+  'そば処 やまと',
 ];
 const SIGN_COLORS = ['#7a1f1f', '#1f3f7a', '#2f5d3a', '#6b4f1d', '#3d3d3d', '#8a3b12'];
 const CAR_COLORS = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#8b1e24', '#27466e', '#d9d4c5', '#4f5b4a'];
@@ -154,8 +161,22 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const cableRuns: WorldLayout['cableRuns'] = [];
   const reserved: Rect[] = map.reserved.map((r) => ({ minX: r.min.x, maxX: r.max.x, minZ: r.min.z, maxZ: r.max.z }));
   let nextBuildingId = 1;
+  // Separate stream for street dressing added later, so the base town keeps its layout.
+  const dress = new SeededRandom(seed * 31 + 7);
+  let konbiniBudget = map.kind === 'school' ? 0 : 2;
+  const konbiniBrands = ['AOZORA STATION', 'MINORI 24'];
+  const nameCount = new Map<string, number>();
 
   const addObstacle = (tag: ObstacleTag, shape: Shape) => obstacles.insert(tag, shape);
+  /** True when a circle at p of radius r touches any obstacle placed so far. */
+  const blocked = (p: Vec2, r: number): boolean =>
+    obstacles.query(p, r + 12).some((o) => {
+      const sh = o.shape;
+      if (sh.kind === 'circle') return Math.hypot(sh.center.x - p.x, sh.center.z - p.z) < sh.radius + r;
+      if (Math.hypot(sh.center.x - p.x, sh.center.z - p.z) > boundingRadius(sh) + r) return false;
+      const q = closestPointOnOBB(p, sh);
+      return Math.hypot(q.x - p.x, q.z - p.z) < r;
+    });
   const addBox = (tag: ObstacleTag, center: Vec2, halfU: number, halfV: number, yaw: number) =>
     addObstacle(tag, { kind: 'obb', center, halfU, halfV, yaw });
   const addCircle = (tag: ObstacleTag, center: Vec2, radius: number) =>
@@ -201,6 +222,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       case 'net_fence':
         addBox('guardrail', p.pos, (p.length ?? 2) / 2, 0.06, p.yaw);
+        break;
+      case 'phone_booth':
+        addBox('street_furniture', p.pos, 0.55, 0.55, p.yaw);
         break;
       case 'curve_mirror':
       case 'post_box':
@@ -514,7 +538,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const hi = alongX ? inner.maxX : inner.maxZ;
       let cursor = lo + 1.5;
       while (cursor < hi - 6) {
-        const spec = pickBuilding(e.kind);
+        let spec = pickBuilding(e.kind);
+        if (konbiniBudget > 0 && e.kind !== 'residential' && dress.chance(0.12)) spec = { type: 'konbini', width: 16, depth: 12, setback: 4.5, floors: 1 };
         const width = spec.width;
         const depth = spec.depth;
         const setback = spec.setback;
@@ -525,6 +550,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         else rect = { minZ: cursor, maxZ: cursor + width, minX: inner.maxX - setback - depth, maxX: inner.maxX - setback };
         if (tryPlace(rect, inner, spec, e.facing)) {
           if (spec.type === 'house' && rng.chance(0.35)) gardenTree(rect, e.facing, inner);
+          streetDressing(rect, spec.type, e.facing, inner);
           cursor += width + rng.range(1.0, 2.5);
         } else {
           cursor += 3;
@@ -594,6 +620,20 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     let roof: 'gable' | 'flat' = 'flat';
     let signText: string | undefined;
     let signColor: string | undefined;
+    if (spec.type === 'konbini') {
+      // Spread the chains out: no two konbini within 120 m.
+      const c = { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 };
+      if (buildings.some((o) => o.type === 'konbini' && Math.hypot((o.minX + o.maxX) / 2 - c.x, (o.minZ + o.maxZ) / 2 - c.z) < 120)) return false;
+      // Paved forecourt between the store and the pavement.
+      const fc: Rect =
+        facing === '-z' ? { minX: rect.minX, maxX: rect.maxX, minZ: inner.minZ, maxZ: rect.minZ }
+        : facing === '+z' ? { minX: rect.minX, maxX: rect.maxX, minZ: rect.maxZ, maxZ: inner.maxZ }
+        : facing === '-x' ? { minX: inner.minX, maxX: rect.minX, minZ: rect.minZ, maxZ: rect.maxZ }
+        : { minX: rect.maxX, maxX: inner.maxX, minZ: rect.minZ, maxZ: rect.maxZ };
+      groundAreas.push({ kind: 'asphalt_lot', ...fc });
+      addBuilding({ ...rect, type: 'konbini', floors: 1, height: 4.6, facing, wallColor: '#f4f4f1', roofColor: '#8b8b88', roof: 'flat', signText: konbiniBrands[--konbiniBudget] });
+      return true;
+    }
     switch (spec.type) {
       case 'house':
         wall = rng.pick(WALLS_HOUSE);
@@ -612,6 +652,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         wall = rng.pick(WALLS_SHOP);
         roofColor = '#7f7c77';
         signText = rng.pick(SHOP_NAMES);
+        // Keep the high street varied: no name more than twice.
+        for (let k = 0; k < 6 && (nameCount.get(signText) ?? 0) >= 2; k++) signText = dress.pick(SHOP_NAMES);
+        nameCount.set(signText, (nameCount.get(signText) ?? 0) + 1);
         signColor = rng.pick(SIGN_COLORS);
     }
     if (spec.type === 'house' && rng.chance(0.7)) frontWall(rect, facing, inner);
@@ -628,6 +671,45 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       signColor,
     });
     return true;
+  }
+
+  /**
+   * Small things in front of a building: vending machines (自販機) by shops,
+   * konbini and some houses, the odd post box. Uses the dressing stream.
+   */
+  function streetDressing(rect: Rect, type: BuildingType, facing: Facing, inner: Rect): void {
+    const alongX = facing === '-z' || facing === '+z';
+    const fwd: Vec2 = facing === '-z' ? { x: 0, z: -1 } : facing === '+z' ? { x: 0, z: 1 } : facing === '-x' ? { x: -1, z: 0 } : { x: 1, z: 0 };
+    const yaw = yawFromDir(fwd);
+    const faceLine = facing === '-z' ? rect.minZ : facing === '+z' ? rect.maxZ : facing === '-x' ? rect.minX : rect.maxX;
+    const lo = alongX ? rect.minX : rect.minZ;
+    const hi = alongX ? rect.maxX : rect.maxZ;
+    const at = (u: number, out: number): Vec2 => {
+      const n = faceLine + (alongX ? fwd.z : fwd.x) * out;
+      return alongX ? { x: u, z: n } : { x: n, z: u };
+    };
+    const free = (p: Vec2, r: number) =>
+      pointInRect(p, inner, 0.2) && network.locate(p).kind !== 'road' && network.locate(p).kind !== 'intersection' && !blocked(p, r);
+    const end = dress.chance(0.5);
+    const u0 = end ? hi - 0.7 : lo + 0.7;
+    const step = end ? -1.08 : 1.08;
+    let want = 0;
+    if (type === 'konbini') want = 2;
+    else if (type === 'shop') want = dress.chance(0.45) ? (dress.chance(0.4) ? 2 : 1) : 0;
+    else if (type === 'house' || type === 'apartment') want = dress.chance(type === 'house' ? 0.12 : 0.2) ? 1 : 0;
+    for (let i = 0; i < want; i++) {
+      const p = at(u0 + step * i, 0.48);
+      if (!free(p, 0.32)) break;
+      addProp({ kind: 'vending_machine', pos: p, yaw, variant: dress.int(0, 2) });
+    }
+    if (want > 0 && dress.chance(0.6)) {
+      const p = at(u0 + step * want + step * 0.2, 0.4);
+      if (free(p, 0.25)) addProp({ kind: 'recycle_bin', pos: p, yaw });
+    }
+    if ((type === 'shop' || type === 'konbini') && dress.chance(type === 'konbini' ? 1 : 0.06)) {
+      const p = at(end ? lo + 0.6 : hi - 0.6, 0.6);
+      if (free(p, 0.3)) addProp({ kind: 'post_box', pos: p, yaw });
+    }
   }
 
   /** Low concrete-block wall (ブロック塀) on the property line with a gap for the gate. */
@@ -998,6 +1080,27 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     });
     // Red post box (〒) on the sidewalk by the convenience store.
     addProp({ kind: 'post_box', pos: { x: 11.5, z: 9.8 }, yaw: Math.PI });
+    // 公衆電話: green public phone booths at the usual spots (store, bus stop, kōban, shrine).
+    for (const [x, z, yaw] of [
+      [9.6, 9.9, Math.PI],
+      [86.5, 10.0, Math.PI],
+      [-6.1, -61.0, Math.PI / 2],
+      [95.0, -100.5, 0],
+    ] as [number, number, number][]) {
+      const pos = { x, z };
+      const k = network.locate(pos).kind;
+      if (k === 'road' || k === 'intersection' || blocked(pos, 0.8)) continue;
+      addProp({ kind: 'phone_booth', pos, yaw });
+    }
+    for (const [x, z, yaw] of [
+      [104.5, -100.5, 0],
+      [88.5, 10.0, Math.PI],
+    ] as [number, number, number][]) {
+      const pos = { x, z };
+      const k = network.locate(pos).kind;
+      if (k === 'road' || k === 'intersection' || blocked(pos, 0.5)) continue;
+      addProp({ kind: 'post_box', pos, yaw });
+    }
     addCurveMirrors();
   }
 

@@ -15,8 +15,10 @@ and rules. It runs entirely in the browser — no install, no back end.
     driving school: outer loop, signalised crossroads, 止まれ junctions, 踏切 level crossing,
     S字, クランク, 坂道 hill start, 縦列駐車 and 方向変換 bays, numbered course boards and
     other 教習車 training cars.
-  - **桜ヶ丘 Town** — a Japanese neighbourhood with shops, houses, a shrine, a school
-    zone, AI traffic and pedestrians.
+  - **桜ヶ丘 Town** — a Japanese neighbourhood with three (fictional) konbini chains,
+    vending machines (自販機) on every street, 公衆電話 phone booths, 〒 post boxes, a 交番,
+    ramen and soba shops with noren and lanterns, vertical shop signs, AC units and
+    rooftop water tanks, a shrine, a school zone, AI traffic and pedestrians.
 - **Lessons with an instructor** — spoken instructions (Japanese or English) and
   deduction scoring from 100 points (pass ≥ 70), like a 技能検定.
 - **12 Japanese-style cars** — kei wagon, kei van, 軽トラ, kei sports, hatchback, hybrid,

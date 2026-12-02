@@ -393,6 +393,44 @@ export interface BuildingGeometries {
   signs: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number }[];
   /** Red paper lanterns (提灯) hung outside izakaya / ramen / sweet shops. */
   lanterns: THREE.Vector3[];
+  /** Projecting vertical shop signs (袖看板); planes face along the street. */
+  vsigns: { building: Building; center: THREE.Vector3; yaw: number; width: number; height: number }[];
+  /** Door curtains (暖簾) on food shops. */
+  noren: { word: string; color: string; center: THREE.Vector3; yaw: number; width: number; height: number }[];
+}
+
+const NOREN_WORD: [RegExp, string, string][] = [
+  [/ラーメン/, '麺', '#7a1414'],
+  [/そば|蕎麦/, 'そば', '#1d2b4f'],
+  [/食堂/, 'めし', '#1d2b4f'],
+  [/居酒屋/, '酒', '#1d2b4f'],
+  [/和菓子/, '甘味', '#5a2a4a'],
+];
+
+/** Cheap deterministic 0..1 hash for per-building variety. */
+const hash01 = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Air-conditioner outdoor unit (室外機): body + darker fan grille, vertex coloured. */
+function acUnit(out: THREE.BufferGeometry[], x: number, y: number, z: number, yaw: number) {
+  const body = new THREE.BoxGeometry(0.78, 0.58, 0.28);
+  body.rotateY(yaw);
+  body.translate(x, y + 0.29, z);
+  plainUVs(body);
+  const b = body.toNonIndexed();
+  colorize(b, '#e3e4df');
+  out.push(b);
+  const fan = new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12);
+  fan.rotateX(Math.PI / 2);
+  fan.translate(-0.13, 0, 0.145);
+  fan.rotateY(yaw);
+  fan.translate(x, y + 0.29, z);
+  plainUVs(fan);
+  const f = fan.toNonIndexed();
+  colorize(f, '#5e6266');
+  out.push(f);
 }
 
 const facingYaw = (f: Building['facing']): number => (f === '+z' ? 0 : f === '-z' ? Math.PI : f === '+x' ? Math.PI / 2 : -Math.PI / 2);
@@ -404,6 +442,8 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
   const shopfronts: BuildingGeometries['shopfronts'] = [];
   const signs: BuildingGeometries['signs'] = [];
   const lanterns: THREE.Vector3[] = [];
+  const vsigns: BuildingGeometries['vsigns'] = [];
+  const noren: BuildingGeometries['noren'] = [];
 
   for (const b of buildings) {
     if (b.type === 'konbini') continue; // bespoke model
@@ -445,7 +485,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
       const awNI = aw.toNonIndexed();
       colorize(awNI, b.signColor ?? '#555');
       details.push(awNI);
-      if (/居酒屋|ラーメン|和菓子|食堂/.test(b.signText ?? '')) {
+      if (/居酒屋|ラーメン|和菓子|食堂|そば/.test(b.signText ?? '')) {
         const side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
         for (const k of [-1, 1]) {
           const off = k * (faceWidth / 2 - 0.7);
@@ -459,6 +499,27 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         width: Math.min(faceWidth - 0.8, 7),
         height: 0.95,
       });
+      const side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+      if (b.floors >= 2 && b.signText) {
+        // Projecting sign at one end of the facade, above the awning.
+        const k = hash01(b.id) < 0.5 ? -1 : 1;
+        const off = k * (faceWidth / 2 - 0.35);
+        const h = Math.min(2.4, b.height - 4.6);
+        if (h > 1.2) {
+          vsigns.push({
+            building: b,
+            center: new THREE.Vector3(front.x + side.x * off + fwd.x * 0.5, 4.3 + h / 2, front.z + side.z * off + fwd.z * 0.5),
+            yaw: yaw + Math.PI / 2,
+            width: 0.55,
+            height: h,
+          });
+        }
+      }
+      const nw = NOREN_WORD.find(([re]) => re.test(b.signText ?? ''));
+      if (nw) {
+        const off = (hash01(b.id + 3) - 0.5) * (faceWidth - 3);
+        noren.push({ word: nw[1], color: nw[2], center: new THREE.Vector3(front.x + side.x * off + fwd.x * 0.12, 2.15, front.z + side.z * off + fwd.z * 0.12), yaw, width: 1.5, height: 0.75 });
+      }
     } else {
       const kind: FacadeKind = b.type === 'house' || b.type === 'koban' ? 'house' : b.type === 'office' ? 'office' : 'apartment';
       const bodyH = b.roof === 'gable' ? b.height : b.height;
@@ -497,8 +558,41 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         colorize(u, '#9a9c9e');
         details.push(u);
       }
+      const side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+      if (b.type === 'house') {
+        // One or two outdoor AC units against the side wall at ground level.
+        const n = 1 + (hash01(b.id) > 0.6 ? 1 : 0);
+        const sideDepth = faceWidth / 2 + 0.2;
+        for (let i = 0; i < n; i++) {
+          const along = (i - (n - 1) / 2) * 1.1 - faceDepth * 0.15;
+          acUnit(details, cx + side.x * sideDepth + fwd.x * along, 0, cz + side.z * sideDepth + fwd.z * along, yaw + Math.PI / 2);
+        }
+      }
+      if (b.type === 'apartment' && b.floors >= 4 && hash01(b.id + 9) < 0.7) {
+        // Rooftop water tank (高置水槽) on a steel stand.
+        const tank = new THREE.CylinderGeometry(0.95, 0.95, 1.7, 14);
+        tank.translate(cx - w * 0.2, b.height + 1.55, cz + d * 0.15);
+        plainUVs(tank);
+        const t = tank.toNonIndexed();
+        colorize(t, '#d4d7d6');
+        details.push(t);
+        const stand = new THREE.BoxGeometry(1.8, 0.7, 1.8);
+        stand.translate(cx - w * 0.2, b.height + 0.35, cz + d * 0.15);
+        plainUVs(stand);
+        const st = stand.toNonIndexed();
+        colorize(st, '#6f7478');
+        details.push(st);
+      }
       if (b.type === 'apartment') {
-        // Continuous balcony slabs on the facade side.
+        // Continuous balcony slabs on the facade side, an AC unit per flat.
+        const flats = Math.max(1, Math.floor((faceWidth - 0.6) / 3.6));
+        for (let f = 0; f < b.floors; f++) {
+          for (let j = 0; j < flats; j++) {
+            if (hash01(b.id * 31 + f * 7 + j) < 0.2) continue;
+            const off = -faceWidth / 2 + 0.3 + (j + 0.5) * ((faceWidth - 0.6) / flats) + 1.0;
+            acUnit(details, front.x + side.x * off + fwd.x * (f === 0 ? 0.4 : 0.35), f * 3.0 + (f === 0 ? 0 : 0.075), front.z + side.z * off + fwd.z * (f === 0 ? 0.4 : 0.35), yaw);
+          }
+        }
         for (let f = 1; f < b.floors; f++) {
           const slab = new THREE.BoxGeometry(faceWidth - 0.6, 0.15, 1.1);
           slab.rotateY(yaw);
@@ -537,6 +631,8 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
     shopfronts,
     signs,
     lanterns,
+    vsigns,
+    noren,
   };
 }
 

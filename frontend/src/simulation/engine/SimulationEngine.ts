@@ -213,10 +213,12 @@ export class SimulationEngine {
     this.courseMonitor = new CourseMonitor(this.course, this.network, params);
     let missionDef = scenario.mission;
     if (missionDef && scenario.spawnMode === 'random' && missionDest) {
-      // Time limit scales with the route from the random start: ~6.5 m/s average plus 30 s, rounded to 10 s.
+      // Time limit scales with the route from the random start: ~6.5 m/s average in town (5 m/s on the
+      // slower 30 km/h school course) plus 30 s, rounded to 10 s.
       const plan = this.navigator.plan(spawn.position, spawn.yaw, missionDest);
       const route = plan?.remainingM ?? 300;
-      const limit = Math.min(420, Math.max(90, Math.ceil((route / 6.5 + 30) / 10) * 10));
+      const avg = map.kind === 'school' ? 5 : 6.5;
+      const limit = Math.min(420, Math.max(90, Math.ceil((route / avg + 30) / 10) * 10));
       missionDef = { ...missionDef, spawn, timeLimitS: limit };
     }
     this.mission = missionDef ? new MissionTracker(missionDef) : null;
@@ -818,6 +820,9 @@ export class SimulationEngine {
       elapsed_s: round(r.elapsedS, 3),
       time_left_s: round(r.timeLeftS, 3),
       stars: r.stars,
+      reward_points: r.reward.total,
+      violations: r.reward.violations,
+      collisions: r.reward.collisions,
       penalty_points: this.penalties.points,
       fines_jpy: this.penalties.fines,
     });

@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { SimulationEngine, PHYSICS_HZ } from '../src/simulation/engine/SimulationEngine';
 import { FREE_DRIVE, type ScenarioConfig } from '../src/simulation/scenarios/types';
-import { MISSIONS, MissionTracker, formatClock, parseClock } from '../src/simulation/missions/missions';
+import { MISSIONS, MissionTracker, REWARD, computeReward, formatClock, missionsForMap, parseClock } from '../src/simulation/missions/missions';
+import { DRIVING_SCHOOL_MAP } from '../src/simulation/maps/drivingSchool';
 import { NO_CONTROLS } from '../src/simulation/controls/InputShaper';
 import { JAPANESE_URBAN_MAP } from '../src/simulation/maps/japaneseUrban';
 import { RoadNetwork } from '../src/simulation/maps/RoadNetwork';
+
+const MAPS_BY_ID = { [JAPANESE_URBAN_MAP.id]: JAPANESE_URBAN_MAP, [DRIVING_SCHOOL_MAP.id]: DRIVING_SCHOOL_MAP };
 
 const missionScenario = (id: string, over: Partial<ScenarioConfig> = {}): ScenarioConfig => {
   const m = MISSIONS.find((x) => x.id === id)!;
   return {
     ...FREE_DRIVE,
+    mapId: m.mapId,
     spawn: m.spawn,
     environment: m.environment,
     traffic: { ...FREE_DRIVE.traffic, density: 'none' },
@@ -26,8 +30,8 @@ describe('missions', () => {
   });
 
   it('every mission spawns on a road lane heading the right way and has a reachable, timed route', () => {
-    const net = new RoadNetwork(JAPANESE_URBAN_MAP);
     for (const m of MISSIONS) {
+      const net = new RoadNetwork(MAPS_BY_ID[m.mapId]);
       const loc = net.locate(m.spawn.position);
       expect(loc.kind, m.id).toBe('road');
       const e = new SimulationEngine(missionScenario(m.id));
@@ -82,6 +86,7 @@ describe('missions', () => {
 describe('random start', () => {
   const random = (seed: number, mission?: (typeof MISSIONS)[number]): ScenarioConfig => ({
     ...FREE_DRIVE,
+    mapId: mission?.mapId ?? FREE_DRIVE.mapId,
     traffic: { ...FREE_DRIVE.traffic, density: 'none' },
     pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' },
     spawnMode: 'random',
@@ -116,5 +121,48 @@ describe('random start', () => {
       expect(limit).toBeGreaterThan(e.route!.remainingM / 6.5);
       expect(Math.hypot(e.spawn.position.x - e.destination!.position.x, e.spawn.position.z - e.destination!.position.z)).toBeGreaterThan(150);
     }
+  });
+});
+
+describe('mission rewards', () => {
+  const m = MISSIONS[0];
+  it('both maps have timed missions', () => {
+    expect(missionsForMap(JAPANESE_URBAN_MAP.id).length).toBeGreaterThanOrEqual(5);
+    expect(missionsForMap(DRIVING_SCHOOL_MAP.id).length).toBeGreaterThanOrEqual(3);
+    for (const x of MISSIONS) expect(MAPS_BY_ID[x.mapId], x.id).toBeTruthy();
+    for (const x of MISSIONS) expect(MAPS_BY_ID[x.mapId].places.some((p) => p.id === x.destinationId), x.id).toBe(true);
+  });
+
+  it('a clean, quick run earns the most; each violation and collision costs points; failure earns nothing', () => {
+    const clean = computeReward(m, true, m.timeLimitS / 2, 0, 0);
+    expect(clean.cleanBonus).toBe(REWARD.cleanBonus);
+    expect(clean.total).toBe(100 + 50 + REWARD.cleanBonus);
+    const one = computeReward(m, true, m.timeLimitS / 2, 1, 0);
+    expect(one.cleanBonus).toBe(0);
+    expect(one.total).toBe(100 + 50 - REWARD.perViolation);
+    const two = computeReward(m, true, m.timeLimitS / 2, 2, 1);
+    expect(two.total).toBeLessThan(one.total);
+    expect(computeReward(m, true, m.timeLimitS / 4, 0, 0).total).toBeLessThan(clean.total);
+    expect(computeReward(m, true, 0, 20, 5).total).toBe(0);
+    expect(computeReward(m, false, m.timeLimitS, 0, 0).total).toBe(0);
+  });
+
+  it('the tracker counts violations and collisions (one per crash) during the mission', () => {
+    const t = new MissionTracker(m);
+    t.step(1, 0);
+    t.onEvent('penalty', {});
+    t.onEvent('collision', { obstacle_type: 'static', impact_speed_mps: 3 });
+    t.onEvent('collision', { obstacle_type: 'static', impact_speed_mps: 2 });
+    t.onEvent('collision', { obstacle_type: 'static', impact_speed_mps: 0.3 });
+    expect(t.violations).toBe(1);
+    expect(t.collisions).toBe(1);
+    t.step(2, 1);
+    t.onEvent('destination_reached', { destination_id: m.destinationId });
+    const r = t.result(1);
+    expect(r.status).toBe('success');
+    expect(r.reward.violations).toBe(1);
+    expect(r.reward.collisions).toBe(1);
+    expect(r.reward.cleanBonus).toBe(0);
+    expect(r.stars).toBeLessThan(3);
   });
 });

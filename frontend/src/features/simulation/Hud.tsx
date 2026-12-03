@@ -29,7 +29,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       {flash && <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 140px 30px rgba(220,30,30,0.55)' }} />}
 
       {/* Session status (moves to the lower left in the driver's view so the rear-view mirror stays clear) */}
-      <div className={`absolute left-4 flex items-start gap-2 ${cameraMode === 'driver' ? 'bottom-[84px] flex-col-reverse' : 'top-4 flex-col'}`}>
+      <div className={`absolute left-4 flex items-start gap-2 ${cameraMode === 'driver' ? 'bottom-[84px] max-w-[200px] flex-col-reverse' : 'top-4 flex-col'}`}>
       <div className="rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
         <div className="font-semibold tracking-wide text-slate-100">{scenarioName}</div>
         <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
@@ -43,14 +43,14 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       </div>
 
       {showPenalties && (
-        <div className="rounded-md bg-slate-950/55 px-3 py-1.5 text-xs backdrop-blur-sm">
+        <div className="rounded-md bg-slate-950/55 px-3 py-1.5 text-xs leading-5 backdrop-blur-sm">
           <span className="text-slate-300">{t('Violations', '違反')} </span>
           <span className="font-mono font-semibold">{hud.violations}</span>
           <span className="ml-3 text-slate-300">{t('Points', '点数')} </span>
           <span className={`font-mono font-semibold ${hud.penaltyPoints >= 6 ? 'text-red-400' : ''}`}>{hud.penaltyPoints}</span>
           <span className="ml-3 text-slate-300">{t('Fines', '反則金')} </span>
           <span className="font-mono font-semibold">¥{hud.finesJpy.toLocaleString('ja-JP')}</span>
-          <span className="ml-3 text-slate-500">{t('V details · H keys', 'V 詳細 · H キー')}</span>
+          {cameraMode !== 'driver' && <span className="ml-3 text-slate-500">{t('V details · H keys', 'V 詳細 · H キー')}</span>}
           {hud.penaltyPoints >= 6 && <div className="mt-0.5 text-red-300">{t('6+ points: licence suspension for a first offender', '6点以上：免許停止（前歴なしの場合）')}</div>}
         </div>
       )}
@@ -114,7 +114,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       </div>
 
       {/* Damage + camera */}
-      <div className="absolute bottom-5 left-5 rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
+      <div className={`absolute bottom-5 left-5 rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="text-slate-300">{t('Damage', '損傷')}</span>
           <div className="h-1.5 w-24 overflow-hidden rounded bg-slate-700">
@@ -123,8 +123,12 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           <span className="font-mono tabular-nums">{hud.collisions}×</span>
         </div>
         <div className="text-slate-400">
-          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> {t('camera', '視点')} · <kbd className="font-mono">R</kbd> {t('reset', 'リセット')} ·{' '}
-          <kbd className="font-mono">Q</kbd>/<kbd className="font-mono">E</kbd> {t('indicators', 'ウインカー')}
+          {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> {t('camera', '視点')}
+          {cameraMode !== 'driver' && (
+            <>
+              {' '}· <kbd className="font-mono">R</kbd> {t('reset', 'リセット')} · <kbd className="font-mono">Q</kbd>/<kbd className="font-mono">E</kbd> {t('indicators', 'ウインカー')}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -322,11 +322,22 @@ export class CarInterior {
 
     // ── Mirrors (rear view on a windscreen stem + door mirror glass) ─────
     // Hung from the windscreen a little below the roof line, ~0.65 m ahead of the driver's eye.
-    const tW = 0.16;
-    const zW = X(pr.uRoofF) + tW * (X(pr.uWs) - X(pr.uRoofF));
-    const yW = pr.roof + tW * (pr.belt - pr.roof);
-    const rvPos = new THREE.Vector3(0.0, yW - 0.1, zW - 0.07);
-    const rvm = buildRearViewMirror(rvPos, eye, mirrorGlassMaterial(mirrorTextures?.rear), yW - 0.015, UPPER);
+    // A real mirror sits ~0.6–0.7 m ahead of the eye and only a little above it, so it never fills the
+    // top of the view. Its mount is found on the windscreen line (roof front → base) at the chosen
+    // height: in low, raked cabins that is lower and further forward than the roof joint.
+    const glassAt = (y: number) => {
+      const t = Math.min(1, Math.max(0, (pr.roof - y) / (pr.roof - pr.belt)));
+      return X(pr.uRoofF) + t * (X(pr.uWs) - X(pr.uRoofF));
+    };
+    const yW = pr.roof + 0.16 * (pr.belt - pr.roof);
+    let rvY = Math.min(yW - 0.1, eye.y + 0.1);
+    // Low roofs (sports cars, raised seats): drop it down the glass until it is ~0.55 m ahead.
+    while (glassAt(rvY + 0.085) - 0.07 - eye.z < 0.55 && rvY > eye.y + 0.05) rvY -= 0.02;
+    const mountY = rvY + 0.085;
+    const rvPos = new THREE.Vector3(0.0, rvY, glassAt(mountY) - 0.07);
+    const rvDist = rvPos.distanceTo(eye);
+    const rvScale = Math.min(0.88, Math.max(0.7, rvDist / 0.8));
+    const rvm = buildRearViewMirror(rvPos, eye, mirrorGlassMaterial(mirrorTextures?.rear), mountY, UPPER, rvScale);
     g.add(rvm.group);
     this.mirrorPlanes.push(rvm.glass);
     car.mirrors.forEach((m, i) => {
@@ -599,21 +610,21 @@ export class CarInterior {
     g.font = '18px system-ui';
     g.textAlign = 'left';
     g.fillText(tr('NAVI', 'ナビ'), 16, 30);
-    g.textAlign = 'right';
+    // The right edge of the screen sits behind the meter hood from the driver's seat: keep text left.
+    const navW = g.measureText(tr('NAVI', 'ナビ')).width;
     g.fillStyle = '#ffffff';
     g.font = 'bold 22px system-ui';
-    g.fillText(s.clock, W - 16, 32);
-    g.textAlign = 'left';
+    g.fillText(s.clock, 16 + navW + 14, 31);
     g.font = 'bold 30px system-ui';
     g.fillStyle = '#ffffff';
-    g.fillText(s.navLine1 || tr('Free drive', '自由走行'), 16, 92, W - 32);
+    g.fillText(s.navLine1 || tr('Free drive', '自由走行'), 16, 92, W - 90);
     g.font = '20px system-ui';
     g.fillStyle = '#b9d3f5';
-    g.fillText(s.navLine2, 16, 126, W - 32);
+    g.fillText(s.navLine2, 16, 126, W - 90);
     if (s.missionLine) {
       g.fillStyle = '#ffd166';
       g.font = 'bold 22px system-ui';
-      g.fillText(s.missionLine, 16, 182, W - 32);
+      g.fillText(s.missionLine, 16, 182, W - 90);
     }
     tex.needsUpdate = true;
   }

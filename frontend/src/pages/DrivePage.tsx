@@ -48,7 +48,7 @@ function loadSetup(): DriveSetup {
       if (!MAPS[s.mapId]) s.mapId = DEFAULT_SETUP.mapId;
       const okMode =
         s.mode === 'free' ||
-        (s.mode.startsWith('mission:') && MISSIONS_BY_ID[s.mode.slice(8)] && s.mapId !== DRIVING_SCHOOL_MAP.id) ||
+        (s.mode.startsWith('mission:') && MISSIONS_BY_ID[s.mode.slice(8)]?.mapId === s.mapId) ||
         (s.mode.startsWith('lesson:') && LESSONS_BY_ID[s.mode.slice(7)] && s.mapId === DRIVING_SCHOOL_MAP.id);
       if (!okMode) s.mode = 'free';
       if (VEHICLES_BY_ID[s.vehicleId]) return s;
@@ -64,7 +64,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
   const lesson = setup.mode.startsWith('lesson:') ? LESSONS_BY_ID[setup.mode.slice(7)] : undefined;
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
   if (school) {
-    return {
+    const practice: ScenarioConfig = {
       ...FREE_DRIVE,
       id: lesson ? `lesson-${lesson.id}` : 'school-practice',
       name: lesson ? `${tr('Lesson', '教習')}: ${tr(lesson.title, lesson.titleJa)}` : tr('Free practice (driving school)', '自由練習（教習所）'),
@@ -82,6 +82,17 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       spawnSeed,
       lessonId: lesson?.id,
       allowEnvironmentChange: !lesson,
+    };
+    if (!mission) return practice;
+    return {
+      ...practice,
+      id: `mission-${mission.id}`,
+      name: `${tr('Mission', 'ミッション')}: ${tr(mission.title, mission.titleJa)}`,
+      environment: mission.environment,
+      traffic: { ...practice.traffic, density: setup.traffic === 'none' ? 'none' : mission.traffic },
+      pedestrians: { ...practice.pedestrians, density: setup.pedestrians === 'none' ? 'none' : mission.pedestrians },
+      mission,
+      allowEnvironmentChange: false,
     };
   }
   const base: ScenarioConfig = {

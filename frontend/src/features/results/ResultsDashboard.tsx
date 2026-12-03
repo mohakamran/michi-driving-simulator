@@ -48,7 +48,7 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
     </Badge>
   ) : mission ? (
     <Badge tone={mission.status === 'success' ? 'good' : 'bad'}>
-      {mission.status === 'success' ? `${t('Mission complete', 'ミッション成功')} · ${'★'.repeat(mission.stars)}${'☆'.repeat(3 - mission.stars)}` : t('Mission not completed', 'ミッション失敗')}
+      {mission.status === 'success' ? `${t('Mission complete', 'ミッション成功')} · ${'★'.repeat(mission.stars)}${'☆'.repeat(3 - mission.stars)} · 🏅 ${mission.reward.total} ${t('pts', 'pt')}` : t('Mission not completed', 'ミッション失敗')}
     </Badge>
   ) : null;
 

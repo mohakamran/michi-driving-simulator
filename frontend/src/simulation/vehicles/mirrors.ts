@@ -137,11 +137,19 @@ export function buildDoorMirrorGlass(m: THREE.Vector3, mat: THREE.Material): THR
  * Rear-view mirror on a stem from the windscreen, with a sensor cover behind.
  * `pos` is the glass centre; it is turned to face `eye`. Returns the group and the glass mesh.
  */
-export function buildRearViewMirror(pos: THREE.Vector3, eye: THREE.Vector3, glassMat: THREE.Material, mountY: number, housingMat: THREE.Material): { group: THREE.Group; glass: THREE.Mesh } {
+export function buildRearViewMirror(
+  pos: THREE.Vector3,
+  eye: THREE.Vector3,
+  glassMat: THREE.Material,
+  mountY: number,
+  housingMat: THREE.Material,
+  scale = 1,
+): { group: THREE.Group; glass: THREE.Mesh } {
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.position.copy(pos);
   body.lookAt(eye);
+  body.scale.setScalar(scale);
   // lookAt points +Z at the eye: glass in front, shell behind.
   const shell = new THREE.Mesh(
     new THREE.ExtrudeGeometry(rearMirrorShape(0.004), { depth: 0.012, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.006, bevelSegments: 3, curveSegments: 12 }),
@@ -164,7 +172,7 @@ export function buildRearViewMirror(pos: THREE.Vector3, eye: THREE.Vector3, glas
   stem.position.copy(from).add(top).multiplyScalar(0.5);
   stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(from).normalize());
   group.add(stem);
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.07), housingMat);
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.11 * scale, 0.05 * scale, 0.07 * scale), housingMat);
   cover.position.set(pos.x, mountY - 0.02, pos.z + 0.08);
   group.add(cover);
   return { group, glass };

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { REWARD } from '../../simulation/missions/missions';
+import { saveMissionReward, type MissionRecords } from './missionRecords';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
 import { KeyGrid } from './GarageMenu';
@@ -23,6 +25,14 @@ export function MissionPanel() {
       </div>
       <div className="text-xs text-slate-400">
         {t(`Arrive by ${m.deadline}`, `${m.deadline} までに到着`)} · {m.rules.join(' · ')}
+      </div>
+      <div className="mt-1 flex items-baseline justify-between border-t border-white/10 pt-1 text-xs">
+        <span className={m.violations + m.collisions === 0 ? 'text-emerald-300' : 'text-amber-300'}>
+          {m.violations + m.collisions === 0
+            ? t('Clean so far · clean bonus kept', 'ここまで無違反 · 無違反ボーナス維持')
+            : t(`${m.violations} violation(s) · ${m.collisions} collision(s)`, `違反 ${m.violations} 件 · 衝突 ${m.collisions} 件`)}
+        </span>
+        <span className="font-mono text-amber-200">🏅 {m.potential} {t('pts', 'pt')}</span>
       </div>
     </div>
   );
@@ -111,6 +121,16 @@ export function MissionResult(props: { engine: SimulationEngine; onRetry: () => 
   if (!m) return null;
   const ok = m.status === 'success';
   const e = props.engine;
+  const done = useRef(false);
+  const [saved, setSaved] = useState<{ newBest: boolean; records: MissionRecords } | null>(null);
+  const missionId = e.mission?.def.id;
+  const total = m.reward.total;
+  useEffect(() => {
+    if (!ok || done.current || !missionId) return;
+    done.current = true;
+    setSaved(saveMissionReward(missionId, total));
+  }, [ok, missionId, total]);
+  const rw = m.reward;
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-8 text-center text-white shadow-2xl">
@@ -144,7 +164,53 @@ export function MissionResult(props: { engine: SimulationEngine; onRetry: () => 
             <div className="font-mono text-lg">¥{e.penalties.fines.toLocaleString('ja-JP')}</div>
           </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">{t('★ arrive on time · ★ no penalty points · ★ with at least a quarter of the time to spare', '★ 時間内に到着 · ★ 違反点数なし · ★ 制限時間の4分の1以上を残して到着')}</p>
+        <div className="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4 text-left text-sm">
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="font-semibold text-amber-200">🏅 {t('Reward', '報酬')}</span>
+            <span className="font-mono text-2xl font-bold text-amber-200" data-reward={rw.total}>
+              {rw.total} {t('pts', 'pt')}
+            </span>
+          </div>
+          {ok ? (
+            <table className="w-full font-mono text-xs text-slate-300">
+              <tbody>
+                <tr>
+                  <td className="py-0.5 font-sans">{t('Arrived on time', '時間内に到着')}</td>
+                  <td className="text-right">+{rw.base}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 font-sans">{t('Time bonus (time left)', '時間ボーナス（残り時間）')}</td>
+                  <td className="text-right">+{rw.timeBonus}</td>
+                </tr>
+                <tr className={rw.cleanBonus ? 'text-emerald-300' : 'text-slate-500'}>
+                  <td className="py-0.5 font-sans">{t('Clean run — no violations, no collisions', '無違反・無衝突ボーナス')}</td>
+                  <td className="text-right">{rw.cleanBonus ? `+${rw.cleanBonus}` : '—'}</td>
+                </tr>
+                {rw.violations > 0 && (
+                  <tr className="text-red-300">
+                    <td className="py-0.5 font-sans">{t(`Violations ×${rw.violations} (−${REWARD.perViolation} each)`, `違反 ×${rw.violations}（各 −${REWARD.perViolation}）`)}</td>
+                    <td className="text-right">−{rw.violations * REWARD.perViolation}</td>
+                  </tr>
+                )}
+                {rw.collisions > 0 && (
+                  <tr className="text-red-300">
+                    <td className="py-0.5 font-sans">{t(`Collisions ×${rw.collisions} (−${REWARD.perCollision} each)`, `衝突 ×${rw.collisions}（各 −${REWARD.perCollision}）`)}</td>
+                    <td className="text-right">−{rw.collisions * REWARD.perCollision}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-xs text-slate-400">{t('No reward — only missions completed on time earn points.', '報酬なし。時間内に達成したミッションだけがポイントを獲得します。')}</p>
+          )}
+          {ok && saved && (
+            <p className="mt-2 text-xs text-slate-400">
+              {saved.newBest && <span className="mr-2 font-semibold text-amber-300">{t('New best!', '自己ベスト更新！')}</span>}
+              {t(`Total earned: ${saved.records.total} pts`, `累計獲得: ${saved.records.total} pt`)}
+            </p>
+          )}
+        </div>
+        <p className="mt-3 text-xs text-slate-500">{t('★ arrive on time · ★ clean run · ★ with at least a quarter of the time to spare', '★ 時間内に到着 · ★ 無違反・無衝突 · ★ 制限時間の4分の1以上を残して到着')}</p>
         <div className="mt-6 flex justify-center gap-3">
           <button type="button" onClick={props.onMenu} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             {t('Garage', 'ガレージ')}

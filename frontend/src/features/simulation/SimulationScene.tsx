@@ -1,3 +1,4 @@
+import { computeReward } from '../../simulation/missions/missions';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
@@ -486,6 +487,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           status: m.status,
           reason: m.reason,
           stars: r.stars,
+          reward: r.reward,
+          potential: computeReward(m.def, true, left, m.violations, m.collisions).total,
+          violations: m.violations,
+          collisions: m.collisions,
         });
         if (m.status !== 'active' && ui.phase === 'driving') ui.setPhase('mission_result');
       }

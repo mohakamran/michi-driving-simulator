@@ -30,11 +30,25 @@ export function DocsPage() {
         <Section title={t('Getting started', 'はじめかた')}>
           <ol className="list-decimal space-y-1 pl-5">
             <li>{t('Press “Start driving” and choose a map: the driving school or the town.', '「運転をはじめる」を押し、マップ（教習所 または 街）を選びます。')}</li>
-            <li>{t('Choose what to do: free practice, a lesson with the instructor (school) or a mission (town).', '自由練習、教官と教習（教習所）、ミッション（街）から選びます。')}</li>
+            <li>{t('Choose what to do: free practice, a lesson with the instructor (school only) or a timed mission (both maps).', '自由練習、教官と教習（教習所のみ）、時間制限つきミッション（両マップ）から選びます。')}</li>
             <li>{t('Pick a car and colour, then the time of day, weather, traffic and pedestrians.', '車と色、時間帯・天気・交通量・歩行者を選びます。')}</li>
             <li>{t('Drive on the left, follow signals and signs, and indicate before turning.', '左側通行で、信号と標識に従い、曲がる前にウインカーを出しましょう。')}</li>
-            <li>{t('End the drive from the pause menu (Esc) to see your results.', '一時停止メニュー（Esc）から運転を終了すると結果が表示されます。')}</li>
+            <li>
+              {t(
+                'End the drive from the pause menu (Esc) to see your results: charts, a route map with every event, and a PDF report you can download.',
+                '一時停止メニュー（Esc）から運転を終了すると、グラフ、出来事を示したルートマップ、ダウンロードできる PDF レポートなどの結果が表示されます。',
+              )}
+            </li>
           </ol>
+        </Section>
+
+        <Section title={t('Missions and rewards', 'ミッションと報酬')}>
+          <p>
+            {t(
+              'A mission gives you a destination and a time limit (the countdown is at the top of the screen). Only an on-time arrival earns reward points: 100 for arriving, up to 100 more for time left, and a 100-point bonus for a clean run with no violations and no collisions. Each violation costs 25 points and each collision 40. Breaking a mission rule (too many penalty points, a red light, hitting a pedestrian) or running out of time fails the mission with no reward. Your best per mission and your running total are kept in this browser.',
+              'ミッションでは目的地と制限時間が与えられます（画面上部にカウントダウン）。報酬ポイントは時間内に到着した場合のみ：到着で100、残り時間に応じて最大100、違反も衝突もない「無違反ボーナス」で100。違反1件ごとに25、衝突1件ごとに40を減点します。ミッションのルール違反（点数超過・信号無視・歩行者との接触）や時間切れは失敗となり、報酬はありません。ミッションごとのベストと累計はこのブラウザに保存されます。',
+            )}
+          </p>
         </Section>
 
         <Section title={t('Controls', '操作方法')}>
@@ -47,6 +61,18 @@ export function DocsPage() {
             {t(
               'An original course laid out like a Japanese designated driving school: outer loop, signalised crossroads, 止まれ junctions, a level crossing, S-curve, crank, hill start, parallel parking and reversing bays. Lessons are scored like a 技能検定: you start with 100 points and must keep 70 or more.',
               '指定自動車教習所をモデルにしたオリジナルコースです。外周、信号交差点、止まれの交差点、踏切、S字、クランク、坂道発進、縦列駐車、方向変換があります。教習は技能検定と同じく100点からの減点方式で、70点以上で合格です。',
+            )}
+          </p>
+          <p>
+            {t(
+              'The first lesson and the skill test start parked with the engine off. Follow the 乗車前の確認 routine in order: look all round (Z, X, G), seatbelt (F), hold the brake (S), start the engine (I), shift P → D (Shift), release the parking brake (Space), signal right (E) and look over your shoulder (X), then pull away. Steps out of order cost 5 points.',
+              '最初の教習と技能検定は、エンジンを止めた駐車状態から始まります。乗車前の確認を順番に行います：周囲の確認（Z・X・G）、シートベルト（F）、ブレーキを踏む（S）、エンジン始動（I）、P → D（Shift）、サイドブレーキを戻す（Space）、右の合図（E）と後方確認（X）、そして発進。順番を間違えると5点減点です。',
+            )}
+          </p>
+          <p>
+            {t(
+              'Challenges are timed runs — crank time attack, no-mistake S-curve, precision stops, night drive and a rainy hill start — ranked S / A / B / C on score and time. Your best rank is kept in this browser.',
+              'チャレンジはタイム計測つきの走行です（クランク タイムアタック、S字 ノーミス、停止位置ピタリ、夜間教習、雨の坂道発進）。得点とタイムで S・A・B・C のランクがつき、ベストランクはこのブラウザに保存されます。',
             )}
           </p>
         </Section>

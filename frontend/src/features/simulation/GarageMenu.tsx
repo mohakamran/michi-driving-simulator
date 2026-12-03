@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
 import { silhouettePath } from '../../simulation/vehicles/carModel';
-import { MISSIONS, type MissionDef } from '../../simulation/missions/missions';
+import { missionsForMap, type MissionDef } from '../../simulation/missions/missions';
+import { loadMissionRecords } from './missionRecords';
 import type { Density, EnvironmentConfig } from '../../simulation/scenarios/types';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { CarPreview } from './CarPreview';
@@ -118,7 +119,30 @@ function Silhouette({ model, color }: { model: VehicleModel; color: string }) {
   );
 }
 
-function MissionCard({ m, selected, onPick }: { m: MissionDef; selected: boolean; onPick: () => void }) {
+/** Timed missions for one map, with the reward rules and the player's bests. */
+function MissionList({ mapId, current, onPick, bare }: { mapId: string; current: string; onPick: (id: string) => void; bare?: boolean }) {
+  const t = useT();
+  const rec = useMemo(() => loadMissionRecords(), []);
+  return (
+    <div className={bare ? '' : 'mt-5'}>
+      {!bare && <div className="mb-2 text-sm font-semibold text-slate-200">🎯 {t('Missions', 'ミッション')}</div>}
+      <p className="mb-2 text-xs text-slate-400">
+        {t(
+          'Reach the destination before the time runs out. On-time arrival earns points; a clean run (no violations, no collisions) earns a bonus, and each violation costs points.',
+          '制限時間内に目的地へ。時間内に到着するとポイント獲得。無違反・無衝突ならボーナス、違反するたびに減点されます。',
+        )}
+        {rec.completed > 0 && <span className="ml-1 text-amber-200">{t(`Total earned: ${rec.total} pts.`, `累計: ${rec.total} pt`)}</span>}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {missionsForMap(mapId).map((m) => (
+          <MissionCard key={m.id} m={m} best={rec.best[m.id]} selected={current === `mission:${m.id}`} onPick={() => onPick(m.id)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MissionCard({ m, selected, onPick, best }: { m: MissionDef; selected: boolean; onPick: () => void; best?: number }) {
   const t = useT();
   return (
     <button type="button" onClick={onPick} aria-pressed={selected} className={`${card(selected)} p-4`}>
@@ -131,6 +155,7 @@ function MissionCard({ m, selected, onPick }: { m: MissionDef; selected: boolean
           {t('Traffic', '交通量')} {densityLabel(t)[m.traffic]}
         </span>
         <span className="rounded bg-white/5 px-2 py-0.5">⏱ {t('timed', '時間制限あり')}</span>
+        {best !== undefined && <span className="rounded bg-amber-300/15 px-2 py-0.5 text-amber-200">🏅 {t(`best ${best} pts`, `ベスト ${best} pt`)}</span>}
       </div>
     </button>
   );
@@ -191,7 +216,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const [settings, setSettings] = useState(false);
   const model = VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0];
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
-  const mission = setup.mode.startsWith('mission:') ? (MISSIONS.find((m) => `mission:${m.id}` === setup.mode) ?? null) : null;
+  const mission = setup.mode.startsWith('mission:') ? (missionsForMap(setup.mapId).find((m) => `mission:${m.id}` === setup.mode) ?? null) : null;
   const lesson = setup.mode.startsWith('lesson:') ? (LESSONS.find((l) => `lesson:${l.id}` === setup.mode) ?? null) : null;
   const voice = useSettings((s) => s.voice);
   const setVoice = useSettings((s) => s.setVoice);
@@ -331,7 +356,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           <div className="mx-auto max-w-5xl">
             <h1 className="text-2xl font-semibold">{school ? t('Practise freely, or take a lesson?', '自由練習にしますか？教習を受けますか？') : t('Drive freely, or take on a mission?', '自由に走りますか？ミッションに挑戦しますか？')}</h1>
             <p className="mt-1 text-sm text-slate-400">
-              {school ? t('Lessons go in order, like a real 教習所. Each one is scored by the instructor.', '本物の教習所のように順番に進みます。教官が採点します。') : t('Missions have a destination and a deadline. Free drive has neither.', 'ミッションには目的地と制限時間があります。自由走行にはありません。')}
+              {school ? t('Lessons go in order, like a real 教習所, scored by the instructor. Timed missions are further down.', '本物の教習所のように順番に進み、教官が採点します。時間制限つきのミッションは下にあります。') : t('Missions have a destination and a deadline. Free drive has neither.', 'ミッションには目的地と制限時間があります。自由走行にはありません。')}
             </p>
             <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
               <div className="space-y-4">
@@ -384,13 +409,10 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     })}
                   </ol>
                   <ChallengeList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />
+                  <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} />
                   </>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {MISSIONS.map((m) => (
-                      <MissionCard key={m.id} m={m} selected={setup.mode === `mission:${m.id}`} onPick={() => set({ mode: `mission:${m.id}` })} />
-                    ))}
-                  </div>
+                  <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} bare />
                 )}
               </div>
             </div>

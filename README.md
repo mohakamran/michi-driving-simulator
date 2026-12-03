@@ -23,6 +23,11 @@ and rules. It runs entirely in the browser — no install, no back end.
   deduction scoring from 100 points (pass ≥ 70), like a 技能検定. The first lesson and the
   skill test start parked with the engine off: 乗車前の確認 — look round, seatbelt (F), brake,
   engine (I, brake held), P → D (Shift), parking brake (Space), signal and shoulder check.
+- **Timed missions on both maps** — eight missions (five in town, three on the school
+  course), each with a destination, an in-game deadline and a live countdown. Arriving on
+  time earns reward points: a time bonus for time left and a clean-run bonus for no
+  violations and no collisions; every violation and collision costs points. Personal bests
+  and a running total are kept in the browser.
 - **Challenges** — crank time attack, no-mistake S-curve, precision stops, night drive and a
   rainy hill start, ranked S / A / B / C on score and time, with personal bests.
 - **12 Japanese-style cars** — kei wagon, kei van, 軽トラ, kei sports, hatchback, hybrid,
@@ -54,6 +59,8 @@ All 3-D models, textures and sounds are generated in code — no third-party ass
 | ![Driving school](docs/screenshots/school-course.jpg) | ![School cockpit](docs/screenshots/school-cockpit.jpg) |
 | **Garage: choose your car** | **Town streets** |
 | ![Garage](docs/screenshots/garage.jpg) | ![Town](docs/screenshots/town-street.jpg) |
+| **Mission complete: reward breakdown** | **Results dashboard** |
+| ![Mission complete](docs/screenshots/mission-complete.jpg) | ![Results](docs/screenshots/results.jpg) |
 
 ## Quick start
 

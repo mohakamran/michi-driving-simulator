@@ -1,3 +1,4 @@
+import type { MissionReward } from '../simulation/missions/missions';
 import { create } from 'zustand';
 import type { CameraMode } from '../simulation/cameras/CameraRig';
 import type { BehaviourEvent } from '../simulation/telemetry/types';
@@ -61,6 +62,11 @@ export interface MissionHud {
   status: 'active' | 'success' | 'failed';
   reason: string;
   stars: number;
+  reward: MissionReward;
+  /** Reward if the car arrived right now (time bonus shrinks as the clock runs). */
+  potential: number;
+  violations: number;
+  collisions: number;
 }
 
 interface SimUiState {

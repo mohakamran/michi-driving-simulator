@@ -28,6 +28,9 @@ and rules. It runs entirely in the browser — no install, no back end.
   time earns reward points: a time bonus for time left and a clean-run bonus for no
   violations and no collisions; every violation and collision costs points. Personal bests
   and a running total are kept in the browser.
+- **Parking challenges** — six levels from easiest to hardest, chosen from the menu: nose-in,
+  reverse garage (方向変換), parallel park (縦列駐車), a flawless garage, parallel parking at
+  night in the rain, and a combined run — each timed and ranked S / A / B / C.
 - **Challenges** — crank time attack, no-mistake S-curve, precision stops, night drive and a
   rainy hill start, ranked S / A / B / C on score and time, with personal bests.
 - **12 Japanese-style cars** — kei wagon, kei van, 軽トラ, kei sports, hatchback, hybrid,

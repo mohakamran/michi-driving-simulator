@@ -42,6 +42,8 @@ export interface LessonDef {
   environment?: { timeOfDay: 'day' | 'dusk' | 'night'; weather: 'clear' | 'rain' | 'fog' };
   /** Challenge: timed and ranked (S / A / B / C) against a par time. */
   challenge?: { parS: number };
+  /** Parking challenge level (1 = easiest); listed in its own menu section, in level order. */
+  parking?: { level: number };
 }
 
 export type Rank = 'S' | 'A' | 'B' | 'C';
@@ -326,6 +328,110 @@ export const LESSONS: LessonDef[] = [
     environment: { timeOfDay: 'day', weather: 'rain' },
     challenge: { parS: 60 },
     steps: HILL_STEPS,
+  },
+  // ── 駐車チャレンジ: parking challenges, easiest to hardest ─────────────────
+  {
+    id: 'pk-1-nose-in',
+    title: 'Lv 1 · Nose in',
+    titleJa: 'Lv1 前進で車庫入れ',
+    stage: 'チャレンジ',
+    summary: 'Drive forwards into garage 2 and stop straight, fully inside the lines. Touching a pole costs points.',
+    summaryJa: '前進で車庫2に入り、線の内側にまっすぐ止める。ポールに触れると減点。',
+    start: { position: { x: 36, z: 60 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    parking: { level: 1 },
+    challenge: { parS: 45 },
+    steps: [{ kind: 'park', bayId: 'gar2', facing: 'any', say: say('前進で車庫2に入れて、まっすぐ止めてください。', 'Drive forwards into garage 2 and stop straight.') }],
+  },
+  {
+    id: 'pk-2-reverse-garage',
+    title: 'Lv 2 · Reverse into a garage',
+    titleJa: 'Lv2 バックで車庫入れ',
+    stage: 'チャレンジ',
+    summary: 'The classic 方向変換: drive past garage 2, then reverse in so the car ends up facing out.',
+    summaryJa: '定番の方向変換。車庫2を通り過ぎてから、バックで入れて前向きに止める。',
+    start: { position: { x: 30, z: 60 }, yaw: E },
+    traffic: 'none',
+    passScore: 70,
+    parking: { level: 2 },
+    challenge: { parS: 70 },
+    steps: [
+      { kind: 'goto', target: { x: 68, z: 61 }, radius: 3, say: say('車庫2の前を通り過ぎて停止してください。', 'Drive past garage 2 and stop.') },
+      { kind: 'park', bayId: 'gar2', facing: 'out', say: say('後退して車庫に入れてください。', 'Reverse into the garage.') },
+    ],
+  },
+  {
+    id: 'pk-3-parallel',
+    title: 'Lv 3 · Parallel park',
+    titleJa: 'Lv3 縦列駐車',
+    stage: 'チャレンジ',
+    summary: 'Pull up past bay 1, then reverse in between the poles. Pass at 80.',
+    summaryJa: '縦列駐車枠1を通り過ぎてから、ポールの間にバックで入れる。80点以上で合格。',
+    start: { position: { x: 12, z: 22 }, yaw: E },
+    traffic: 'none',
+    passScore: 80,
+    parking: { level: 3 },
+    challenge: { parS: 75 },
+    steps: [
+      { kind: 'goto', target: { x: 50, z: 25.5 }, radius: 3, say: say('枠の横を通り過ぎて、前方で一度停止してください。', 'Drive past the bay and stop just ahead of it.') },
+      { kind: 'park', bayId: 'par1', facing: 'any', say: say('後退して枠の中に入れてください。', 'Reverse into the bay.') },
+    ],
+  },
+  {
+    id: 'pk-4-flawless-garage',
+    title: 'Lv 4 · Flawless garage',
+    titleJa: 'Lv4 ノーミス車庫入れ',
+    stage: 'チャレンジ',
+    summary: 'Reverse into the far garage (3) with no deductions at all: one pole touch or extra shuffle ends the run.',
+    summaryJa: '一番奥の車庫3にバックで入れる。ポール接触や切り返し過多が1回でもあれば失敗。',
+    start: { position: { x: 40, z: 60 }, yaw: E },
+    traffic: 'none',
+    passScore: 100,
+    parking: { level: 4 },
+    challenge: { parS: 60 },
+    steps: [
+      { kind: 'goto', target: { x: 98, z: 61 }, radius: 3, say: say('車庫3の前を通り過ぎて停止してください。', 'Drive past garage 3 and stop.') },
+      { kind: 'park', bayId: 'gar3', facing: 'out', say: say('ノーミスで車庫3に入れてください。', 'Reverse into garage 3 — no mistakes.') },
+    ],
+  },
+  {
+    id: 'pk-5-night-rain-parallel',
+    title: 'Lv 5 · Parallel park, night rain',
+    titleJa: 'Lv5 雨の夜の縦列駐車',
+    stage: 'チャレンジ',
+    summary: 'Parallel park into bay 2 at night in the rain, with no deductions. Use the mirrors.',
+    summaryJa: '雨の夜、縦列駐車枠2にノーミスで入れる。ミラーをよく見て。',
+    start: { position: { x: 45, z: 22 }, yaw: E },
+    traffic: 'none',
+    passScore: 100,
+    environment: { timeOfDay: 'night', weather: 'rain' },
+    parking: { level: 5 },
+    challenge: { parS: 80 },
+    steps: [
+      { kind: 'goto', target: { x: 85, z: 25.5 }, radius: 3, say: say('枠2の横を通り過ぎて、前方で停止してください。', 'Drive past bay 2 and stop just ahead of it.') },
+      { kind: 'park', bayId: 'par2', facing: 'any', say: say('後退して枠2に入れてください。', 'Reverse into bay 2.') },
+    ],
+  },
+  {
+    id: 'pk-6-double',
+    title: 'Lv 6 · Parallel, then garage',
+    titleJa: 'Lv6 縦列から車庫入れ',
+    stage: 'チャレンジ',
+    summary: 'Parallel park in bay 1, pull out, loop round and reverse into garage 1 — both against the clock. Pass at 90.',
+    summaryJa: '縦列駐車枠1に入れたら出て、回り込んで車庫1にバックで入れる。タイム勝負。90点以上で合格。',
+    start: { position: { x: 12, z: 22 }, yaw: E },
+    traffic: 'none',
+    passScore: 90,
+    parking: { level: 6 },
+    challenge: { parS: 150 },
+    steps: [
+      { kind: 'goto', target: { x: 50, z: 25.5 }, radius: 3, say: say('枠1の横を通り過ぎて停止してください。', 'Drive past bay 1 and stop.') },
+      { kind: 'park', bayId: 'par1', facing: 'any', say: say('後退して枠1に入れてください。', 'Reverse into bay 1.') },
+      { kind: 'goto', target: { x: 15, z: 60 }, radius: 5, say: say('前に出て、車庫の並ぶ通路の西端へ回ってください。', 'Pull out and go round to the west end of the garage lane.') },
+      { kind: 'goto', target: { x: 38, z: 61 }, radius: 3, say: say('東へ進み、車庫1を通り過ぎて停止してください。', 'Head east, drive past garage 1 and stop.') },
+      { kind: 'park', bayId: 'gar1', facing: 'out', say: say('後退して車庫1に入れてください。', 'Reverse into garage 1.') },
+    ],
   },
 ];
 

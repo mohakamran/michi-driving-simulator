@@ -110,3 +110,23 @@ describe('driving-school map', () => {
   });
 
 });
+
+describe('solid course and street furniture', () => {
+  it('the raised hill section has solid sides: a car driving into it from the side is stopped', () => {
+    const hill = DRIVING_SCHOOL_MAP.coursePieces!.find((c) => c.hill)!;
+    const x = hill.points[0].x;
+    // Beside the highest part of the deck, facing it square-on.
+    const e = new SimulationEngine({ ...SCHOOL, spawn: { position: { x: x - 9, z: -45 }, yaw: Math.PI / 2 } });
+    run(e, 4, W);
+    expect(e.vehicle.pos.x).toBeLessThan(x - hill.width / 2 - 0.2);
+    expect(e.events.events.some((ev) => ev.type === 'collision' && ev.data.obstacle_type === 'wall')).toBe(true);
+  });
+
+  it('pedestrian signal poles at signalised crossings are solid', () => {
+    const e = new SimulationEngine({ ...SCHOOL });
+    const signalled = e.pedestrians.links.filter((l) => l.signal);
+    expect(signalled.length).toBeGreaterThan(0);
+    const poles = e.layout.obstacles.all.filter((o) => o.tag === 'signal_pole' && o.shape.kind === 'circle' && o.shape.radius === 0.12);
+    expect(poles.length).toBe(signalled.length * 2);
+  });
+});

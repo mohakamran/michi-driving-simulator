@@ -141,6 +141,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   }, []);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  if (import.meta.env.DEV) (window as unknown as { __scene?: THREE.Scene }).__scene = scene;
   // Headlight beam (a real spot light, only at night / in poor weather).
   const headlight = useMemo(() => {
     const l = new THREE.SpotLight('#fff3d6', 0, 90, 0.55, 0.6, 1);

@@ -2,6 +2,7 @@ import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/Road
 import type { RoadKind } from '../maps/types';
 import { SpatialHash, boundingRadius, closestPointOnOBB, type ObstacleTag, type Shape } from '../physics/collision';
 import { SeededRandom } from '../../utils/rng';
+import { CourseGeometry } from '../course/CourseGeometry';
 import { type Vec2, add, scale, sub, yawFromDir } from '../../utils/math';
 
 /**
@@ -71,7 +72,12 @@ export type PropKind =
   | 'control_tower'
   | 'traffic_cone'
   | 'farmhouse_shed'
-  | 'phone_booth';
+  | 'phone_booth'
+  | 'hedge'
+  | 'planter'
+  | 'a_sign'
+  | 'tobidashi'
+  | 'slogan_board';
 
 export interface Prop {
   kind: PropKind;
@@ -197,8 +203,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       case 'sakura_tree':
         addCircle('tree', p.pos, 0.3);
         break;
+      case 'school_sign_board': {
+        // Two posts 2.6 m either side of the centre, under the 6 m board.
+        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+        for (const side of [1, -1]) addCircle('sign', { x: p.pos.x + l.x * side * 2.6, z: p.pos.z + l.z * side * 2.6 }, 0.15);
+        break;
+      }
       case 'school_zone_sign':
-      case 'school_sign_board':
       case 'flag_pole':
         addCircle('sign', p.pos, 0.1);
         break;
@@ -290,12 +301,33 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       case 'bench':
         addBox('street_furniture', p.pos, 0.9, 0.3, p.yaw);
         break;
+      case 'hedge':
+        // 2 m trimmed hedge segment along its local X (U axis is forward(yaw), so swap extents).
+        addBox('street_furniture', p.pos, 0.45, 1.0, p.yaw);
+        break;
+      case 'planter':
+      case 'a_sign':
+        addCircle('street_furniture', p.pos, 0.3);
+        break;
+      case 'tobidashi':
+        addCircle('sign', p.pos, 0.12);
+        break;
+      case 'slogan_board': {
+        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+        for (const side of [1, -1]) addCircle('sign', { x: p.pos.x + l.x * side * 1.3, z: p.pos.z + l.z * side * 1.3 }, 0.12);
+        break;
+      }
       case 'bicycle_rack':
         addBox('street_furniture', p.pos, 1.0, (p.length ?? 3) / 2, p.yaw);
         break;
-      case 'bus_stop':
+      case 'bus_stop': {
         addBox('street_furniture', p.pos, 0.8, 1.6, p.yaw);
+        // Sign pole at the kerb end: local (2.2, 0.55) with +Z = forward(yaw), +X = (cos yaw, −sin yaw).
+        const c = Math.cos(p.yaw);
+        const sn = Math.sin(p.yaw);
+        addCircle('pole', { x: p.pos.x + 2.2 * c + 0.55 * sn, z: p.pos.z - 2.2 * sn + 0.55 * c }, 0.1);
         break;
+      }
     }
     return p;
   };
@@ -504,6 +536,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     if (isSchool) continue; // the school has lawns inside and farmland outside (see buildDrivingSchool)
     fillBlock(b);
   }
+
+  if (isSchool) dressSchoolInfield();
+  else dressStreetFronts();
 
   // ── Map boundary walls ─────────────────────────────────────────────────
   const { min, max } = map.bounds;
@@ -859,8 +894,132 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     });
   }
 
+  /**
+   * 植え込み and 安全標語: trimmed hedges along every lawn edge that faces the course, and a safety
+   * slogan board on each lawn, as at a real designated driving school (rather than bare grass).
+   */
+  function dressSchoolInfield(): void {
+    const nearCourse = (p: Vec2, m: number) =>
+      (map.coursePieces ?? []).some((cp) => cp.points.some((q, i) => {
+        const r = cp.points[i + 1];
+        if (!r) return Math.hypot(q.x - p.x, q.z - p.z) < m;
+        const dx = r.x - q.x, dz = r.z - q.z;
+        const t = Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.z - q.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(q.x + dx * t - p.x, q.z + dz * t - p.z) < m;
+      })) || (map.parkingBays ?? []).some((b) => Math.hypot(b.center.x - p.x, b.center.z - p.z) < 12);
+    const inReserved = (p: Vec2) => (map.reserved ?? []).some((r) => p.x > r.min.x - 2 && p.x < r.max.x + 2 && p.z > r.min.z - 2 && p.z < r.max.z + 2);
+    const nearRail = (p: Vec2) =>
+      (map.railCrossings ?? []).some((rc) => {
+        const r = network.road(rc.roadId);
+        const c = { x: r.fullStart.x + r.dir.x * rc.s, z: r.fullStart.z + r.dir.z * rc.s };
+        return Math.abs((p.x - c.x) * r.dir.x + (p.z - c.z) * r.dir.z) < 6;
+      });
+    const ok = (p: Vec2, r: number) => network.locate(p).kind === 'offroad' && !nearCourse(p, 6) && !inReserved(p) && !nearRail(p) && !blocked(p, r);
+    const slogans = 4;
+    let board = 0;
+    for (const b of network.blocks) {
+      const x0 = b.min.x + b.sidewalk.minX + 1.1;
+      const x1 = b.max.x - b.sidewalk.maxX - 1.1;
+      const z0 = b.min.z + b.sidewalk.minZ + 1.1;
+      const z1 = b.max.z - b.sidewalk.maxZ - 1.1;
+      if (x1 - x0 < 16 || z1 - z0 < 16) continue;
+      const edges: { a: Vec2; d: Vec2; len: number; yaw: number; inward: Vec2; road: boolean }[] = [
+        { a: { x: x0, z: z0 }, d: { x: 1, z: 0 }, len: x1 - x0, yaw: 0, inward: { x: 0, z: 1 }, road: !!b.edgeKind.minZ },
+        { a: { x: x0, z: z1 }, d: { x: 1, z: 0 }, len: x1 - x0, yaw: 0, inward: { x: 0, z: -1 }, road: !!b.edgeKind.maxZ },
+        { a: { x: x0, z: z0 }, d: { x: 0, z: 1 }, len: z1 - z0, yaw: Math.PI / 2, inward: { x: 1, z: 0 }, road: !!b.edgeKind.minX },
+        { a: { x: x1, z: z0 }, d: { x: 0, z: 1 }, len: z1 - z0, yaw: Math.PI / 2, inward: { x: -1, z: 0 }, road: !!b.edgeKind.maxX },
+      ];
+      let placedOnBlock = false;
+      for (const e of edges) {
+        if (!e.road) continue;
+        for (let s = 7; s + 7 <= e.len; s += 2) {
+          const p = { x: e.a.x + e.d.x * (s + 1), z: e.a.z + e.d.z * (s + 1) };
+          if (ok(p, 0.45)) addProp({ kind: 'hedge', pos: p, yaw: e.yaw, variant: (s / 2) % 5 === 0 ? 1 : 0 });
+        }
+        // One slogan board per lawn, behind the hedge in the middle of its longest course-facing edge.
+        if (!placedOnBlock && e.len > 30) {
+          const p = { x: e.a.x + e.d.x * e.len * 0.5 + e.inward.x * 3, z: e.a.z + e.d.z * e.len * 0.5 + e.inward.z * 3 };
+          const roadSide = { x: -e.inward.x, z: -e.inward.z };
+          if (ok(p, 1.6)) {
+            addProp({ kind: 'slogan_board', pos: p, yaw: yawFromDir(roadSide), variant: board++ % slogans });
+            placedOnBlock = true;
+          }
+        }
+      }
+    }
+  }
+
+  /** Street fronts: planters and standing A-boards at shops, planters by houses, 飛び出し注意 figures near the school. */
+  function dressStreetFronts(): void {
+    const outward: Record<Facing, Vec2> = { '+x': { x: 1, z: 0 }, '-x': { x: -1, z: 0 }, '+z': { x: 0, z: 1 }, '-z': { x: 0, z: -1 } };
+    const sidewalkFree = (p: Vec2, r: number) => {
+      const k = network.locate(p).kind;
+      return (k === 'sidewalk' || k === 'offroad') && !blocked(p, r);
+    };
+    for (const b of buildings) {
+      const o = outward[b.facing];
+      const along = { x: Math.abs(o.z), z: Math.abs(o.x) };
+      const cx = (b.minX + b.maxX) / 2;
+      const cz = (b.minZ + b.maxZ) / 2;
+      const halfAlong = along.x ? (b.maxX - b.minX) / 2 : (b.maxZ - b.minZ) / 2;
+      const halfOut = o.x ? (b.maxX - b.minX) / 2 : (b.maxZ - b.minZ) / 2;
+      const front = (t: number, gap: number): Vec2 => ({ x: cx + o.x * (halfOut + gap) + along.x * t, z: cz + o.z * (halfOut + gap) + along.z * t });
+      const yaw = yawFromDir(o);
+      const roll = rng.next();
+      if (b.type === 'shop' || b.type === 'konbini') {
+        const sign = front(-halfAlong * 0.35, 0.7);
+        if (sidewalkFree(sign, 0.45)) addProp({ kind: 'a_sign', pos: sign, yaw, variant: rng.int(0, 2) });
+        for (const t of [halfAlong - 0.6, -halfAlong + 0.6]) {
+          const pl = front(t, 0.45);
+          if (sidewalkFree(pl, 0.4)) addProp({ kind: 'planter', pos: pl, yaw, variant: rng.int(0, 2) });
+        }
+      } else if ((b.type === 'house' || b.type === 'apartment') && roll < 0.45) {
+        const pl = front(halfAlong * (roll < 0.22 ? 0.4 : -0.4), 0.4);
+        if (sidewalkFree(pl, 0.4)) addProp({ kind: 'planter', pos: pl, yaw, variant: rng.int(0, 2) });
+      }
+    }
+    // 飛び出し注意: a cut-out child figure beside every school-zone sign, facing the same traffic.
+    for (const p of props.filter((x) => x.kind === 'school_zone_sign')) {
+      const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
+      for (const side of [1.3, -1.3]) {
+        const q = { x: p.pos.x + l.x * side, z: p.pos.z + l.z * side };
+        if (sidewalkFree(q, 0.25)) {
+          addProp({ kind: 'tobidashi', pos: q, yaw: p.yaw });
+          break;
+        }
+      }
+    }
+  }
+
   function buildDrivingSchool(): void {
     const c = campus!;
+    // Raised course sections (the 坂道 hill): solid retaining walls along both edges wherever the deck
+    // is higher than a kerb, so a car can only get on and off along the ramps, never through the side.
+    for (const piece of map.coursePieces ?? []) {
+      if (!piece.hill) continue;
+      const pts = piece.points;
+      let s0 = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const seg = Math.hypot(b.x - a.x, b.z - a.z);
+        const d = { x: (b.x - a.x) / seg, z: (b.z - a.z) / seg };
+        const n = { x: -d.z, z: d.x };
+        const yaw = Math.atan2(d.x, d.z); // OBB U axis = forward(yaw) = along the segment
+        for (let s = 0; s < seg; s += 1) {
+          const len = Math.min(1, seg - s);
+          const mid = s0 + s + len / 2;
+          if (CourseGeometry.hillHeight(piece, mid) < 0.3) continue;
+          const cx = a.x + d.x * (s + len / 2);
+          const cz = a.z + d.z * (s + len / 2);
+          for (const side of [1, -1]) {
+            const off = piece.width / 2 + 0.2;
+            addBox('wall', { x: cx + n.x * side * off, z: cz + n.z * side * off }, len / 2 + 0.02, 0.15, yaw);
+          }
+        }
+        s0 += seg;
+      }
+    }
     // Perimeter fence (with the town beyond), leaving the outer loop inside.
     const W2 = c.max.x - c.min.x;
     const H2 = c.max.z - c.min.z;

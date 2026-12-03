@@ -6,7 +6,7 @@ import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/typ
 import { SeededRandom } from '../../utils/rng';
 import type { Vec2 } from '../../utils/math';
 
-export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback';
+export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports';
 
 export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }> = {
   hatch: { length: 3.99, width: 1.695 },
@@ -19,6 +19,7 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   kei_truck: { length: 3.395, width: 1.475 },
   kei_van: { length: 3.395, width: 1.475 },
   liftback: { length: 4.54, width: 1.76 },
+  sports: { length: 4.3, width: 1.78 },
 };
 
 export interface TrafficAgent {
@@ -71,12 +72,18 @@ export interface TrafficContext {
   hazards?: Vec2[];
 }
 
-const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'kei_van', 'sedan', 'taxi', 'liftback', 'liftback', 'minivan', 'suv', 'wagon', 'kei_truck'];
-const COLORS = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#8b1e24', '#27466e', '#d9d4c5', '#4f5b4a', '#c9c2b0', '#2f6f73', '#e6e1d3'];
+// A mixed fleet: every body type, with kei cars and hatchbacks most common (as on Japanese streets).
+const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'kei_van', 'sedan', 'sedan', 'taxi', 'liftback', 'minivan', 'minivan', 'suv', 'suv', 'wagon', 'kei_truck', 'sports'];
+// Mostly distinct colours: one white and one silver among many, so no single colour dominates the road.
+const COLORS = [
+  '#f2f2ef', '#17181b', '#a7adb3', '#5b6168', '#a3161c', '#c8282d', '#1f3463', '#2f6db5', '#7fb2d9', '#3d6b45',
+  '#2a7a78', '#e7c13a', '#d9702a', '#e7a4b4', '#6b4a32', '#d6c9a8', '#5c1a2b', '#9fd3c0', '#4a3f6b', '#8a9a3a',
+];
 const TAXI_COLORS = ['#1b1c1f', '#e8c33a', '#2c5f3a'];
 /** Driving-school fleet: white training sedans / hatchbacks with a roof sign. */
-const SCHOOL_STYLES: CarStyle[] = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch'];
-const SCHOOL_COLORS = ['#f4f4f2', '#f1f1ee', '#eceee9'];
+const SCHOOL_STYLES: CarStyle[] = ['sedan', 'sedan', 'hatch', 'hatch', 'liftback', 'wagon', 'kei'];
+// Training cars come in several school colours (white, silver, blue, red, green).
+const SCHOOL_COLORS = ['#f2f2ef', '#a7adb3', '#2f6db5', '#1f3463', '#a3161c', '#3d6b45', '#7fb2d9', '#e7c13a'];
 
 /**
  * Autonomous traffic following the lane graph. Longitudinal control uses the

@@ -196,6 +196,11 @@ export class SimulationEngine {
       deriveSeed(scenario.seed, 'pedestrians'),
       scenario.pedestrians.crossingProbability,
     );
+    // Pedestrian signal poles are solid (they are placed from the crossings, after the layout).
+    for (const link of this.pedestrians.links) {
+      if (!link.signal) continue;
+      for (let e = 0; e < 2; e++) this.layout.obstacles.insert('signal_pole', { kind: 'circle', center: PedestrianSystem.signalPolePos(link, e), radius: 0.12 });
+    }
     this.penalties = new PenaltySystem(scenario.rules);
     this.police = new PoliceSystem(scenario.police ?? DEFAULT_POLICE);
 

@@ -42,6 +42,15 @@ export function DocsPage() {
           </ol>
         </Section>
 
+        <Section title={t('Parking challenges', '駐車チャレンジ')}>
+          <p>
+            {t(
+              'On the driving-school map, choose a parking challenge under “What to do” before you start (not during a drive). Level 1 is a simple nose-in; level 6 combines parallel parking and reversing into a garage against the clock. The car must stop straight and fully inside the lines; touching a pole or shuffling back and forth too often costs points, and levels 4 and 5 allow no mistakes at all.',
+              '教習所マップで、運転を始める前に「何をする？」から駐車チャレンジを選びます（運転中は選べません）。Lv1 は前進での車庫入れ、Lv6 は縦列駐車と車庫入れを続けて行うタイム勝負です。線の内側にまっすぐ止めること。ポールへの接触や切り返しの多さは減点、Lv4 と Lv5 はノーミスが条件です。',
+            )}
+          </p>
+        </Section>
+
         <Section title={t('Missions and rewards', 'ミッションと報酬')}>
           <p>
             {t(

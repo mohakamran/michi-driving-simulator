@@ -43,7 +43,8 @@ const isKei = (m: VehicleModel) => m.params.length < 3.4 && m.params.width < 1.4
 const stageLabel = (t: T, s: LessonDef['stage']) =>
   s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : s === 'チャレンジ' ? t('Challenge', 'チャレンジ') : t('Driving test', '技能検定');
 const COURSE_LESSONS = LESSONS.filter((l) => !l.challenge);
-const CHALLENGES = LESSONS.filter((l) => l.challenge);
+const CHALLENGES = LESSONS.filter((l) => l.challenge && !l.parking);
+const PARKING = LESSONS.filter((l) => l.parking).sort((a, b) => a.parking!.level - b.parking!.level);
 
 const card = (on: boolean) =>
   `rounded-2xl border text-left transition ${on ? 'border-sky-400 bg-sky-400/10 ring-2 ring-sky-400/30' : 'border-white/10 bg-white/[0.03] hover:border-white/30 hover:bg-white/[0.06]'}`;
@@ -409,6 +410,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     })}
                   </ol>
                   <ChallengeList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />
+                  <ChallengeList parking current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />
                   <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} />
                   </>
                 ) : (
@@ -662,15 +664,19 @@ export function KeyGrid() {
 }
 
 /** Timed, ranked challenges with this browser's best rank for each. */
-function ChallengeList({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+function ChallengeList({ current, onPick, parking }: { current: string; onPick: (id: string) => void; parking?: boolean }) {
   const t = useT();
   const best = useMemo(() => loadChallengeRecords(), []);
   return (
     <div className="mt-5">
-      <div className="mb-2 text-sm font-semibold text-slate-200">🏁 {t('Challenges', 'チャレンジ')}</div>
-      <p className="mb-2 text-xs text-slate-400">{t('Timed runs ranked S / A / B / C on score and time.', '得点とタイムで S・A・B・C のランクがつきます。')}</p>
+      <div className="mb-2 text-sm font-semibold text-slate-200">{parking ? `🅿️ ${t('Parking challenges', '駐車チャレンジ')}` : `🏁 ${t('Challenges', 'チャレンジ')}`}</div>
+      <p className="mb-2 text-xs text-slate-400">
+        {parking
+          ? t('Six levels from easiest to hardest. Each is timed and ranked S / A / B / C; touching a pole or too many shuffles costs points.', '6段階、やさしい順。タイムと得点で S・A・B・C のランク。ポール接触や切り返し過多は減点。')
+          : t('Timed runs ranked S / A / B / C on score and time.', '得点とタイムで S・A・B・C のランクがつきます。')}
+      </p>
       <ul className="grid gap-2 sm:grid-cols-2">
-        {CHALLENGES.map((l) => {
+        {(parking ? PARKING : CHALLENGES).map((l) => {
           const on = current === `lesson:${l.id}`;
           const b = best[l.id];
           return (
@@ -681,6 +687,12 @@ function ChallengeList({ current, onPick }: { current: string; onPick: (id: stri
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{t(l.title, l.titleJa)}</span>
+                  {l.parking && (
+                    <span className="mt-0.5 block text-[11px] tracking-widest text-amber-300" aria-label={t(`Difficulty ${l.parking.level} of 6`, `難易度 ${l.parking.level} / 6`)}>
+                      {'●'.repeat(l.parking.level)}
+                      <span className="text-slate-600">{'●'.repeat(6 - l.parking.level)}</span>
+                    </span>
+                  )}
                   <span className="mt-0.5 block text-xs text-slate-300">{t(l.summary, l.summaryJa)}</span>
                   <span className="mt-1 block text-[11px] text-slate-400">
                     ⏱ {t('par', '目標')} {l.challenge!.parS} s{b ? ` · ${t('best', 'ベスト')} ${b.timeS.toFixed(1)} s` : ''}

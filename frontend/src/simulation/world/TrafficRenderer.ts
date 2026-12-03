@@ -11,7 +11,7 @@ interface StyleBatch {
   sign: { mesh: THREE.InstancedMesh; y: number; z: number } | null;
 }
 
-const ROOF: Partial<Record<CarStyle, number>> = { sedan: 1.43, hatch: 1.5, minivan: 1.83, kei: 1.73, suv: 1.66, wagon: 1.47, kei_van: 1.86, liftback: 1.45 };
+const ROOF: Partial<Record<CarStyle, number>> = { sedan: 1.43, hatch: 1.5, minivan: 1.83, kei: 1.73, suv: 1.66, wagon: 1.47, kei_van: 1.86, liftback: 1.45, sports: 1.3 };
 let signTex: THREE.Texture | null = null;
 function trainerSignTexture(): THREE.Texture {
   if (signTex) return signTex;

@@ -1,3 +1,4 @@
+import { PedestrianSystem } from '../pedestrians/PedestrianSystem';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SimulationEngine } from '../engine/SimulationEngine';
@@ -381,6 +382,21 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       case 'bench':
         instanced(templates.bench, props);
         break;
+      case 'hedge':
+        instanced(templates.hedge(variant === 1), props);
+        break;
+      case 'planter':
+        instanced(templates.planter, props, undefined, (p) => ['#b5643c', '#3e5f86', '#8f8a80'][(p.variant ?? 0) % 3]);
+        break;
+      case 'a_sign':
+        instanced(templates.aSign(variant), props);
+        break;
+      case 'tobidashi':
+        instanced(templates.tobidashi, props);
+        break;
+      case 'slogan_board':
+        for (const p of props) root.add(buildSloganBoard(p, templates));
+        break;
       case 'parked_car':
         parkedCars.push(...props);
         break;
@@ -397,7 +413,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // Parked cars: merged per-material geometry, instanced per body style.
-  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'kei_van', 'liftback'];
+  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'suv', 'kei_van', 'liftback', 'wagon', 'hatch', 'sports'];
   const byStyle = new Map<CarStyle, Prop[]>();
   parkedCars.forEach((p, i) => {
     const st = parkedStyles[i % parkedStyles.length];
@@ -544,11 +560,10 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       const here = link.ends[e].kerb;
       const there = link.ends[1 - e].kerb;
       const dir = { x: there.x - here.x, z: there.z - here.z };
-      const len = Math.hypot(dir.x, dir.z);
       // Head stands just behind the kerb at the FAR end, facing pedestrians waiting at this end.
-      const pos = { x: there.x + (dir.x / len) * 0.6, z: there.z + (dir.z / len) * 0.6 };
+      const pos = PedestrianSystem.signalPolePos(link, e);
       const g = new THREE.Group();
-      g.position.set(pos.x + link.crosswalk.roadDir.x * (link.crosswalk.width / 2 + 0.5), CURB_HEIGHT, pos.z + link.crosswalk.roadDir.z * (link.crosswalk.width / 2 + 0.5));
+      g.position.set(pos.x, CURB_HEIGHT, pos.z);
       g.rotation.y = Math.atan2(-dir.x, -dir.z);
       const pole = new THREE.Mesh(templates.pedPoleGeo, templates.metal);
       pole.position.y = 1.5;
@@ -756,6 +771,35 @@ function createTemplates() {
     { geometry: new THREE.BoxGeometry(0.5, 1.3, 0.4), material: std({ color: '#e8e4d8' }), local: at(1.2, 0.65, 0) },
   ];
 
+  // 植え込み: a trimmed hedge segment (2 m), azalea-topped on some (variant 1).
+  const hedgeGeo = new THREE.BoxGeometry(2.0, 0.78, 0.85);
+  const hedgeTopGeo = new THREE.BoxGeometry(1.96, 0.12, 0.8);
+  const hedgeGreen = std({ color: '#3d6a33', roughness: 0.95 });
+  const hedgeTops = [std({ color: '#5a8a45', roughness: 0.95 }), std({ color: '#e07aa6', roughness: 0.9 })];
+  const hedge = (flowers: boolean): Part[] => [
+    { geometry: hedgeGeo, material: hedgeGreen, local: at(0, 0.39, 0) },
+    { geometry: hedgeTopGeo, material: hedgeTops[flowers ? 1 : 0], local: at(0, 0.82, 0), cast: false },
+  ];
+  // Shop-front planter: a pot (tinted per prop) with a rounded shrub.
+  const planter: Part[] = [
+    { geometry: new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14), material: std({ color: '#ffffff', roughness: 0.7 }), local: at(0, 0.21, 0), tintable: true },
+    { geometry: new THREE.SphereGeometry(0.3, 12, 9), material: std({ color: '#4c7d3a', roughness: 0.95 }), local: at(0, 0.62, 0) },
+  ];
+  // Standing A-board (chalkboard menu) leaning both ways from a top hinge.
+  const aBoardGeo = new THREE.BoxGeometry(0.55, 0.85, 0.025);
+  const aBoardFrame = std({ color: '#6b4a2b' });
+  const aSignMats = [0, 1, 2].map((v) => std({ map: chalkboardTexture(v), roughness: 0.9 }));
+  const aSign = (v: number): Part[] => [
+    { geometry: aBoardGeo, material: [aBoardFrame, aBoardFrame, aBoardFrame, aBoardFrame, aSignMats[v % 3], aBoardFrame], local: at(0, 0.42, 0.15, -0.2, 0) },
+    { geometry: aBoardGeo, material: [aBoardFrame, aBoardFrame, aBoardFrame, aBoardFrame, aBoardFrame, aSignMats[(v + 1) % 3]], local: at(0, 0.42, -0.15, 0.2, 0) },
+  ];
+  // 飛び出し注意: a flat cut-out child warning figure on a short post, printed both sides.
+  const tobiTex = tobidashiTexture();
+  const tobidashi: Part[] = [
+    { geometry: new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), material: metal, local: at(0, 0.25, 0) },
+    { geometry: new THREE.PlaneGeometry(0.62, 1.1), material: std({ map: tobiTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }), local: at(0, 1.05, 0), cast: false },
+  ];
+
   const bench: Part[] = [
     { geometry: new THREE.BoxGeometry(1.8, 0.06, 0.45), material: std({ color: '#8b5a2b' }), local: at(0, 0.45, 0, 0, Math.PI / 2) },
     { geometry: new THREE.BoxGeometry(1.8, 0.4, 0.05), material: std({ color: '#8b5a2b' }), local: at(-0.22, 0.75, 0, 0, Math.PI / 2) },
@@ -804,6 +848,10 @@ function createTemplates() {
     parkingSign,
     schoolSign,
     bench,
+    hedge,
+    planter,
+    aSign,
+    tobidashi,
     bicycleGeo,
     bicycleMat,
     lampMat,
@@ -1047,4 +1095,141 @@ function buildDistantHills(bounds: { min: { x: number; z: number }; max: { x: nu
     g.add(m);
   }
   return g;
+}
+
+/** 安全標語: a white board on two posts with a driving-school safety slogan. */
+const SLOGANS = [
+  ['安全確認', 'CHECK BEFORE YOU GO'],
+  ['一時停止・左右確認', 'STOP · LOOK BOTH WAYS'],
+  ['スピード控えめ', 'KEEP YOUR SPEED DOWN'],
+  ['思いやり運転', 'DRIVE WITH CONSIDERATION'],
+];
+function buildSloganBoard(p: Prop, t: ReturnType<typeof createTemplates>): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
+  g.rotation.y = p.yaw;
+  for (const x of [-1.3, 1.3]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), t.metal);
+    post.position.set(x, 1.1, -0.04);
+    g.add(post);
+  }
+  const [ja, en] = SLOGANS[(p.variant ?? 0) % SLOGANS.length];
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 240;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#ffffff';
+  x.fillRect(0, 0, 768, 240);
+  x.strokeStyle = '#1f4fa3';
+  x.lineWidth = 14;
+  x.strokeRect(7, 7, 754, 226);
+  x.fillStyle = '#c62828';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = 'bold 96px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
+  x.fillText(ja, 384, 100, 720);
+  x.fillStyle = '#1f4fa3';
+  x.font = 'bold 36px Arial, sans-serif';
+  x.fillText(en, 384, 190, 720);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.94), std({ map: tex, roughness: 0.5 }));
+  board.position.set(0, 1.75, 0);
+  g.add(board);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.98, 0.04), std({ color: '#d9dcdf' }));
+  back.position.set(0, 1.75, -0.03);
+  g.add(back);
+  return g;
+}
+
+/** Chalkboard menu for shop A-boards (three original designs). */
+function chalkboardTexture(v: number): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 192;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#1e2b24';
+  x.fillRect(0, 0, 128, 192);
+  x.textAlign = 'center';
+  x.fillStyle = '#f3efe2';
+  x.font = 'bold 26px "Hiragino Sans", "Yu Gothic", sans-serif';
+  const lines = [
+    ['本日の', 'おすすめ', '¥580'],
+    ['営業中', 'OPEN', '10–20'],
+    ['ランチ', 'セット', '¥780'],
+  ][v % 3];
+  lines.forEach((l, i) => {
+    x.fillStyle = i === 2 ? '#ffd36b' : '#f3efe2';
+    x.fillText(l, 64, 50 + i * 52);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Original cut-out child figure warning drivers that children may run out (飛び出し注意). */
+function tobidashiTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 280;
+  const x = c.getContext('2d')!;
+  x.clearRect(0, 0, 160, 280);
+  x.lineJoin = 'round';
+  // Body: yellow cap, round face, red shirt, blue shorts, running pose.
+  x.fillStyle = '#ffffff';
+  x.strokeStyle = '#1a1a1a';
+  x.lineWidth = 6;
+  x.beginPath();
+  x.arc(82, 52, 30, 0, Math.PI * 2);
+  x.fill();
+  x.stroke();
+  x.fillStyle = '#f2c31b';
+  x.beginPath();
+  x.arc(82, 46, 31, Math.PI, 0);
+  x.lineTo(122, 46);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  x.fillStyle = '#1a1a1a';
+  x.beginPath();
+  x.arc(92, 58, 4, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#d32f2f';
+  x.beginPath();
+  x.moveTo(56, 86);
+  x.lineTo(110, 86);
+  x.lineTo(116, 158);
+  x.lineTo(52, 158);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  // Arms out, running.
+  x.lineWidth = 14;
+  x.strokeStyle = '#d32f2f';
+  x.beginPath();
+  x.moveTo(60, 96);
+  x.lineTo(24, 132);
+  x.moveTo(106, 96);
+  x.lineTo(142, 74);
+  x.stroke();
+  x.fillStyle = '#1f4fa3';
+  x.fillRect(52, 156, 64, 34);
+  x.strokeStyle = '#1a1a1a';
+  x.lineWidth = 6;
+  x.strokeRect(52, 156, 64, 34);
+  x.lineWidth = 16;
+  x.strokeStyle = '#f4d5b5';
+  x.beginPath();
+  x.moveTo(66, 190);
+  x.lineTo(40, 250);
+  x.moveTo(102, 190);
+  x.lineTo(124, 248);
+  x.stroke();
+  x.fillStyle = '#c62828';
+  x.font = 'bold 24px "Hiragino Sans", "Yu Gothic", sans-serif';
+  x.textAlign = 'center';
+  x.fillText('とびだし注意', 80, 276);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

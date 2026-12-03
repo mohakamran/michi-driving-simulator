@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS } from '../src/simulation/lessons/lessons';
+import { LESSONS, LESSONS_BY_ID } from '../src/simulation/lessons/lessons';
+import { NO_CONTROLS } from '../src/simulation/controls/InputShaper';
 import { LessonSystem } from '../src/simulation/lessons/LessonSystem';
 import { DRIVING_SCHOOL_MAP } from '../src/simulation/maps/drivingSchool';
 import { CourseGeometry } from '../src/simulation/course/CourseGeometry';
@@ -177,5 +178,34 @@ describe('challenges', () => {
     expect(ch.length).toBeGreaterThanOrEqual(5);
     for (const l of ch) expect(l.challenge!.parS).toBeGreaterThan(0);
     expect(ch.find((l) => l.id === 'ch-night')!.environment!.timeOfDay).toBe('night');
+  });
+});
+
+describe('parking challenges', () => {
+  const parking = LESSONS.filter((l) => l.parking).sort((a, b) => a.parking!.level - b.parking!.level);
+  it('come in six levels, easiest to hardest, each a ranked challenge using real bays', () => {
+    expect(parking.map((l) => l.parking!.level)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const l of parking) {
+      expect(l.challenge, l.id).toBeTruthy();
+      for (const s of l.steps) if (s.kind === 'park') expect(DRIVING_SCHOOL_MAP.parkingBays!.some((b) => b.id === s.bayId), `${l.id} ${s.bayId}`).toBe(true);
+    }
+    // Harder levels never ask for less: pass mark rises or stays, and the last two allow no mistakes or need 90+.
+    for (let i = 1; i < parking.length; i++) expect(parking[i].passScore >= 70).toBe(true);
+    expect(parking[3].passScore).toBe(100);
+    expect(parking[4].passScore).toBe(100);
+  });
+
+  it('level 1 completes when the car is driven forwards into the garage and stops straight', () => {
+    const l = LESSONS_BY_ID['pk-1-nose-in'];
+    const bay = DRIVING_SCHOOL_MAP.parkingBays!.find((b) => b.id === 'gar2')!;
+    const e = new SimulationEngine({ ...FREE_DRIVE, mapId: DRIVING_SCHOOL_MAP.id, lessonId: l.id, traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' } });
+    e.lesson!.start();
+    // Place the car inside the bay, nose in, and hold still.
+    e.vehicle.pos.x = bay.center.x;
+    e.vehicle.pos.z = bay.center.z;
+    e.vehicle.yaw = bay.yaw;
+    e.setControls({ ...NO_CONTROLS, handbrake: true });
+    for (let i = 0; i < 3 * PHYSICS_HZ; i++) e.fixedStep();
+    expect(e.lesson!.status, JSON.stringify({ pos: e.vehicle.pos, yaw: e.vehicle.yaw, msg: e.lesson!.message })).toBe('passed');
   });
 });

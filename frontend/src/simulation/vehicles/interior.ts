@@ -53,12 +53,19 @@ const SILVER = new THREE.MeshStandardMaterial({ color: '#a9adb3', roughness: 0.3
 const SKIN = new THREE.MeshStandardMaterial({ color: '#d9ad8a', roughness: 0.6 });
 const SLEEVE = new THREE.MeshStandardMaterial({ color: '#dde5ef', roughness: 0.92 });
 
+/** Wheel angle (rad) the hands follow before the rim slides through them. */
+const HAND_FOLLOW = 0.5;
+
 export class CarInterior {
   readonly group = new THREE.Group();
   private wheel = new THREE.Group();
   private hands: THREE.Object3D[] = [];
   private forearms: THREE.Mesh[] = [];
   private elbows: THREE.Vector3[] = [];
+  /** Per-hand holders inside the wheel frame (base angle in userData.base). */
+  private holders: THREE.Group[] = [];
+  /** Soft daylight fill inside the cabin (dimmed when the headlights are on). */
+  private cabinFill: THREE.PointLight | null = null;
   private cluster: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture };
   private screen: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture };
   private lastDraw = 0;
@@ -115,17 +122,53 @@ export class CarInterior {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(W - 0.22, 0.025, 0.01), TRIM);
     strip.position.set(0, dashTop - 0.2, dashRear + 0.02);
     g.add(strip);
-    // Air vents.
-    for (const x of [-W / 2 + 0.2, -0.12, 0.12, W / 2 - 0.2]) {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.02), UPPER);
-      vent.position.set(x, dashTop - 0.09, dashRear + 0.002);
-      g.add(vent);
-      for (let i = 0; i < 3; i++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.01), TRIM);
-        slat.position.set(x, dashTop - 0.105 + i * 0.015, dashRear - 0.009);
+    // Air vents: round ones with a bright ring at both ends of the dash, framed slatted ones in the centre.
+    const VENT_HOLE = new THREE.MeshStandardMaterial({ color: '#08090a', roughness: 0.9 });
+    for (const sx of [1, -1]) {
+      const x = sx * (W / 2 - 0.2);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 8, 28), SILVER);
+      ring.position.set(x, dashTop - 0.085, dashRear - 0.004);
+      g.add(ring);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.044, 24), VENT_HOLE);
+      hole.position.set(x, dashTop - 0.085, dashRear - 0.002);
+      hole.rotation.y = Math.PI;
+      g.add(hole);
+      for (let i = -1; i <= 1; i++) {
+        const vane = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.006, 0.012), TRIM);
+        vane.position.set(x, dashTop - 0.085 + i * 0.022, dashRear - 0.008);
+        g.add(vane);
+      }
+      const knob = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), SILVER);
+      knob.position.set(x, dashTop - 0.085, dashRear - 0.016);
+      g.add(knob);
+    }
+    for (const x of [-0.1, 0.1]) {
+      const frame = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.06, 0.02, 2, 0.008), SILVER);
+      frame.position.set(x, dashTop - 0.075, dashRear + 0.004);
+      g.add(frame);
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.047, 0.004), VENT_HOLE);
+      hole.position.set(x, dashTop - 0.075, dashRear - 0.007);
+      g.add(hole);
+      for (let i = 0; i < 4; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.012), TRIM);
+        slat.position.set(x, dashTop - 0.093 + i * 0.012, dashRear - 0.012);
         g.add(slat);
       }
     }
+    // Hazard switch between the centre vents (red triangle on a dark button).
+    const hazard = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.03, 0.012, 2, 0.004), TRIM);
+    hazard.position.set(0, dashTop - 0.075, dashRear - 0.006);
+    g.add(hazard);
+    const tri = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3), new THREE.MeshBasicMaterial({ color: '#d8262b' }));
+    tri.position.set(0, dashTop - 0.076, dashRear - 0.0125);
+    tri.rotation.set(0, Math.PI, Math.PI / 2);
+    g.add(tri);
+    // Soft cabin fill light: inside the roof the sun barely reaches the dash, so without it the
+    // whole cockpit renders as a flat black shape.
+    const cabinFill = new THREE.PointLight('#fff4e6', 1.4, 1.8, 1.6);
+    cabinFill.position.set(eye.x * 0.5, eye.y + 0.05, eye.z + 0.15);
+    g.add(cabinFill);
+    this.cabinFill = cabinFill;
 
     // ── Instrument cluster with binnacle hood ────────────────────────────
     const cc = document.createElement('canvas');
@@ -146,11 +189,16 @@ export class CarInterior {
     face.lookAt(eye);
     face.renderOrder = 2;
     g.add(face);
-    // Binnacle visor: a thin shade above the cluster.
-    const visorMesh = new THREE.Mesh(new RoundedBoxGeometry(theme.centerMeter ? 0.38 : 0.42, 0.025, 0.12, 2, 0.01), UPPER);
-    visorMesh.position.set(clusterPos.x, clusterPos.y + (theme.centerMeter ? 0.065 : 0.085), clusterPos.z + 0.02);
-    visorMesh.rotation.x = 0.15;
-    g.add(visorMesh);
+    // Binnacle hood: a curved shell over the meters (shades them, as in a real car).
+    const hoodW = theme.centerMeter ? 0.33 : 0.37;
+    const hoodR = theme.centerMeter ? 0.07 : 0.095;
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(hoodR, hoodR, hoodW, 24, 1, true, -Math.PI / 2, Math.PI), UPPER);
+    hood.material = (UPPER as THREE.MeshStandardMaterial).clone();
+    (hood.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    hood.rotation.z = Math.PI / 2;
+    hood.scale.set(1, 1, 0.55);
+    hood.position.set(clusterPos.x, clusterPos.y + 0.005, clusterPos.z + 0.07);
+    g.add(hood);
     if (theme.centerMeter) {
       // Meter pod body on the dash top, and a plain panel behind the wheel.
       const pod = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.12, 0.12, 3, 0.03), UPPER);
@@ -209,6 +257,8 @@ export class CarInterior {
     for (const sx of [1, -1] as const) {
       const holder = new THREE.Group();
       holder.rotation.z = sx * 0.22; // slightly above horizontal on both sides
+      holder.userData.base = holder.rotation.z;
+      this.holders.push(holder);
       // +X in the wheel frame is the driver's right, so the watch goes on the −X (left) wrist.
       const { group: hand, wrist } = buildGripHand(sx, 0.185, 0.021, { watch: sx < 0 });
       holder.add(hand);
@@ -255,6 +305,41 @@ export class CarInterior {
     screenMesh.position.set(0, dashTop - 0.08, dashRear - 0.045);
     screenMesh.lookAt(new THREE.Vector3(eye.x * 0.4, eye.y, eye.z));
     g.add(screenMesh);
+    // Gloss-black bezel behind the screen.
+    const bezel = new THREE.Mesh(
+      new RoundedBoxGeometry(theme.screen ? 0.27 : 0.21, theme.screen ? 0.165 : 0.075, 0.015, 2, 0.008),
+      new THREE.MeshStandardMaterial({ color: '#0a0b0c', roughness: 0.15, metalness: 0.3 }),
+    );
+    bezel.position.copy(screenMesh.position);
+    bezel.quaternion.copy(screenMesh.quaternion);
+    bezel.translateZ(-0.009);
+    g.add(bezel);
+    // Climate panel under the screen: temperature knobs either side, fan knob, A/C buttons.
+    const climate = new THREE.Group();
+    climate.position.set(0, dashTop - 0.235, dashRear - 0.005);
+    climate.rotation.x = -0.25;
+    const panel = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.07, 0.012, 2, 0.006), TRIM);
+    climate.add(panel);
+    for (const kx of [-0.085, 0, 0.085]) {
+      const knobC = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.021, 0.022, 20), SILVER);
+      knobC.rotation.x = Math.PI / 2;
+      knobC.position.set(kx, 0, -0.016);
+      climate.add(knobC);
+      const capC = new THREE.Mesh(new THREE.CircleGeometry(0.015, 20), new THREE.MeshStandardMaterial({ color: '#151618', roughness: 0.5 }));
+      capC.position.set(kx, 0, -0.0275);
+      capC.rotation.y = Math.PI;
+      climate.add(capC);
+    }
+    for (const bx of [-0.042, 0.042]) {
+      const b = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.016, 0.008, 1, 0.003), new THREE.MeshStandardMaterial({ color: '#202225', roughness: 0.6 }));
+      b.position.set(bx, 0.012, -0.01);
+      climate.add(b);
+      const led = new THREE.Mesh(new THREE.PlaneGeometry(0.008, 0.002), new THREE.MeshBasicMaterial({ color: bx < 0 ? '#3fb6ff' : '#ffb347' }));
+      led.position.set(bx, 0.017, -0.0145);
+      led.rotation.y = Math.PI;
+      climate.add(led);
+    }
+    g.add(climate);
     const lever = new THREE.Group();
     if (theme.dashShift) lever.position.set(eye.x * 0.4, dashTop - 0.24, dashRear - 0.04);
     else lever.position.set(0, dashTop - 0.41, dashRear - 0.3);
@@ -405,10 +490,18 @@ export class CarInterior {
 
   /** Update moving parts every frame; redraw screens at ~12 Hz. */
   update(state: CockpitState, now: number): void {
-    // Steering wheel follows the driver's input (~90° each way at full keyboard input).
+    // Steering wheel follows the driver's input (~90° each way at full keyboard input). The wheel's
+    // local +z faces the driver, so a positive angle turns it anticlockwise as the driver sees it:
+    // steering left (+) turns the rim — and the hands on it — to the left.
     const q = (this.wheel.userData.base as THREE.Quaternion).clone();
-    q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -state.steerInput * 1.55));
+    q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), state.steerInput * 1.55));
     this.wheel.quaternion.copy(q);
+    if (this.cabinFill) this.cabinFill.intensity = state.headlights ? 0.25 : 1.4;
+    // Push-pull steering (as taught at Japanese driving schools): the hands turn with the rim up to
+    // ~35°, then the rim slides through them, so the forearms never swing across the windscreen.
+    const angle = state.steerInput * 1.55;
+    const excess = angle - Math.max(-HAND_FOLLOW, Math.min(HAND_FOLLOW, angle));
+    for (const h of this.holders) h.rotation.z = (h.userData.base as number) - excess;
     this.wheel.updateMatrixWorld(true);
 
     // Forearms from fixed elbows to the hands on the rim.

@@ -203,6 +203,19 @@ export class PedestrianSystem {
     }
   }
 
+  /**
+   * Where the pedestrian signal pole for end `e` of a signalised crossing stands: just behind the far
+   * kerb, beside the crosswalk. Shared by the renderer and the collision world so the pole is solid.
+   */
+  static signalPolePos(link: CrossingLink, e: number): Vec2 {
+    const here = link.ends[e].kerb;
+    const there = link.ends[1 - e].kerb;
+    const len = Math.hypot(there.x - here.x, there.z - here.z);
+    const k = 0.6 / len;
+    const w = link.crosswalk.width / 2 + 0.5;
+    return { x: there.x + (there.x - here.x) * k + link.crosswalk.roadDir.x * w, z: there.z + (there.z - here.z) * k + link.crosswalk.roadDir.z * w };
+  }
+
   /** Pedestrian signal aspect for a link at simulation time t. */
   signalFor(link: CrossingLink, signals: Map<string, SignalController>, t: number): PedSignal | null {
     if (!link.signal) return null;

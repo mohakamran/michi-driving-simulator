@@ -246,62 +246,91 @@ export function PoliceBanner() {
   );
 }
 
-/** Game over: the police caught the participant. */
+/** Game over: the police caught the participant. Shown in Japanese and English together, whatever the UI language. */
 export function ArrestOverlay({ onRestart, onGarage }: { onRestart: () => void; onGarage: () => void }) {
   const a = useSimStore((s) => s.arrest);
-  const t = useT();
   if (!a) return null;
+  const fine = (v: number | null) => (v === null ? '裁判 / court' : `¥${v.toLocaleString('ja-JP')}`);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-sm">
-      <div className="w-full max-w-lg overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-red-700">
+      <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-red-700" role="alertdialog" aria-labelledby="arrest-title">
         <div className="bg-gradient-to-r from-red-700 via-slate-900 to-blue-800 px-6 py-4 text-white">
-          <div className="text-xs tracking-[0.3em]">GAME OVER</div>
-          <div className="text-2xl font-bold">{t('You were arrested', '逮捕されました')}</div>
-          <div className="text-sm">{t('The police caught you — restart the drive.', '警察に確保されました。最初からやり直してください。')}</div>
+          <div className="text-xs tracking-[0.3em]">GAME OVER · ゲームオーバー</div>
+          <div id="arrest-title" className="text-2xl font-bold">逮捕されました</div>
+          <div className="text-lg font-semibold text-white/90">You were arrested</div>
+          <div className="mt-1 text-sm">警察に確保されました。最初からやり直してください。</div>
+          <div className="text-sm text-white/80">The police caught you — restart the drive.</div>
         </div>
         <div className="px-6 py-4 text-sm">
-          <p>
-            <span className="font-semibold">{t('Reason', '通報理由')}:</span> {t(a.reasonEn, a.reasonJa)}
-          </p>
-          <p className="mt-1">
-            <span className="font-semibold">{t('Caught', '確保')}:</span> {t(a.howEn, a.howJa)}
-            {a.chaseDurationS > 0 && <span className="text-slate-500"> ({t('chase', '追跡')} {a.chaseDurationS} {t('s', '秒')})</span>}
-          </p>
+          <Bi label="通報理由 · Reason" ja={a.reasonJa} en={a.reasonEn} />
+          <Bi
+            label="確保 · Caught"
+            ja={a.howJa + (a.chaseDurationS > 0 ? `（追跡 ${a.chaseDurationS} 秒）` : '')}
+            en={a.howEn + (a.chaseDurationS > 0 ? ` (chase ${a.chaseDurationS} s)` : '')}
+          />
           {a.violations.length > 0 && (
             <table className="mt-3 w-full">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="pb-1 font-normal">違反 · Violation</th>
+                  <th className="pb-1 text-right font-normal">点数 · Points</th>
+                  <th className="pb-1 text-right font-normal">反則金 · Fine</th>
+                </tr>
+              </thead>
               <tbody>
                 {a.violations.map((v, i) => (
-                  <tr key={i} className="border-b border-slate-200 last:border-0">
+                  <tr key={i} className="border-t border-slate-200">
                     <td className="py-1">
-                      {t(v.en, v.ja)}
+                      <div>{v.ja}</div>
+                      <div className="text-xs text-slate-500">{v.en}</div>
                     </td>
-                    <td className="py-1 text-right font-mono">{v.points} {t('pt', '点')}</td>
-                    <td className="py-1 text-right font-mono">{v.fineJpy === null ? t('court', '裁判') : `¥${v.fineJpy.toLocaleString('ja-JP')}`}</td>
+                    <td className="py-1 text-right font-mono">{v.points} 点 / pt</td>
+                    <td className="py-1 text-right font-mono">{fine(v.fineJpy)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <div className="mt-3 flex items-baseline justify-between border-t-2 border-slate-800 pt-2">
+          <div className="mt-3 flex items-baseline justify-between gap-3 border-t-2 border-slate-800 pt-2">
             <span className="font-semibold">
-              {t('Total', '合計')} ({t(`${a.incidents} incidents`, `${a.incidents} 件`)}
-              {a.pedestriansHit ? t(`, ${a.pedestriansHit} pedestrian hit`, `、歩行者 ${a.pedestriansHit} 人`) : ''})
+              <div>
+                合計（{a.incidents} 件{a.pedestriansHit ? `、歩行者 ${a.pedestriansHit} 人` : ''}）
+              </div>
+              <div className="text-xs font-normal text-slate-500">
+                Total ({a.incidents} incident{a.incidents === 1 ? '' : 's'}
+                {a.pedestriansHit ? `, ${a.pedestriansHit} pedestrian${a.pedestriansHit === 1 ? '' : 's'} hit` : ''})
+              </div>
             </span>
-            <span className="font-mono text-lg font-bold">
-              {a.points} {t('pt', '点')} · ¥{a.fineJpy.toLocaleString('ja-JP')}
+            <span className="font-mono text-lg font-bold whitespace-nowrap">
+              {a.points} 点 · ¥{a.fineJpy.toLocaleString('ja-JP')}
             </span>
           </div>
-          <p className="mt-2 text-xs text-slate-500">{t('Simulated consequence for training only. See the rules manual for when the police are called.', '練習用のシミュレーションです。警察が来る条件は交通ルール手帳をご覧ください。')}</p>
+          <p className="mt-2 text-xs text-slate-500">
+            練習用のシミュレーションです。警察が来る条件は交通ルール手帳をご覧ください。
+            <br />
+            Simulated consequence for training only. See the rules manual for when the police are called.
+          </p>
           <div className="mt-4 flex justify-end gap-3">
             <button type="button" onClick={onGarage} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold hover:bg-slate-50">
-              {t('Garage', 'ガレージ')}
+              ガレージ · Garage
             </button>
             <button type="button" autoFocus onClick={onRestart} className="rounded-lg bg-red-700 px-5 py-2 font-semibold text-white hover:bg-red-800">
-              {t('Restart', 'やり直す')} ↻
+              やり直す · Restart ↻
             </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A labelled line in Japanese with the English underneath. */
+function Bi({ label, ja, en }: { label: string; ja: string; en: string }) {
+  return (
+    <div className="mt-1.5">
+      <span className="text-xs font-semibold text-slate-500">{label}</span>
+      <div className="font-medium">{ja}</div>
+      <div className="text-slate-600">{en}</div>
     </div>
   );
 }

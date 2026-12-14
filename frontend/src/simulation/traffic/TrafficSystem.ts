@@ -359,6 +359,14 @@ export class TrafficSystem {
         const front = off + cw.s0 - half - 1.0;
         if (front < -0.5 || front > 50) continue;
         if (ctx.crosswalkBusy(cw.id)) considerLine(front);
+        // 押しボタン式信号: stop at the line (≈2 m before the stripes) on red, or on yellow if we can.
+        const ctrl = ctx.signals.get(cw.id);
+        if (ctrl) {
+          const aspect = ctrl.aspect('A', ctx.simTime);
+          const toLine = front - 1.5;
+          if (aspect === 'red' && toLine > -0.5) considerLine(toLine);
+          else if (aspect === 'yellow' && toLine > 0 && (a.v * a.v) / (2 * toLine) <= a.profile.yellowStopDecel) considerLine(toLine);
+        }
       }
     }
 

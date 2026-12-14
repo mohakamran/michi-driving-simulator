@@ -20,7 +20,9 @@ export type RuleCode =
   | 'speeding_25_29'
   | 'speeding_30_plus'
   | 'railroad_stop'
-  | 'no_lights';
+  | 'no_lights'
+  | 'dimming'
+  | 'injury_accident';
 
 export interface RuleDef {
   code: RuleCode;
@@ -75,6 +77,14 @@ export const RULES: Record<RuleCode, RuleDef> = {
     nameEn: 'Unsafe driving (collision)',
     points: 2,
     fineJpy: 9000,
+  },
+  dimming: { code: 'dimming', nameJa: '減光等義務違反', nameEn: 'Did not dip the high beam for an oncoming car', points: 1, fineJpy: 6000 },
+  injury_accident: {
+    code: 'injury_accident',
+    nameJa: '人身事故（安全運転義務違反＋付加点数）',
+    nameEn: 'Injury accident with a pedestrian — criminal case',
+    points: 5,
+    fineJpy: null,
   },
   no_lights: {
     code: 'no_lights',
@@ -136,4 +146,17 @@ export function speedingRule(excessKmh: number): RuleCode {
   if (excessKmh >= 20) return 'speeding_20_24';
   if (excessKmh >= 15) return 'speeding_15_19';
   return 'speeding_lt15';
+}
+
+export type Severity = 'minor' | 'standard' | 'serious';
+
+/**
+ * Severity tier for display. In Japan bigger offences do not simply carry bigger
+ * administrative fines: they score more points and, at the top, leave the fine
+ * system altogether (criminal procedure: court, possible licence revocation).
+ */
+export function severityOf(rule: RuleDef): Severity {
+  if (rule.fineJpy === null || rule.points >= 3) return 'serious';
+  if (rule.points >= 2 || rule.fineJpy >= 9000) return 'standard';
+  return 'minor';
 }

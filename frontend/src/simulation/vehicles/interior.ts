@@ -431,7 +431,11 @@ export class CarInterior {
     // Low roofs (sports cars, raised seats): drop it down the glass until it is ~0.55 m ahead.
     while (glassAt(rvY + 0.085) - 0.07 - eye.z < 0.55 && rvY > eye.y + 0.05) rvY -= 0.02;
     const mountY = rvY + 0.085;
-    const rvPos = new THREE.Vector3(0.0, rvY, glassAt(mountY) - 0.07);
+    // Seen from the driver it should sit ~25–30° to the side (it looked 40°+ in short cabins): hang it
+    // as far forward as the glass allows and a little toward the driver of the centre line.
+    const rvFwd = glassAt(mountY) - 0.05;
+    const rvSide = Math.max(0, Math.abs(eye.x) - Math.tan(0.5) * (rvFwd - eye.z));
+    const rvPos = new THREE.Vector3(Math.sign(eye.x) * Math.min(0.12, rvSide), rvY, rvFwd);
     const rvDist = rvPos.distanceTo(eye);
     const rvScale = Math.min(0.88, Math.max(0.7, rvDist / 0.8));
     const rvm = buildRearViewMirror(rvPos, eye, mirrorGlassMaterial(mirrorTextures?.rear), mountY, UPPER, rvScale);

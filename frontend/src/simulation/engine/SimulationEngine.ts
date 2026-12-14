@@ -14,6 +14,7 @@ import {
 } from '../physics/vehicleDynamics';
 import { closestPointOnOBB, collide, type OBB } from '../physics/collision';
 import { SignalController } from '../traffic-lights/SignalController';
+import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
 import { InputShaper, NO_CONTROLS, type RawControls } from '../controls/InputShaper';
 import { EventLog } from '../telemetry/EventLog';
 import { TelemetryRecorder } from '../telemetry/TelemetryRecorder';
@@ -49,6 +50,7 @@ import { LaneGraph } from '../traffic/LaneGraph';
 import { TrafficSystem, type TrafficAgent } from '../traffic/TrafficSystem';
 import { PED_MASS, PED_RADIUS, PedestrianSystem, type VehicleState2D } from '../pedestrians/PedestrianSystem';
 import { PenaltySystem, type Penalty } from '../rules/PenaltySystem';
+import { severityOf } from '../rules/japaneseRules';
 import { Navigator, type RoutePlan } from '../navigation/Navigator';
 import { MissionTracker } from '../missions/missions';
 import { DEFAULT_POLICE, PoliceSystem } from '../police/PoliceSystem';
@@ -259,6 +261,8 @@ export class SimulationEngine {
         this.signals.set(ix.id, new SignalController(ix.id, timing));
       }
     }
+    // 押しボタン式信号 at mid-block crossings, keyed by crosswalk id.
+    for (const c of this.network.crosswalks) if (c.pushButton) this.signals.set(c.id, new PushButtonSignal(c.id));
 
     this.laneGraph = new LaneGraph(this.network);
     this.navigator = new Navigator(this.network);
@@ -298,7 +302,7 @@ export class SimulationEngine {
     this.location = this.locate(this.vehicle.pos);
     this.telemetry = new TelemetryRecorder(scenario.telemetryHz, PHYSICS_HZ);
     this.monitors = [
-      new StopLineMonitor(this.network.approaches, this.signals, scenario.thresholds),
+      new StopLineMonitor(this.network.controlApproaches, this.signals, scenario.thresholds),
       new AccelerationMonitor(scenario.thresholds),
       new SpeedLimitMonitor(scenario.thresholds),
       new LaneMonitor(this.network),
@@ -596,6 +600,7 @@ export class SimulationEngine {
     this.police.recordTrail(v.pos);
     for (const pe of this.police.update(dt, { pos: v.pos, speed: playerSpeed }, (pose) => this.blockedAhead(pose))) this.emit(pe.type, pe.data);
     this.pedestrians.update(dt, this.simTime, this.signals, this.vehicleStates(), this.vehicleBoxes());
+    this.checkCrossingButtons();
 
     this.resolveCollisions();
 
@@ -1000,6 +1005,31 @@ export class SimulationEngine {
     });
   }
 
+  private buttonRequestsSeen = new Map<string, number>();
+
+  /** Tell the driver when a pedestrian presses the button of a push-button crossing ahead. */
+  private checkCrossingButtons(): void {
+    for (const [id, ctrl] of this.signals) {
+      if (!(ctrl instanceof PushButtonSignal)) continue;
+      if ((this.buttonRequestsSeen.get(id) ?? 0) === ctrl.requests) continue;
+      this.buttonRequestsSeen.set(id, ctrl.requests);
+      const f = forwardFromYaw(this.vehicle.yaw);
+      const front = this.frontPoint();
+      for (const a of this.network.crossingApproaches) {
+        if (a.intersectionId !== id || dot(f, a.inboundDir) < 0.7) continue;
+        const rel = sub(front, a.stopLineCenter);
+        const d = -dot(rel, a.inboundDir);
+        const lat = Math.abs(dot(rel, { x: a.inboundDir.z, z: -a.inboundDir.x }));
+        if (d < 0 || d > 160 || lat > a.stopLineHalfSpan + 2) continue;
+        this.emit('crossing_button_pressed', {
+          crossing_id: id,
+          distance_m: round(d, 1),
+          time_to_red_s: round(ctrl.timeToChange('A', this.simTime) + 3, 1),
+        });
+      }
+    }
+  }
+
   private emit(type: BehaviourEventType, data: Record<string, EventValue>): void {
     const e = this.events.emit(type, round(this.simTime, 6), this.step, this.vehicle.pos, speedOf(this.vehicle), data);
     if (this.mission && !type.startsWith('mission_') && this.mission.onEvent(type, data)) this.emitMissionEnd();
@@ -1043,6 +1073,7 @@ export class SimulationEngine {
         source_event_type: e.type,
         total_points: this.penalties.points,
         detail: pen.detail,
+        severity: severityOf(pen.rule),
       });
       while (this.deferred.length) {
         const d = this.deferred.shift()!;
@@ -1125,7 +1156,7 @@ export class SimulationEngine {
     const f = forwardFromYaw(v.yaw);
     const front = this.frontPoint();
     let best: ReturnType<SimulationEngine['upcomingControl']> = null;
-    for (const a of this.network.approaches) {
+    for (const a of this.network.controlApproaches) {
       if (dot(f, a.inboundDir) < 0.7) continue;
       const rel = sub(front, a.stopLineCenter);
       const d = -dot(rel, a.inboundDir);

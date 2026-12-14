@@ -178,7 +178,7 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
       }
 
       // Signals and stop control.
-      for (const a of engine.network.approaches) {
+      for (const a of engine.network.controlApproaches) {
         const c0 = a.stopLineCenter;
         if (a.signalGroup) {
           const aspect = engine.signals.get(a.intersectionId)!.aspect(a.signalGroup, engine.simTime);

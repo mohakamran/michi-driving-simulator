@@ -69,13 +69,17 @@ export class PenaltySystem {
         code = 'signal_failure';
         detail = e.type === 'turn_without_signal' ? (e.data.turn === 'right' ? tr('right turn', '右折') : tr('left turn', '左折')) : tr('lane change', '車線変更');
         break;
+      case 'high_beam_glare':
+        code = 'dimming';
+        detail = tr('dip to low beam (K) when a car comes the other way', '対向車がいるときはロービームに（K）');
+        break;
       case 'collision':
-        if (Number(e.data.impact_speed_mps) >= 1.5 || e.data.obstacle_type === 'pedestrian') {
+        if (e.data.obstacle_type === 'pedestrian') {
+          code = 'injury_accident';
+          detail = tr('hitting a pedestrian is a criminal case: no fine, a court and licence points', '歩行者との人身事故は刑事事件：反則金ではなく裁判と違反点数');
+        } else if (Number(e.data.impact_speed_mps) >= 1.5) {
           code = 'safe_driving';
-          detail =
-            e.data.obstacle_type === 'pedestrian'
-              ? tr('collision with a pedestrian (injury points not modelled)', '歩行者との接触（人身事故の付加点数は未対応）')
-              : tr(`collision with ${String(e.data.obstacle_type).replace('_', ' ')}`, '衝突');
+          detail = tr(`collision with ${String(e.data.obstacle_type).replace('_', ' ')}`, '衝突');
         }
         break;
       case 'speeding_end': {

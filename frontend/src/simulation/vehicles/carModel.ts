@@ -474,8 +474,10 @@ export function buildCarModel(
     const bf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.05), bm);
     bf.position.set(sx * (W / 2 - 0.08), headY - 0.09, xf - 0.07);
     body.add(bf);
-    const br = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.04), bm);
-    br.position.set(sx * (W / 2 - 0.08), tailY - 0.1, xr - 0.008);
+    // Rear turn signal: an amber strip under the tail lamp (rear combination lamp), flush with
+    // the lamp face so it is clearly visible from behind.
+    const br = new THREE.Mesh(RB(0.32, 0.08, 0.08, 1, 0.02), bm);
+    br.position.set(sx * (W / 2 - 0.21), tailY - 0.13, xr - 0.04);
     body.add(br);
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.09), bm);
     side.position.set(sx * (W / 2 + 0.16), P.belt + 0.06, X(P.uWs) - 0.05);

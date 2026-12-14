@@ -62,6 +62,8 @@ export interface CrosswalkGeometry {
   /** Half-length across the road (carriageway half-width). */
   halfSpan: number;
   midblock: boolean;
+  /** Mid-block crossing with a pedestrian push-button signal (押しボタン式信号). */
+  pushButton: boolean;
 }
 
 export interface Block {
@@ -104,6 +106,12 @@ export class RoadNetwork {
   readonly intersections: IntersectionGeometry[] = [];
   readonly approaches: Approach[] = [];
   readonly crosswalks: CrosswalkGeometry[] = [];
+  /**
+   * Signal approaches at mid-block push-button crossings. Kept apart from `approaches` (which all
+   * belong to intersections); `intersectionId` here is the crosswalk id, which is also the key of
+   * its controller in the engine's signal map.
+   */
+  readonly crossingApproaches: Approach[] = [];
   readonly blocks: Block[] = [];
   private roadById = new Map<string, RoadGeometry>();
   private ixById = new Map<string, IntersectionGeometry>();
@@ -225,6 +233,7 @@ export class RoadNetwork {
             width: CROSSWALK_WIDTH,
             halfSpan: road.halfWidth,
             midblock: false,
+            pushButton: false,
           });
         }
       }
@@ -241,7 +250,33 @@ export class RoadNetwork {
       width: mc.width,
       halfSpan: road.halfWidth,
       midblock: true,
+      pushButton: !!mc.pushButton,
     });
+    if (!mc.pushButton) return;
+    const center = add(road.fullStart, scale(road.dir, mc.s));
+    const inboundHalf = (road.def.lanesPerDirection * road.def.laneWidth) / 2;
+    for (const sign of [1, -1]) {
+      const inboundDir = scale(road.dir, sign);
+      const lineRoad = sub(center, scale(inboundDir, mc.width / 2 + STOP_LINE_GAP + 0.5));
+      this.crossingApproaches.push({
+        id: `${mc.id}:${sign > 0 ? 'fwd' : 'rev'}`,
+        intersectionId: mc.id,
+        roadId: road.def.id,
+        control: 'signal',
+        signalGroup: 'A',
+        inboundDir,
+        stopLineCenter: add(lineRoad, scale(leftOf(inboundDir), inboundHalf)),
+        stopLineHalfSpan: inboundHalf,
+        boxEdgeCenter: sub(center, scale(inboundDir, mc.width / 2)),
+        lanes: road.def.lanesPerDirection,
+        laneWidth: road.def.laneWidth,
+      });
+    }
+  }
+
+  /** Intersection approaches plus mid-block signal approaches (for stop-line checks and the HUD). */
+  get controlApproaches(): Approach[] {
+    return this.crossingApproaches.length ? [...this.approaches, ...this.crossingApproaches] : this.approaches;
   }
 
   /**

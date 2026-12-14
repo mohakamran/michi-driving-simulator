@@ -266,8 +266,8 @@ export function DocsPage() {
           />
           <Tip>
             {t(
-              'Tip: drive slowly in reverse and switch to the driver’s seat view (C). Use Z and X to look at the poles on each side before you turn the wheel. In reverse (and during parking challenges) the back monitor appears, like a Japanese car’s navigation screen: red line 0.5 m, yellow 1 m, green 2 m and 3 m behind the bumper, and yellow path lines that bend as you steer.',
-              'コツ：バックはゆっくり。運転席視点（C）に切り替え、ハンドルを切る前に Z と X で左右のポールを確認しましょう。後退時（と駐車チャレンジ中）は、日本の車のナビ画面のようにバックモニターが表示されます：赤線 0.5 m、黄線 1 m、緑線 2 m・3 m、ハンドルに合わせて曲がる黄色の予想進路線。',
+              'Tip: drive slowly in reverse and switch to the driver’s seat view (C). Use Z and X to look at the poles on each side before you turn the wheel. Press O to switch on the back monitor (parking challenges switch it on for you); it then appears whenever you reverse, like a Japanese car’s navigation screen: red line 0.5 m, yellow 1 m, green 2 m and 3 m behind the bumper, and yellow path lines that bend as you steer.',
+              'コツ：バックはゆっくり。運転席視点（C）に切り替え、ハンドルを切る前に Z と X で左右のポールを確認しましょう。O キーでバックモニターをオンにすると（駐車チャレンジでは最初からオン）、後退時に日本の車のナビ画面のように表示されます：赤線 0.5 m、黄線 1 m、緑線 2 m・3 m、ハンドルに合わせて曲がる黄色の予想進路線。',
             )}
           </Tip>
         </Section>
@@ -323,6 +323,12 @@ export function DocsPage() {
 
         <Section id="controls" title={t('9. Controls', '9. 操作方法')}>
           <ControlsTable />
+          <p>
+            {t(
+              'Fines depend on the offence, as in Japan: small ones such as no indicator or no lights are ¥6,000 / 1 point; standard ones such as running a red or not stopping at 止まれ are ¥9,000 / 2 points; speeding grows with the excess; hitting a pedestrian is a criminal case with no fixed fine. Each notice is tagged MINOR, STANDARD or SERIOUS.',
+              '反則金は日本と同じく違反の種類で変わります：合図不履行や無灯火などの軽い違反は6,000円・1点、信号無視や一時不停止などは9,000円・2点、速度超過は超過分に応じて増え、歩行者との人身事故は反則金ではなく刑事事件です。通知には「軽微・一般・重大」が表示されます。',
+            )}
+          </p>
           <p>{t('A USB steering wheel and pedals can be set up in the garage under Settings → Controls.', 'USBハンドルコントローラーとペダルは、ガレージの「設定」→「操作」で設定できます。')}</p>
         </Section>
 
@@ -396,11 +402,23 @@ export function DocsPage() {
                 '安全確認（目視）：左折の前に左後方の自転車を確認（巻き込み確認、Z 長押し）、進路変更の前はその方向を確認（Z または X）。教習ではこの確認も採点されます。',
               )}
             </li>
-            <li>{t('Weather and darkness advice appears when a drive starts and when conditions change.', '運転開始時と条件が変わったときに、天候や暗さに応じた注意が表示されます。')}</li>
+            <li>{t('Weather and darkness advice appears when a drive starts and when conditions change. Tips and violations show as small notices on the left, out of your view of the road.', '運転開始時と条件が変わったときに、天候や暗さに応じた注意が表示されます。注意と違反は、道路の見通しを妨げないよう画面左に小さく表示されます。')}</li>
+            <li>
+              {t(
+                'Push-button crossings (押しボタン式信号): on Main Road and Central Street, pedestrians press a button to cross. Their signal stays green for cars until then. When someone presses it ahead of you, a notice tells you the light will turn red: stop at the line and wait until they have crossed. Going through on red is 信号無視.',
+                '押しボタン式信号：大通りと中央通りの横断歩道では、歩行者がボタンを押して渡ります。押されるまで車側は青のままです。前方で押されると「まもなく赤になります」と表示されるので、停止線で止まり、歩行者が渡り終えるまで待ちましょう。赤で進むと信号無視です。',
+              )}
+            </li>
           </ul>
         </Section>
 
         <Section id="wheel" title={t('14. Steering wheels and pedals', '14. ハンドルとペダル')}>
+          <p>
+            {t(
+              'Traffic and pedestrians: in the garage under Conditions, switch other cars and pedestrians on or off, and when on, slide between Low, Medium and High.',
+              '交通量と歩行者：ガレージの「条件」で他の車と歩行者をオン / オフでき、オンのときは「少ない・ふつう・多い」をスライダーで選べます。',
+            )}
+          </p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>{t('Plug the wheel into USB and the pedals into the wheel; connect its power supply.', 'ハンドルをUSBに、ペダルをハンドル本体に接続し、電源をつなぎます。')}</li>
             <li>

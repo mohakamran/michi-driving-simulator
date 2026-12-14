@@ -563,6 +563,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     stop: THREE.MeshStandardMaterial;
     walk: THREE.MeshStandardMaterial;
   }[] = [];
+  const pushBoxMat = track(std({ color: '#f2c21b', roughness: 0.5 }));
   for (const link of engine.pedestrians.links) {
     if (!link.signal) continue;
     const stop = track(std({ color: '#1a0d0d', emissive: '#ff3322', emissiveMap: pedLampTexture('stop'), emissiveIntensity: 0 }));
@@ -590,6 +591,16 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         const lamp = new THREE.Mesh(templates.pedLampGeo, mat);
         lamp.position.set(0, y, 0.14);
         g.add(lamp);
+      }
+      if (link.crosswalk.pushButton) {
+        // 押しボタン箱: the yellow push-button box at hand height (both faces, for either kerb).
+        const btn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.12), pushBoxMat);
+        btn.position.set(0, 1.15, 0);
+        g.add(btn);
+        const press = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), templates.metal);
+        press.rotation.x = Math.PI / 2;
+        press.position.set(0, 1.1, 0);
+        g.add(press);
       }
       root.add(g);
     }

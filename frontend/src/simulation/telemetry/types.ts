@@ -77,6 +77,7 @@ export type BehaviourEventType =
   | 'speeding_end'
   | 'stop_line_crossed'
   | 'red_light_violation'
+  | 'crossing_button_pressed'
   | 'entered_on_yellow'
   | 'stopped_at_red'
   | 'red_wait_end'

@@ -55,6 +55,8 @@ export interface MidblockCrosswalkDef {
   /** Distance along the road from its `from` intersection centre (m). */
   s: number;
   width: number;
+  /** 押しボタン式信号: a pedestrian push-button signal controls the crossing. */
+  pushButton?: boolean;
 }
 
 /** Areas the procedural building generator must leave empty (feature sites). */

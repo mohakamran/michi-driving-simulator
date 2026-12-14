@@ -109,6 +109,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     const rearZ = pr.zc - pr.length / 2;
     return { ...makeBackCamera(rearZ, Math.max(0.65, pr.bumperTop + 0.25)), rearZ };
   }, [car]);
+  // Parking challenges start with the rear camera switched on; elsewhere the driver turns it on (O).
+  useEffect(() => {
+    useSimStore.getState().setRearCam(!!engine.lesson?.def.parking);
+  }, [engine]);
   useEffect(() => {
     car.body.add(back.cam);
     return () => {
@@ -227,6 +231,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           points: Number(e.data.points),
           fineJpy: e.data.fine_jpy === null ? null : Number(e.data.fine_jpy),
           detail: String(e.data.detail ?? ''),
+          severity: (e.data.severity as 'minor' | 'standard' | 'serious') ?? undefined,
         });
       }
     });
@@ -265,8 +270,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     const high = engine.lights === 'high';
     if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : lightsOn ? 1.2 : 0.25;
     if (car.reverseLights) car.reverseLights.emissiveIntensity = v.gear === 'R' ? 2 : 0;
-    car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 3 : 0;
-    car.blinkers.right.emissiveIntensity = engine.indicator === 'right' && blink ? 3 : 0;
+    car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 6 : 0;
+    car.blinkers.right.emissiveIntensity = engine.indicator === 'right' && blink ? 6 : 0;
     car.headLights.emissiveIntensity = lightsOn ? (high ? 4 : 3) : 0.25;
     // Low beam: aimed down at the road ~30 m ahead. High beam: longer, flatter, brighter (~100 m+).
     headlight.intensity = lightsOn ? (high ? 60 : 26) : 0;
@@ -410,7 +415,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       );
     }
     // Back monitor: in reverse, or slow in a parking challenge; ~15 Hz.
-    const wantBack = v.gear === 'R' || (!!engine.lesson?.def.parking && speedOf(v) < 4);
+    // Only when the driver has switched it on (O), and then while reversing; parking challenges switch it
+    // on at the start and also show it when creeping forward into position.
+    const rearCam = useSimStore.getState().rearCam;
+    const wantBack = rearCam && (v.gear === 'R' || (!!engine.lesson?.def.parking && speedOf(v) < 4));
     backMonitor.active = wantBack;
     if (wantBack && ++backFrame.current % 4 === 0) {
       interior.group.visible = false;

@@ -20,6 +20,25 @@ export function promptForEvent(e: BehaviourEvent): PromptIn | null {
         ja: `${left ? '左' : '右'}折の合図を出しましょう（${left ? 'Q' : 'E'} キー）`,
       };
     }
+    case 'crossing_button_pressed':
+      return {
+        key: 'crossing',
+        icon: '🚸',
+        tone: 'warn',
+        en: `A pedestrian pressed the crossing button ${Math.round(Number(e.data.distance_m))} m ahead. The light will turn red — slow down, stop at the line and wait until they have crossed.`,
+        ja: `${Math.round(Number(e.data.distance_m))} m 先の押しボタン信号が押されました。まもなく赤になります。減速して停止線で止まり、歩行者が渡り終えるまで待ちましょう。`,
+        durationMs: 8000,
+      };
+    case 'stopped_at_red':
+      if (!String(e.data.intersection_id).startsWith('xw_')) return null;
+      return {
+        key: 'crossing',
+        icon: '🚶',
+        tone: 'info',
+        en: 'Good — wait here while the pedestrians cross. Go when your light is green again.',
+        ja: 'よくできました。歩行者が渡り終えるまで待ち、青になってから発進しましょう。',
+        durationMs: 6000,
+      };
     case 'turn_without_signal':
     case 'lane_change_without_signal':
       return {

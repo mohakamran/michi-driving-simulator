@@ -79,6 +79,60 @@ function Slider(props: { label: string; value: number; valueText: string; left: 
     </div>
   );
 }
+const LEVELS = ['low', 'medium', 'high'] as const;
+
+/** On/off switch; when on, a Low / Medium / High slider for how many. */
+function DensityControl(props: { t: T; value: Density; label: string; hint: string; icon: string; disabled?: boolean; onChange: (d: Density) => void }) {
+  const { t, value } = props;
+  const on = value !== 'none';
+  const idx = Math.max(0, LEVELS.indexOf(value as (typeof LEVELS)[number]));
+  const names = densityLabel(t);
+  return (
+    <div className="mb-4 max-w-md">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={props.label}
+          disabled={props.disabled}
+          onClick={() => props.onChange(on ? 'none' : 'medium')}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 ${on ? 'bg-sky-500' : 'bg-slate-500/60'}`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+        <span className="flex-1 text-sm">
+          {props.icon} {props.label} <span className="block text-xs text-slate-400">{props.hint}</span>
+        </span>
+        <span className="text-xs font-semibold text-sky-200">{on ? names[value] : t('Off', 'なし')}</span>
+      </div>
+      {on && (
+        <div className="mt-2 pl-14">
+          <input
+            type="range"
+            min={0}
+            max={2}
+            step={1}
+            value={idx}
+            disabled={props.disabled}
+            aria-label={`${props.label}: ${t('how many', '量')}`}
+            aria-valuetext={names[value]}
+            onChange={(e) => props.onChange(LEVELS[Number(e.target.value)])}
+            className="w-full accent-sky-400 disabled:opacity-40"
+          />
+          <div className="flex justify-between text-[11px] text-slate-500">
+            {LEVELS.map((l) => (
+              <button key={l} type="button" disabled={props.disabled} onClick={() => props.onChange(l)} className={l === value ? 'font-semibold text-sky-200' : 'hover:text-slate-300'}>
+                {names[l]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const densityLabel = (t: T): Record<Density, string> => ({
   none: t('None', 'なし'),
   low: t('Low', '少ない'),
@@ -137,26 +191,6 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
         {children}
       </div>
-    </div>
-  );
-}
-
-function Switch({ on, label, hint, onToggle }: { on: boolean; label: string; hint: string; onToggle: () => void }) {
-  return (
-    <div className="flex items-center gap-3">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={onToggle}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-sky-500' : 'bg-slate-500/60'}`}
-      >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
-      </button>
-      <span className="text-sm">
-        {label} <span className="block text-xs text-slate-400">{hint}</span>
-      </span>
     </div>
   );
 }
@@ -331,7 +365,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const traffic = mission?.traffic ?? setup.traffic;
   const peds = mission?.pedestrians ?? setup.pedestrians;
   const conditionsText = school
-    ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${setup.pedestrians === 'none' ? t('off', 'なし') : t('on', 'あり')} · ${t('other cars', '他の車')} ${setup.traffic === 'none' ? t('off', 'なし') : t('on', 'あり')}`
+    ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[setup.pedestrians]} · ${t('other cars', '他の車')} ${DENSITY_LABEL[setup.traffic]}`
     : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('traffic', '交通量')} ${DENSITY_LABEL[traffic]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[peds]}`;
   const startLabel = lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
 
@@ -462,8 +496,8 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 {school && (
                   <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                     <div className="text-sm font-semibold text-slate-200">{t('On the course', 'コース内')}</div>
-                    <Switch on={setup.pedestrians !== 'none'} label={`🚶 ${t('Pedestrians', '歩行者')}`} hint={t('Walk the pavements and use the crossings', '歩道を歩き、横断歩道を渡ります')} onToggle={() => set({ pedestrians: setup.pedestrians === 'none' ? 'low' : 'none' })} />
-                    <Switch on={setup.traffic !== 'none'} label={`🚘 ${t('Other student cars', '他の教習車')}`} hint={t('Training cars with roof signs', '屋根に「教習車」の表示がある車')} onToggle={() => set({ traffic: setup.traffic === 'none' ? 'low' : 'none' })} />
+                    <DensityControl t={t} value={setup.pedestrians} icon="🚶" label={t('Pedestrians', '歩行者')} hint={t('Walk the pavements and use the crossings', '歩道を歩き、横断歩道を渡ります')} onChange={(d) => set({ pedestrians: d })} />
+                    <DensityControl t={t} value={setup.traffic} icon="🚘" label={t('Other student cars', '他の教習車')} hint={t('Training cars with roof signs', '屋根に「教習車」の表示がある車')} onChange={(d) => set({ traffic: d })} />
                     <div className="border-t border-white/10 pt-3">
                       <div className="mb-2 text-sm text-slate-300">{t('Instructor voice', '教官の声')}</div>
                       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Instructor voice', '教官の声')}>
@@ -669,21 +703,13 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               )}
               {school ? (
                 <div className="mb-6 space-y-3">
-                  <Switch on={setup.pedestrians !== 'none'} label={`🚶 ${t('Pedestrians', '歩行者')}`} hint={t('On the course pavements and crossings', 'コースの歩道と横断歩道')} onToggle={() => set({ pedestrians: setup.pedestrians === 'none' ? 'low' : 'none' })} />
-                  <Switch on={setup.traffic !== 'none'} label={`🚘 ${t('Other student cars', '他の教習車')}`} hint={t('Training cars driving the course', 'コースを走る教習車')} onToggle={() => set({ traffic: setup.traffic === 'none' ? 'low' : 'none' })} />
+                  <DensityControl t={t} value={setup.pedestrians} icon="🚶" label={t('Pedestrians', '歩行者')} hint={t('On the course pavements and crossings', 'コースの歩道と横断歩道')} onChange={(d) => set({ pedestrians: d })} />
+                  <DensityControl t={t} value={setup.traffic} icon="🚘" label={t('Other student cars', '他の教習車')} hint={t('Training cars driving the course', 'コースを走る教習車')} onChange={(d) => set({ traffic: d })} />
                 </div>
               ) : (
                 <>
-                  <Group label={t('Traffic', '交通量')}>
-                    {(['none', 'low', 'medium', 'high'] as const).map((d) => (
-                      <Option key={d} value={d} current={traffic} icon={{ none: '∅', low: '🚗', medium: '🚗🚙', high: '🚗🚙🚕' }[d]} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(v) => set({ traffic: v })} />
-                    ))}
-                  </Group>
-                  <Group label={t('Pedestrians', '歩行者')}>
-                    {(['none', 'low', 'medium', 'high'] as const).map((d) => (
-                      <Option key={d} value={d} current={peds} icon={{ none: '∅', low: '🚶', medium: '🚶🚶', high: '🚶🚶🚶' }[d]} label={DENSITY_LABEL[d]} disabled={!!mission} onPick={(v) => set({ pedestrians: v })} />
-                    ))}
-                  </Group>
+                  <DensityControl t={t} value={traffic} icon="🚗" label={t('Traffic (other cars)', '交通量（他の車）')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('Cars, taxis, buses and trucks on the roads', '道路を走る乗用車・タクシー・バス・トラック')} disabled={!!mission} onChange={(d) => set({ traffic: d })} />
+                  <DensityControl t={t} value={peds} icon="🚶" label={t('Pedestrians', '歩行者')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('People on the pavements and crossings', '歩道や横断歩道を歩く人')} disabled={!!mission} onChange={(d) => set({ pedestrians: d })} />
                 </>
               )}
               <Group label={t('Violation pop-ups', '違反の通知')} hint={t('Violations are always recorded.', '違反は常に記録されます。')}>
@@ -732,6 +758,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       ['A D / ← →', t('Steer', 'ハンドル')],
                       ['Q / E', t('Indicators left / right', 'ウインカー 左 / 右')],
                       ['L / K', t('Headlights / high beam', 'ライト / ハイビーム')],
+                      ['O', t('Rear camera on / off (shows in reverse)', 'バックモニター オン / オフ（後退時に表示）')],
                       ['C', t('Camera', '視点')],
                       ['Esc', t('Pause / end', '一時停止 / 終了')],
                     ] as const

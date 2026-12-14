@@ -13,6 +13,8 @@ export interface PenaltyNotice {
   points: number;
   fineJpy: number | null;
   detail: string;
+  /** minor / standard / serious (serious = criminal case or 3+ points). */
+  severity?: 'minor' | 'standard' | 'serious';
   shownAt: number; // performance.now()
 }
 
@@ -136,6 +138,10 @@ interface SimUiState {
   setHud: (h: HudSnapshot) => void;
   pushEvent: (e: BehaviourEvent) => void;
   resetSession: () => void;
+  /** Rear camera (バックモニター) switched on: it shows while reversing. */
+  rearCam: boolean;
+  setRearCam: (on: boolean) => void;
+  toggleRearCam: () => void;
 }
 
 const EMPTY_HUD: HudSnapshot = {
@@ -210,6 +216,9 @@ export const useSimStore = create<SimUiState>((set) => ({
   toggleDebug: () => set((s) => ({ showDebug: !s.showDebug })),
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),
+  rearCam: false,
+  setRearCam: (on) => set({ rearCam: on }),
+  toggleRearCam: () => set((s) => ({ rearCam: !s.rearCam })),
   resetSession: () =>
     set({
       prompts: [],

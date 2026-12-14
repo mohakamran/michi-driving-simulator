@@ -195,7 +195,7 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
   }
 
   // Stop lines and associated road-surface markings.
-  for (const a of net.approaches) {
+  for (const a of net.controlApproaches) {
     const l = leftOf(a.inboundDir);
     const halfLen = a.stopLineHalfSpan;
     const p0 = add(a.stopLineCenter, scale(l, -halfLen));
@@ -212,7 +212,7 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
         width: Math.min(a.laneWidth - 0.6, 2.4),
         length: 5.5,
       });
-    } else if (a.lanes >= 2) {
+    } else if (a.lanes >= 2 && !net.crossingApproaches.includes(a)) {
       for (let lane = 1; lane <= a.lanes; lane++) {
         const fromCentre = a.lanes - lane + 0.5;
         const laneC = add(sub(a.stopLineCenter, scale(l, halfLen)), scale(l, fromCentre * a.laneWidth));

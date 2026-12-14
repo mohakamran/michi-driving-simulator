@@ -194,8 +194,8 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     ring('ring_es', 'Higashi-dōri (East)', 'E', 'SE'),
   ],
   midblockCrosswalks: [
-    { id: 'xw_main_w', roadId: 'main_w', s: 26, width: 4 },
-    { id: 'xw_cen_s', roadId: 'cen_s', s: 62, width: 3.5 },
+    { id: 'xw_main_w', roadId: 'main_w', s: 26, width: 4, pushButton: true },
+    { id: 'xw_cen_s', roadId: 'cen_s', s: 62, width: 3.5, pushButton: true },
   ],
   reserved: [
     // Convenience store + car park (south-east of the main intersection).

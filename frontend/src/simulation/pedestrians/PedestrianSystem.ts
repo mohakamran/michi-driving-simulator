@@ -363,7 +363,7 @@ export class PedestrianSystem {
       p.pose.x += (dx / d) * step;
       p.pose.z += (dz / d) * step;
       p.pose.yaw = Math.atan2(dx, dz);
-      p.phase += p.speed * dt * 5.2;
+      p.phase += (p.speed * dt * 2 * Math.PI) / strideOf(p);
     }
   }
 
@@ -374,7 +374,7 @@ export class PedestrianSystem {
     if (p.blocked) return;
     const before = p.s;
     p.s += p.dir * p.speed * dt;
-    p.phase += p.speed * dt * 5.2;
+    p.phase += (p.speed * dt * 2 * Math.PI) / strideOf(p);
     if (path.closed) {
       p.s = ((p.s % path.length) + path.length) % path.length;
     } else if (p.s < 0 || p.s > path.length) {
@@ -444,7 +444,7 @@ export class PedestrianSystem {
     p.blocked = cr.t > 0 && this.blockedAt(ahead);
     if (p.blocked) return;
     cr.t += (p.speed * hurry * dt) / len;
-    p.phase += p.speed * hurry * dt * 5.2;
+    p.phase += (p.speed * hurry * dt * 2 * Math.PI) / strideOf(p);
     const k = Math.min(cr.t, 1);
     p.pose.x = a.x + (b.x - a.x) * k + link.crosswalk.roadDir.x * p.offset;
     p.pose.z = a.z + (b.z - a.z) * k + link.crosswalk.roadDir.z * p.offset;
@@ -466,4 +466,9 @@ export class PedestrianSystem {
     // Includes pedestrians knocked over on the crossing.
     return this.peds.filter((p) => p.crossing && this.links[p.crossing.link].crosswalk.id === crosswalkId);
   }
+}
+
+/** Gait-cycle length (two steps, m): ≈ 0.83 × body height, a little longer when walking fast. */
+function strideOf(p: { height: number; speed: number }): number {
+  return p.height * (0.72 + 0.1 * Math.min(2, p.speed));
 }

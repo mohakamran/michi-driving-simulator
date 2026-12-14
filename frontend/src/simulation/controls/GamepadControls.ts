@@ -12,12 +12,16 @@ export interface PedalAxis {
   /** Raw axis value with the pedal released and fully pressed. */
   rest: number;
   full: number;
+  /** Read an axis (wheels, pedals) or an analog button value (game-controller triggers). */
+  source?: 'axis' | 'button';
 }
 
 export interface WheelConfig {
   enabled: boolean;
   /** Gamepad id string (to find the device again). */
   deviceId: string;
+  /** Built-in profile applied to this device ('' = calibrated by hand). */
+  profileId?: string;
   steerAxis: number;
   steerInvert: boolean;
   /** Fraction of the wheel's physical rotation that maps to full lock (1 = whole range). */
@@ -33,6 +37,8 @@ export interface WheelConfig {
     reverse: number;
     camera: number;
     pause: number;
+    /** Start-up routine: get the car ready to pull away (lessons that start parked). −1 = none. */
+    autostart: number;
   };
 }
 
@@ -46,7 +52,16 @@ export const DEFAULT_WHEEL: WheelConfig = {
   throttle: { axis: 2, rest: 1, full: -1 },
   brake: { axis: 5, rest: 1, full: -1 },
   // Typical G29 layout in Chrome: paddles 4/5, X=0, square=1, circle=2, triangle=3, options=9.
-  buttons: { indicatorLeft: 5, indicatorRight: 4, handbrake: 1, drive: 3, reverse: 0, camera: 2, pause: 9 },
+  buttons: {
+    indicatorLeft: 5,
+    indicatorRight: 4,
+    handbrake: 1,
+    drive: 3,
+    reverse: 0,
+    camera: 2,
+    pause: 9,
+    autostart: 8,
+  },
 };
 
 const KEY = 'michi.wheel';
@@ -75,6 +90,11 @@ export function findPad(c: WheelConfig): Gamepad | null {
   return pads.find((p) => p.id === c.deviceId) ?? pads[0] ?? null;
 }
 
+/** Raw value of a pedal from its axis, or from an analog button (gamepad triggers). */
+export function read(pad: Gamepad, a: PedalAxis): number {
+  return a.source === 'button' ? (pad.buttons[a.axis]?.value ?? 0) : (pad.axes[a.axis] ?? 0);
+}
+
 /** Normalised pedal position 0..1 from a raw axis value. */
 export function pedal(raw: number, a: PedalAxis): number {
   const span = a.full - a.rest;
@@ -82,7 +102,7 @@ export function pedal(raw: number, a: PedalAxis): number {
   return Math.min(1, Math.max(0, (raw - a.rest) / span));
 }
 
-export type WheelAction = 'indicator_left' | 'indicator_right' | 'camera' | 'pause';
+export type WheelAction = 'indicator_left' | 'indicator_right' | 'camera' | 'pause' | 'shift' | 'autostart';
 
 /** Reads the wheel each frame; tracks gear and button edges. */
 export class WheelInput {
@@ -104,7 +124,11 @@ export class WheelInput {
     steer = c.steerInvert ? steer : -steer;
     const btn = (i: number) => !!pad.buttons[i]?.pressed;
     const edge = (i: number) => btn(i) && !this.prevButtons[i];
-    if (edge(c.buttons.drive)) this.gear = 'D';
+    if (edge(c.buttons.drive)) {
+      this.gear = 'D';
+      onAction('shift'); // P → D during the start-up routine
+    }
+    if (c.buttons.autostart >= 0 && edge(c.buttons.autostart)) onAction('autostart');
     if (edge(c.buttons.reverse)) this.gear = 'R';
     if (edge(c.buttons.indicatorLeft)) onAction('indicator_left');
     if (edge(c.buttons.indicatorRight)) onAction('indicator_right');
@@ -113,8 +137,8 @@ export class WheelInput {
     this.prevButtons = pad.buttons.map((b) => b.pressed);
     return {
       steer,
-      throttle: pedal(ax(c.throttle.axis), c.throttle),
-      brake: pedal(ax(c.brake.axis), c.brake),
+      throttle: pedal(read(pad, c.throttle), c.throttle),
+      brake: pedal(read(pad, c.brake), c.brake),
       handbrake: btn(c.buttons.handbrake),
       gearRequest: this.gear,
     };

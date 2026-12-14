@@ -44,7 +44,7 @@ import {
 import { aiSpec } from '../vehicles/carModel';
 import { carParts, LIGHT_COLORS } from '../vehicles/carInstancing';
 import { CAR_STYLE_DIMS, type CarStyle } from '../traffic/TrafficSystem';
-import type { EnvironmentConfig } from '../scenarios/types';
+import { envDarkness, envIntensity, envStreetLights, isDaylight, type EnvironmentConfig } from '../scenarios/types';
 import { treeGeometry, treeMaterials, type TreeKind } from './trees';
 import { buildCourse } from './courseRender';
 import {
@@ -98,10 +98,13 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   const groundTex = lotTexture().clone();
   groundTex.repeat.set(160, 160);
   groundTex.needsUpdate = true;
-  const ground = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1600, 1600)),
-    track(std({ map: groundTex, color: '#8c9a72' })),
-  );
+  /** Ground materials that turn white under snow: [material, its texture, its colour]. */
+  const snowMats: [THREE.MeshStandardMaterial, THREE.Texture | null, THREE.Color][] = [];
+  const snowy = <M extends THREE.MeshStandardMaterial>(m: M): M => {
+    snowMats.push([m, m.map, m.color.clone()]);
+    return m;
+  };
+  const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(1600, 1600)), snowy(track(std({ map: groundTex, color: '#8c9a72' }))));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.03;
   ground.receiveShadow = opts.shadows;
@@ -116,11 +119,11 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   const isSchool = engine.map.kind === 'school';
   if (isSchool) {
     // 教習所: plain concrete footpaths and mown lawns inside the course, farmland around it.
-    ground.material = track(std({ map: groundTex, color: '#7f9a62' }));
-    mesh(blocks.paving, track(std({ map: concreteTexture() })));
+    ground.material = snowy(track(std({ map: groundTex, color: '#7f9a62' })));
+    mesh(blocks.paving, snowy(track(std({ map: concreteTexture() }))));
     const lawnTex = grassTexture().clone();
     lawnTex.needsUpdate = true;
-    mesh(blocks.lots, track(std({ map: lawnTex, color: '#b9d79a' })));
+    mesh(blocks.lots, snowy(track(std({ map: lawnTex, color: '#b9d79a' }))));
     mesh(blocks.kerbs, track(std({ color: '#c9c7c0' })));
     const paddy = new QuadBatch();
     const field = new QuadBatch();
@@ -128,20 +131,20 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       if (a.kind === 'paddy') paddy.rect(a, CURB_HEIGHT + 0.006, 4);
       if (a.kind === 'field') field.rect(a, CURB_HEIGHT + 0.006, 5);
     }
-    if (!paddy.empty) mesh(paddy.build(), track(std({ map: paddyTexture(), roughness: 0.55 })));
-    if (!field.empty) mesh(field.build(), track(std({ map: fieldTexture() })));
+    if (!paddy.empty) mesh(paddy.build(), snowy(track(std({ map: paddyTexture(), roughness: 0.55 }))));
+    if (!field.empty) mesh(field.build(), snowy(track(std({ map: fieldTexture() }))));
     root.add(buildDistantHills(engine.map.bounds));
   } else {
-    mesh(blocks.paving, track(std({ map: pavingTexture() })));
-    mesh(blocks.lots, track(std({ map: lotTexture(), color: '#b5ad9a' })));
+    mesh(blocks.paving, snowy(track(std({ map: pavingTexture() }))));
+    mesh(blocks.lots, snowy(track(std({ map: lotTexture(), color: '#b5ad9a' }))));
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
   }
   const grass = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
   const yard = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'schoolyard') yard.rect(a, CURB_HEIGHT + 0.004, 6);
-  if (!yard.empty) mesh(yard.build(), track(std({ map: lotTexture(), color: '#c9a77c' })));
-  if (!grass.empty) mesh(grass.build(), track(std({ map: grassTexture() })));
+  if (!yard.empty) mesh(yard.build(), snowy(track(std({ map: lotTexture(), color: '#c9a77c' }))));
+  if (!grass.empty) mesh(grass.build(), snowy(track(std({ map: grassTexture() }))));
 
   // ── Markings ───────────────────────────────────────────────────────────
   const marks = buildMarkings(net, layout.lotMarkings);
@@ -312,7 +315,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
           (p) => 0.85 + ((((p.pos.x * 7.13 + p.pos.z * 3.7) % 1) + 1) % 1) * 0.35,
           (p) => {
             // Subtle per-tree colour variation of the foliage.
-            const h = ((((p.pos.x * 12.9898 + p.pos.z * 78.233) % 1) + 1) % 1);
+            const h = (((p.pos.x * 12.9898 + p.pos.z * 78.233) % 1) + 1) % 1;
             const c = new THREE.Color().setHSL(0, 0, 0.82 + h * 0.3);
             return '#' + c.getHexString();
           },
@@ -517,7 +520,12 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // ── Traffic signals ────────────────────────────────────────────────────
-  const lampSets: { key: string; ctrl: SignalController; group: 'A' | 'B'; mats: Record<SignalAspect, THREE.MeshStandardMaterial> }[] = [];
+  const lampSets: {
+    key: string;
+    ctrl: SignalController;
+    group: 'A' | 'B';
+    mats: Record<SignalAspect, THREE.MeshStandardMaterial>;
+  }[] = [];
   const halos = new Map<string, THREE.MeshBasicMaterial>();
   const haloMats = (key: string): Record<SignalAspect, THREE.MeshBasicMaterial> => {
     const mk = (k: SignalAspect, color: string) => {
@@ -550,7 +558,11 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // ── Pedestrian signals at signalised crossings ─────────────────────────
-  const pedHeads: { link: (typeof engine.pedestrians.links)[number]; stop: THREE.MeshStandardMaterial; walk: THREE.MeshStandardMaterial }[] = [];
+  const pedHeads: {
+    link: (typeof engine.pedestrians.links)[number];
+    stop: THREE.MeshStandardMaterial;
+    walk: THREE.MeshStandardMaterial;
+  }[] = [];
   for (const link of engine.pedestrians.links) {
     if (!link.signal) continue;
     const stop = track(std({ color: '#1a0d0d', emissive: '#ff3322', emissiveMap: pedLampTexture('stop'), emissiveIntensity: 0 }));
@@ -624,17 +636,34 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       }
     },
     setEnvironment(env: EnvironmentConfig) {
-      const night = env.timeOfDay === 'night' ? 1 : env.timeOfDay === 'dusk' ? 0.55 : 0;
+      const night = env.timeOfDay === 'night' ? 1 : env.timeOfDay === 'dusk' ? 0.3 + 0.5 * envDarkness(env) : 0;
       for (const [m, day, nightValue] of nightMats) m.emissiveIntensity = day + (nightValue - day) * night;
-      streetLamp.emissiveIntensity = 0.3 + night * 3.2;
-      pools.visible = night > 0;
-      poolMat.opacity = 0.65 * night;
+      streetLamp.emissiveIntensity = 0.3 + night * 3.2 * Math.min(1.3, 2 * envStreetLights(env));
+      const lamps = isDaylight(env.timeOfDay) ? 0 : 2 * envStreetLights(env);
+      for (const g of glowMeshes) g.visible = night > 0 && lamps > 0;
+      pools.visible = night > 0 && lamps > 0;
+      poolMat.opacity = 0.32 * night * Math.min(lamps, 1.6);
       for (const v of templates.vendingFronts) v.emissiveIntensity = 0.18 + night * 0.9;
-      for (const g of glowMeshes) g.visible = night > 0;
+      const k = envIntensity(env);
       const wet = env.weather === 'rain';
-      asphaltMat.roughness = wet ? 0.32 : 0.95;
-      asphaltMat.metalness = wet ? 0.15 : 0;
-      asphaltMat.color.set(wet ? '#8a8d92' : '#ffffff');
+      const snow = env.weather === 'snow';
+      // Wet asphalt darkens and shines more as the rain gets heavier; snow leaves grey slush on the road.
+      asphaltMat.roughness = wet ? 0.45 - 0.2 * k : snow ? 0.55 : 0.95;
+      asphaltMat.metalness = wet ? 0.08 + 0.12 * k : 0;
+      asphaltMat.color.set(wet ? '#8a8d92' : snow ? (k > 0.66 ? '#e2e6ea' : k > 0.33 ? '#c9ced4' : '#b4b8bd') : '#ffffff');
+      // Snow settles on grass, fields, pavements and lots: white, with a little texture left in light snow.
+      const white = new THREE.Color('#f3f6f9');
+      for (const [m, map, color] of snowMats) {
+        const covered = snow && k >= 0.3;
+        const nextMap = covered ? null : map;
+        if (m.map !== nextMap) {
+          m.map = nextMap;
+          m.needsUpdate = true;
+        }
+        if (!snow) m.color.copy(color);
+        else if (covered) m.color.copy(white).multiplyScalar(0.9 + 0.1 * k);
+        else m.color.copy(color).lerp(white, 0.55);
+      }
     },
     dispose() {
       for (const d of disposables) d.dispose();
@@ -944,7 +973,18 @@ function buildKonbiniPoleSign(p: Prop): THREE.Group {
   return g;
 }
 
-function buildKonbini(b: { minX: number; maxX: number; minZ: number; maxZ: number; height: number; facing: '+x' | '-x' | '+z' | '-z'; signText?: string }, shadows: boolean): THREE.Group {
+function buildKonbini(
+  b: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    height: number;
+    facing: '+x' | '-x' | '+z' | '-z';
+    signText?: string;
+  },
+  shadows: boolean,
+): THREE.Group {
   const g = new THREE.Group();
   const brand = konbiniBrand(b.signText);
   // Work in a local frame whose front faces −Z, then rotate to the building's facing.

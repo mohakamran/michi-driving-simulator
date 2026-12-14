@@ -34,14 +34,17 @@ interface SettingsState {
   setQuality: (q: Quality) => void;
   wheel: WheelConfig;
   setWheel: (w: WheelConfig) => void;
-  voice: 'ja' | 'en' | 'off';
-  setVoice: (v: 'ja' | 'en' | 'off') => void;
+  /** Instructor voice: 'auto' follows the selected UI language. */
+  voice: 'auto' | 'ja' | 'en' | 'off';
+  setVoice: (v: 'auto' | 'ja' | 'en' | 'off') => void;
   sound: SoundSettings;
   setSound: (patch: Partial<SoundSettings>) => void;
   /** Driver-view field of view (degrees). */
   driverFov: number;
   setDriverFov: (f: number) => void;
 }
+
+const clampFov = (f: number): number => (Number.isFinite(f) ? Math.min(95, Math.max(55, f)) : 70);
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -60,14 +63,16 @@ const save = (key: string, v: unknown) => {
   }
 };
 
-const initialVoice = ((): 'ja' | 'en' | 'off' => {
+const initialVoice = ((): 'auto' | 'ja' | 'en' | 'off' => {
   try {
-    const v = localStorage.getItem('michi.voice');
-    if (v === 'ja' || v === 'en' || v === 'off') return v;
+    // v2 key: older saves defaulted to Japanese for everyone; 'auto' now follows the UI language.
+    const v = localStorage.getItem('michi.voice2');
+    if (v === 'auto' || v === 'ja' || v === 'en' || v === 'off') return v;
+    if (localStorage.getItem('michi.voice') === 'off') return 'off';
   } catch {
     /* ignore */
   }
-  return 'ja';
+  return 'auto';
 })();
 
 export const useSettings = create<SettingsState>((set, get) => ({
@@ -77,8 +82,10 @@ export const useSettings = create<SettingsState>((set, get) => ({
     save('michi.sound', sound);
     set({ sound });
   },
-  driverFov: load('michi.view', { fov: 70 }).fov,
-  setDriverFov: (fov) => {
+  // Clamped: an out-of-range saved value (e.g. 22°) zooms the view past the dashboard and mirrors.
+  driverFov: clampFov(load('michi.view', { fov: 70 }).fov),
+  setDriverFov: (raw) => {
+    const fov = clampFov(raw);
     save('michi.view', { fov });
     set({ driverFov: fov });
   },
@@ -90,7 +97,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
   voice: initialVoice,
   setVoice: (voice) => {
     try {
-      localStorage.setItem('michi.voice', voice);
+      localStorage.setItem('michi.voice2', voice);
     } catch {
       /* ignore */
     }

@@ -38,7 +38,13 @@ import {
   TRAFFIC_COUNTS,
   type EnvironmentConfig,
   type ScenarioConfig,
+  envDarkness,
+  envIntensity,
+  envStreetLights,
+  isDaylight,
+  weatherFriction,
 } from '../scenarios/types';
+import { luminairesFrom, roadIlluminance, type Luminaire } from '../environment/lighting';
 import { LaneGraph } from '../traffic/LaneGraph';
 import { TrafficSystem, type TrafficAgent } from '../traffic/TrafficSystem';
 import { PED_MASS, PED_RADIUS, PedestrianSystem, type VehicleState2D } from '../pedestrians/PedestrianSystem';
@@ -73,7 +79,6 @@ const MAX_FRAME_TIME = 0.25;
 /** Tyre-friction multiplier on wet asphalt (engineering estimate). */
 export const WET_FRICTION_SCALE = 0.72;
 
-
 export interface Pose {
   x: number;
   z: number;
@@ -93,6 +98,88 @@ export class SimulationEngine {
   readonly map: MapDef;
   readonly network: RoadNetwork;
   readonly layout: WorldLayout;
+  /** Street lamps and security lights, for the road-illuminance estimate. */
+  readonly luminaires: Luminaire[];
+  /** Skid / ABS state shown on the dashboard (null when the tyres grip). */
+  slipState: 'skid' | 'abs' | 'wheelspin' | null = null;
+  private skidTime = 0;
+  private skidding = false;
+  private lastAbs = -99;
+  /** Headlight switch, operated by the driver (L on / off, K high beam). Starts off. */
+  lights: 'off' | 'low' | 'high' = 'off';
+  get headlightsOn(): boolean {
+    return this.lights !== 'off';
+  }
+  /** Dark enough that the law requires headlights (night, late dusk, fog, heavy rain or snow). */
+  get lightsRequired(): boolean {
+    const env = this.environment;
+    if (env.timeOfDay === 'night') return true;
+    if (env.timeOfDay === 'dusk' && envDarkness(env) >= 0.4) return true;
+    return env.weather === 'fog' || ((env.weather === 'rain' || env.weather === 'snow') && envIntensity(env) >= 0.6);
+  }
+  /** Last time the driver looked over each shoulder (s). */
+  readonly lastLook = { left: -Infinity, right: -Infinity };
+  private darkNoLights = 0;
+  private darkWarned = false;
+  private glareTime = 0;
+  private lastGlare = -99;
+
+  /** L: headlights on / off.  K: toggle high beam (turns the lights on if they were off). */
+  setLights(next: 'off' | 'low' | 'high'): void {
+    if (next === this.lights) return;
+    this.lights = next;
+    this.emit('headlights_change', { headlights: next });
+  }
+  toggleHeadlights(): void {
+    this.setLights(this.lights === 'off' ? 'low' : 'off');
+  }
+  toggleHighBeam(): void {
+    this.setLights(this.lights === 'high' ? 'low' : 'high');
+  }
+
+  /** 無灯火 and high-beam courtesy (減光) checks, once per physics step. */
+  private updateLights(dt: number): void {
+    const speed = speedOf(this.vehicle);
+    if (this.lightsRequired && this.lights === 'off' && speed > 1.5) {
+      this.darkNoLights += dt;
+      if (this.darkNoLights > 4 && !this.darkWarned) {
+        this.darkWarned = true;
+        this.emit('headlights_off_in_dark', {
+          time_of_day: this.environment.timeOfDay,
+          weather: this.environment.weather,
+        });
+      }
+    } else if (this.lights !== 'off' || !this.lightsRequired) {
+      this.darkNoLights = 0;
+      this.darkWarned = false;
+    }
+    // High beam with an oncoming car within 120 m ahead dazzles its driver: dip your lights (減光).
+    if (this.lights === 'high') {
+      const v = this.vehicle;
+      const f = forwardFromYaw(v.yaw);
+      let oncoming = false;
+      for (const a of this.traffic.agents) {
+        const dx = a.pose.x - v.pos.x;
+        const dz = a.pose.z - v.pos.z;
+        const ahead = dx * f.x + dz * f.z;
+        if (ahead < 5 || ahead > 120 || Math.abs(dx * f.z - dz * f.x) > 12) continue;
+        const af = forwardFromYaw(a.pose.yaw);
+        if (af.x * f.x + af.z * f.z < -0.7) {
+          oncoming = true;
+          break;
+        }
+      }
+      this.glareTime = oncoming ? this.glareTime + dt : 0;
+      if (this.glareTime > 1.5 && this.simTime - this.lastGlare > 10) {
+        this.lastGlare = this.simTime;
+        this.emit('high_beam_glare', {});
+      }
+    } else this.glareTime = 0;
+  }
+  /** The road is slippery enough for a caution lamp (heavy rain, snow). */
+  get slipperyRoad(): boolean {
+    return weatherFriction(this.environment) < 0.7;
+  }
   readonly params: VehicleParams;
   readonly signals = new Map<string, SignalController>();
   readonly events = new EventLog();
@@ -129,7 +216,10 @@ export class SimulationEngine {
   /** The driver's own brake pedal (before the start-up routine holds the car). */
   private driverBrake = 0;
   /** Instructor lines not yet consumed by the UI (speech / captions). */
-  readonly instructorQueue: { say: Say; kind: 'instruction' | 'feedback' | 'result' }[] = [];
+  readonly instructorQueue: {
+    say: Say;
+    kind: 'instruction' | 'feedback' | 'result';
+  }[] = [];
   private lessonStep = -1;
   private lessonStatus = 'active';
   private courseMonitor: CourseMonitor;
@@ -160,6 +250,7 @@ export class SimulationEngine {
     this.network = new RoadNetwork(map);
     this.course = new CourseGeometry(map);
     this.layout = generateLayout(this.network, map.dressingSeed);
+    this.luminaires = luminairesFrom(this.layout);
     this.environment = { ...scenario.environment };
 
     for (const ix of map.intersections) {
@@ -189,7 +280,7 @@ export class SimulationEngine {
       deriveSeed(scenario.seed, 'traffic'),
       [spawn.position],
     );
-    this.traffic.setWeather(this.environment.weather);
+    this.traffic.setWeather(this.environment.weather, envIntensity(this.environment));
     this.pedestrians = new PedestrianSystem(
       this.network,
       PEDESTRIAN_COUNTS[scenario.pedestrians.density],
@@ -254,6 +345,10 @@ export class SimulationEngine {
       pedestrians: this.pedestrians.peds.length,
       time_of_day: this.environment.timeOfDay,
       weather: this.environment.weather,
+      darkness: envDarkness(this.environment),
+      weather_intensity: envIntensity(this.environment),
+      street_lights: envStreetLights(this.environment),
+      road_friction: round(weatherFriction(this.environment), 3),
       penalties_enabled: scenario.rules.penaltiesEnabled,
       spawn_mode: scenario.spawnMode ?? 'fixed',
       spawn_seed: scenario.spawnMode === 'random' ? (scenario.spawnSeed ?? scenario.seed) : null,
@@ -341,7 +436,45 @@ export class SimulationEngine {
     if (!su || su.complete) return;
     const before = su.index;
     su.action(a, this.driverBrake);
-    if (su.index !== before) this.emit('predrive_step', { step: su.index, item: su.items[before]?.id ?? '' });
+    if (su.index !== before)
+      this.emit('predrive_step', {
+        step: su.index,
+        item: su.items[before]?.id ?? '',
+      });
+  }
+
+  /** Skid / ABS detection for the dashboard lamps and research events. */
+  private updateSlip(dt: number): void {
+    const v = this.vehicle;
+    const speed = speedOf(v);
+    const sliding = speed > 4 && (Math.abs(v.sideslip) > 0.1 || (v.gripUsed >= 0.98 && !v.absActive && Math.abs(v.yawRate) > 0.15));
+    this.skidTime = sliding ? this.skidTime + dt : Math.max(0, this.skidTime - dt * 2);
+    if (!this.skidding && this.skidTime > 0.25) {
+      this.skidding = true;
+      this.emit('skid_start', {
+        sideslip_deg: round((v.sideslip * 180) / Math.PI, 1),
+        road_friction: round(weatherFriction(this.environment), 3),
+        weather: this.environment.weather,
+      });
+    } else if (this.skidding && this.skidTime === 0) {
+      this.skidding = false;
+      this.emit('skid_end', {});
+    }
+    if (v.absActive && this.simTime - this.lastAbs > 1.5) {
+      this.emit('abs_activation', {
+        road_friction: round(weatherFriction(this.environment), 3),
+      });
+    }
+    if (v.absActive) this.lastAbs = this.simTime;
+    this.slipState = this.skidding ? 'skid' : this.simTime - this.lastAbs < 0.4 ? 'abs' : v.wheelspin && speed < 8 ? 'wheelspin' : null;
+  }
+
+  /** Skip the start-up routine: the car is made ready to pull away. */
+  autoStart(): void {
+    const su = this.startup;
+    if (!su || su.complete || !su.holdsCar) return;
+    su.autoComplete();
+    this.emit('predrive_skipped', {});
   }
 
   /** Engine running (false until the start-up routine's ignition step). */
@@ -357,14 +490,26 @@ export class SimulationEngine {
 
   setEnvironment(env: Partial<EnvironmentConfig>): void {
     const next = { ...this.environment, ...env };
-    if (next.timeOfDay === this.environment.timeOfDay && next.weather === this.environment.weather) return;
+    const same = (a: EnvironmentConfig, b: EnvironmentConfig) =>
+      a.timeOfDay === b.timeOfDay &&
+      a.weather === b.weather &&
+      envDarkness(a) === envDarkness(b) &&
+      envIntensity(a) === envIntensity(b) &&
+      envStreetLights(a) === envStreetLights(b);
+    if (same(next, this.environment)) return;
     this.environment = next;
-    this.traffic.setWeather(next.weather);
-    this.emit('environment_change', { time_of_day: next.timeOfDay, weather: next.weather });
+    this.traffic.setWeather(next.weather, envIntensity(next));
+    this.emit('environment_change', {
+      time_of_day: next.timeOfDay,
+      weather: next.weather,
+      darkness: envDarkness(next),
+      intensity: envIntensity(next),
+      street_lights: envStreetLights(next),
+    });
   }
 
   setDestination(id: string | null): void {
-    const place = id ? this.map.places.find((p) => p.id === id) ?? null : null;
+    const place = id ? (this.map.places.find((p) => p.id === id) ?? null) : null;
     this.destination = place;
     this.route = place ? this.navigator.plan(this.vehicle.pos, this.vehicle.yaw, place) : null;
     this.destinationSetAt = { time: this.simTime, odometer: this.vehicle.odometer };
@@ -403,7 +548,15 @@ export class SimulationEngine {
       su.update(dt, { brake: input.brake, speed: speedOf(v), indicator: this.indicator, headYaw: headTarget().yaw });
       // Parked, engine off or in P: the car cannot move until the routine says "pull away".
       this.driverBrake = input.brake;
-      if (su.holdsCar) input = { throttle: 0, brake: 1, steer: input.steer, handbrake: su.parkingBrake, gearRequest: 'D' };
+      if (su.holdsCar && input.throttle > 0.3 && su.nudge(this.simTime)) this.emit('predrive_hint', { item: su.current?.id ?? '' });
+      if (su.holdsCar)
+        input = {
+          throttle: 0,
+          brake: 1,
+          steer: input.steer,
+          handbrake: su.parkingBrake,
+          gearRequest: 'D',
+        };
       if (su.complete) {
         this.emit('predrive_complete', { mistakes: su.mistakes });
         this.lesson?.start();
@@ -411,10 +564,16 @@ export class SimulationEngine {
     }
     this.lastInput = input;
     const ground = this.groundHeight(v.pos);
-    const friction = this.environment.weather === 'rain' ? WET_FRICTION_SCALE : 1;
+    const friction = weatherFriction(this.environment);
     const grade = this.course.gradeAt(v.pos, v.yaw);
     v.slope = grade;
     stepVehicle(v, input, p, dt, ground, friction, grade);
+    this.updateSlip(dt);
+    this.updateLights(dt);
+    // Shoulder / mirror glances (目視): head turned ≥ ~35° to a side.
+    const hy = headTarget().yaw;
+    if (hy > 0.6) this.lastLook.left = this.simTime;
+    if (hy < -0.6) this.lastLook.right = this.simTime;
     this.step += 1;
     this.simTime = this.step * dt;
 
@@ -486,9 +645,17 @@ export class SimulationEngine {
   }
 
   /** Police events raised while emitting (flushed right after, to keep event order sane). */
-  private deferred: { type: BehaviourEventType; data: Record<string, EventValue> }[] = [];
+  private deferred: {
+    type: BehaviourEventType;
+    data: Record<string, EventValue>;
+  }[] = [];
 
-  private boxesCache: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [];
+  private boxesCache: {
+    center: Vec2;
+    halfU: number;
+    halfV: number;
+    yaw: number;
+  }[] = [];
   private vehicleBoxes() {
     const out = this.boxesCache;
     out.length = 0;
@@ -839,7 +1006,27 @@ export class SimulationEngine {
     if (this.lesson && !type.startsWith('lesson_')) {
       if (type === 'railroad_stop_compliance') this.lesson.onRail(true);
       const d = this.lesson.onEvent(e);
-      if (d) this.emit('lesson_deduction', { points: d.points, reason_ja: d.ja, reason_en: d.en, score: this.lesson.score, source_event_type: type });
+      if (d)
+        this.emit('lesson_deduction', {
+          points: d.points,
+          reason_ja: d.ja,
+          reason_en: d.en,
+          score: this.lesson.score,
+          source_event_type: type,
+        });
+    }
+    // 巻き込み確認 / 進路変更の目視: Japanese schools require a look over the shoulder toward the side
+    // you are turning left into or moving across, within the few seconds before the manoeuvre.
+    if ((type === 'turn' && data.turn === 'left') || type === 'lane_change') {
+      const side = type === 'turn' ? 'left' : (data.direction as 'left' | 'right');
+      const lookWindowS = type === 'turn' ? 8 : 5;
+      const ago = this.simTime - this.lastLook[side];
+      this.emit('safety_check', {
+        check: type === 'turn' ? 'left_turn_shoulder' : 'lane_change_shoulder',
+        side,
+        done: ago <= lookWindowS,
+        seconds_before: Number.isFinite(ago) ? round(ago, 2) : null,
+      });
     }
     if (type === 'penalty') return;
     const pen = this.penalties.assess(e);
@@ -909,6 +1096,17 @@ export class SimulationEngine {
       destination_id: this.destination?.id ?? '',
       route_remaining_m: this.route ? round(this.route.remainingM, 1) : null,
       penalty_points: this.penalties.points,
+      darkness: envDarkness(this.environment),
+      weather_intensity: this.environment.weather === 'clear' ? 0 : envIntensity(this.environment),
+      street_lights: isDaylight(this.environment.timeOfDay) ? 0 : envStreetLights(this.environment),
+      road_friction: round(weatherFriction(this.environment), 3),
+      grip_used: round(v.gripUsed, 3),
+      sideslip_deg: round((v.sideslip * 180) / Math.PI, 2),
+      abs_active: v.absActive ? 1 : 0,
+      head_yaw_deg: round((headTarget().yaw * 180) / Math.PI, 1),
+      headlights_on: this.headlightsOn ? 1 : 0,
+      headlights: this.lights,
+      road_illuminance_lx: round(roadIlluminance(this.luminaires, v.pos, this.environment), 3),
     }));
   }
 

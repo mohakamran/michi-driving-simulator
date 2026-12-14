@@ -42,14 +42,49 @@ and rules. It runs entirely in the browser — no install, no back end.
 - **Japanese rules & penalties** — demerit points (違反点数) and fines (反則金); serious
   offences in town bring a police pursuit that ends in arrest.
 - **Living world** — AI traffic (car-following, signals, gap acceptance), pedestrians who
-  use crossings, day / dusk / night, rain and fog with reduced grip.
+  use crossings, signals at every junction on the town's main roads, bus stops and vending
+  machines on both maps.
+- **Weather and lighting you can dial in** — morning / day / afternoon / dusk / night (a moving
+  sun, a clear blue midday sky, first stars in the evening) with a *darkness* slider and
+  a *street-lighting* slider (off → bright), and clear / rain / snow / fog with a strength
+  slider. Night is lit physically: pools of light under lamps that fall off with distance,
+  dark gaps between them, and your own headlight beam. Rain and snow lower tyre grip
+  (wet ≈ 0.72, heavy snow ≈ 0.28 of dry); the dashboard shows *Slippery road* / *Icy road*,
+  and a *SKID*, *ABS* or *Wheelspin* lamp when the car slides, with tyre marks on the road.
+- **Lights and indicators like a real car** — headlights start off; L switches them on
+  (tail lamps too) and K toggles high beam. Driving in the dark without lights is 無灯火
+  (1 point, ¥6,000); high beam toward oncoming cars gets a warning. The indicator lamps
+  show their keys (Q left, E right), and turning without signalling triggers a reminder
+  in free drives, missions and lessons.
+- **Japanese driving-school habits** — 巻き込み確認: look over your left shoulder (Z)
+  before a left turn, and toward the side before a lane change; lessons score it. If the
+  pre-drive checklist holds the car, the instructor says what is next, and Enter does the
+  checklist for you.
+- **Back monitor (バックモニター)** — in reverse and in parking challenges a rear-camera view
+  appears like a Japanese navigation screen, with red / yellow / green distance lines
+  (0.5 / 1 / 2–3 m) and path lines that bend with the steering.
+- **Live mirrors** — rear-view and door mirrors render the scene live in every camera view.
+- **Organised menu** — at the school, lessons (by stage), challenges, parking and missions
+  each have their own tab.
+- **Full screen** — F2 or the ⛶ button; Esc pauses with *Exit to garage* and *Exit to home
+  page*.
 - **Results dashboard** — after each drive: headline figures, driving-style meters, linked
   speed / pedal / acceleration charts, a route map coloured by speed with every event marked,
   and a one-click PDF report (Japanese or English) plus CSV and JSON downloads.
 - **Research tooling** — 120 Hz physics, 20 Hz telemetry, behavioural event log, CSV/JSON
-  export.
-- **Input** — keyboard, or a USB steering wheel and pedals (Logitech G29/G923,
-  Thrustmaster, …) with a calibration wizard.
+  export. Enter a participant ID, condition and notes in the garage; every finished drive
+  adds one row to a session log you download as one CSV (ready for R, SPSS, Excel or
+  Python), with a codebook that explains every column and unit. Telemetry includes the
+  lighting and weather settings, road friction, grip use, sideslip, ABS, headlight state,
+  head-turn angle and an *estimated* road illuminance in lux (an inverse-square street-lamp
+  model, not a measurement of the rendered image). Nothing is uploaded.
+- **Input** — keyboard, a gamepad, or a sim wheel and pedals with a calibration wizard.
+  Recognised automatically with recommended settings: Logitech G29 / G920 / G923 / G PRO
+  and older G27 / G25 / Driving Force; Thrustmaster T150 / T300 / T248 / TX / T-GT;
+  Fanatec CSL DD / ClubSport / Podium; MOZA R5 / R9 / R12 / R16 / R21; Simagic, Cammus;
+  HORI and PXN wheels; standalone pedal sets. Set the wheel to 900° in its own software
+  and use Chrome or Edge. The wheel screen has a step-by-step connection guide and
+  troubleshooting.
 - **Sound** — engine, signals (カッコー / ピヨピヨ), pedestrians and siren, all synthesised,
   each with its own switch.
 
@@ -88,16 +123,19 @@ npm run dev        # http://localhost:5173
 | W / S (↑ / ↓) | Accelerate / brake (hold brake at a stop for reverse) |
 | A / D (← / →) | Steer |
 | Q / E | Left / right indicator |
+| L / K | Headlights on / off · high beam |
 | Space | Handbrake |
 | C | Camera: chase → driver's eye → overhead |
 | Z / X / G | Look out of the left / right window / over the shoulder |
 | M | Enlarge map |
-| T / Y | Time of day / weather |
+| T / Y | Time of day / weather (clear → rain → snow → fog) |
 | B · V · H | Rules manual · violations · key help |
 | N | Mute |
 | F · I · Shift | Start-up routine: seatbelt · engine (brake held) · P → D |
+| Enter | Do the pre-drive checklist for me (lessons) |
+| F2 | Full screen |
 | R | Reset car to the nearest lane |
-| Esc | Pause |
+| Esc | Pause / exit |
 
 ## Tech stack
 

@@ -22,6 +22,10 @@ export interface CockpitState {
   indicator: 'left' | 'right' | null;
   blinkOn: boolean;
   headlights: boolean;
+  /** Main beam on (blue tell-tale). */
+  highBeam?: boolean;
+  /** Dark outside (dusk, night, heavy weather): dims the cabin fill light. */
+  dark?: boolean;
   limitKmh: number | null;
   clock: string;
   navLine1: string;
@@ -37,7 +41,7 @@ function grainTexture(): THREE.Texture {
   g.fillStyle = '#808080';
   g.fillRect(0, 0, 256, 256);
   let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 9000; i++) {
     const v = Math.floor(100 + rnd() * 60);
     g.fillStyle = `rgb(${v},${v},${v})`;
@@ -66,8 +70,16 @@ export class CarInterior {
   private holders: THREE.Group[] = [];
   /** Soft daylight fill inside the cabin (dimmed when the headlights are on). */
   private cabinFill: THREE.PointLight | null = null;
-  private cluster: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture };
-  private screen: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture };
+  private cluster: {
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D;
+    tex: THREE.CanvasTexture;
+  };
+  private screen: {
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D;
+    tex: THREE.CanvasTexture;
+  };
   private lastDraw = 0;
   private tmpA = new THREE.Vector3();
   private tmpB = new THREE.Vector3();
@@ -496,7 +508,7 @@ export class CarInterior {
     const q = (this.wheel.userData.base as THREE.Quaternion).clone();
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), state.steerInput * 1.55));
     this.wheel.quaternion.copy(q);
-    if (this.cabinFill) this.cabinFill.intensity = state.headlights ? 0.25 : 1.4;
+    if (this.cabinFill) this.cabinFill.intensity = (state.dark ?? state.headlights) ? 0.25 : 1.4;
     // Push-pull steering (as taught at Japanese driving schools): the hands turn with the rim up to
     // ~35°, then the rim slides through them, so the forearms never swing across the windscreen.
     const angle = state.steerInput * 1.55;
@@ -673,7 +685,7 @@ export class CarInterior {
     arrow(W / 2 - (style === 'sport' ? 200 : 70), -1, s.indicator === 'left' && s.blinkOn);
     arrow(W / 2 + (style === 'sport' ? 200 : 70), 1, s.indicator === 'right' && s.blinkOn);
     g.restore();
-    if (s.headlights) text('◐ ≡', W / 2 - 120, 30, 'bold 16px system-ui', '#3aa0ff');
+    if (s.headlights) text('◐ ≡', W / 2 - 120, 30, 'bold 16px system-ui', s.highBeam ? '#3aa0ff' : '#3ddc84');
     if (s.handbrake) text('(P)', W / 2 + 120, 30, 'bold 18px system-ui', '#ff3b30');
     tex.needsUpdate = true;
   }

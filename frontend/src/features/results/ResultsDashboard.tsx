@@ -1,3 +1,4 @@
+import { loadSessionLog } from '../../simulation/telemetry/research';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
@@ -12,6 +13,8 @@ export interface Downloads {
   events: () => void;
   metadata: () => void;
   summaryCsv: (report: SessionReport) => void;
+  codebook: () => void;
+  allSessions: () => void;
   pdf: (report: SessionReport, root: HTMLElement, outcome: string | null) => Promise<void>;
 }
 
@@ -28,6 +31,7 @@ export function markerName(t: T, k: MarkerKind): string {
  * band, the violation list and every raw count, plus CSV / JSON / PDF export.
  */
 export function ResultsDashboard(props: { engine: SimulationEngine; summary: SessionSummary; title: string; downloads: Downloads; onRestart: () => void }) {
+  const sessionCount = useMemo(() => loadSessionLog().length, []);
   const { engine, summary: s } = props;
   const t = useT();
   const report = useMemo(() => buildReport(engine.telemetry.samples, engine.events.events, s), [engine, s]);
@@ -100,8 +104,12 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
               {outcome}
               <span>
-                {engine.map.kind === 'school' ? t('Driving school', '教習所') : t('Town', '市街地')} · {t(engine.environment.timeOfDay === 'night' ? 'Night' : engine.environment.timeOfDay === 'dusk' ? 'Dusk' : 'Day', engine.environment.timeOfDay === 'night' ? '夜' : engine.environment.timeOfDay === 'dusk' ? '夕方' : '昼')} ·{' '}
-                {new Date().toLocaleString()}
+                {engine.map.kind === 'school' ? t('Driving school', '教習所') : t('Town', '市街地')} ·{' '}
+                {t(
+                  { morning: 'Morning', day: 'Day', afternoon: 'Afternoon', dusk: 'Dusk', night: 'Night' }[engine.environment.timeOfDay],
+                  { morning: '朝', day: '昼', afternoon: '午後', dusk: '夕方', night: '夜' }[engine.environment.timeOfDay],
+                )}{' '}
+                · {new Date().toLocaleString()}
               </span>
             </div>
           </div>
@@ -283,7 +291,19 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
               <DlButton onClick={props.downloads.events}>{t('Events CSV', 'イベント CSV')}</DlButton>
               <DlButton onClick={props.downloads.metadata}>{t('Session metadata JSON', 'セッション情報 JSON')}</DlButton>
             </div>
-            <p className="mt-2 text-xs text-slate-500">{t('Files are made in your browser; nothing is uploaded.', 'ファイルはブラウザ内で作成され、どこにも送信されません。')}</p>
+            <h3 className="mt-4 text-sm font-semibold">{t('For research', '研究用')}</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <DlButton onClick={props.downloads.allSessions}>
+                {t(`All sessions CSV (${sessionCount} in this browser)`, `全セッション CSV（このブラウザに ${sessionCount} 件）`)}
+              </DlButton>
+              <DlButton onClick={props.downloads.codebook}>{t('Codebook (column dictionary) CSV', 'コードブック（列の説明）CSV')}</DlButton>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {t(
+                'Every finished drive adds one row (participant, condition, settings and all summary measures) to the session log, ready for R, SPSS, Excel or Python. Set the participant ID in the garage before each drive. Files are made in your browser; nothing is uploaded.',
+                '走行を終えるたびに、セッションログに1行（参加者・条件・設定・全集計値）が追加され、R・SPSS・Excel・Python でそのまま分析できます。走行前にガレージで参加者 ID を設定してください。ファイルはブラウザ内で作成され、どこにも送信されません。',
+              )}
+            </p>
           </Card>
         </section>
       </div>
@@ -336,8 +356,23 @@ function Meter({ label, value, hint, neutral }: { label: string; value: number |
         <span className="text-sm text-slate-700">{label}</span>
         <span className="font-mono text-lg font-semibold tabular-nums">{pct(value)}</span>
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value === null ? undefined : Math.round(value * 100)}>
-        {value !== null && <div className="h-full rounded-full" style={{ width: `${value * 100}%`, background: neutral ? '#9c9c9c' : SERIES.s1 }} />}
+      <div
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={value === null ? undefined : Math.round(value * 100)}
+      >
+        {value !== null && (
+          <div
+            className="h-full rounded-full"
+            style={{
+              width: `${value * 100}%`,
+              background: neutral ? '#9c9c9c' : SERIES.s1,
+            }}
+          />
+        )}
       </div>
       <div className="mt-1 text-xs text-slate-500">{hint}</div>
     </div>

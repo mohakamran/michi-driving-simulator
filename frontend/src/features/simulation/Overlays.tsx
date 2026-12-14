@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useSettings, type Quality } from '../../stores/settingsStore';
-import type { EnvironmentConfig, TimeOfDay, Weather } from '../../simulation/scenarios/types';
+import { isDaylight, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type TimeOfDay, type Weather } from '../../simulation/scenarios/types';
 import { SoundPanel } from './SoundPanel';
 import { useT, type T } from '../../i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
-
+import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../utils/fullscreen';
 
 function Panel({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -22,10 +22,12 @@ export const controls = (t: T): [string, string][] => [
   ['A / ←  D / →', t('Steer left / right', 'ハンドル 左 / 右')],
   ['Space', t('Handbrake', 'サイドブレーキ')],
   ['Q / E', t('Left / right indicator (self-cancels after a turn)', '左 / 右ウインカー（曲がると自動で戻ります）')],
+  ['L', t('Headlights on / off (tail lights too) — required at night', 'ライト（前照灯・尾灯）のオン / オフ — 夜間は必須')],
+  ['K', t('High beam on / off — dip it for oncoming cars', 'ハイビーム切替 — 対向車がいるときは下向きに')],
   ['R', t('Reset vehicle to nearest lane', '車を近くの車線に戻す')],
   ['M', t('Enlarge / shrink the map', '地図の拡大 / 縮小')],
-  ['T', t('Change time of day (day → dusk → night)', '時間帯の切替（昼 → 夕方 → 夜）')],
-  ['Y', t('Change weather (clear → rain → fog)', '天気の切替（晴れ → 雨 → 霧）')],
+  ['T', t('Change time of day (morning → day → afternoon → dusk → night)', '時間帯の切替（朝 → 昼 → 午後 → 夕方 → 夜）')],
+  ['Y', t('Change weather (clear → rain → snow → fog)', '天気の切替（晴れ → 雨 → 雪 → 霧）')],
   ['V', t('Show violations and fines', '違反と反則金を表示')],
   ['Z / X ' + t('(hold)', '(長押し)'), t('Look left / right through the side windows', '左 / 右の窓から確認')],
   ['G ' + t('(hold)', '(長押し)'), t('Look back over your shoulder', '後方を振り返って確認')],
@@ -33,9 +35,11 @@ export const controls = (t: T): [string, string][] => [
   ['B', t('Rules manual (traffic rules, fines, police)', '交通ルール手帳（ルール・反則金・警察）')],
   ['N', t('Mute / unmute all sound', '音のオン / オフ')],
   ['F · I · Shift', t('Lessons that start parked: seatbelt · engine (brake held) · P → D', '駐車状態から始まる教習：シートベルト · エンジン（ブレーキを踏んで） · P → D')],
+  ['Enter', t('Lessons that start parked: start the car for me (skip the checklist)', '駐車状態から始まる教習：自動で発進準備（手順を省略）')],
   ['H', t('Show all keys', 'キー一覧を表示')],
   ['C', t('Change camera', '視点の切替')],
   ['Esc / P', t('Pause', '一時停止')],
+  ['F2', t('Full screen on / off', '全画面のオン / オフ')],
   ['F3', t('Debug overlay', 'デバッグ表示')],
 ];
 
@@ -108,22 +112,83 @@ function Segmented<T extends string>(props: { label: string; value: T; options: 
   );
 }
 
+/** Lighter / normal / very dark, or light / medium / heavy, for a 0..1 slider value. */
+export const levelLabel = (t: T, v: number, kind: 'dark' | 'weather') =>
+  kind === 'dark'
+    ? v < 0.34
+      ? t('Lighter', '明るめ')
+      : v < 0.67
+        ? t('Normal', 'ふつう')
+        : t('Very dark', 'とても暗い')
+    : v < 0.34
+      ? t('Light', '弱い')
+      : v < 0.67
+        ? t('Medium', 'ふつう')
+        : t('Heavy', '強い');
+
+/** Street-lighting level label. */
+export const lightsLabel = (t: T, v: number) => (v < 0.05 ? t('Off', '消灯') : v < 0.34 ? t('Dim', '暗め') : v < 0.67 ? t('Standard', '標準') : t('Bright', '明るい'));
+
+function LevelSlider(props: { label: string; value: number; text: string; onChange: (v: number) => void }) {
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="w-28 text-slate-600">{props.label}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={Math.round(props.value * 100)}
+        onChange={(e) => props.onChange(Number(e.target.value) / 100)}
+        className="w-44 accent-blue-700"
+      />
+      <span className="text-xs text-slate-500">
+        {props.text} · {Math.round(props.value * 100)}%
+      </span>
+    </label>
+  );
+}
+
 export function EnvironmentPicker({ value, onChange }: { value: EnvironmentConfig; onChange: (e: EnvironmentConfig) => void }) {
   const t = useT();
   const times: [TimeOfDay, string][] = [
+    ['morning', t('Morning', '朝')],
     ['day', t('Day', '昼')],
+    ['afternoon', t('Afternoon', '午後')],
     ['dusk', t('Dusk', '夕方')],
     ['night', t('Night', '夜')],
   ];
   const weathers: [Weather, string][] = [
     ['clear', t('Clear', '晴れ')],
     ['rain', t('Rain', '雨')],
+    ['snow', t('Snow', '雪')],
     ['fog', t('Fog', '霧')],
   ];
+  const dark = envDarkness(value);
+  const amount = envIntensity(value);
   return (
     <div className="space-y-2">
       <Segmented label={t('Time of day', '時間帯')} value={value.timeOfDay} options={times} onChange={(timeOfDay) => onChange({ ...value, timeOfDay })} />
+      {!isDaylight(value.timeOfDay) && (
+        <LevelSlider label={t('How dark', '暗さ')} value={dark} text={levelLabel(t, dark, 'dark')} onChange={(darkness) => onChange({ ...value, darkness })} />
+      )}
+      {!isDaylight(value.timeOfDay) && (
+        <LevelSlider
+          label={t('Street lighting', '街路灯')}
+          value={envStreetLights(value)}
+          text={lightsLabel(t, envStreetLights(value))}
+          onChange={(streetLights) => onChange({ ...value, streetLights })}
+        />
+      )}
       <Segmented label={t('Weather', '天気')} value={value.weather} options={weathers} onChange={(weather) => onChange({ ...value, weather })} />
+      {value.weather !== 'clear' && (
+        <LevelSlider
+          label={value.weather === 'rain' ? t('Rain strength', '雨の強さ') : value.weather === 'snow' ? t('Snowfall', '雪の強さ') : t('Fog density', '霧の濃さ')}
+          value={amount}
+          text={levelLabel(t, amount, 'weather')}
+          onChange={(intensity) => onChange({ ...value, intensity })}
+        />
+      )}
     </div>
   );
 }
@@ -136,8 +201,11 @@ export function PauseOverlay(props: {
   environment: EnvironmentConfig;
   onEnvironment: ((e: EnvironmentConfig) => void) | null;
   onManual: () => void;
+  onExitGarage: () => void;
+  onExitHome: () => void;
 }) {
   const t = useT();
+  const fs = useFullscreen();
   return (
     <Panel>
       <div className="flex items-start justify-between gap-3">
@@ -163,6 +231,23 @@ export function PauseOverlay(props: {
         <button type="button" onClick={props.onEnd} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
           {t('End drive', '運転を終了')}
         </button>
+        {fullscreenSupported() && (
+          <button type="button" onClick={() => void toggleFullscreen()} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+            {fs ? `🗗 ${t('Exit full screen', '全画面を終了')}` : `⛶ ${t('Full screen', '全画面')}`} (F2)
+          </button>
+        )}
+      </div>
+      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{t('Exit', '終了')}</div>
+        <p className="mt-0.5 text-xs text-slate-500">{t('Leaves this drive without saving results.', '結果を保存せずにこの運転を終了します。')}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={props.onExitGarage} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-100">
+            ← {t('Exit to garage', 'ガレージに戻る')}
+          </button>
+          <button type="button" onClick={props.onExitHome} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-100">
+            ⌂ {t('Exit to home page', 'ホームに戻る')}
+          </button>
+        </div>
       </div>
       <div className="mt-5">
         <SoundPanel />
@@ -184,4 +269,3 @@ export function PauseOverlay(props: {
     </Panel>
   );
 }
-

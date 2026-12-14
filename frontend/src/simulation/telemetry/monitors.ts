@@ -304,14 +304,39 @@ export class LaneMonitor implements Monitor {
  * matching indicator was on at box entry or within the 3 s before it.
  */
 export class TurnMonitor implements Monitor {
-  private entry: { yaw: number; ix: string; signal: 'left' | 'right' | null; time: number } | null = null;
+  private entry: {
+    yaw: number;
+    ix: string;
+    signal: 'left' | 'right' | null;
+    time: number;
+  } | null = null;
+  private reminded = false;
+
+  /** Recent headings, so a turn begun before the junction box is measured from the approach heading. */
+  private yawHist: { t: number; yaw: number }[] = [];
 
   update(f: MonitorFrame, emit: Emit): void {
     const inIx = f.location.kind === 'intersection' ? f.location.intersectionId : null;
+    this.yawHist.push({ t: f.simTime, yaw: f.yaw });
+    while (this.yawHist.length > 1 && f.simTime - this.yawHist[0].t > 2.5) this.yawHist.shift();
     if (inIx && !this.entry) {
       const recent = (['left', 'right'] as const).find((d) => f.indicator === d || f.simTime - f.indicatorLastOn[d] <= 3) ?? null;
-      this.entry = { yaw: f.yaw, ix: inIx, signal: recent, time: f.simTime };
+      this.entry = {
+        yaw: this.yawHist[0].yaw,
+        ix: inIx,
+        signal: recent,
+        time: f.simTime,
+      };
+    } else if (inIx && this.entry && !this.reminded) {
+      // Real-time reminder as soon as the car is clearly turning without the matching indicator.
+      const d = Math.atan2(Math.sin(f.yaw - this.entry.yaw), Math.cos(f.yaw - this.entry.yaw));
+      const turn = d > 0 ? 'left' : 'right';
+      if (Math.abs(d) > 0.25 && f.speed > 0.5 && this.entry.signal !== turn && f.indicator !== turn) {
+        this.reminded = true;
+        emit('signal_reminder', { intersection_id: this.entry.ix, turn });
+      }
     } else if (!inIx && this.entry) {
+      this.reminded = false;
       const d = Math.atan2(Math.sin(f.yaw - this.entry.yaw), Math.cos(f.yaw - this.entry.yaw));
       if (Math.abs(d) > 0.6 && f.speed > 0.5) {
         const turn = d > 0 ? 'left' : 'right';

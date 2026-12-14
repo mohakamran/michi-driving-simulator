@@ -34,9 +34,27 @@ export interface SessionSummary {
   pedestrian_collisions: number;
   vehicle_collisions: number;
   destinations_reached: number;
+  skids: number;
+  abs_activations: number;
+  signal_reminders: number;
+  headlights_off_in_dark: number;
+  high_beam_glare: number;
+  safety_checks: number;
+  safety_checks_missed: number;
+  /** Share of samples with the headlights on, 0..1. */
+  headlights_on_share: number;
+  /** Mean / minimum estimated road illuminance over the drive (lx, model estimate). */
+  mean_road_illuminance_lx: number;
+  min_road_illuminance_lx: number;
   penalty_points: number;
   penalty_fines_jpy: number;
-  penalties: { sim_time_s: number; rule_ja: string; rule_en: string; points: number; fine_jpy: number | null }[];
+  penalties: {
+    sim_time_s: number;
+    rule_ja: string;
+    rule_en: string;
+    points: number;
+    fine_jpy: number | null;
+  }[];
 }
 
 export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]): SessionSummary {
@@ -89,6 +107,16 @@ export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]):
     pedestrian_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'pedestrian').length,
     vehicle_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'vehicle').length,
     destinations_reached: count('destination_reached'),
+    skids: count('skid_start'),
+    abs_activations: count('abs_activation'),
+    signal_reminders: count('signal_reminder'),
+    headlights_off_in_dark: count('headlights_off_in_dark'),
+    high_beam_glare: count('high_beam_glare'),
+    safety_checks: count('safety_check'),
+    safety_checks_missed: events.filter((e) => e.type === 'safety_check' && !e.data.done).length,
+    headlights_on_share: n ? samples.filter((x) => x.headlights_on).length / n : 0,
+    mean_road_illuminance_lx: n ? samples.reduce((a, x) => a + (x.road_illuminance_lx ?? 0), 0) / n : 0,
+    min_road_illuminance_lx: n ? samples.reduce((a, x) => Math.min(a, x.road_illuminance_lx ?? 0), Infinity) : 0,
     penalty_points: penalties.reduce((a, p) => a + p.points, 0),
     penalty_fines_jpy: penalties.reduce((a, p) => a + (p.fine_jpy ?? 0), 0),
     penalties,

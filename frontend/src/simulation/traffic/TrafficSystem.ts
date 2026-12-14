@@ -165,8 +165,10 @@ export class TrafficSystem {
     }
   }
 
-  setWeather(w: Weather): void {
+  private weatherIntensity = 0.5;
+  setWeather(w: Weather, intensity = 0.5): void {
     this.weather = w;
+    this.weatherIntensity = intensity;
   }
 
   private chooseNext(lane: PathElement): number {
@@ -198,7 +200,9 @@ export class TrafficSystem {
   }
 
   private desiredSpeed(a: TrafficAgent, el: PathElement): number {
-    const wf = this.weather === 'rain' ? 0.9 : this.weather === 'fog' ? 0.85 : 1;
+    const k = this.weatherIntensity;
+    // AI drivers slow down in bad weather — more so in heavy rain, thick fog and snow.
+    const wf = this.weather === 'rain' ? 0.95 - 0.1 * k : this.weather === 'fog' ? 0.92 - 0.14 * k : this.weather === 'snow' ? 0.8 - 0.2 * k : 1;
     let v0 = el.speedLimit * a.profile.speedFactor * wf;
     if (el.kind === 'connector' && el.turn !== 'straight') v0 = Math.min(v0, a.profile.turnSpeed);
     // Respect zone limits (school zones), with the profile's usual margin.
@@ -218,7 +222,7 @@ export class TrafficSystem {
   /** IDM acceleration toward an obstacle at `gap` metres closing at `dv` m/s. */
   private idm(a: TrafficAgent, v0: number, gap: number, dv: number): number {
     const p = a.profile;
-    const T = p.headway * (this.weather === 'clear' ? 1 : 1.25);
+    const T = p.headway * (this.weather === 'clear' ? 1 : this.weather === 'snow' ? 1.6 : 1.25);
     const sStar = p.minGap + Math.max(0, a.v * T + (a.v * dv) / (2 * Math.sqrt(p.accel * p.decel)));
     const g = Math.max(gap, 0.1);
     return p.accel * (1 - Math.pow(a.v / v0, 4) - (sStar / g) ** 2);

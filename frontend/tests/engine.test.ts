@@ -47,9 +47,20 @@ describe('road network', () => {
   it('creates signal approaches on all four arms of C and stop approaches on T-junction minor arms', () => {
     const c = net.approaches.filter((a) => a.intersectionId === 'C');
     expect(c).toHaveLength(4);
-    expect(c.filter((a) => a.signalGroup === 'A').map((a) => a.roadId).sort()).toEqual(['main_ec', 'main_wc']);
-    const stops = net.approaches.filter((a) => a.control === 'stop').map((a) => a.roadId).sort();
-    for (const r of ['cen_n', 'cen_s', 'main_e', 'main_w', 'nis_n', 'nis_s', 'hig_n', 'hig_s']) expect(stops).toContain(r);
+    expect(
+      c
+        .filter((a) => a.signalGroup === 'A')
+        .map((a) => a.roadId)
+        .sort(),
+    ).toEqual(['main_ec', 'main_wc']);
+    const stops = net.approaches
+      .filter((a) => a.control === 'stop')
+      .map((a) => a.roadId)
+      .sort();
+    for (const r of ['nis_n', 'nis_s', 'hig_n', 'hig_s']) expect(stops).toContain(r);
+    // Every junction on Main Road and both ends of Central Avenue are signalised (7 in all).
+    const signalled = new Set(net.approaches.filter((a) => a.control === 'signal').map((a) => a.intersectionId));
+    expect([...signalled].sort()).toEqual(['C', 'E', 'EM', 'N', 'S', 'W', 'WM']);
     // The second signalised junction (Momiji St.) has four signal approaches too.
     expect(net.approaches.filter((a) => a.intersectionId === 'EM' && a.control === 'signal')).toHaveLength(4);
     // Stop line for eastbound main_w lies west of the intersection, on the −Z side.
@@ -172,7 +183,7 @@ describe('simulation engine', () => {
     // Approach slowly and stop before the line.
     steps(e, 3.2, W);
     let guard = 0;
-    while (guard++ < 2000 && e.vehicle.vx > 0) e.fixedStep(), e.setControls(S);
+    while (guard++ < 2000 && e.vehicle.vx > 0) (e.fixedStep(), e.setControls(S));
     e.setControls(NO_CONTROLS);
     const ev = e.events.events.find((x) => x.type === 'stopped_at_red');
     expect(ev, 'stopped_at_red').toBeTruthy();
@@ -180,8 +191,11 @@ describe('simulation engine', () => {
   });
 
   it('flags a stop-sign violation when rolling through without stopping', () => {
-    // Eastbound main_e toward E (stop-controlled terminating arm).
-    const e = new SimulationEngine({ ...QUIET, spawn: { position: { x: 100, z: -4.875 }, yaw: Math.PI / 2 } });
+    // Northbound hig_n toward NEm (stop-controlled terminating arm, Zone 30).
+    const e = new SimulationEngine({
+      ...QUIET,
+      spawn: { position: { x: 60.625, z: -60 }, yaw: Math.PI },
+    });
     steps(e, 7, W);
     expect(e.events.count('stop_sign_violation')).toBe(1);
     expect(e.events.count('stop_sign_compliance')).toBe(0);

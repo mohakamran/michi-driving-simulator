@@ -197,6 +197,44 @@ export class StartupRoutine {
     }
   }
 
+  private lastNudge = -99;
+  /** True if the student pressed the accelerator before the routine let the car go. */
+  get canNudge(): boolean {
+    return this.holdsCar;
+  }
+
+  /**
+   * The accelerator was pressed while the car is still held: explain why it
+   * does not move and what to do next (at most every 4 s, no deduction).
+   */
+  nudge(now: number): boolean {
+    if (!this.holdsCar || now - this.lastNudge < 4) return false;
+    this.lastNudge = now;
+    const cur = this.current!;
+    this.onSay(
+      s(
+        `まだ発進できません。次は「${cur.label.ja}」（${cur.keys.ja}）。Enter キーで自動的に発進準備もできます。`,
+        `The car won't move yet — finish the checklist first. Next: ${cur.label.en} (${cur.keys.en}). Or press Enter to start the car for you.`,
+      ),
+      'feedback',
+    );
+    return true;
+  }
+
+  /** Skipped by the student: do every remaining step at once (no deduction, but noted). */
+  skipped = false;
+  autoComplete(): void {
+    if (this.complete) return;
+    this.skipped = true;
+    this.looked = { left: true, right: true, back: true };
+    this.seatbelt = true;
+    this.engineOn = true;
+    this.gear = 'D';
+    this.parkingBrake = false;
+    while (this.index < this.items.length - 1) this.items[this.index++].done = true;
+    this.onSay(s('発進準備ができました。周りを確認して、ゆっくり発進しましょう。', 'The car is ready. Check around you and pull away gently (W / ↑).'), 'instruction');
+  }
+
   /** Which directions have been checked during the look-round step. */
   get lookedProgress(): { left: boolean; right: boolean; back: boolean } {
     return { ...this.looked };

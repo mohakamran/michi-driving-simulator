@@ -447,7 +447,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         // Gaps every ~40 m so pedestrians can reach the kerb, as on real roads.
         let segStart: number | null = null;
         for (let s = s0 + 3; s <= s1 - 3; s += 1) {
-          const ok = !inRanges(s, blocked) && ((s - s0) % 40) < 34;
+          const ok = !inRanges(s, blocked) && (s - s0) % 40 < 34;
           if (ok && segStart === null) segStart = s;
           if ((!ok || s + 1 > s1 - 3) && segStart !== null) {
             const end = ok ? s : s - 1;
@@ -841,11 +841,30 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   function buildVendingCorner(): void {
     const colours = [0, 1, 2];
     colours.forEach((v, i) => {
-      addProp({ kind: 'vending_machine', pos: { x: -6.05, z: -58.6 + i * 1.08 }, yaw: Math.PI / 2, variant: v });
+      addProp({
+        kind: 'vending_machine',
+        pos: { x: -6.05, z: -58.6 + i * 1.08 },
+        yaw: Math.PI / 2,
+        variant: v,
+      });
     });
-    addProp({ kind: 'recycle_bin', pos: { x: -6.1, z: -55.0 }, yaw: Math.PI / 2 });
-    addProp({ kind: 'recycle_bin', pos: { x: -6.1, z: -54.3 }, yaw: Math.PI / 2 });
-    addProp({ kind: 'wall', pos: { x: -7.2, z: -56.5 }, yaw: 0, length: 8, variant: 1 });
+    addProp({
+      kind: 'recycle_bin',
+      pos: { x: -6.1, z: -55.0 },
+      yaw: Math.PI / 2,
+    });
+    addProp({
+      kind: 'recycle_bin',
+      pos: { x: -6.1, z: -54.3 },
+      yaw: Math.PI / 2,
+    });
+    addProp({
+      kind: 'wall',
+      pos: { x: -7.2, z: -56.5 },
+      yaw: 0,
+      length: 8,
+      variant: 1,
+    });
   }
 
   function buildPark(): void {
@@ -915,26 +934,123 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         return Math.abs((p.x - c.x) * r.dir.x + (p.z - c.z) * r.dir.z) < 6;
       });
     const ok = (p: Vec2, r: number) => network.locate(p).kind === 'offroad' && !nearCourse(p, 6) && !inReserved(p) && !nearRail(p) && !blocked(p, r);
+    // Practice bus stops beside the longest course roads, just behind the footway.
+    const longRoads = [...network.roads].sort((a, b) => b.length - a.length);
+    let stops = 0;
+    for (const r of longRoads) {
+      if (stops >= 2) break;
+      let placed = false;
+      for (const frac of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85]) {
+        for (const side of [1, -1]) {
+          const n = { x: r.left.x * side, z: r.left.z * side };
+          const mid = {
+            x: r.start.x + r.dir.x * r.length * frac,
+            z: r.start.z + r.dir.z * r.length * frac,
+          };
+          const pos = {
+            x: mid.x + n.x * (r.halfWidth + 2.6),
+            z: mid.z + n.z * (r.halfWidth + 2.6),
+          };
+          if (network.locate(pos).kind !== 'offroad' || nearCourse(pos, 3) || inReserved(pos) || nearRail(pos) || blocked(pos, 2.0)) continue;
+          addProp({
+            kind: 'bus_stop',
+            pos,
+            yaw: yawFromDir({ x: -n.x, z: -n.z }),
+          });
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+      if (placed) stops++;
+    }
     const slogans = 4;
     let board = 0;
+    let vendingPairs = 0;
     for (const b of network.blocks) {
       const x0 = b.min.x + b.sidewalk.minX + 1.1;
       const x1 = b.max.x - b.sidewalk.maxX - 1.1;
       const z0 = b.min.z + b.sidewalk.minZ + 1.1;
       const z1 = b.max.z - b.sidewalk.maxZ - 1.1;
       if (x1 - x0 < 16 || z1 - z0 < 16) continue;
-      const edges: { a: Vec2; d: Vec2; len: number; yaw: number; inward: Vec2; road: boolean }[] = [
-        { a: { x: x0, z: z0 }, d: { x: 1, z: 0 }, len: x1 - x0, yaw: 0, inward: { x: 0, z: 1 }, road: !!b.edgeKind.minZ },
-        { a: { x: x0, z: z1 }, d: { x: 1, z: 0 }, len: x1 - x0, yaw: 0, inward: { x: 0, z: -1 }, road: !!b.edgeKind.maxZ },
-        { a: { x: x0, z: z0 }, d: { x: 0, z: 1 }, len: z1 - z0, yaw: Math.PI / 2, inward: { x: 1, z: 0 }, road: !!b.edgeKind.minX },
-        { a: { x: x1, z: z0 }, d: { x: 0, z: 1 }, len: z1 - z0, yaw: Math.PI / 2, inward: { x: -1, z: 0 }, road: !!b.edgeKind.maxX },
+      const edges: {
+        a: Vec2;
+        d: Vec2;
+        len: number;
+        yaw: number;
+        inward: Vec2;
+        road: boolean;
+      }[] = [
+        {
+          a: { x: x0, z: z0 },
+          d: { x: 1, z: 0 },
+          len: x1 - x0,
+          yaw: 0,
+          inward: { x: 0, z: 1 },
+          road: !!b.edgeKind.minZ,
+        },
+        {
+          a: { x: x0, z: z1 },
+          d: { x: 1, z: 0 },
+          len: x1 - x0,
+          yaw: 0,
+          inward: { x: 0, z: -1 },
+          road: !!b.edgeKind.maxZ,
+        },
+        {
+          a: { x: x0, z: z0 },
+          d: { x: 0, z: 1 },
+          len: z1 - z0,
+          yaw: Math.PI / 2,
+          inward: { x: 1, z: 0 },
+          road: !!b.edgeKind.minX,
+        },
+        {
+          a: { x: x1, z: z0 },
+          d: { x: 0, z: 1 },
+          len: z1 - z0,
+          yaw: Math.PI / 2,
+          inward: { x: -1, z: 0 },
+          road: !!b.edgeKind.maxX,
+        },
       ];
       let placedOnBlock = false;
       for (const e of edges) {
         if (!e.road) continue;
         for (let s = 7; s + 7 <= e.len; s += 2) {
           const p = { x: e.a.x + e.d.x * (s + 1), z: e.a.z + e.d.z * (s + 1) };
-          if (ok(p, 0.45)) addProp({ kind: 'hedge', pos: p, yaw: e.yaw, variant: (s / 2) % 5 === 0 ? 1 : 0 });
+          if (ok(p, 0.45))
+            addProp({
+              kind: 'hedge',
+              pos: p,
+              yaw: e.yaw,
+              variant: (s / 2) % 5 === 0 ? 1 : 0,
+            });
+        }
+        // A pair of vending machines on a few lawns, behind the hedge, facing the course (教習生の休憩用).
+        if (vendingPairs < 4 && e.len > 26) {
+          const roadSide = { x: -e.inward.x, z: -e.inward.z };
+          const t = e.len * 0.22;
+          const p1 = {
+            x: e.a.x + e.d.x * t + e.inward.x * 1.6,
+            z: e.a.z + e.d.z * t + e.inward.z * 1.6,
+          };
+          const p2 = { x: p1.x + e.d.x * 1.1, z: p1.z + e.d.z * 1.1 };
+          if (ok(p1, 0.9) && ok(p2, 0.9)) {
+            addProp({
+              kind: 'vending_machine',
+              pos: p1,
+              yaw: yawFromDir(roadSide),
+              variant: vendingPairs % 3,
+            });
+            addProp({
+              kind: 'vending_machine',
+              pos: p2,
+              yaw: yawFromDir(roadSide),
+              variant: (vendingPairs + 1) % 3,
+            });
+            vendingPairs++;
+          }
         }
         // One slogan board per lawn, behind the hedge in the middle of its longest course-facing edge.
         if (!placedOnBlock && e.len > 30) {
@@ -944,6 +1060,24 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
             addProp({ kind: 'slogan_board', pos: p, yaw: yawFromDir(roadSide), variant: board++ % slogans });
             placedOnBlock = true;
           }
+        }
+      }
+    }
+    // Trees: Japanese driving schools are ringed and dotted with zelkova, camphor and cherry trees.
+    // Scatter groves on the infield lawns and a belt round the outside of the outer loop.
+    const b = map.bounds;
+    let trees = 0;
+    for (let i = 0; i < 1400 && trees < 140; i++) {
+      const p = { x: rng.range(b.min.x + 4, b.max.x - 4), z: rng.range(b.min.z + 4, b.max.z - 4) };
+      if (!ok(p, 3.2)) continue;
+      addProp({ kind: rng.chance(0.3) ? 'sakura_tree' : 'garden_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+      trees++;
+      // Small cluster round it, so they read as groves rather than a polka-dot pattern.
+      for (let k = 0; k < 2; k++) {
+        const q = { x: p.x + rng.range(-5, 5), z: p.z + rng.range(-5, 5) };
+        if (ok(q, 2.8)) {
+          addProp({ kind: 'garden_tree', pos: q, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+          trees++;
         }
       }
     }
@@ -1030,12 +1164,27 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
     // 校舎 (school building), student car park and entrance plaza.
     addBuilding({
-      minX: -122, maxX: -82, minZ: 52, maxZ: 80,
-      type: 'school', floors: 3, height: 11.4, facing: '-z',
-      wallColor: '#eef0f2', roofColor: '#7d8188', roof: 'flat',
-      signText: map.schoolName?.ja ?? '自動車教習所', signColor: '#0d4a8f',
+      minX: -122,
+      maxX: -82,
+      minZ: 52,
+      maxZ: 80,
+      type: 'school',
+      floors: 3,
+      height: 11.4,
+      facing: '-z',
+      wallColor: '#eef0f2',
+      roofColor: '#7d8188',
+      roof: 'flat',
+      signText: map.schoolName?.ja ?? '自動車教習所',
+      signColor: '#0d4a8f',
     });
-    groundAreas.push({ kind: 'asphalt_lot', minX: -124, maxX: -70, minZ: 5.2, maxZ: 48 });
+    groundAreas.push({
+      kind: 'asphalt_lot',
+      minX: -124,
+      maxX: -70,
+      minZ: 5.2,
+      maxZ: 48,
+    });
     for (let i = 0; i <= 14; i++) {
       const x = -121 + i * 3.4;
       lotMarkings.push({ a: { x, z: 36 }, b: { x, z: 46 }, width: 0.12, color: 'white' });
@@ -1054,6 +1203,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     addProp({ kind: 'bicycle_rack', pos: { x: -116, z: 50.2 }, yaw: Math.PI });
     addCurveMirrors();
     addProp({ kind: 'flag_pole', pos: { x: -78, z: 50.5 }, yaw: 0 });
+    // 送迎バス乗り場: the school's shuttle-bus stop by the entrance (practice stops are added with the infield dressing).
+    addProp({ kind: 'bus_stop', pos: { x: -106, z: 50.4 }, yaw: Math.PI });
     for (const [x, z] of [
       [-76, 58],
       [-70, 72],
@@ -1149,12 +1300,29 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
             const cx = (plot.minX + plot.maxX) / 2;
             const cz = (plot.minZ + plot.maxZ) / 2;
             addBuilding({
-              minX: cx - 6, maxX: cx + 6, minZ: cz - 4.5, maxZ: cz + 4.5,
-              type: 'house', floors: 2, height: 6.6, facing: cz > 0 ? '-z' : '+z',
-              wallColor: rng.pick(['#e9e2d2', '#d8ccb4', '#efe9dd']), roofColor: rng.pick(['#3b4045', '#5a4134', '#2d3d55']), roof: 'gable',
+              minX: cx - 6,
+              maxX: cx + 6,
+              minZ: cz - 4.5,
+              maxZ: cz + 4.5,
+              type: 'house',
+              floors: 2,
+              height: 6.6,
+              facing: cz > 0 ? '-z' : '+z',
+              wallColor: rng.pick(['#e9e2d2', '#d8ccb4', '#efe9dd']),
+              roofColor: rng.pick(['#3b4045', '#5a4134', '#2d3d55']),
+              roof: 'gable',
             });
-            addProp({ kind: 'farmhouse_shed', pos: { x: cx + 9, z: cz }, yaw: 0 });
-            addProp({ kind: 'garden_tree', pos: { x: cx - 9, z: cz + 2 }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+            addProp({
+              kind: 'farmhouse_shed',
+              pos: { x: cx + 9, z: cz },
+              yaw: 0,
+            });
+            addProp({
+              kind: 'garden_tree',
+              pos: { x: cx - 9, z: cz + 2 },
+              yaw: rng.range(0, 6),
+              variant: rng.int(0, 2),
+            });
           } else {
             groundAreas.push({ kind: roll < 0.7 ? 'paddy' : 'field', ...plot });
           }
@@ -1166,14 +1334,39 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   function buildSchoolKobanClinic(): void {
     // 桜ヶ丘小学校: three-storey school facing its schoolyard, net fence around the yard.
     addBuilding({
-      minX: 10, maxX: 54, minZ: -100, maxZ: -86,
-      type: 'school', floors: 3, height: 11.4, facing: '+z',
-      wallColor: '#ece6d6', roofColor: '#8a8a86', roof: 'flat',
-      signText: '桜ヶ丘小学校', signColor: '#2f5d3a',
+      minX: 10,
+      maxX: 54,
+      minZ: -100,
+      maxZ: -86,
+      type: 'school',
+      floors: 3,
+      height: 11.4,
+      facing: '+z',
+      wallColor: '#ece6d6',
+      roofColor: '#8a8a86',
+      roof: 'flat',
+      signText: '桜ヶ丘小学校',
+      signColor: '#2f5d3a',
     });
-    groundAreas.push({ kind: 'schoolyard', minX: 10, maxX: 54, minZ: -82, maxZ: -30 });
-    addProp({ kind: 'net_fence', pos: { x: 32, z: -29.5 }, yaw: Math.PI / 2, length: 44 });
-    addProp({ kind: 'net_fence', pos: { x: 54.5, z: -56 }, yaw: 0, length: 52 });
+    groundAreas.push({
+      kind: 'schoolyard',
+      minX: 10,
+      maxX: 54,
+      minZ: -82,
+      maxZ: -30,
+    });
+    addProp({
+      kind: 'net_fence',
+      pos: { x: 32, z: -29.5 },
+      yaw: Math.PI / 2,
+      length: 44,
+    });
+    addProp({
+      kind: 'net_fence',
+      pos: { x: 54.5, z: -56 },
+      yaw: 0,
+      length: 52,
+    });
     // West side towards Hinode-chō Street with a gate gap in the middle.
     addProp({ kind: 'net_fence', pos: { x: 9.5, z: -73 }, yaw: 0, length: 18 });
     addProp({ kind: 'net_fence', pos: { x: 9.5, z: -40 }, yaw: 0, length: 20 });

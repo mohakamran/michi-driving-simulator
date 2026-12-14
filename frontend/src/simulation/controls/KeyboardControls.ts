@@ -17,7 +17,11 @@ export type ControlAction =
   | 'mute'
   | 'seatbelt'
   | 'ignition'
-  | 'shift';
+  | 'shift'
+  | 'autostart'
+  | 'fullscreen'
+  | 'headlights'
+  | 'high_beam';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -36,6 +40,9 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyC: 'camera',
   Escape: 'pause',
   KeyP: 'pause',
+  F2: 'fullscreen',
+  KeyL: 'headlights',
+  KeyK: 'high_beam',
   F3: 'debug',
   KeyQ: 'indicator_left',
   KeyE: 'indicator_right',
@@ -50,6 +57,8 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyI: 'ignition',
   ShiftLeft: 'shift',
   ShiftRight: 'shift',
+  Enter: 'autostart',
+  NumpadEnter: 'autostart',
 };
 
 /** Held keys that turn the driver's head (glance through the side windows). */
@@ -89,6 +98,8 @@ export class KeyboardControls {
       return;
     }
     const a = ACTION_KEYS[e.code];
+    // Enter on a focused button or link keeps its normal meaning.
+    if (a === 'autostart' && e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
     if (a) {
       e.preventDefault();
       if (!e.repeat) this.onAction(a);

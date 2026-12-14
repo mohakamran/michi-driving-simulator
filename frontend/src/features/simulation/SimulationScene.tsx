@@ -23,6 +23,10 @@ import { useSimStore } from '../../stores/simStore';
 import { QUALITY_PROFILES, useSettings } from '../../stores/settingsStore';
 import { MS_TO_KMH, lerp, wrapAngle } from '../../utils/math';
 import { EnvironmentRig, lightingFor } from './EnvironmentRig';
+import { SkidMarks } from './SkidMarks';
+import { BACK_H, BACK_W, backMonitor, computeGuides, makeBackCamera } from './BackMonitor';
+import { promptForConditions, promptForEvent } from './drivePrompts';
+import { envIntensity } from '../../simulation/scenarios/types';
 
 /**
  * Bridges the headless SimulationEngine to Three.js. Each frame it advances the
@@ -99,6 +103,21 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       }
     };
   }, [car, mirror]);
+  // Back monitor: wide rear camera on the bumper (reverse gear and parking challenges).
+  const back = useMemo(() => {
+    const pr = car.profile;
+    const rearZ = pr.zc - pr.length / 2;
+    return { ...makeBackCamera(rearZ, Math.max(0.65, pr.bumperTop + 0.25)), rearZ };
+  }, [car]);
+  useEffect(() => {
+    car.body.add(back.cam);
+    return () => {
+      car.body.remove(back.cam);
+      back.rt.dispose();
+      backMonitor.active = false;
+    };
+  }, [car, back]);
+  const backFrame = useRef(0);
   // Live reflection for the nearest curve mirror (カーブミラー).
   const curve = useMemo(() => {
     const rt = new THREE.WebGLCubeRenderTarget(quality === 'low' ? 64 : 128);
@@ -141,10 +160,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   }, []);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  if (import.meta.env.DEV) (window as unknown as { __scene?: THREE.Scene }).__scene = scene;
+  const camera3 = useThree((s) => s.camera);
+  if (import.meta.env.DEV) Object.assign(window as unknown as object, { __scene: scene, __camera: camera3 });
   // Headlight beam (a real spot light, only at night / in poor weather).
   const headlight = useMemo(() => {
-    const l = new THREE.SpotLight('#fff3d6', 0, 90, 0.55, 0.6, 1);
+    const l = new THREE.SpotLight('#fff3d6', 0, 80, 0.5, 0.55, 1.4);
     l.position.set(0, 0.8, engine.params.bodyCentreOffset + engine.params.length / 2);
     l.target.position.set(0, 0, 30);
     return l;
@@ -160,9 +180,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   // camera (the shader count never changes), on top of the cheap glow decals for far lamps.
   const lightCount = quality === 'high' ? 12 : quality === 'medium' ? 8 : 0;
   const lampLights = useMemo(
-    () => Array.from({ length: lightCount }, () => new THREE.PointLight('#ffe6c4', 0, 32, 1.6)),
+    () => Array.from({ length: lightCount }, () => new THREE.PointLight('#ffe6c4', 0, 24, 2)), // inverse-square falloff
     [lightCount],
   );
+  const skids = useMemo(() => new SkidMarks(), []);
+  useEffect(() => () => skids.dispose(), [skids]);
   const lampTick = useRef(0);
   const lessonEndTicks = useRef(0);
   const rig = useMemo(() => new CameraRig(engine.params), [engine]);
@@ -192,6 +214,12 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     return engine.events.subscribe((e) => {
       const ui = useSimStore.getState();
       ui.pushEvent(e);
+      const pr = promptForEvent(e);
+      if (pr) ui.pushPrompt(pr);
+      if (e.type === 'environment_change') {
+        const c = promptForConditions(engine.environment, engine.headlightsOn);
+        if (c) ui.pushPrompt(c);
+      }
       if (e.type === 'penalty' && engine.scenario.rules.feedback === 'notice') {
         ui.pushNotice({
           ruleJa: String(e.data.rule_ja),
@@ -203,6 +231,16 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       }
     });
   }, [engine]);
+
+  // Advice for the conditions once the drive starts.
+  const phase = useSimStore((st) => st.phase);
+  const advised = useRef(false);
+  useEffect(() => {
+    if (phase !== 'driving' || advised.current) return;
+    advised.current = true;
+    const c = promptForConditions(engine.environment, engine.headlightsOn);
+    if (c) useSimStore.getState().pushPrompt(c);
+  }, [phase, engine]);
 
   useFrame((_, delta) => {
     const ui = useSimStore.getState();
@@ -222,12 +260,19 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     car.body.rotation.set(-v.pitch, 0, v.roll);
     for (const w of car.wheels) w.mesh.rotation.x = w.front ? v.wheelSpinFront : v.wheelSpinRear;
     for (const p of car.frontWheelPivots) p.rotation.y = v.steerAngle;
-    if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : preset.night > 0.3 ? 1.2 : 0.25;
+    // Tail lamps follow the light switch; brake lamps are always live.
+    const lightsOn = engine.headlightsOn;
+    const high = engine.lights === 'high';
+    if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : lightsOn ? 1.2 : 0.25;
     if (car.reverseLights) car.reverseLights.emissiveIntensity = v.gear === 'R' ? 2 : 0;
     car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 3 : 0;
     car.blinkers.right.emissiveIntensity = engine.indicator === 'right' && blink ? 3 : 0;
-    car.headLights.emissiveIntensity = preset.headlights ? 3 : 0.25;
-    headlight.intensity = preset.headlights ? 26 : 0;
+    car.headLights.emissiveIntensity = lightsOn ? (high ? 4 : 3) : 0.25;
+    // Low beam: aimed down at the road ~30 m ahead. High beam: longer, flatter, brighter (~100 m+).
+    headlight.intensity = lightsOn ? (high ? 60 : 26) : 0;
+    headlight.distance = high ? 160 : 80;
+    headlight.angle = high ? 0.42 : 0.5;
+    headlight.target.position.set(0, high ? 0.9 : 0, high ? 70 : 30);
 
     world.update(engine.simTime);
     if (lampLights.length && ++lampTick.current % 15 === 0) {
@@ -249,7 +294,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         const r = ranked[i];
         if (!r) return;
         pl.position.set(r.l.x, r.l.h - 0.3, r.l.z);
-        pl.intensity = preset.night * (r.l.h > 7 ? 75 : 40);
+        // Road lamps (8 m poles) vs. dim 防犯灯 security lights on utility poles; scaled by the lighting level.
+        pl.intensity = preset.night * preset.lamps * (r.l.h > 7 ? 38 : 12);
+        pl.color.set(r.l.h > 7 ? '#ffe2b8' : '#f4f6ff'); // warm road lamps, cool white LED security lights
       });
     }
     const lessonTarget = engine.lesson?.status === 'active' ? engine.lesson.target() : null;
@@ -261,8 +308,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       beacon.colMat.opacity = 0.16 + pulse * 0.16;
       beacon.ring.scale.setScalar(1 + pulse * 0.15);
     }
+    skids.update(engine);
     traffic.update(alpha, engine.simTime, preset.night);
-    peds.rain = ui.environment.weather === 'rain';
+    peds.rain = ui.environment.weather === 'rain' || ui.environment.weather === 'snow';
     peds.update(alpha, delta);
     police.update(alpha, engine.simTime, preset.night);
     const pu = engine.police.unit;
@@ -339,18 +387,56 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           handbrake: engine.lastInput.handbrake,
           indicator: engine.indicator,
           blinkOn: blink,
-          headlights: preset.headlights,
+          headlights: engine.headlightsOn,
+          highBeam: engine.lights === 'high',
+          dark: preset.headlights,
           limitKmh: engine.location.speedLimitKmh,
           clock: m ? m.clock : formatSimClock(engine.simTime),
-          navLine1: engine.lesson ? `${tr('Lesson', '教習')}: ${tr(engine.lesson.def.title, engine.lesson.def.titleJa)}` : route ? `${NAV_GLYPH[route.next.manoeuvre]} ${Math.round(route.next.distanceM)} m` : '',
-          navLine2: engine.lesson ? tr(engine.lesson.message.en, engine.lesson.message.ja) : route ? (route.next.manoeuvre === 'arrive' ? tr(route.destination.name, route.destination.nameJa) : placeName(route.next.roadName)) : tr('No destination set', '目的地なし'),
+          navLine1: engine.lesson
+            ? `${tr('Lesson', '教習')}: ${tr(engine.lesson.def.title, engine.lesson.def.titleJa)}`
+            : route
+              ? `${NAV_GLYPH[route.next.manoeuvre]} ${Math.round(route.next.distanceM)} m`
+              : '',
+          navLine2: engine.lesson
+            ? tr(engine.lesson.message.en, engine.lesson.message.ja)
+            : route
+              ? route.next.manoeuvre === 'arrive'
+                ? tr(route.destination.name, route.destination.nameJa)
+                : placeName(route.next.roadName)
+              : tr('No destination set', '目的地なし'),
           missionLine: engine.lesson ? `${tr('Score', '得点')} ${engine.lesson.score} / 100` : m ? `${tr(m.title, m.titleJa)} · ${m.timeLeft}` : '',
         },
         performance.now(),
       );
-      // Mirrors render round-robin (one per frame) to keep the cost low.
-      const mi = mirrorFrame.current++ % mirror.all.length;
-      const mm = mirror.all[mi];
+    }
+    // Back monitor: in reverse, or slow in a parking challenge; ~15 Hz.
+    const wantBack = v.gear === 'R' || (!!engine.lesson?.def.parking && speedOf(v) < 4);
+    backMonitor.active = wantBack;
+    if (wantBack && ++backFrame.current % 4 === 0) {
+      interior.group.visible = false;
+      const prev = gl.getRenderTarget();
+      gl.setRenderTarget(back.rt);
+      gl.render(scene, back.cam);
+      gl.readRenderTargetPixels(back.rt, 0, 0, BACK_W, BACK_H, backMonitor.pixels);
+      gl.setRenderTarget(prev);
+      interior.group.visible = true;
+      backMonitor.guides = computeGuides({
+        cam: back.cam,
+        body: car.body,
+        rearZ: back.rearZ,
+        rearAxleZ: -engine.params.cgToRear,
+        halfWidth: engine.params.width / 2,
+        wheelbase: engine.params.cgToFront + engine.params.cgToRear,
+        steerAngle: v.steerAngle,
+      });
+      backMonitor.version++;
+    }
+    // Live mirrors, round-robin (one per frame) to keep the cost low. The door-mirror glass is
+    // visible from outside too, so they update in every camera view; the rear-view mirror only
+    // matters from the driver's seat.
+    {
+      const list = inCar ? mirror.all : mirror.sides;
+      const mm = list[mirrorFrame.current++ % list.length];
       // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.
       interior.group.visible = false;
       const prevTarget = gl.getRenderTarget();
@@ -451,6 +537,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         finesJpy: engine.penalties.fines,
         violations: engine.penalties.penalties.length,
         police: engine.police.state === 'idle' ? null : engine.police.state,
+        slip: engine.slipState,
+        slippery: engine.slipperyRoad,
+        weather: engine.environment.weather,
+        lights: engine.lights,
         nav:
           route && engine.destination
             ? {
@@ -509,13 +599,14 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
 
   return (
     <>
-      <EnvironmentRig preset={preset} weather={environment.weather} shadows={profile.shadows} sunRef={sunRef} />
+      <EnvironmentRig preset={preset} weather={environment.weather} intensity={envIntensity(environment)} shadows={profile.shadows} sunRef={sunRef} />
       <primitive object={world.root} />
       <primitive object={traffic.root} />
       <primitive object={peds.root} />
       <primitive object={police.root} />
       <primitive object={car.root} />
       <primitive object={beacon.g} />
+      <primitive object={skids.mesh} />
       {lampLights.map((l, i) => (
         <primitive key={i} object={l} />
       ))}

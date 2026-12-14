@@ -1,7 +1,7 @@
 import { tr, useLang } from '../i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimulationEngine, SIMULATION_VERSION, PHYSICS_HZ } from '../simulation/engine/SimulationEngine';
-import { FREE_DRIVE, type EnvironmentConfig, type ScenarioConfig, type TimeOfDay, type Weather } from '../simulation/scenarios/types';
+import { FREE_DRIVE, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type ScenarioConfig, type TimeOfDay, type Weather } from '../simulation/scenarios/types';
 import { NO_POLICE } from '../simulation/police/PoliceSystem';
 import { MISSIONS_BY_ID } from '../simulation/missions/missions';
 import { LESSONS, LESSONS_BY_ID } from '../simulation/lessons/lessons';
@@ -25,6 +25,10 @@ import { GarageMenu, type DriveSetup } from '../features/simulation/GarageMenu';
 import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
 import { downloadText } from '../utils/download';
 import { RulesManual } from '../features/simulation/RulesManual';
+import { useNavigate } from 'react-router-dom';
+import { BackMonitorPanel } from '../features/simulation/BackMonitor';
+import { exitFullscreen, toggleFullscreen } from '../utils/fullscreen';
+import { codebookCsv, fileSafe, loadSessionLog, rowsToCsv, saveSessionRow, sessionRow, useResearch } from '../simulation/telemetry/research';
 
 const SETUP_KEY = 'michi.setup';
 const DEFAULT_SETUP: DriveSetup = {
@@ -122,8 +126,8 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
   };
 }
 
-const TIMES: TimeOfDay[] = ['day', 'dusk', 'night'];
-const WEATHERS: Weather[] = ['clear', 'rain', 'fog'];
+const TIMES: TimeOfDay[] = ['morning', 'day', 'afternoon', 'dusk', 'night'];
+const WEATHERS: Weather[] = ['clear', 'rain', 'snow', 'fog'];
 
 export function DrivePage() {
   const [sessionKey, setSessionKey] = useState(0);
@@ -232,6 +236,18 @@ export function DrivePage() {
         case 'shift':
           if (driving) engine.startupAction(a);
           break;
+        case 'headlights':
+          if (driving) engine.toggleHeadlights();
+          break;
+        case 'high_beam':
+          if (driving) engine.toggleHighBeam();
+          break;
+        case 'fullscreen':
+          void toggleFullscreen();
+          break;
+        case 'autostart':
+          if (driving) engine.autoStart();
+          break;
       }
     },
     [engine, cycleCamera, applyEnvironment, scenario.allowEnvironmentChange],
@@ -252,6 +268,16 @@ export function DrivePage() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
+  // Leaving full screen in the middle of a drive (Esc in browsers without keyboard lock) pauses it.
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement && useSimStore.getState().phase === 'driving') useSimStore.getState().setPhase('paused');
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+  const navigate = useNavigate();
+
   const restart = (toGarage: boolean) => {
     setSummary(null);
     setSessionId(crypto.randomUUID());
@@ -261,15 +287,51 @@ export function DrivePage() {
     setSessionKey((k) => k + 1);
   };
 
+  const research = useResearch();
   const endSession = () => {
     useSimStore.getState().setPhase('ended');
-    setSummary(summarise(engine.telemetry.samples, engine.events.events));
+    const sum = summarise(engine.telemetry.samples, engine.events.events);
+    setSummary(sum);
+    // Every finished drive is kept in this browser's session log (Results → "All sessions CSV").
+    const env = scenario.environment;
+    const L = engine.lesson;
+    const ended = new Date();
+    saveSessionRow(
+      sessionRow(
+        {
+          session_id: sessionId,
+          participant_id: research.participantId,
+          condition: research.condition,
+          notes: research.notes,
+          started_at_utc: new Date(ended.getTime() - sum.duration_s * 1000).toISOString(),
+          ended_at_utc: ended.toISOString(),
+          map_id: engine.map.id,
+          mode: setup.mode,
+          vehicle_id: setup.vehicleId,
+          time_of_day: env.timeOfDay,
+          darkness: envDarkness(env),
+          weather: env.weather,
+          weather_intensity: envIntensity(env),
+          street_lights: envStreetLights(env),
+          traffic: scenario.traffic.density,
+          pedestrians: scenario.pedestrians.density,
+          lesson_score: L ? L.score : null,
+          lesson_passed: L ? (L.status === 'passed' ? 1 : 0) : null,
+          mission_status: engine.mission ? engine.mission.result(engine.penalties.points).status : null,
+          simulation_version: SIMULATION_VERSION,
+        },
+        sum,
+      ),
+    );
   };
 
-  const fileBase = `michi_${scenario.id}_${sessionId.slice(0, 8)}`;
+  const pid = fileSafe(research.participantId);
+  const fileBase = `michi_${pid ? `${pid}_` : ''}${scenario.id}_${sessionId.slice(0, 8)}`;
   const metadata = () => ({
     session_id: sessionId,
-    participant_id: null,
+    participant_id: research.participantId || null,
+    condition: research.condition || null,
+    notes: research.notes || null,
     scenario,
     final_environment: engine.environment,
     mission_result: engine.mission ? engine.mission.result(engine.penalties.points) : null,
@@ -304,6 +366,7 @@ export function DrivePage() {
             showPenalties={scenario.rules.penaltiesEnabled && scenario.rules.feedback === 'notice'}
           />
           <MissionPanel />
+          <BackMonitorPanel />
           {engine.lesson && <InstructorPanel engine={engine} voice={voice} />}
           <PoliceBanner />
           <Minimap engine={engine} />
@@ -324,6 +387,12 @@ export function DrivePage() {
           environment={environment}
           onEnvironment={scenario.allowEnvironmentChange ? applyEnvironment : null}
           onManual={() => useSimStore.getState().setManual(true)}
+          onExitGarage={() => restart(true)}
+          onExitHome={() => {
+            void exitFullscreen();
+            useSimStore.getState().resetSession();
+            navigate('/');
+          }}
         />
       )}
       {showManual && <RulesManual initial={school ? 'school' : 'town'} onClose={() => useSimStore.getState().setManual(false)} />}
@@ -346,9 +415,7 @@ export function DrivePage() {
           })()}
         />
       )}
-      {phase === 'mission_result' && (
-        <MissionResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />
-      )}
+      {phase === 'mission_result' && <MissionResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />}
       {phase === 'ended' && summary && (
         <ResultsDashboard
           engine={engine}
@@ -360,6 +427,8 @@ export function DrivePage() {
             events: () => downloadText(`${fileBase}_events.csv`, eventsToCsv(engine.events.events), 'text/csv'),
             metadata: () => downloadText(`${fileBase}_metadata.json`, JSON.stringify(metadata(), null, 2), 'application/json'),
             summaryCsv: (report) => downloadText(`${fileBase}_summary.csv`, summaryToCsv(summary, report), 'text/csv'),
+            codebook: () => downloadText('michi_codebook.csv', codebookCsv(), 'text/csv'),
+            allSessions: () => downloadText(`michi_sessions_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCsv(loadSessionLog()), 'text/csv'),
             pdf: async (report, root, outcome) => {
               const { makePdfReport } = await import('../features/results/pdfReport');
               const bytes = await makePdfReport({ engine, summary, report, root, title: scenarioName, outcome, t: tr });

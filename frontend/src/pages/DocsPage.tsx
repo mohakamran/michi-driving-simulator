@@ -61,6 +61,10 @@ export function DocsPage() {
     ['controls', t('Controls', '操作方法')],
     ['tips', t('Tips for a clean drive', '上手に運転するコツ')],
     ['recorded', t('What is recorded', '記録される内容')],
+    ['conditions', t('Time, weather and lighting', '時間帯・天気・照明')],
+    ['lights', t('Lights, indicators and checks', 'ライト・合図・安全確認')],
+    ['wheel', t('Steering wheels and pedals', 'ハンドルとペダル')],
+    ['research', t('Collecting research data', '研究データの収集')],
   ];
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -205,6 +209,12 @@ export function DocsPage() {
             alt={t('Instructor panel with the eight-step start-up checklist', '8つの手順のチェックリストを表示した教官パネル')}
             caption={t('The instructor’s checklist. A step done out of order costs 5 points.', '教官のチェックリスト。順番を間違えると5点減点です。')}
           />
+          <Tip>
+            {t(
+              'The car will not move until the checklist is done. If you press the accelerator early, the instructor tells you the next step. Press Enter (or the “Start the car for me” button) to have the checklist done for you.',
+              'チェックリストが終わるまで車は動きません。早くアクセルを踏むと、教官が次の手順を教えてくれます。Enter キー（または「自動で発進準備」ボタン）で手順を自動で済ませられます。',
+            )}
+          </Tip>
         </Section>
 
         <Section id="lessons" title={t('4. Lessons and challenges', '4. 教習とチャレンジ')}>
@@ -222,7 +232,7 @@ export function DocsPage() {
           </p>
           <p>
             {t(
-              'Challenges are timed runs — crank time attack, no-mistake S-curve, precision stops, night drive and a rainy hill start — ranked S / A / B / C on score and time. Your best rank is kept in this browser.',
+              'In the garage the school list is split into tabs: Lessons (grouped by Stage 1, Stage 2 and the driving test), Challenges, Parking and Missions. Challenges are timed runs — crank time attack, no-mistake S-curve, precision stops, night drive and a rainy hill start — ranked S / A / B / C on score and time. Your best rank is kept in this browser.',
               'チャレンジはタイム計測つきの走行です（クランク タイムアタック、S字 ノーミス、停止位置ピタリ、夜間教習、雨の坂道発進）。得点とタイムで S・A・B・C のランクがつき、ベストランクはこのブラウザに保存されます。',
             )}
           </p>
@@ -256,8 +266,8 @@ export function DocsPage() {
           />
           <Tip>
             {t(
-              'Tip: drive slowly in reverse and switch to the driver’s seat view (C). Use Z and X to look at the poles on each side before you turn the wheel.',
-              'コツ：バックはゆっくり。運転席視点（C）に切り替え、ハンドルを切る前に Z と X で左右のポールを確認しましょう。',
+              'Tip: drive slowly in reverse and switch to the driver’s seat view (C). Use Z and X to look at the poles on each side before you turn the wheel. In reverse (and during parking challenges) the back monitor appears, like a Japanese car’s navigation screen: red line 0.5 m, yellow 1 m, green 2 m and 3 m behind the bumper, and yellow path lines that bend as you steer.',
+              'コツ：バックはゆっくり。運転席視点（C）に切り替え、ハンドルを切る前に Z と X で左右のポールを確認しましょう。後退時（と駐車チャレンジ中）は、日本の車のナビ画面のようにバックモニターが表示されます：赤線 0.5 m、黄線 1 m、緑線 2 m・3 m、ハンドルに合わせて曲がる黄色の予想進路線。',
             )}
           </Tip>
         </Section>
@@ -340,6 +350,96 @@ export function DocsPage() {
             <li>{t('Rules and fines are a simplified reference for education, not legal advice.', 'ルールと反則金は教育用の簡略化した参考情報で、法的助言ではありません。')}</li>
             <li>{t('Force feedback for steering wheels is not available in web browsers.', 'ブラウザではハンドルのフォースフィードバックは使えません。')}</li>
           </ul>
+        </Section>
+
+        <Section id="conditions" title={t('12. Time, weather and lighting', '12. 時間帯・天気・照明')}>
+          <p>
+            {t(
+              'Choose morning, day, afternoon, dusk or night, and clear, rain, snow or fog, in the garage (Conditions) or during free practice with T and Y. The sun moves with the time of day; the evening sky shows the first stars.',
+              'ガレージの「条件」または自由練習中の T / Y キーで、朝・昼・午後・夕方・夜、晴れ・雨・雪・霧を選べます。太陽の位置は時間帯で変わり、夕方には一番星が見えます。',
+            )}
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>{t('How dark (dusk and night): from a bright moonlit evening to a pitch-dark night.', '暗さ（夕方・夜）：明るい月夜から真っ暗な夜まで。')}</li>
+            <li>
+              {t(
+                'Street lighting (dusk and night): off, dim, standard or bright. Lamps light pools of the road that fade with distance, with darker gaps between them, as on a real street.',
+                '街路灯（夕方・夜）：消灯・暗め・標準・明るめ。実際の道路のように、灯りの下だけが照らされ、距離とともに暗くなり、灯りの間は暗くなります。',
+              )}
+            </li>
+            <li>
+              {t(
+                'Rain / snow / fog strength. Rain and snow lower tyre grip (wet ≈ 72 %, heavy snow ≈ 28 % of dry). A caution chip shows “Slippery road” or “Icy road”, and a SKID, ABS or Wheelspin lamp lights when the car slides, leaving tyre marks.',
+                '雨・雪・霧の強さ。雨と雪ではタイヤのグリップが下がります（濡れた路面で約72%、大雪で約28%）。「滑りやすい路面」「凍結・積雪路面」の注意表示が出て、車が滑ると SKID・ABS・ホイールスピンのランプが点灯し、タイヤ痕が残ります。',
+              )}
+            </li>
+          </ul>
+        </Section>
+
+        <Section id="lights" title={t('13. Lights, indicators and safety checks', '13. ライト・合図・安全確認')}>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              {t(
+                'Headlights start off. Press L to switch them (and the tail lamps) on or off, and K for high beam. At night, at late dusk, in fog or in heavy rain or snow you must use them: driving without is 無灯火 (1 point, ¥6,000). Dip the high beam when a car comes the other way.',
+                'ライトは消えた状態で始まります。L キーで前照灯と尾灯のオン・オフ、K キーでハイビーム。夜間・日没後・霧・大雨や大雪のときは点灯が必要で、つけずに走ると無灯火（1点・6,000円）です。対向車が来たらロービームに切り替えましょう。',
+              )}
+            </li>
+            <li>
+              {t(
+                'The indicator lamps at the bottom of the screen show their keys: Q left, E right. If you start turning without signalling, a reminder appears; a turn or lane change without a signal is 合図不履行 (1 point, ¥6,000) in free drives and missions, and a deduction in lessons.',
+                '画面下のウインカー表示にキーが書かれています：Q 左、E 右。合図を出さずに曲がり始めると注意が表示され、合図なしの右左折・進路変更は自由走行やミッションでは合図不履行（1点・6,000円）、教習では減点です。',
+              )}
+            </li>
+            <li>
+              {t(
+                'Safety checks (目視): before a left turn, glance over your left shoulder for bikes (巻き込み確認, hold Z); before a lane change, look toward that side (Z or X). Lessons score these checks.',
+                '安全確認（目視）：左折の前に左後方の自転車を確認（巻き込み確認、Z 長押し）、進路変更の前はその方向を確認（Z または X）。教習ではこの確認も採点されます。',
+              )}
+            </li>
+            <li>{t('Weather and darkness advice appears when a drive starts and when conditions change.', '運転開始時と条件が変わったときに、天候や暗さに応じた注意が表示されます。')}</li>
+          </ul>
+        </Section>
+
+        <Section id="wheel" title={t('14. Steering wheels and pedals', '14. ハンドルとペダル')}>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t('Plug the wheel into USB and the pedals into the wheel; connect its power supply.', 'ハンドルをUSBに、ペダルをハンドル本体に接続し、電源をつなぎます。')}</li>
+            <li>
+              {t(
+                'In the maker’s software (Logitech G HUB, Thrustmaster Control Panel, Fanatec FanaLab, MOZA Pit House, Simagic SimPro) set rotation to 900° and use PC mode.',
+                'メーカーのソフト（Logitech G HUB、Thrustmaster Control Panel、Fanatec FanaLab、MOZA Pit House、Simagic SimPro）で回転角を 900° にし、PC モードで使います。',
+              )}
+            </li>
+            <li>{t('Open MICHI in Chrome or Edge and press any button on the wheel so the browser can see it.', 'Chrome または Edge で MICHI を開き、ハンドルのボタンを押してブラウザーに認識させます。')}</li>
+            <li>
+              {t(
+                'Garage → Settings → Controls: known wheels (Logitech G29 / G920 / G923 / G PRO and older models, Thrustmaster, Fanatec, MOZA, Simagic, Cammus, HORI, PXN, pedal sets, gamepads) are recognised — press “Use recommended settings”. Any other wheel: run the calibration wizard. Then turn the wheel and press the pedals to check the bars move.',
+                'ガレージ →「設定」→「操作」：対応機種（Logitech G29 / G920 / G923 / G PRO と旧機種、Thrustmaster、Fanatec、MOZA、Simagic、Cammus、HORI、PXN、ペダル単体、ゲームパッド）は自動認識され、「推奨設定を使う」で設定できます。その他は設定ウィザードを実行し、ハンドルとペダルでバーが動くか確認します。',
+              )}
+            </li>
+          </ol>
+          <p className="text-sm text-slate-600">
+            {t('Not detected? Press a wheel button, re-plug the cable, and close other apps that use the wheel. Force feedback is not available in browsers.', '認識しないときは、ハンドルのボタンを押す・ケーブルを差し直す・ハンドルを使う他のアプリを閉じる、を試してください。ブラウザーではフォースフィードバックは使えません。')}
+          </p>
+        </Section>
+
+        <Section id="research" title={t('15. Collecting research data', '15. 研究データの収集')}>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t('Before each drive, open “Research (optional)” on the Start step and enter a participant code (not a name), a condition and notes.', '各走行の前に、「スタート」画面の「研究用（任意）」を開き、参加者コード（氏名ではなく）・条件・メモを入力します。')}</li>
+            <li>{t('Set the conditions you are testing (time of day, darkness, street lighting, weather and strength).', 'テストする条件（時間帯・暗さ・街路灯・天気と強さ）を設定します。')}</li>
+            <li>{t('Run the drive, then end it from the pause menu. Each finished drive adds one row to the session log in this browser.', '走行し、一時停止メニューから終了します。終了した走行ごとに、このブラウザのセッションログへ1行追加されます。')}</li>
+            <li>
+              {t(
+                'On the results page, download “All sessions CSV” (one row per drive: participant, condition, settings and every summary measure) and the “Codebook”, which explains every column and its unit. Per-drive telemetry (20 Hz), events, summary and metadata are there too.',
+                '結果ページで「全セッション CSV」（1走行1行：参加者・条件・設定・全集計値）と、各列と単位を説明した「コードブック」をダウンロードします。走行ごとのテレメトリ（20 Hz）・イベント・集計・メタデータもあります。',
+              )}
+            </li>
+          </ol>
+          <p className="text-sm text-slate-600">
+            {t(
+              'Lighting-related columns include darkness, street_lights, headlights, road_friction and road_illuminance_lx. The illuminance is an estimate from an inverse-square street-lamp model plus a sky term — useful for comparing conditions, not a photometric measurement of the screen.',
+              '照明関連の列には darkness・street_lights・headlights・road_friction・road_illuminance_lx があります。照度は街路灯の逆二乗モデルと天空光から推定した値で、条件の比較には使えますが、画面の測光値ではありません。',
+            )}
+          </p>
         </Section>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSimStore } from '../../stores/simStore';
 import { useT } from '../../i18n';
+import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../utils/fullscreen';
 
 const fmtTime = (s: number) => {
   const m = Math.floor(s / 60);
@@ -20,9 +21,25 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
   const over = hud.limitKmh !== null && hud.speedKmh > hud.limitKmh + 0.5;
   const flash = hud.sinceCollisionS < 1.0;
   const t = useT();
-  const TIME_LABEL: Record<string, string> = { day: t('Day', '昼'), dusk: t('Dusk', '夕方'), night: t('Night', '夜') };
-  const WEATHER_LABEL: Record<string, string> = { clear: t('Clear', '晴れ'), rain: t('Rain', '雨'), fog: t('Fog', '霧') };
-  const CAMERA_LABEL: Record<string, string> = { chase: t('Chase view', '後方視点'), driver: t("Driver's seat", '運転席視点'), overhead: t('Overhead', '真上視点') };
+  const fs = useFullscreen();
+  const TIME_LABEL: Record<string, string> = {
+    morning: t('Morning', '朝'),
+    day: t('Day', '昼'),
+    afternoon: t('Afternoon', '午後'),
+    dusk: t('Dusk', '夕方'),
+    night: t('Night', '夜'),
+  };
+  const WEATHER_LABEL: Record<string, string> = {
+    clear: t('Clear', '晴れ'),
+    rain: t('Rain', '雨'),
+    fog: t('Fog', '霧'),
+    snow: t('Snow', '雪'),
+  };
+  const CAMERA_LABEL: Record<string, string> = {
+    chase: t('Chase view', '後方視点'),
+    driver: t("Driver's seat", '運転席視点'),
+    overhead: t('Overhead', '真上視点'),
+  };
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none text-white">
@@ -30,17 +47,17 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
 
       {/* Session status (moves to the lower left in the driver's view so the rear-view mirror stays clear) */}
       <div className={`absolute left-4 flex items-start gap-2 ${cameraMode === 'driver' ? 'bottom-[84px] max-w-[200px] flex-col-reverse' : 'top-4 flex-col'}`}>
-      <div className="rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
-        <div className="font-semibold tracking-wide text-slate-100">{scenarioName}</div>
-        <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
-        <div className="max-w-[260px] truncate text-slate-300">
-          {hud.locationLabel}
-          {hud.lane !== null ? ` · ${t('lane', '車線')} ${hud.lane}` : ''}
+        <div className="rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
+          <div className="font-semibold tracking-wide text-slate-100">{scenarioName}</div>
+          <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
+          <div className="max-w-[260px] truncate text-slate-300">
+            {hud.locationLabel}
+            {hud.lane !== null ? ` · ${t('lane', '車線')} ${hud.lane}` : ''}
+          </div>
+          <div className="text-slate-400">
+            {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
+          </div>
         </div>
-        <div className="text-slate-400">
-          {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
-        </div>
-      </div>
 
       {showPenalties && (
         <div className="rounded-md bg-slate-950/55 px-3 py-1.5 text-xs leading-5 backdrop-blur-sm">
@@ -57,10 +74,23 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       </div>
       {showPenalties && <PenaltyNotices />}
 
-      {/* Indicators */}
-      <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-24 text-4xl font-bold">
-        <span style={{ color: hud.indicator === 'left' && blink ? '#3ddc84' : 'rgba(255,255,255,0.18)' }}>◀</span>
-        <span style={{ color: hud.indicator === 'right' && blink ? '#3ddc84' : 'rgba(255,255,255,0.18)' }}>▶</span>
+      <DrivePrompts />
+
+      {/* Indicators (with their keys) and the light tell-tales */}
+      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5">
+        <IndicatorLamp side="left" on={hud.indicator === 'left'} blink={blink} keyName="Q" label={t('Left', '左')} />
+        <div className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300">
+          <span
+            className={`rounded px-1.5 py-0.5 font-semibold ${hud.lights === 'high' ? 'bg-blue-500 text-white' : hud.lights === 'low' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950/55 text-slate-400'}`}
+            title={t('Headlights: L on / off, K high beam', 'ライト：L オン / オフ、K ハイビーム')}
+          >
+            {hud.lights === 'high' ? t('High beam', 'ハイビーム') : hud.lights === 'low' ? t('Lights on', 'ライト点灯') : t('Lights off', 'ライト消灯')}
+          </span>
+          <span className="rounded bg-slate-950/55 px-1.5 py-0.5">
+            <kbd className="font-mono">L</kbd> {t('lights', 'ライト')} · <kbd className="font-mono">K</kbd> {t('high beam', 'ハイビーム')}
+          </span>
+        </div>
+        <IndicatorLamp side="right" on={hud.indicator === 'right'} blink={blink} keyName="E" label={t('Right', '右')} />
       </div>
 
       {/* Upcoming control */}
@@ -83,18 +113,53 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         </div>
       )}
 
-      {/* Pause button */}
-      <button
-        type="button"
-        onClick={onPause}
-        className="pointer-events-auto absolute right-4 top-4 rounded-md bg-slate-950/55 px-3 py-2 text-xs font-medium backdrop-blur-sm hover:bg-slate-900/80"
-        aria-label={t('Pause', '一時停止')}
-      >
-        ❚❚ {t('Pause', '一時停止')} <span className="text-slate-400">(Esc)</span>
-      </button>
+      {/* Full screen + pause */}
+      <div className="pointer-events-auto absolute right-4 top-4 flex gap-2">
+        {fullscreenSupported() && (
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="rounded-md bg-slate-950/55 px-3 py-2 text-xs font-medium backdrop-blur-sm hover:bg-slate-900/80"
+            aria-label={fs ? t('Exit full screen', '全画面を終了') : t('Full screen', '全画面')}
+            title={`${fs ? t('Exit full screen', '全画面を終了') : t('Full screen', '全画面')} (F2)`}
+          >
+            {fs ? '🗗' : '⛶'} <span className="text-slate-400">(F2)</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onPause}
+          className="rounded-md bg-slate-950/55 px-3 py-2 text-xs font-medium backdrop-blur-sm hover:bg-slate-900/80"
+          aria-label={t('Pause', '一時停止')}
+        >
+          ❚❚ {t('Pause', '一時停止')} <span className="text-slate-400">(Esc)</span>
+        </button>
+      </div>
 
       {/* Speed cluster */}
       <div className="absolute bottom-5 right-5 flex items-end gap-3">
+        {(hud.slippery || hud.slip) && (
+          <div className="flex flex-col items-end gap-1.5">
+            {hud.slip && (
+              <div className="animate-pulse rounded-md bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 shadow-lg" role="status">
+                {hud.slip === 'skid'
+                  ? `⟲ ${t('SKID — ease off, steer gently', 'スリップ — アクセルを緩め、ハンドルは穏やかに')}`
+                  : hud.slip === 'abs'
+                    ? `ABS ${t('— brakes at the limit', '— ブレーキが限界です')}`
+                    : `${t('Wheelspin — less throttle', '空転 — アクセルを緩めて')}`}
+              </div>
+            )}
+            {hud.slippery && (
+              <div
+                className="flex items-center gap-1.5 rounded-md border border-amber-400/70 bg-slate-950/70 px-2.5 py-1 text-xs text-amber-200 backdrop-blur-sm"
+                title={t('Low grip: brake earlier and keep more distance', 'グリップ低下：早めのブレーキと十分な車間距離を')}
+              >
+                <span className="text-base leading-none">{hud.weather === 'snow' ? '❄' : '⚠'}</span>
+                {hud.weather === 'snow' ? t('Icy / snowy road', '路面凍結・積雪注意') : t('Slippery road', 'スリップ注意')}
+              </div>
+            )}
+          </div>
+        )}
         {hud.limitKmh !== null && (
           <div
             className="flex h-14 w-14 items-center justify-center rounded-full border-[6px] border-red-600 bg-white font-bold text-blue-900"
@@ -183,6 +248,52 @@ export function DebugOverlay() {
       {events.map((e) => (
         <div key={e.seq} className="truncate">
           {e.sim_time_s.toFixed(2)}s {e.type}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function IndicatorLamp({ side, on, blink, keyName, label }: { side: 'left' | 'right'; on: boolean; blink: boolean; keyName: string; label: string }) {
+  const lit = on && blink;
+  return (
+    <div className="flex flex-col items-center">
+      <span
+        className="text-4xl leading-none font-bold"
+        style={{
+          color: lit ? '#3ddc84' : on ? 'rgba(61,220,132,0.45)' : 'rgba(255,255,255,0.22)',
+          textShadow: lit ? '0 0 12px #3ddc84' : 'none',
+        }}
+      >
+        {side === 'left' ? '◀' : '▶'}
+      </span>
+      <span className={`mt-0.5 rounded px-1.5 py-0.5 text-[10px] ${on ? 'bg-emerald-500/30 text-emerald-100' : 'bg-slate-950/55 text-slate-300'}`}>
+        <kbd className="font-mono font-semibold">{keyName}</kbd> {label}
+      </span>
+    </div>
+  );
+}
+
+/** Big, short-lived prompts: indicator reminders, headlights, weather advice. */
+function DrivePrompts() {
+  const prompts = useSimStore((s) => s.prompts);
+  const dismiss = useSimStore((s) => s.dismissPrompt);
+  const t = useT();
+  useEffect(() => {
+    if (!prompts.length) return;
+    const timers = prompts.map((p) => setTimeout(() => dismiss(p.id), Math.max(0, p.shownAt + p.durationMs - performance.now())));
+    return () => timers.forEach(clearTimeout);
+  }, [prompts, dismiss]);
+  if (!prompts.length) return null;
+  return (
+    <div className="absolute top-[34%] left-1/2 flex w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+      {prompts.map((p) => (
+        <div
+          key={p.id}
+          className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-2xl backdrop-blur ${p.tone === 'warn' ? 'bg-amber-400/95 text-slate-950' : 'bg-slate-950/80 text-white ring-1 ring-white/15'}`}
+        >
+          <span className="text-2xl leading-none">{p.icon}</span>
+          <span>{t(p.en, p.ja)}</span>
         </div>
       ))}
     </div>

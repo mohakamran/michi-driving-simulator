@@ -166,6 +166,24 @@ export class LessonSystem {
         return this.deduct(t, 5, '急ブレーキ', 'Harsh braking');
       case 'pedestrian_yield_violation':
         return this.deduct(t, 20, '歩行者妨害', 'Did not give way to a pedestrian');
+      case 'safety_check':
+        if (e.data.done) {
+          this.say(
+            {
+              ja: '安全確認よし。',
+              en: 'Good — you checked over your shoulder.',
+            },
+            'feedback',
+          );
+          return null;
+        }
+        return e.data.check === 'left_turn_shoulder'
+          ? this.deduct(t, 5, '巻き込み確認なし（左折前に Z で左後方を確認）', 'No left shoulder check before turning left (hold Z)')
+          : this.deduct(t, 5, '進路変更の目視なし', `No shoulder check before changing lanes (hold ${e.data.side === 'left' ? 'Z' : 'X'})`);
+      case 'headlights_off_in_dark':
+        return this.deduct(t, 10, '無灯火（ライトをつけましょう：L キー）', 'Driving in the dark without headlights (press L)');
+      case 'high_beam_glare':
+        return this.deduct(t, 5, '減光しない（対向車にはロービーム：K キー）', 'High beam dazzled an oncoming car (press K)');
     }
     return null;
   }

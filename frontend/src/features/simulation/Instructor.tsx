@@ -1,11 +1,11 @@
-import { useT } from '../../i18n';
+import { useLang, useT } from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StartupAction } from '../../simulation/lessons/StartupRoutine';
 import { RANK_COLOUR, loadChallengeRecords, saveChallengeRecord } from './challengeRecords';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
 
-export type VoiceMode = 'ja' | 'en' | 'off';
+export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
 
 /** Speaks instructor lines with the browser's speech synthesis (Japanese voice if installed). */
 function speak(text: string, lang: 'ja' | 'en') {
@@ -24,8 +24,10 @@ function speak(text: string, lang: 'ja' | 'en') {
  * caption, step progress, live score and recent deductions. Reads the
  * engine's instructor queue and voices each new line.
  */
-export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; voice: VoiceMode }) {
+export function InstructorPanel({ engine, voice: voiceSetting }: { engine: SimulationEngine; voice: VoiceMode }) {
   const t = useT();
+  const lang = useLang();
+  const voice = voiceSetting === 'auto' ? lang : voiceSetting;
   const [, setTick] = useState(0);
   const lastSpoken = useRef<string>('');
   const phase = useSimStore((s) => s.phase);
@@ -87,6 +89,18 @@ export function InstructorPanel({ engine, voice }: { engine: SimulationEngine; v
         <div className="h-full bg-sky-400" style={{ width: `${(Math.min(L.stepIndex, total) / total) * 100}%` }} />
       </div>
       {su && <StartupChecklist engine={engine} />}
+      {su && su.holdsCar && (
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2 text-[11px] text-slate-300">
+          <span>{t('The car stays parked until the checklist is done.', 'チェックリストが終わるまで車は動きません。')}</span>
+          <button
+            type="button"
+            className="pointer-events-auto shrink-0 rounded bg-white/15 px-2 py-1 font-semibold text-white hover:bg-white/25"
+            onClick={() => engine.autoStart()}
+          >
+            ⏩ {t('Start the car for me (Enter)', '自動で発進準備（Enter）')}
+          </button>
+        </div>
+      )}
       {recent.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {recent.map((d, i) => (
@@ -170,7 +184,10 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
             {L.rank && <div className={`font-mono text-5xl font-black ${RANK_COLOUR[L.rank]}`}>{L.rank}</div>}
             <div className="text-sm">
               <div>
-                ⏱ <span className="font-mono">{L.elapsed.toFixed(1)} s</span> <span className="text-slate-400">/ {t('par', '目標')} {ch.parS} s</span>
+                ⏱ <span className="font-mono">{L.elapsed.toFixed(1)} s</span>{' '}
+                <span className="text-slate-400">
+                  / {t('par', '目標')} {ch.parS} s
+                </span>
               </div>
               {best.isNew && <div className="font-semibold text-amber-300">{t('New personal best!', '自己ベスト更新！')}</div>}
               {!best.isNew && best.prev && (

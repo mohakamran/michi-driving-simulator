@@ -45,6 +45,24 @@ export interface TelemetrySample {
   destination_id: string;
   route_remaining_m: number | null;
   penalty_points: number;
+  /** Environment settings: darkness, weather strength and street lighting, each 0..1 (see codebook). */
+  darkness: number;
+  weather_intensity: number;
+  street_lights: number;
+  /** Tyre–road friction multiplier for the weather (1 = dry). */
+  road_friction: number;
+  /** Share of available tyre grip in use, 0..1. */
+  grip_used: number;
+  /** Body sideslip angle (deg): + = sliding to the left. */
+  sideslip_deg: number;
+  abs_active: 0 | 1;
+  /** Driver head-turn command (deg, + = left): keys Z / X / G or mouse look. */
+  head_yaw_deg: number;
+  headlights_on: 0 | 1;
+  /** Headlight setting: off / low (dipped) / high (main beam). */
+  headlights: 'off' | 'low' | 'high';
+  /** Estimated horizontal illuminance on the road at the car (lx), from street lamps + sky. Model estimate. */
+  road_illuminance_lx: number;
 }
 
 export type BehaviourEventType =
@@ -100,7 +118,17 @@ export type BehaviourEventType =
   | 'lesson_complete'
   | 'predrive_step'
   | 'predrive_complete'
-  | 'parking_result';
+  | 'predrive_hint'
+  | 'predrive_skipped'
+  | 'parking_result'
+  | 'skid_start'
+  | 'skid_end'
+  | 'abs_activation'
+  | 'safety_check'
+  | 'signal_reminder'
+  | 'headlights_change'
+  | 'headlights_off_in_dark'
+  | 'high_beam_glare';
 
 export type EventValue = number | string | boolean | null;
 

@@ -1,0 +1,132 @@
+import type { BehaviourEvent } from '../../simulation/telemetry/types';
+import type { EnvironmentConfig } from '../../simulation/scenarios/types';
+import { envDarkness, envIntensity } from '../../simulation/scenarios/types';
+import type { DrivePrompt } from '../../stores/simStore';
+
+type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
+  durationMs?: number;
+};
+
+/** A prompt for a driving event (null = nothing to show). Shown in free drives, missions and lessons alike. */
+export function promptForEvent(e: BehaviourEvent): PromptIn | null {
+  switch (e.type) {
+    case 'signal_reminder': {
+      const left = e.data.turn === 'left';
+      return {
+        key: 'signal',
+        icon: left ? '◀' : '▶',
+        tone: 'warn',
+        en: `Indicate ${left ? 'LEFT — press Q' : 'RIGHT — press E'} before you turn`,
+        ja: `${left ? '左' : '右'}折の合図を出しましょう（${left ? 'Q' : 'E'} キー）`,
+      };
+    }
+    case 'turn_without_signal':
+    case 'lane_change_without_signal':
+      return {
+        key: 'signal',
+        icon: '⚠',
+        tone: 'warn',
+        en: `No indicator (合図不履行). Signal 30 m before a turn and 3 s before a lane change: Q = left, E = right.`,
+        ja: '合図不履行です。右左折は30m手前、進路変更は3秒前に合図を：Q＝左、E＝右',
+        durationMs: 6000,
+      };
+    case 'headlights_off_in_dark':
+      return {
+        key: 'lights',
+        icon: '💡',
+        tone: 'warn',
+        en: 'Headlights off in the dark (無灯火) — press L to turn them on.',
+        ja: '無灯火です — L キーでライトをつけてください。',
+        durationMs: 6000,
+      };
+    case 'high_beam_glare':
+      return {
+        key: 'beam',
+        icon: '🔦',
+        tone: 'warn',
+        en: 'Oncoming car — dip your high beam (press K).',
+        ja: '対向車がいます — ハイビームを下向きに（K キー）。',
+      };
+    case 'safety_check':
+      if (e.data.done) return null;
+      return e.data.check === 'left_turn_shoulder'
+        ? {
+            key: 'check',
+            icon: '👀',
+            tone: 'info',
+            en: 'Tip: before a left turn, glance over your left shoulder for bikes (巻き込み確認) — hold Z.',
+            ja: 'ヒント：左折の前に左後方を目視して自転車を確認（巻き込み確認）— Z キー長押し。',
+            durationMs: 5000,
+          }
+        : {
+            key: 'check',
+            icon: '👀',
+            tone: 'info',
+            en: `Tip: glance over your ${e.data.side} shoulder before changing lanes — hold ${e.data.side === 'left' ? 'Z' : 'X'}.`,
+            ja: `ヒント：進路変更の前に${e.data.side === 'left' ? '左' : '右'}後方を目視 — ${e.data.side === 'left' ? 'Z' : 'X'} キー長押し。`,
+            durationMs: 5000,
+          };
+    case 'skid_start':
+      return {
+        key: 'skid',
+        icon: '⟲',
+        tone: 'warn',
+        en: 'Skidding! Ease off the pedals and steer gently where you want to go.',
+        ja: 'スリップ！ペダルをゆるめ、行きたい方向へ穏やかにハンドルを。',
+      };
+    case 'headlights_change':
+      return {
+        key: 'lights',
+        icon: e.data.headlights === 'off' ? '○' : e.data.headlights === 'high' ? '🔦' : '💡',
+        tone: 'info',
+        en: e.data.headlights === 'off' ? 'Lights off' : e.data.headlights === 'high' ? 'High beam on (K to dip)' : 'Headlights on (low beam)',
+        ja: e.data.headlights === 'off' ? 'ライト消灯' : e.data.headlights === 'high' ? 'ハイビーム（K で下向き）' : 'ライト点灯（ロービーム）',
+        durationMs: 1800,
+      };
+  }
+  return null;
+}
+
+/** Driving advice for the conditions, shown at the start of a drive and when the weather changes. */
+export function promptForConditions(env: EnvironmentConfig, lightsOn: boolean): PromptIn | null {
+  const k = envIntensity(env);
+  const dark = env.timeOfDay === 'night' || (env.timeOfDay === 'dusk' && envDarkness(env) >= 0.4);
+  const lights = dark && !lightsOn ? { en: ' Press L for headlights.', ja: ' L キーでライトを。' } : { en: '', ja: '' };
+  if (env.weather === 'snow')
+    return {
+      key: 'weather',
+      icon: '❄',
+      tone: 'warn',
+      en: `Snow${k > 0.6 ? ' (heavy)' : ''}: very little grip. Brake early and gently, keep 3× the distance, no sudden steering.${lights.en}`,
+      ja: `雪${k > 0.6 ? '（大雪）' : ''}：路面が非常に滑りやすい。早めにやさしくブレーキ、車間は3倍、急ハンドル禁止。${lights.ja}`,
+      durationMs: 7000,
+    };
+  if (env.weather === 'rain')
+    return {
+      key: 'weather',
+      icon: '🌧',
+      tone: k > 0.6 ? 'warn' : 'info',
+      en: `${k > 0.6 ? 'Heavy rain' : 'Rain'}: wet road, longer braking. Slow down and keep a bigger gap.${lights.en}`,
+      ja: `${k > 0.6 ? '大雨' : '雨'}：路面が濡れて止まりにくい。速度を落とし、車間を広めに。${lights.ja}`,
+      durationMs: 6000,
+    };
+  if (env.weather === 'fog')
+    return {
+      key: 'weather',
+      icon: '🌫',
+      tone: 'warn',
+      en: `Fog: low visibility. Headlights on (low beam), slow down, watch for pedestrians.${lightsOn ? '' : ' Press L.'}`,
+      ja: `霧：見通しが悪い。ライトはロービームで、速度を落として歩行者に注意。${lightsOn ? '' : ' L キーで点灯。'}`,
+      durationMs: 6000,
+    };
+  if (dark)
+    return {
+      key: 'weather',
+      icon: '🌙',
+      tone: lightsOn ? 'info' : 'warn',
+      en: `It's dark.${lightsOn ? '' : ' Press L to turn on your headlights.'} Use high beam (K) on empty roads, low beam near other cars.`,
+      ja: `暗くなっています。${lightsOn ? '' : 'L キーでライトをつけましょう。'}対向車がなければハイビーム（K）、いればロービームに。`,
+      durationMs: 7000,
+    };
+  return null;
+}

@@ -61,6 +61,14 @@ export interface VehicleState {
   /** Applied (post-gear) commands for telemetry. */
   appliedDrive: number;
   appliedBrake: number;
+  /** Share of the available tyre grip in use, 0..1 (1 = at the limit: sliding / ABS / wheelspin). */
+  gripUsed: number;
+  /** Body sideslip angle β (rad): angle between heading and direction of travel. */
+  sideslip: number;
+  /** The brake request exceeds what the tyres can take (ABS would be working). */
+  absActive: boolean;
+  /** Driven wheels spinning (traction limit reached while accelerating). */
+  wheelspin: boolean;
 }
 
 export function createVehicleState(pos: Vec2, yaw: number): VehicleState {
@@ -87,6 +95,10 @@ export function createVehicleState(pos: Vec2, yaw: number): VehicleState {
     slope: 0,
     appliedDrive: 0,
     appliedBrake: 0,
+    gripUsed: 0,
+    sideslip: 0,
+    absActive: false,
+    wheelspin: false,
   };
 }
 
@@ -158,7 +170,9 @@ export function stepVehicle(
   const rwd = p.driveLayout === 'RWD';
   Fdrive = Math.min(Fdrive, mu * (rwd ? Fzr : Fzf)) * dirSign; // traction limit on the driven axle
 
-  const brakeForce = Math.min(brake * p.maxBrakeForce, mu * W);
+  const brakeDemand = brake * p.maxBrakeForce;
+  const brakeForce = Math.min(brakeDemand, mu * W);
+  const driveDemand = drive * Math.min(p.maxDriveForce, p.maxPower / Math.max(Math.abs(s.vx), 1));
   const handbrakeForce = input.handbrake ? Math.min(p.handbrakeForce, mu * Fzr) : 0;
   const resist =
     brakeForce +
@@ -185,6 +199,15 @@ export function stepVehicle(
   let FyrMax = Math.sqrt(Math.max(0, (mu * Fzr) ** 2 - FxRear ** 2));
   if (input.handbrake && Math.abs(s.vx) > 1) FyrMax *= 0.3; // locked rear wheels lose lateral grip
   const Fyr = clamp(-p.corneringStiffnessRear * alphaR, -FyrMax, FyrMax);
+
+  // Grip in use (friction-circle utilisation) and limit flags for warnings and telemetry.
+  const moving = Math.abs(s.vx) > 1.5;
+  const useF = FyfMax > 1 ? Math.abs(p.corneringStiffnessFront * alphaF) / FyfMax : 1;
+  const useR = FyrMax > 1 ? Math.abs(p.corneringStiffnessRear * alphaR) / FyrMax : 1;
+  s.absActive = moving && brakeDemand > mu * W * 1.02;
+  s.wheelspin = Math.abs(driveDemand) > mu * (rwd ? Fzr : Fzf) * 1.02 && drive > 0.05;
+  s.gripUsed = moving ? Math.min(1, Math.max(useF, useR, s.absActive ? 1 : brakeForce / (mu * W))) : s.wheelspin ? 1 : 0;
+  s.sideslip = Math.abs(s.vx) > 2 ? Math.atan2(s.vy, Math.abs(s.vx)) : 0;
 
   // Body-frame resultant (front wheel forces rotated by δ).
   const FxTyres = FxFrontLong * cosD - Fyf * sinD + FxRear;

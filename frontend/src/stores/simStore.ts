@@ -31,7 +31,12 @@ export interface HudSnapshot {
   sinceCollisionS: number;
   locationLabel: string;
   lane: number | null;
-  control: { control: 'signal' | 'stop'; aspect: string | null; distanceM: number; timeToChangeS: number | null } | null;
+  control: {
+    control: 'signal' | 'stop';
+    aspect: string | null;
+    distanceM: number;
+    timeToChangeS: number | null;
+  } | null;
   fps: number;
   steer: number;
   throttle: number;
@@ -45,7 +50,19 @@ export interface HudSnapshot {
   finesJpy: number;
   violations: number;
   police: PoliceState | null;
-  nav: { manoeuvre: Manoeuvre; distanceM: number; roadName: string; remainingM: number; destination: string } | null;
+  nav: {
+    manoeuvre: Manoeuvre;
+    distanceM: number;
+    roadName: string;
+    remainingM: number;
+    destination: string;
+  } | null;
+  /** Tyres at the limit: sliding, ABS working or wheelspin. */
+  slip: 'skid' | 'abs' | 'wheelspin' | null;
+  /** Heavy rain / snow: caution lamp. */
+  slippery: boolean;
+  weather: string;
+  lights: 'off' | 'low' | 'high';
 }
 
 export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'ended';
@@ -69,7 +86,26 @@ export interface MissionHud {
   collisions: number;
 }
 
+/** A short, prominent driving prompt (indicator, headlights, weather). */
+export interface DrivePrompt {
+  id: number;
+  key: string;
+  icon: string;
+  en: string;
+  ja: string;
+  tone: 'warn' | 'info';
+  shownAt: number;
+  durationMs: number;
+}
+
 interface SimUiState {
+  prompts: DrivePrompt[];
+  pushPrompt: (
+    p: Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
+      durationMs?: number;
+    },
+  ) => void;
+  dismissPrompt: (id: number) => void;
   phase: SessionPhase;
   cameraMode: CameraMode;
   showDebug: boolean;
@@ -128,11 +164,23 @@ const EMPTY_HUD: HudSnapshot = {
   violations: 0,
   police: null,
   nav: null,
+  slip: null,
+  slippery: false,
+  weather: 'clear',
+  lights: 'off',
 };
 
 let noticeId = 1;
+let promptId = 1;
 
 export const useSimStore = create<SimUiState>((set) => ({
+  prompts: [],
+  // Same key replaces the older prompt (no stacking of repeated reminders).
+  pushPrompt: (p) =>
+    set((s) => ({
+      prompts: [...s.prompts.filter((x) => x.key !== p.key), { durationMs: 4500, ...p, id: promptId++, shownAt: performance.now() }].slice(-3),
+    })),
+  dismissPrompt: (id) => set((s) => ({ prompts: s.prompts.filter((x) => x.id !== id) })),
   phase: 'briefing',
   cameraMode: 'chase',
   showDebug: false,
@@ -162,5 +210,16 @@ export const useSimStore = create<SimUiState>((set) => ({
   toggleDebug: () => set((s) => ({ showDebug: !s.showDebug })),
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),
-  resetSession: () => set({ phase: 'briefing', hud: EMPTY_HUD, recentEvents: [], notices: [], destinationId: null, mission: null, arrest: null, showViolations: false }),
+  resetSession: () =>
+    set({
+      prompts: [],
+      phase: 'briefing',
+      hud: EMPTY_HUD,
+      recentEvents: [],
+      notices: [],
+      destinationId: null,
+      mission: null,
+      arrest: null,
+      showViolations: false,
+    }),
 }));

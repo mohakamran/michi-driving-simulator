@@ -231,7 +231,8 @@ export class PedestrianRenderer {
       const elderly = p.kind === 'elderly';
       const moving = !p.blocked && (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return');
       const ph = p.phase;
-      const amp = moving ? (elderly ? 0.28 : child ? 0.5 : 0.42) : 0;
+      // Slight personal variation in stride so a crowd does not move in lockstep.
+      const amp = moving ? (elderly ? 0.28 : child ? 0.5 : 0.42) * (0.9 + ((p.id * 7) % 5) * 0.05) : 0;
       const sinP = Math.sin(ph);
       const idle = !moving && p.fall < 0.05;
       const t = this.time + p.id * 1.7;
@@ -261,9 +262,20 @@ export class PedestrianRenderer {
         ['R', -1],
       ];
       for (const [s, side] of legs) {
-        const legPh = side > 0 ? sinP : -sinP;
+        // Leg phase θ: foot forward when sin θ > 0 (negative hip angle = forward). Swing runs from
+        // θ = −π/2 (toe-off, leg behind) to +π/2 (heel strike); stance from +π/2 round to 3π/2.
+        const th = ph + (side > 0 ? 0 : Math.PI);
+        const legPh = Math.sin(th);
         let hip = -legPh * amp;
-        let knee = moving ? Math.max(0, Math.sin(ph * 1 + (side > 0 ? 0 : Math.PI) - 0.9)) * (amp * 1.6) + 0.05 : 0.04;
+        // Knee: big flexion early in swing (foot clears the ground), a small cushioning bend just
+        // after heel strike, nearly straight at mid-stance — the shape of a real gait curve.
+        const swingK = Math.exp(-(wrapAngle(th + 0.3) ** 2) / (2 * 0.6 * 0.6));
+        const loadK = Math.exp(-(wrapAngle(th - Math.PI / 2 - 0.5) ** 2) / (2 * 0.35 * 0.35));
+        let knee = moving ? 0.05 + swingK * amp * 2.3 + loadK * amp * 0.45 : 0.04;
+        // Ankle: toes up at heel strike, push off (toes down) as the leg trails behind.
+        const ankle = moving
+          ? -0.18 * Math.exp(-(wrapAngle(th - Math.PI / 2) ** 2) / 0.12) + 0.35 * Math.exp(-(wrapAngle(th + Math.PI / 2 + 0.25) ** 2) / 0.1)
+          : 0;
         if (p.fall > 0.5) {
           hip = 0.1 * side;
           knee = 0.3 + 0.2 * side;
@@ -273,7 +285,7 @@ export class PedestrianRenderer {
         this.set(`thigh${s}`, i, thigh);
         const shin = this.joint(thigh, 0, -0.44, 0, knee);
         this.set(`shin${s}`, i, shin);
-        const foot = this.joint(shin, 0, -0.43, 0, -(hip + knee) * 0.7);
+        const foot = this.joint(shin, 0, -0.43, 0, -(hip + knee) * 0.85 + ankle);
         this.set(`foot${s}`, i, foot);
       }
       if (L.skirt) this.set('skirt', i, this.joint(pelvis, 0, 0.05, 0));
@@ -314,9 +326,11 @@ export class PedestrianRenderer {
       const umbrella = this.rain && i % 4 !== 0 && p.fall < 0.1;
       const phone = L.phone && idle && !umbrella;
       for (const [s, side] of legs) {
-        const armPh = side > 0 ? -sinP : sinP;
-        let shoulder = armPh * amp * 0.75 + (moving ? 0 : 0.04);
-        let elbow = -(0.25 + (moving ? Math.max(0, armPh) * 0.35 : 0.05));
+        // Arms swing opposite the same-side leg (left arm forward with the right leg), lagging a little,
+        // and the elbow bends more on the forward swing.
+        const armPh = Math.sin(ph + (side > 0 ? 0 : Math.PI) - 0.25);
+        let shoulder = armPh * amp * 0.7 + (moving ? 0.03 : 0.04);
+        let elbow = -(0.22 + (moving ? Math.max(0, -armPh) * 0.45 : 0.05));
         let spread = side * 0.08;
         if (umbrella && side < 0) {
           shoulder = -0.9;

@@ -50,6 +50,10 @@ export class PenaltySystem {
         code = 'railroad_stop';
         detail = tr(`slowest ${e.data.min_speed_in_zone_kmh} km/h — stop before every crossing`, `最低速度 ${e.data.min_speed_in_zone_kmh} km/h — 踏切の手前では必ず停止`);
         break;
+      case 'headlights_off_in_dark':
+        code = 'no_lights';
+        detail = tr('headlights must be on at night, in tunnels and in poor visibility', '夜間・トンネル・視界不良時は前照灯をつけてください');
+        break;
       case 'wrong_side_start':
         code = 'lane_division';
         break;

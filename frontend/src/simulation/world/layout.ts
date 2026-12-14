@@ -519,6 +519,20 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       });
     }
   }
+  // 押しボタン式信号: a vehicle signal head just beyond the crossing, over each direction's lanes.
+  for (const a of network.crossingApproaches) {
+    const c = network.crosswalks.find((x) => x.id === a.intersectionId)!;
+    const road = network.road(a.roadId);
+    const left = leftOf(a.inboundDir);
+    addProp({
+      kind: 'traffic_signal',
+      pos: add(add(c.center, scale(a.inboundDir, c.width / 2 + 1.5)), scale(left, road.halfWidth + 1.0)),
+      yaw: yawFromDir(scale(left, -1)),
+      armLength: road.halfWidth / 2 + 1.6,
+      intersectionId: a.intersectionId,
+      signalGroup: a.signalGroup,
+    });
+  }
   for (const c of network.crosswalks.filter((x) => x.midblock)) {
     const l = leftOf(c.roadDir);
     for (const side of [1, -1]) {

@@ -60,9 +60,15 @@ and rules. It runs entirely in the browser — no install, no back end.
   before a left turn, and toward the side before a lane change; lessons score it. If the
   pre-drive checklist holds the car, the instructor says what is next, and Enter does the
   checklist for you.
-- **Back monitor (バックモニター)** — in reverse and in parking challenges a rear-camera view
-  appears like a Japanese navigation screen, with red / yellow / green distance lines
+- **Back monitor (バックモニター)** — switch it on with **O** (on by default in parking
+  challenges) and a rear-camera view appears when reversing, like a Japanese navigation screen, with red / yellow / green distance lines
   (0.5 / 1 / 2–3 m) and path lines that bend with the steering.
+- **Push-button crossings (押しボタン式信号)** — pedestrians press the button; the driver gets a
+  notice that the light will turn red and must wait at the line. AI cars obey it too.
+- **Fines by severity** — ¥6,000 / 1 point for minor offences up to criminal cases (no fine) for
+  hitting a pedestrian; each notice is tagged minor / standard / serious.
+- **Traffic and pedestrian sliders** — on / off, then Low / Medium / High.
+- **Visible rear indicators** — amber rear turn-signal lamps blink on every car.
 - **Live mirrors** — rear-view and door mirrors render the scene live in every camera view.
 - **Organised menu** — at the school, lessons (by stage), challenges, parking and missions
   each have their own tab.
@@ -124,6 +130,7 @@ npm run dev        # http://localhost:5173
 | A / D (← / →) | Steer |
 | Q / E | Left / right indicator |
 | L / K | Headlights on / off · high beam |
+| O | Rear camera (バックモニター) on / off — shows while reversing |
 | Space | Handbrake |
 | C | Camera: chase → driver's eye → overhead |
 | Z / X / G | Look out of the left / right window / over the shoulder |

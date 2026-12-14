@@ -14,6 +14,7 @@ const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb3
 
 export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: string; onPause: () => void; showPenalties: boolean }) {
   const hud = useSimStore((s) => s.hud);
+  const rearCam = useSimStore((s) => s.rearCam);
   const cameraMode = useSimStore((s) => s.cameraMode);
   const env = useSimStore((s) => s.environment);
   const blink = Math.floor(hud.simTime * 2.5) % 2 === 0;
@@ -72,9 +73,11 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         </div>
       )}
       </div>
-      {showPenalties && <PenaltyNotices />}
-
-      <DrivePrompts />
+      {/* Toasts on the left edge, clear of the road ahead: driving tips first, then violations. */}
+      <div className="pointer-events-none absolute left-3 top-[42%] flex w-[min(340px,calc(100vw-1.5rem))] flex-col gap-2">
+        <DrivePrompts />
+        {showPenalties && <PenaltyNotices />}
+      </div>
 
       {/* Indicators (with their keys) and the light tell-tales */}
       <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5">
@@ -91,6 +94,20 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           </span>
         </div>
         <IndicatorLamp side="right" on={hud.indicator === 'right'} blink={blink} keyName="E" label={t('Right', '右')} />
+        <button
+          type="button"
+          onClick={() => useSimStore.getState().toggleRearCam()}
+          aria-pressed={rearCam}
+          title={t('Rear camera: press O to switch on, then shift to R to see it', 'バックモニター：O でオン、R に入れると表示')}
+          className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300"
+        >
+          <span className={`rounded px-1.5 py-0.5 font-semibold ${rearCam ? 'bg-sky-500 text-slate-950' : 'bg-slate-950/55 text-slate-400'}`}>
+            📷 {rearCam ? t('Rear camera on', 'バックモニター オン') : t('Rear camera off', 'バックモニター オフ')}
+          </span>
+          <span className="rounded bg-slate-950/55 px-1.5 py-0.5">
+            <kbd className="font-mono">O</kbd> {rearCam ? t('shows in reverse (R)', 'R で表示') : t('switch on', 'オンにする')}
+          </span>
+        </button>
       </div>
 
       {/* Upcoming control */}
@@ -210,12 +227,19 @@ function PenaltyNotices() {
     return () => clearTimeout(t);
   }, [notices, dismiss]);
   return (
-    <div className="absolute top-16 left-1/2 flex w-[380px] max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-1.5">
+    <div className="pointer-events-auto flex flex-col gap-1.5">
       {notices.slice(-2).map((n) => (
         <div key={n.id} className="rounded-md border border-red-400/50 bg-red-950/80 px-3 py-1.5 text-xs shadow-lg backdrop-blur-sm" role="alert">
           <div className="flex items-baseline justify-between gap-3">
             <span className="truncate text-sm font-semibold">
               <span className="mr-1.5 text-red-300">{tt('Violation', '違反')}</span>
+              {n.severity && (
+                <span
+                  className={`mr-1.5 rounded px-1 text-[10px] font-bold ${n.severity === 'serious' ? 'bg-red-500 text-white' : n.severity === 'standard' ? 'bg-amber-400 text-slate-950' : 'bg-slate-300 text-slate-900'}`}
+                >
+                  {n.severity === 'serious' ? tt('SERIOUS', '重大') : n.severity === 'standard' ? tt('STANDARD', '一般') : tt('MINOR', '軽微')}
+                </span>
+              )}
               {tt(n.ruleEn, n.ruleJa)}
             </span>
             <span className="shrink-0 font-mono">
@@ -286,13 +310,13 @@ function DrivePrompts() {
   }, [prompts, dismiss]);
   if (!prompts.length) return null;
   return (
-    <div className="absolute top-[34%] left-1/2 flex w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+    <div className="flex flex-col gap-2" role="status" aria-live="polite">
       {prompts.map((p) => (
         <div
           key={p.id}
-          className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-2xl backdrop-blur ${p.tone === 'warn' ? 'bg-amber-400/95 text-slate-950' : 'bg-slate-950/80 text-white ring-1 ring-white/15'}`}
+          className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border-l-4 px-3 py-2 text-xs font-semibold leading-snug shadow-xl backdrop-blur ${p.tone === 'warn' ? 'border-amber-400 bg-slate-950/85 text-amber-100' : 'border-sky-400 bg-slate-950/80 text-white'}`}
         >
-          <span className="text-2xl leading-none">{p.icon}</span>
+          <span className="text-lg leading-none">{p.icon}</span>
           <span>{t(p.en, p.ja)}</span>
         </div>
       ))}

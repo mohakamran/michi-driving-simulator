@@ -1,6 +1,7 @@
 import type { CrosswalkGeometry, RoadNetwork } from '../maps/RoadNetwork';
 import { leftOf } from '../maps/RoadNetwork';
 import type { SignalController, SignalGroup } from '../traffic-lights/SignalController';
+import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
 import { makePolyline, projectOnPolyline, samplePolyline, type PathPose, type Polyline } from '../traffic/polyline';
 import { SeededRandom } from '../../utils/rng';
 import { type Vec2, add, dot, scale, sub } from '../../utils/math';
@@ -198,6 +199,9 @@ export class PedestrianSystem {
       if (!c.midblock) {
         const ap = this.network.approaches.find((a) => a.roadId === c.roadId && a.control === 'signal');
         if (ap?.signalGroup) signal = { intersectionId: ap.intersectionId, group: ap.signalGroup === 'A' ? 'B' : 'A' };
+      } else if (c.pushButton) {
+        // 押しボタン式信号: the pedestrian phase is group B of the crossing's own controller.
+        signal = { intersectionId: c.id, group: 'B' };
       }
       this.links.push({ crosswalk: c, ends, signal });
     }
@@ -413,6 +417,9 @@ export class PedestrianSystem {
     let go: boolean;
     if (link.signal) {
       go = this.signalFor(link, signals, t) === 'walk';
+      // At a push-button crossing, press the button after a moment at the kerb.
+      const ctrl = signals.get(link.signal.intersectionId);
+      if (!go && ctrl instanceof PushButtonSignal && p.waitTime > 1 && !ctrl.pending(t)) ctrl.request(t);
     } else {
       go = !this.vehicleApproaching(link.crosswalk, vehicles) || p.waitTime > 45;
     }

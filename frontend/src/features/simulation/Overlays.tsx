@@ -24,6 +24,7 @@ export const controls = (t: T): [string, string][] => [
   ['Q / E', t('Left / right indicator (self-cancels after a turn)', '左 / 右ウインカー（曲がると自動で戻ります）')],
   ['L', t('Headlights on / off (tail lights too) — required at night', 'ライト（前照灯・尾灯）のオン / オフ — 夜間は必須')],
   ['K', t('High beam on / off — dip it for oncoming cars', 'ハイビーム切替 — 対向車がいるときは下向きに')],
+  ['O', t('Rear camera (バックモニター) on / off — it shows while reversing', 'バックモニター オン / オフ — 後退時に表示')],
   ['R', t('Reset vehicle to nearest lane', '車を近くの車線に戻す')],
   ['M', t('Enlarge / shrink the map', '地図の拡大 / 縮小')],
   ['T', t('Change time of day (morning → day → afternoon → dusk → night)', '時間帯の切替（朝 → 昼 → 午後 → 夕方 → 夜）')],

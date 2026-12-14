@@ -203,6 +203,7 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   speeding_start: 'Speed above the posted limit (start of episode)',
   speeding_end: 'End of a speeding episode with its maximum speed',
   red_light_violation: 'Crossed a stop line on red (信号無視)',
+  crossing_button_pressed: 'A pedestrian pressed the button of a push-button crossing (押しボタン式信号) ahead of the driver; data: crossing_id, distance_m, time_to_red_s',
   entered_on_yellow: 'Crossed a stop line on yellow',
   stop_sign_compliance: 'Came to a full stop at 止まれ',
   stop_sign_violation: 'Did not stop at 止まれ',

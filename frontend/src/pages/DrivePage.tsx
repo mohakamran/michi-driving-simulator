@@ -242,6 +242,9 @@ export function DrivePage() {
         case 'high_beam':
           if (driving) engine.toggleHighBeam();
           break;
+        case 'rear_camera':
+          if (driving) useSimStore.getState().toggleRearCam();
+          break;
         case 'fullscreen':
           void toggleFullscreen();
           break;

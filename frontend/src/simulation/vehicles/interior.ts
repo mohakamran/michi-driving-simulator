@@ -17,7 +17,10 @@ export interface CockpitState {
   speedKmh: number;
   throttle: number;
   steerInput: number; // −1..1, + = left
-  gear: 'D' | 'R';
+  /** Selector / gear shown on the cluster: P R N D, or 1–6 on a manual. */
+  gear: string;
+  /** Engine speed from the gearbox model (rpm); falls back to a virtual automatic. */
+  rpm?: number;
   handbrake: boolean;
   indicator: 'left' | 'right' | null;
   blinkOn: boolean;
@@ -55,7 +58,21 @@ function grainTexture(): THREE.Texture {
 const GRAIN = grainTexture();
 const SILVER = new THREE.MeshStandardMaterial({ color: '#a9adb3', roughness: 0.3, metalness: 0.85 });
 const SKIN = new THREE.MeshStandardMaterial({ color: '#d9ad8a', roughness: 0.6 });
-const SLEEVE = new THREE.MeshStandardMaterial({ color: '#dde5ef', roughness: 0.92 });
+// Jacket sleeve (navy wool) over a white shirt: the shirt cuff shows at the wrist, as on a real driver.
+const SLEEVE = new THREE.MeshStandardMaterial({ color: '#2c3646', roughness: 0.95 });
+/** Forearm sleeve profile along +Y (0 = elbow, 1 = wrist): tapers, with soft folds near the elbow. */
+const SLEEVE_GEO = (() => {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const base = 0.056 - 0.02 * t ** 1.3;
+    const folds = t < 0.45 ? 0.0035 * Math.sin(t * Math.PI * 9) * (1 - t / 0.45) : 0;
+    pts.push(new THREE.Vector2(base + folds, t));
+  }
+  // Open sleeve end around the cuff.
+  pts.push(new THREE.Vector2(0.03, 1));
+  return new THREE.LatheGeometry(pts, 18);
+})();
 
 /** Wheel angle (rad) the hands follow before the rim slides through them. */
 const HAND_FOLLOW = 0.5;
@@ -276,11 +293,22 @@ export class CarInterior {
       holder.add(hand);
       this.wheel.add(holder);
       this.hands.push(wrist);
-      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 1, 6, 12), SLEEVE);
+      const fore = new THREE.Mesh(SLEEVE_GEO, SLEEVE);
       g.add(fore);
       this.forearms.push(fore);
       // Elbows: below and behind the wheel, outboard. +X is the car's left.
-      this.elbows.push(new THREE.Vector3(eye.x + sx * 0.25, dashTop - 0.45, eye.z + 0.05));
+      const elbow = new THREE.Vector3(eye.x + sx * 0.25, dashTop - 0.45, eye.z + 0.05);
+      this.elbows.push(elbow);
+      // Elbow and upper arm back to the shoulder (seen at the lower corners when glancing down).
+      const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), SLEEVE);
+      elbowBall.position.copy(elbow);
+      g.add(elbowBall);
+      const shoulder = new THREE.Vector3(eye.x + sx * 0.2, eye.y - 0.26, eye.z - 0.12);
+      const upperLen = shoulder.distanceTo(elbow);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, upperLen, 16, 1, true), SLEEVE);
+      upper.position.copy(shoulder).add(elbow).multiplyScalar(0.5);
+      upper.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), elbow.clone().sub(shoulder).normalize());
+      g.add(upper);
     }
 
     // Inner pillar trims (fabric-wrapped A-pillars) and door window frames.
@@ -528,8 +556,9 @@ export class CarInterior {
       const dir = this.tmpB.copy(this.tmpA).sub(elbow);
       const len = dir.length();
       const fore = this.forearms[i];
-      fore.position.copy(elbow).addScaledVector(dir, 0.5);
-      fore.scale.set(1, Math.max(len - 0.05, 0.05), 1);
+      // Lathe runs along +Y from the elbow; stop just short of the wrist so the shirt cuff shows.
+      fore.position.copy(elbow);
+      fore.scale.set(1, Math.max(len - 0.035, 0.05), 1);
       fore.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     }
 
@@ -615,8 +644,8 @@ export class CarInterior {
       g.stroke();
       text(String(s.limitKmh), x, y + 1, `bold ${Math.round(r * 0.82)}px system-ui`, '#1d3f95');
     };
-    const gearColour = s.gear === 'R' ? '#ffb300' : '#7cf29a';
-    const rpm = virtualRpm(s.speedKmh, s.throttle);
+    const gearColour = s.gear === 'R' ? '#ffb300' : s.gear === 'N' || s.gear === 'P' ? '#ffffff' : '#7cf29a';
+    const rpm = s.rpm ?? virtualRpm(s.speedKmh, s.throttle);
 
     if (style === 'twin') {
       // Tachometer left, speedometer right (km/h), digital centre.

@@ -36,6 +36,12 @@ export interface SoundFrame {
   speed: number; // m/s
   throttle: number; // 0..1
   reverse: boolean;
+  /** Engine speed from the gearbox model (rpm), when known. */
+  rpm?: number;
+  /** Brake pedal 0..1 (for the brake / tyre sound). */
+  brake?: number;
+  /** Share of tyre grip in use 0..1 (≈1 = sliding: tyre screech). */
+  grip?: number;
   blink: boolean | null; // indicator lamp state, null = indicator off
   rain: boolean;
   /** Crossings currently showing "walk", with their tone. */
@@ -64,6 +70,20 @@ export class SoundSystem {
   private engB!: OscillatorNode;
   private engFilter!: BiquadFilterNode;
   private engGain!: GainNode;
+  private engShaper!: WaveShaperNode;
+  private exhaustGain!: GainNode;
+  private exhaustFilter!: BiquadFilterNode;
+  private intakeGain!: GainNode;
+  private intakeFilter!: BiquadFilterNode;
+  private scrubGain!: GainNode;
+  private screechGain!: GainNode;
+  private squealOsc!: OscillatorNode;
+  private squealGain!: GainNode;
+  private starterOsc!: OscillatorNode;
+  private starterGain!: GainNode;
+  /** Engine start sequence: time the key was turned (crank, then catch and settle). */
+  private startAt = -1;
+  private lastEngineOn = false;
   private roadGain!: GainNode;
   private trafficGain!: GainNode;
   private rainGain!: GainNode;
@@ -100,23 +120,61 @@ export class SoundSystem {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-      // Engine: two detuned oscillators through a throttle-dependent low-pass.
+      // Engine: a four-cylinder voice. The main oscillator plays a firing-pulse waveform (strong low
+      // harmonics, like an exhaust note) at the firing frequency (rpm / 30); a second one at half that
+      // (crank order) adds the uneven rumble. A soft-clipping shaper roughens the sound under load.
+      const pulse = new Float32Array(24);
+      const zero = new Float32Array(24);
+      for (let h = 1; h < 24; h++) pulse[h] = (1 / h ** 1.1) * (h % 2 ? 1 : 0.65) * (h === 2 ? 1.2 : 1);
+      const wave = ctx.createPeriodicWave(pulse, zero);
       this.engFilter = ctx.createBiquadFilter();
       this.engFilter.type = 'lowpass';
-      this.engFilter.Q.value = 2;
+      this.engFilter.Q.value = 0.9;
+      this.engShaper = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < curve.length; i++) {
+        const x = (i / (curve.length - 1)) * 2 - 1;
+        curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2);
+      }
+      this.engShaper.curve = curve;
       this.engGain = ctx.createGain();
       this.engGain.gain.value = 0;
       this.engA = ctx.createOscillator();
-      this.engA.type = 'sawtooth';
+      this.engA.setPeriodicWave(wave);
       this.engB = ctx.createOscillator();
-      this.engB.type = 'square';
+      this.engB.type = 'triangle';
       const bG = ctx.createGain();
-      bG.gain.value = 0.5;
-      this.engA.connect(this.engFilter);
-      this.engB.connect(bG).connect(this.engFilter);
-      this.engFilter.connect(this.engGain).connect(this.bus.engine);
+      bG.gain.value = 0.35;
+      this.engA.connect(this.engShaper);
+      this.engB.connect(bG).connect(this.engShaper);
+      this.engShaper.connect(this.engFilter).connect(this.engGain).connect(this.bus.engine);
       this.engA.start();
       this.engB.start();
+      // Exhaust rumble (combustion noise around the firing frequency) and intake roar under throttle.
+      this.exhaustFilter = ctx.createBiquadFilter();
+      this.exhaustGain = this.loopNoise('bandpass', 120, 1.4, this.bus.engine, this.exhaustFilter);
+      this.intakeFilter = ctx.createBiquadFilter();
+      this.intakeGain = this.loopNoise('bandpass', 1400, 0.8, this.bus.engine, this.intakeFilter);
+      // Tyres: scrub under braking, screech when sliding; a faint squeal from the brakes near a stop.
+      this.scrubGain = this.loopNoise('bandpass', 850, 1.2, this.bus.engine);
+      this.screechGain = this.loopNoise('bandpass', 1500, 7, this.bus.effects);
+      this.squealOsc = ctx.createOscillator();
+      this.squealOsc.frequency.value = 3600;
+      this.squealGain = ctx.createGain();
+      this.squealGain.gain.value = 0;
+      this.squealOsc.connect(this.squealGain).connect(this.bus.effects);
+      this.squealOsc.start();
+      // Starter motor: a pulsing whine (the engine turning over against compression).
+      this.starterOsc = ctx.createOscillator();
+      this.starterOsc.type = 'sawtooth';
+      this.starterOsc.frequency.value = 160;
+      const starterF = ctx.createBiquadFilter();
+      starterF.type = 'lowpass';
+      starterF.frequency.value = 900;
+      this.starterGain = ctx.createGain();
+      this.starterGain.gain.value = 0;
+      this.starterOsc.connect(starterF).connect(this.starterGain).connect(this.effectsOrMaster());
+      this.starterOsc.start();
       this.roadGain = this.loopNoise('bandpass', 500, 0.7, this.bus.engine);
       this.trafficGain = this.loopNoise('lowpass', 380, 1, this.bus.engine);
       this.rainGain = this.loopNoise('highpass', 1800, 0.5, this.bus.effects);
@@ -157,6 +215,10 @@ export class SoundSystem {
     };
     window.addEventListener('pointerdown', resume);
     window.addEventListener('keydown', resume);
+  }
+
+  private effectsOrMaster(): AudioNode {
+    return this.bus.effects ?? this.master;
   }
 
   private loopNoise(type: BiquadFilterType, freq: number, q: number, out: AudioNode, filter?: BiquadFilterNode): GainNode {
@@ -235,18 +297,40 @@ export class SoundSystem {
     const L = f.listener;
     const dist = (p: { x: number; z: number }) => Math.hypot(p.x - L.x, p.z - L.z);
 
-    // --- Engine (simple automatic gearbox: RPM rises through each gear band).
+    // --- Engine. RPM comes from the gearbox model when given (automatic or manual).
     const kmh = Math.abs(f.speed) * 3.6;
     let gi = 0;
     while (gi < GEARS.length - 2 && kmh > GEARS[gi + 1]) gi++;
     const band = (kmh - GEARS[gi]) / (GEARS[gi + 1] - GEARS[gi]);
-    const rpm = f.reverse ? 900 + kmh * 120 : 800 + (gi === 0 ? band * 2600 : 1400 + band * 2400) + f.throttle * 500;
-    const fire = rpm / 30; // 4-cylinder firing frequency
-    this.set(this.engA.frequency, fire, 0.05);
-    this.set(this.engB.frequency, fire * 0.501, 0.05);
-    this.set(this.engFilter.frequency, 220 + f.throttle * 1400 + rpm * 0.12, 0.05);
-    this.set(this.engGain.gain, 0.07 + f.throttle * 0.1, 0.05);
+    let rpm = f.rpm ?? (f.reverse ? 900 + kmh * 120 : 800 + (gi === 0 ? band * 2600 : 1400 + band * 2400) + f.throttle * 500);
+    // Start sequence: ~0.8 s of cranking, then the engine catches, flares to ~1500 rpm and settles.
+    if (f.engineOn && !this.lastEngineOn) this.startAt = now;
+    this.lastEngineOn = f.engineOn;
+    const since = this.startAt < 0 ? 99 : now - this.startAt;
+    const cranking = f.engineOn && since < 0.8;
+    if (cranking) {
+      this.set(this.starterGain.gain, 0.12 * (0.6 + 0.4 * Math.sin(now * 2 * Math.PI * 9)), 0.01);
+      this.set(this.starterOsc.frequency, 150 + since * 40, 0.05);
+    } else this.set(this.starterGain.gain, 0, 0.03);
+    if (f.engineOn && since >= 0.8 && since < 2.2) rpm = Math.max(rpm, 800 + 700 * Math.exp(-(since - 0.8) * 2.5) * Math.min(1, (since - 0.8) * 8));
+    rpm += Math.sin(now * 7.3) * 12 + Math.sin(now * 3.1) * 8; // idle unevenness
+    const fire = rpm / 30; // four-cylinder firing frequency
+    const load = clamp01(f.throttle);
+    this.set(this.engA.frequency, fire, 0.03);
+    this.set(this.engB.frequency, fire * 0.5, 0.03);
+    this.set(this.engFilter.frequency, 380 + load * 1500 + rpm * 0.22, 0.05);
+    const engLevel = cranking ? 0 : 0.06 + load * 0.09 + (rpm / 7000) * 0.05;
+    this.set(this.engGain.gain, engLevel, 0.06);
+    this.set(this.exhaustFilter.frequency, fire * 1.5, 0.04);
+    this.set(this.exhaustGain.gain, cranking ? 0 : 0.05 + load * 0.16, 0.06);
+    this.set(this.intakeFilter.frequency, 900 + rpm * 0.35, 0.05);
+    this.set(this.intakeGain.gain, cranking ? 0 : load * (rpm / 7000) * 0.12, 0.05);
     this.set(this.roadGain.gain, clamp01(kmh / 110) * 0.35, 0.2);
+    // Tyres and brakes.
+    const brake = clamp01(f.brake ?? 0);
+    this.set(this.scrubGain.gain, brake > 0.15 && kmh > 8 ? brake * clamp01(kmh / 60) * 0.12 : 0, 0.08);
+    this.set(this.screechGain.gain, (f.grip ?? 0) > 0.97 && kmh > 10 ? 0.14 : 0, 0.05);
+    this.set(this.squealGain.gain, brake > 0.25 && kmh > 1 && kmh < 9 ? 0.012 : 0, 0.1);
     let traffic = 0;
     for (const c of f.cars) {
       const d = dist(c);

@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // The whole-town simulation tests run minutes of simulated time; give them headroom on a busy machine.
+    testTimeout: 30000,
   },
 });

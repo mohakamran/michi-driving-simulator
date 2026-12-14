@@ -66,6 +66,8 @@ export const TELEMETRY_COLUMNS: (keyof TelemetrySample)[] = [
   'brake_input',
   'handbrake',
   'gear',
+  'gear_selected',
+  'engine_rpm',
   'location_kind',
   'road_id',
   'lane',

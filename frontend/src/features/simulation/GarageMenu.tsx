@@ -25,6 +25,8 @@ export interface DriveSetup {
   /** 'free', 'mission:<id>' (town) or 'lesson:<id>' (driving school). */
   mode: string;
   vehicleId: string;
+  /** Gearbox: automatic (AT, default) or manual (MT). */
+  transmission?: 'AT' | 'MT';
   color: string;
   traffic: Density;
   pedestrians: Density;
@@ -581,7 +583,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           <div className="grid h-full gap-5 lg:grid-cols-[minmax(380px,1fr)_1.2fr]">
             <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
               <h1 className="text-2xl font-semibold">{t('Choose your car', '車を選ぶ')}</h1>
-              <p className="mt-1 mb-4 text-sm text-slate-400">{t('All right-hand drive, automatic. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル・AT車。「軽」は軽自動車（黄色ナンバー）。')}</p>
+              <p className="mt-1 mb-4 text-sm text-slate-400">{t('All right-hand drive; choose automatic or manual below. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル。AT / MT は下で選べます。「軽」は軽自動車（黄色ナンバー）。')}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {VEHICLE_MODELS.map((m) => {
                   const on = setup.vehicleId === m.id;
@@ -626,6 +628,29 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       style={{ background: c.hex }}
                     />
                   ))}
+                </div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-sm text-slate-300">{t('Gearbox', 'ミッション')}</span>
+                  {(
+                    [
+                      ['AT', t('Automatic (AT)', 'オートマ（AT）'), t('P R N D — easiest', 'P R N D — かんたん')],
+                      ['MT', t('Manual (MT)', 'マニュアル（MT）'), t('Gears 1–6, N, R — shift with , and .', '1〜6速・N・R — , と . で変速')],
+                    ] as const
+                  ).map(([v, label, hint]) => {
+                    const on = (setup.transmission ?? 'AT') === v;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => set({ transmission: v })}
+                        className={`rounded-lg px-3 py-1.5 text-left text-xs ring-1 transition ${on ? 'bg-sky-500/20 ring-sky-400' : 'bg-white/5 ring-white/10 hover:bg-white/10'}`}
+                      >
+                        <div className="font-semibold">{label}</div>
+                        <div className="text-[11px] text-slate-400">{hint}</div>
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
                   {Object.entries(model.specs).map(([k, v]) => (
@@ -758,6 +783,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       ['A D / ← →', t('Steer', 'ハンドル')],
                       ['Q / E', t('Indicators left / right', 'ウインカー 左 / 右')],
                       ['L / K', t('Headlights / high beam', 'ライト / ハイビーム')],
+                      [', / .', t('Gear down / up (N = neutral)', 'シフトダウン / アップ（N＝ニュートラル）')],
                       ['O', t('Rear camera on / off (shows in reverse)', 'バックモニター オン / オフ（後退時に表示）')],
                       ['C', t('Camera', '視点')],
                       ['Esc', t('Pause / end', '一時停止 / 終了')],

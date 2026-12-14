@@ -20,6 +20,32 @@ export function promptForEvent(e: BehaviourEvent): PromptIn | null {
         ja: `${left ? '左' : '右'}折の合図を出しましょう（${left ? 'Q' : 'E'} キー）`,
       };
     }
+    case 'gear_refused':
+      return e.data.reason === 'over_rev'
+        ? {
+            key: 'gear',
+            icon: '⚙',
+            tone: 'warn',
+            en: `Too fast for gear ${e.data.gear} — the engine would over-rev. Slow down first, then shift down.`,
+            ja: `${e.data.gear}速には速すぎます（オーバーレブ）。先に減速してからシフトダウンしましょう。`,
+          }
+        : {
+            key: 'gear',
+            icon: '⚙',
+            tone: 'warn',
+            en: `Stop the car completely before selecting ${e.data.gear === 'R' ? 'reverse (R)' : 'a forward gear'}.`,
+            ja: `${e.data.gear === 'R' ? 'R（後退）' : '前進ギア'}に入れる前に、完全に停止しましょう。`,
+          };
+    case 'gear_change':
+      if (e.data.to !== 'N') return null;
+      return {
+        key: 'gear',
+        icon: 'N',
+        tone: 'info',
+        en: 'Neutral (N): the engine is not driving the wheels. Press . to select a gear.',
+        ja: 'ニュートラル（N）：エンジンの力はタイヤに伝わりません。. でギアに入れます。',
+        durationMs: 4000,
+      };
     case 'crossing_button_pressed':
       return {
         key: 'crossing',

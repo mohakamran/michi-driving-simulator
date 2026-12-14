@@ -28,7 +28,11 @@ export interface TelemetrySample {
   throttle_input: number;
   brake_input: number;
   handbrake: 0 | 1;
-  gear: 'D' | 'R';
+  gear: 'D' | 'R' | 'N';
+  /** Gear actually engaged: P R N D on an automatic (D1–D6 while driving), R N 1–6 on a manual. */
+  gear_selected: string;
+  /** Engine speed (rpm). */
+  engine_rpm: number;
   location_kind: string;
   road_id: string;
   lane: number | null;
@@ -78,6 +82,8 @@ export type BehaviourEventType =
   | 'stop_line_crossed'
   | 'red_light_violation'
   | 'crossing_button_pressed'
+  | 'gear_change'
+  | 'gear_refused'
   | 'entered_on_yellow'
   | 'stopped_at_red'
   | 'red_wait_end'

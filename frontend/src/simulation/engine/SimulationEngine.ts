@@ -15,6 +15,7 @@ import {
 import { closestPointOnOBB, collide, type OBB } from '../physics/collision';
 import { SignalController } from '../traffic-lights/SignalController';
 import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
+import { MAX_SHIFT_RPM, autoGear, manualLabel, wheelRpm } from '../physics/transmission';
 import { InputShaper, NO_CONTROLS, type RawControls } from '../controls/InputShaper';
 import { EventLog } from '../telemetry/EventLog';
 import { TelemetryRecorder } from '../telemetry/TelemetryRecorder';
@@ -275,6 +276,9 @@ export class SimulationEngine {
         : (scenario.spawn ?? map.spawn);
     this.spawn = spawn;
     this.vehicle = createVehicleState(spawn.position, spawn.yaw);
+    this.vehicle.transmission = scenario.transmission ?? 'AT';
+    // A manual starts in first gear, or in neutral when the start-up routine will put it in gear.
+    this.vehicle.mtGear = lessonDef?.predrive ? 0 : 1;
     this.prevPose = { x: spawn.position.x, z: spawn.position.z, yaw: spawn.yaw };
 
     this.traffic = new TrafficSystem(
@@ -339,6 +343,7 @@ export class SimulationEngine {
       scenario_version: scenario.version,
       map_id: map.id,
       vehicle_id: scenario.vehicleId,
+      transmission: scenario.transmission ?? 'AT',
       seed: scenario.seed,
       physics_hz: PHYSICS_HZ,
       telemetry_hz: scenario.telemetryHz,
@@ -487,9 +492,48 @@ export class SimulationEngine {
   }
 
   /** Selector position shown to the driver (P until the routine shifts to D). */
-  get gearShown(): 'P' | 'D' | 'R' {
-    if (this.startup && this.startup.gear === 'P') return 'P';
-    return this.vehicle.gear;
+  get gearShown(): string {
+    if (this.startup && this.startup.gear === 'P') return this.vehicle.transmission === 'MT' ? 'N' : 'P';
+    return this.vehicle.transmission === 'MT' ? manualLabel(this.vehicle.mtGear) : this.vehicle.gear;
+  }
+
+  /** Gear engaged, for telemetry: R N 1–6 (manual) or P R N D1–D6 (automatic). */
+  get gearSelected(): string {
+    const v = this.vehicle;
+    if (v.transmission === 'MT') return this.gearShown;
+    const g = this.gearShown;
+    return g === 'D' ? `D${autoGear(Math.abs(v.vx) * 3.6, v.appliedDrive)}` : g;
+  }
+
+  /**
+   * Move the selector (automatic: P←R←N←D) or change gear (manual: R←N←1…6). +1 = up, −1 = down.
+   * R needs the car (nearly) stopped; a manual downshift that would over-rev the engine is refused.
+   */
+  shift(dir: 1 | -1): void {
+    const v = this.vehicle;
+    if (this.startup && !this.startup.complete) return;
+    const slow = Math.abs(v.vx) < 0.8;
+    const kmh = Math.abs(v.vx) * 3.6;
+    const from = this.gearShown;
+    if (v.transmission === 'MT') {
+      const to = Math.max(-1, Math.min(6, v.mtGear + dir));
+      if (to === v.mtGear) return;
+      if (to === -1 && !slow) return void this.emit('gear_refused', { gear: 'R', reason: 'moving' });
+      if (to > 0 && v.vx < -0.5) return void this.emit('gear_refused', { gear: String(to), reason: 'moving' });
+      if (to > 0 && wheelRpm(to, kmh) > MAX_SHIFT_RPM) return void this.emit('gear_refused', { gear: String(to), reason: 'over_rev' });
+      v.mtGear = to;
+      v.gear = to < 0 ? 'R' : to === 0 ? 'N' : 'D';
+    } else {
+      const order: ('R' | 'N' | 'D')[] = ['R', 'N', 'D'];
+      const i = order.indexOf(v.gear);
+      const to = order[Math.max(0, Math.min(2, i + dir))];
+      if (to === v.gear) return;
+      if (to === 'R' && !slow) return void this.emit('gear_refused', { gear: 'R', reason: 'moving' });
+      if (to === 'D' && v.vx < -0.5) return void this.emit('gear_refused', { gear: 'D', reason: 'moving' });
+      v.gear = to;
+      v.reverseHold = 0;
+    }
+    this.emit('gear_change', { from, to: this.gearShown, transmission: v.transmission, speed_kmh: round(kmh, 1) });
   }
 
   setEnvironment(env: Partial<EnvironmentConfig>): void {
@@ -539,6 +583,11 @@ export class SimulationEngine {
     const v = this.vehicle;
     const p = this.params;
     const dt = this.dt;
+    // Manual: the routine's "shift to drive" step puts the car into first gear.
+    if (v.transmission === 'MT' && this.startup?.gear === 'D' && !this.mtEngaged) {
+      this.mtEngaged = true;
+      if (v.mtGear === 0) v.mtGear = 1;
+    }
     this.prevPose.x = v.pos.x;
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
@@ -952,7 +1001,7 @@ export class SimulationEngine {
     }
     if (!best) return;
     const from = { x: v.pos.x, z: v.pos.z };
-    Object.assign(v, createVehicleState(best.pos, best.yaw), { odometer: v.odometer, height: v.height });
+    Object.assign(v, createVehicleState(best.pos, best.yaw), { odometer: v.odometer, height: v.height, transmission: v.transmission, mtGear: v.transmission === 'MT' ? 1 : v.mtGear });
     this.prevPose.x = v.pos.x;
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
@@ -1005,6 +1054,7 @@ export class SimulationEngine {
     });
   }
 
+  private mtEngaged = false;
   private buttonRequestsSeen = new Map<string, number>();
 
   /** Tell the driver when a pedestrian presses the button of a push-button crossing ahead. */
@@ -1112,6 +1162,8 @@ export class SimulationEngine {
       brake_input: input.brake,
       handbrake: input.handbrake ? 1 : 0,
       gear: v.gear,
+      gear_selected: this.gearSelected,
+      engine_rpm: Math.round(v.rpm),
       location_kind: loc.kind,
       road_id: loc.roadId ?? loc.intersectionId ?? '',
       lane: loc.lane,

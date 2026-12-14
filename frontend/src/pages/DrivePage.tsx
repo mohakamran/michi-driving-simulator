@@ -74,6 +74,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       name: lesson ? `${tr('Lesson', '教習')}: ${tr(lesson.title, lesson.titleJa)}` : tr('Free practice (driving school)', '自由練習（教習所）'),
       mapId: setup.mapId,
       vehicleId: setup.vehicleId,
+      transmission: setup.transmission ?? 'AT',
       vehicleColor: setup.color,
       // No police on the course. Pedestrians and other 教習車 follow the user's Conditions choices (capped at medium).
       traffic: { density: lesson ? (setup.traffic === 'none' ? 'none' : lesson.traffic) : setup.traffic === 'high' ? 'medium' : setup.traffic, profileMix: { conservative: 0.8, normal: 0.2, aggressive: 0 } },
@@ -103,6 +104,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
     ...FREE_DRIVE,
     mapId: setup.mapId,
     vehicleId: setup.vehicleId,
+    transmission: setup.transmission ?? 'AT',
     vehicleColor: setup.color,
     traffic: { ...FREE_DRIVE.traffic, density: setup.traffic },
     pedestrians: { ...FREE_DRIVE.pedestrians, density: setup.pedestrians },
@@ -242,6 +244,12 @@ export function DrivePage() {
         case 'high_beam':
           if (driving) engine.toggleHighBeam();
           break;
+        case 'shift_up':
+          if (driving) engine.shift(1);
+          break;
+        case 'shift_down':
+          if (driving) engine.shift(-1);
+          break;
         case 'rear_camera':
           if (driving) useSimStore.getState().toggleRearCam();
           break;
@@ -311,6 +319,7 @@ export function DrivePage() {
           map_id: engine.map.id,
           mode: setup.mode,
           vehicle_id: setup.vehicleId,
+          transmission: setup.transmission ?? 'AT',
           time_of_day: env.timeOfDay,
           darkness: envDarkness(env),
           weather: env.weather,

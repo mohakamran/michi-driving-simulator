@@ -44,6 +44,7 @@ export type PropKind =
   | 'stop_sign'
   | 'crosswalk_sign'
   | 'bus_stop'
+  | 'atm_booth'
   | 'bench'
   | 'bicycle_rack'
   | 'parked_car'
@@ -170,6 +171,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   // Separate stream for street dressing added later, so the base town keeps its layout.
   const dress = new SeededRandom(seed * 31 + 7);
   let konbiniBudget = map.kind === 'school' ? 0 : 2;
+  // Landmarks in town: one general hospital, two bank branches (with ATM corners), a few office
+  // towers on the main roads, and public phone booths (公衆電話) along the shopping streets.
+  let hospitalBudget = map.kind === 'school' ? 0 : 1;
+  let bankBudget = map.kind === 'school' ? 0 : 2;
+  let phoneBudget = map.kind === 'school' ? 0 : 9;
   const konbiniBrands = ['AOZORA STATION', 'MINORI 24'];
   const nameCount = new Map<string, number>();
 
@@ -284,6 +290,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       case 'vending_machine':
         addBox('vending_machine', p.pos, 0.4, 0.5, p.yaw);
+        break;
+      case 'atm_booth':
+        addBox('street_furniture', p.pos, 0.8, 0.7, p.yaw);
         break;
       case 'recycle_bin':
         addBox('street_furniture', p.pos, 0.3, 0.25, p.yaw);
@@ -589,6 +598,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       while (cursor < hi - 6) {
         let spec = pickBuilding(e.kind);
         if (konbiniBudget > 0 && e.kind !== 'residential' && dress.chance(0.12)) spec = { type: 'konbini', width: 16, depth: 12, setback: 4.5, floors: 1 };
+        else if (hospitalBudget > 0 && e.kind === 'arterial' && dress.chance(0.18)) spec = { type: 'office', width: 30, depth: 20, setback: 6, floors: 6, special: 'hospital' };
+        else if (bankBudget > 0 && e.kind !== 'residential' && dress.chance(0.1)) spec = { type: 'office', width: 15, depth: 13, setback: 3, floors: 3, special: 'bank' };
         const width = spec.width;
         const depth = spec.depth;
         const setback = spec.setback;
@@ -641,11 +652,14 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     depth: number;
     setback: number;
     floors: number;
+    special?: 'hospital' | 'bank' | 'tower';
   }
 
   function pickBuilding(kind: RoadKind): Spec {
     const r = rng.next();
     if (kind === 'arterial') {
+      // オフィスビル: glass-fronted towers on the main roads (10–22 floors).
+      if (dress.chance(0.2)) return { type: 'office', width: rng.range(16, 22), depth: rng.range(16, 20), setback: 2.5, floors: 10 + dress.int(0, 12), special: 'tower' };
       if (r < 0.4) return { type: 'shop', width: rng.range(8, 13), depth: rng.range(10, 14), setback: 0.4, floors: rng.int(2, 4) };
       if (r < 0.75) return { type: 'apartment', width: rng.range(14, 22), depth: rng.range(11, 15), setback: 1.5, floors: rng.int(4, 7) };
       return { type: 'office', width: rng.range(12, 18), depth: rng.range(12, 16), setback: 1.0, floors: rng.int(3, 6) };
@@ -683,6 +697,12 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       addBuilding({ ...rect, type: 'konbini', floors: 1, height: 4.6, facing, wallColor: '#f4f4f1', roofColor: '#8b8b88', roof: 'flat', signText: konbiniBrands[--konbiniBudget] });
       return true;
     }
+    if (spec.special === 'bank' || spec.special === 'hospital') {
+      // Keep the branches apart: no two of the same landmark within 100 m.
+      const c = { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 };
+      const tag = spec.special === 'bank' ? 'BANK' : 'HOSPITAL';
+      if (buildings.some((o) => (o.signText ?? '').includes(tag) && Math.hypot((o.minX + o.maxX) / 2 - c.x, (o.minZ + o.maxZ) / 2 - c.z) < 100)) return false;
+    }
     switch (spec.type) {
       case 'house':
         wall = rng.pick(WALLS_HOUSE);
@@ -696,6 +716,24 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       case 'office':
         wall = rng.pick(['#c9ccd0', '#b7bcc2', '#d6d3cc', '#9fa6ad']);
         roofColor = '#7d7d7a';
+        if (spec.special === 'tower') {
+          wall = dress.pick(['#7f97ab', '#8ea3b3', '#6f8597', '#a7b4bd', '#5f7488']);
+          roofColor = '#5d6166';
+          if (dress.chance(0.5)) {
+            signText = dress.pick(['MICHI TOWER', 'SAKURA BLDG.', '桜ヶ丘センタービル', 'HIKARI PLAZA', 'AOI 21']);
+            signColor = '#1d2a38';
+          }
+        } else if (spec.special === 'hospital') {
+          wall = '#f1f2ef';
+          roofColor = '#8a8d8c';
+          signText = '桜ヶ丘総合病院 HOSPITAL';
+          signColor = '#1b6e8f';
+        } else if (spec.special === 'bank') {
+          wall = '#dfe3e8';
+          roofColor = '#7d8186';
+          signText = 'みち銀行 MICHI BANK';
+          signColor = '#1f4fa0';
+        }
         break;
       default:
         wall = rng.pick(WALLS_SHOP);
@@ -719,6 +757,14 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       signText,
       signColor,
     });
+    if (spec.special === 'hospital') {
+      hospitalBudget--;
+      // Paved forecourt with a public phone by the entrance.
+      landmarkFront(rect, facing, inner, 'hospital');
+    } else if (spec.special === 'bank') {
+      bankBudget--;
+      landmarkFront(rect, facing, inner, 'bank');
+    }
     return true;
   }
 
@@ -726,6 +772,24 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
    * Small things in front of a building: vending machines (自販機) by shops,
    * konbini and some houses, the odd post box. Uses the dressing stream.
    */
+  /** Forecourt for the hospital / bank: paved apron, and an ATM corner (bank) or emergency sign (hospital). */
+  function landmarkFront(rect: Rect, facing: Facing, inner: Rect, what: 'hospital' | 'bank'): void {
+    const fc: Rect =
+      facing === '-z' ? { minX: rect.minX, maxX: rect.maxX, minZ: inner.minZ, maxZ: rect.minZ }
+      : facing === '+z' ? { minX: rect.minX, maxX: rect.maxX, minZ: rect.maxZ, maxZ: inner.maxZ }
+      : facing === '-x' ? { minX: inner.minX, maxX: rect.minX, minZ: rect.minZ, maxZ: rect.maxZ }
+      : { minX: rect.maxX, maxX: inner.maxX, minZ: rect.minZ, maxZ: rect.maxZ };
+    groundAreas.push({ kind: 'asphalt_lot', ...fc });
+    const fwd: Vec2 = facing === '-z' ? { x: 0, z: -1 } : facing === '+z' ? { x: 0, z: 1 } : facing === '-x' ? { x: -1, z: 0 } : { x: 1, z: 0 };
+    const yaw = yawFromDir(fwd);
+    const alongX = facing === '-z' || facing === '+z';
+    const faceLine = facing === '-z' ? rect.minZ : facing === '+z' ? rect.maxZ : facing === '-x' ? rect.minX : rect.maxX;
+    const u = alongX ? rect.maxX - 2.2 : rect.maxZ - 2.2;
+    const n = faceLine + (alongX ? fwd.z : fwd.x) * 1.3;
+    const pos = alongX ? { x: u, z: n } : { x: n, z: u };
+    if (!blocked(pos, 0.9)) addProp({ kind: what === 'bank' ? 'atm_booth' : 'phone_booth', pos, yaw, variant: what === 'hospital' ? 1 : 0 });
+  }
+
   function streetDressing(rect: Rect, type: BuildingType, facing: Facing, inner: Rect): void {
     const alongX = facing === '-z' || facing === '+z';
     const fwd: Vec2 = facing === '-z' ? { x: 0, z: -1 } : facing === '+z' ? { x: 0, z: 1 } : facing === '-x' ? { x: -1, z: 0 } : { x: 1, z: 0 };
@@ -754,6 +818,14 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     if (want > 0 && dress.chance(0.6)) {
       const p = at(u0 + step * want + step * 0.2, 0.4);
       if (free(p, 0.25)) addProp({ kind: 'recycle_bin', pos: p, yaw });
+    }
+    // 公衆電話: a green-and-grey public phone booth by some shops and every konbini.
+    if (phoneBudget > 0 && (type === 'konbini' || (type === 'shop' && dress.chance(0.16)))) {
+      const p = at(end ? lo + 1.6 : hi - 1.6, 0.9);
+      if (free(p, 0.6)) {
+        addProp({ kind: 'phone_booth', pos: p, yaw });
+        phoneBudget--;
+      }
     }
     if ((type === 'shop' || type === 'konbini') && dress.chance(type === 'konbini' ? 1 : 0.06)) {
       const p = at(end ? lo + 0.6 : hi - 0.6, 0.6);
@@ -1210,6 +1282,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     // Entrance plaza: vending machines, benches and the students' bicycle rack.
     addProp({ kind: 'vending_machine', pos: { x: -86.5, z: 50.8 }, yaw: Math.PI, variant: 0 });
     addProp({ kind: 'vending_machine', pos: { x: -88.0, z: 50.8 }, yaw: Math.PI, variant: 1 });
+    // 公衆電話 beside the vending machines by the school building.
+    if (!blocked({ x: -84.4, z: 50.7 }, 0.6)) addProp({ kind: 'phone_booth', pos: { x: -84.4, z: 50.7 }, yaw: Math.PI });
     addProp({ kind: 'recycle_bin', pos: { x: -89.3, z: 50.8 }, yaw: Math.PI });
     addProp({ kind: 'bench', pos: { x: -95, z: 50.5 }, yaw: Math.PI });
     addProp({ kind: 'bench', pos: { x: -100, z: 50.5 }, yaw: Math.PI });

@@ -22,7 +22,9 @@ export type ControlAction =
   | 'fullscreen'
   | 'headlights'
   | 'high_beam'
-  | 'rear_camera';
+  | 'rear_camera'
+  | 'shift_up'
+  | 'shift_down';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -45,6 +47,10 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyL: 'headlights',
   KeyK: 'high_beam',
   KeyO: 'rear_camera',
+  Period: 'shift_up',
+  Comma: 'shift_down',
+  Digit0: 'rear_camera',
+  Numpad0: 'rear_camera',
   F3: 'debug',
   KeyQ: 'indicator_left',
   KeyE: 'indicator_right',

@@ -32,6 +32,8 @@ export interface ScenarioConfig {
   version: string;
   mapId: string;
   vehicleId: string;
+  /** Gearbox: automatic (default) or manual. */
+  transmission?: 'AT' | 'MT';
   /** Paint colour of the participant's car (cosmetic). */
   vehicleColor?: string;
   seed: number;

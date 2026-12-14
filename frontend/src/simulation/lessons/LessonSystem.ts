@@ -17,7 +17,7 @@ export interface LessonCar {
   vx: number;
   speed: number;
   indicator: 'left' | 'right' | null;
-  gear: 'D' | 'R';
+  gear: 'D' | 'R' | 'N';
   /** Body box corners (for parking checks). */
   corners: Vec2[];
 }
@@ -274,7 +274,7 @@ export class LessonSystem {
           done = true;
           break;
         }
-        if (car.gear !== this.park.lastGear) {
+        if (car.gear !== 'N' && car.gear !== this.park.lastGear) {
           this.park.reversals++;
           this.park.lastGear = car.gear;
         }

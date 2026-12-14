@@ -103,6 +103,7 @@ export function sessionRow(
     map_id: string;
     mode: string;
     vehicle_id: string;
+    transmission?: string;
     time_of_day: string;
     darkness: number;
     weather: string;
@@ -162,7 +163,9 @@ export const TELEMETRY_CODEBOOK: Record<(typeof TELEMETRY_COLUMNS)[number], Entr
   throttle_input: ['0..1', 'Accelerator pedal command after keyboard ramping'],
   brake_input: ['0..1', 'Brake pedal command'],
   handbrake: ['0/1', 'Handbrake applied'],
-  gear: ['D/R', 'Drive or reverse'],
+  gear: ['D/R/N', 'Direction: drive, reverse or neutral'],
+  gear_selected: ['label', 'Gear engaged: P R N D1–D6 on an automatic, R N 1–6 on a manual'],
+  engine_rpm: ['rpm', 'Engine speed (model)'],
   location_kind: ['category', 'road / intersection / sidewalk / offroad / course'],
   road_id: ['id', 'Road the car is on (map definition id)'],
   lane: ['index', 'Lane from the kerb (0 = leftmost); empty if not on a road'],
@@ -203,6 +206,8 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   speeding_start: 'Speed above the posted limit (start of episode)',
   speeding_end: 'End of a speeding episode with its maximum speed',
   red_light_violation: 'Crossed a stop line on red (信号無視)',
+  gear_change: 'Driver moved the selector or changed gear; data: from, to, transmission (AT/MT), speed_kmh',
+  gear_refused: 'A shift was refused: reverse while moving, or a manual downshift that would over-rev; data: gear, reason',
   crossing_button_pressed: 'A pedestrian pressed the button of a push-button crossing (押しボタン式信号) ahead of the driver; data: crossing_id, distance_m, time_to_red_s',
   entered_on_yellow: 'Crossed a stop line on yellow',
   stop_sign_compliance: 'Came to a full stop at 止まれ',

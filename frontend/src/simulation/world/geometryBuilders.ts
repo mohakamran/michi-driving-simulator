@@ -549,6 +549,26 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         colorize(gables, b.wallColor);
         roofs.push(roof);
         walls[kind].push(gables);
+      } else if (b.type === 'office' && b.floors >= 10) {
+        // Tower crown: a set-back plant floor and a darker parapet band, like a Japanese office tower.
+        const crown = new THREE.BoxGeometry(w * 0.7, 3.2, d * 0.7);
+        crown.translate(cx, b.height + 1.6, cz);
+        plainUVs(crown);
+        const c = crown.toNonIndexed();
+        colorize(c, '#4b5560');
+        details.push(c);
+        const band = new THREE.BoxGeometry(w + 0.3, 0.9, d + 0.3);
+        band.translate(cx, b.height - 0.45, cz);
+        plainUVs(band);
+        const bd = band.toNonIndexed();
+        colorize(bd, '#3a434c');
+        details.push(bd);
+        const mast = new THREE.CylinderGeometry(0.12, 0.12, 6, 6);
+        mast.translate(cx + w * 0.2, b.height + 3.2 + 3, cz);
+        plainUVs(mast);
+        const ms = mast.toNonIndexed();
+        colorize(ms, '#c9302c');
+        details.push(ms);
       } else {
         // Parapet + rooftop equipment.
         const unit = new THREE.BoxGeometry(Math.min(2.5, w * 0.3), 1.2, Math.min(2, d * 0.3));

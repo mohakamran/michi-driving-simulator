@@ -98,14 +98,14 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           type="button"
           onClick={() => useSimStore.getState().toggleRearCam()}
           aria-pressed={rearCam}
-          title={t('Rear camera: press O to switch on, then shift to R to see it', 'バックモニター：O でオン、R に入れると表示')}
+          title={t('Rear camera: press the letter O (or 0) to switch on, then reverse to see it', 'バックモニター：O（または 0）キーでオン、後退すると表示')}
           className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300"
         >
           <span className={`rounded px-1.5 py-0.5 font-semibold ${rearCam ? 'bg-sky-500 text-slate-950' : 'bg-slate-950/55 text-slate-400'}`}>
             📷 {rearCam ? t('Rear camera on', 'バックモニター オン') : t('Rear camera off', 'バックモニター オフ')}
           </span>
           <span className="rounded bg-slate-950/55 px-1.5 py-0.5">
-            <kbd className="font-mono">O</kbd> {rearCam ? t('shows in reverse (R)', 'R で表示') : t('switch on', 'オンにする')}
+            <kbd className="font-sans font-bold">O</kbd> {rearCam ? t('shows in reverse (R)', 'R で表示') : t('switch on', 'オンにする')}
           </span>
         </button>
       </div>
@@ -189,7 +189,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           <div className={`font-mono text-5xl font-semibold leading-none tabular-nums ${over ? 'text-amber-300' : ''}`}>{speed}</div>
           <div className="mt-1 flex items-center justify-end gap-3 text-xs text-slate-300">
             <span>km/h</span>
-            <span className="rounded bg-slate-800 px-1.5 font-mono text-sm text-white">{hud.gear}</span>
+            <GearIndicator gear={hud.gear} manual={!!hud.manual} rpm={hud.rpm ?? 0} />
             {hud.handbrake && <span className="rounded bg-red-700 px-1.5 font-mono text-sm">P</span>}
           </div>
         </div>
@@ -214,6 +214,32 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         </div>
       </div>
     </div>
+  );
+}
+
+/** Automatic: the P R N D selector with the engaged position lit. Manual: the gear number, tachometer bar and a shift hint. */
+function GearIndicator({ gear, manual, rpm }: { gear: string; manual: boolean; rpm: number }) {
+  const t = useT();
+  if (!manual) {
+    return (
+      <span className="flex gap-0.5 rounded bg-slate-800 px-1 font-mono text-sm" title={t('Selector: , and . move it (P R N D)', 'シフト：, と . で操作（P R N D）')}>
+        {['P', 'R', 'N', 'D'].map((g) => (
+          <span key={g} className={g === gear ? (g === 'R' ? 'font-bold text-amber-300' : 'font-bold text-white') : 'text-slate-500'}>
+            {g}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const hint = gear !== 'N' && gear !== 'R' && rpm > 3600 && gear !== '6' ? '▲' : gear !== 'N' && gear !== 'R' && gear !== '1' && rpm < 1300 ? '▼' : '';
+  return (
+    <span className="flex items-center gap-1.5" title={t('Manual: . = shift up, , = shift down (R N 1–6)', 'マニュアル：. でシフトアップ、, でシフトダウン（R N 1〜6）')}>
+      <span className="h-1.5 w-12 overflow-hidden rounded bg-slate-800">
+        <span className={`block h-full ${rpm > 6000 ? 'bg-red-500' : rpm > 4500 ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.min(100, (rpm / 7000) * 100)}%` }} />
+      </span>
+      <span className={`rounded bg-slate-800 px-1.5 font-mono text-lg font-bold leading-tight ${gear === 'R' ? 'text-amber-300' : 'text-white'}`}>{gear}</span>
+      {hint && <span className={`text-sm ${hint === '▲' ? 'text-emerald-300' : 'text-amber-300'}`}>{hint}</span>}
+    </span>
   );
 }
 

@@ -409,6 +409,16 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       case 'bus_stop':
         for (const p of props) root.add(buildBusStop(p, templates));
         break;
+      case 'atm_booth':
+        for (const p of props) {
+          const g = buildAtmBooth(p, templates);
+          root.add(g);
+          g.traverse((o) => {
+            const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+            if (mm?.userData.nightGlow) nightMats.push([mm, 0.15, 1.2]);
+          });
+        }
+        break;
       case 'konbini_pole_sign':
         for (const p of props) root.add(buildKonbiniPoleSign(p));
         break;
@@ -923,6 +933,29 @@ function buildBicycleRack(p: Prop, t: ReturnType<typeof createTemplates>): THREE
   }
   im.castShadow = true;
   g.add(im);
+  return g;
+}
+
+/** ATMコーナー: a small kiosk with a blue lit ATM band in front of the bank. */
+function buildAtmBooth(p: Prop, t: ReturnType<typeof createTemplates>): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
+  g.rotation.y = p.yaw;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, 1.3), std({ color: '#e8ebee', roughness: 0.5 }));
+  body.position.y = 1.25;
+  g.add(body);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.7), std({ color: '#2d3e4c', roughness: 0.1, metalness: 0.3 }));
+  glass.position.set(0, 1.05, 0.651);
+  g.add(glass);
+  const tex = shopSignTexture('ATM 24h', '#1f4fa0');
+  const band = std({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 });
+  band.userData.nightGlow = true;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.4), band);
+  sign.position.set(0, 2.2, 0.652);
+  g.add(sign);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.6), t.metal);
+  canopy.position.set(0, 2.5, 0.85);
+  g.add(canopy);
   return g;
 }
 

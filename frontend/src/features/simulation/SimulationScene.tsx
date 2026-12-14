@@ -331,6 +331,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     sf.speed = speedOf(v);
     sf.throttle = engine.lastInput.throttle;
     sf.reverse = v.gear === 'R';
+    sf.rpm = v.rpm;
+    sf.brake = v.appliedBrake;
+    sf.grip = v.gripUsed;
     sf.blink = engine.indicator ? blink : null;
     sf.rain = ui.environment.weather === 'rain';
     sf.siren = sirenVol;
@@ -388,7 +391,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           speedKmh: speedOf(v) * MS_TO_KMH,
           throttle: engine.lastInput.throttle,
           steerInput: engine.lastInput.steer,
-          gear: v.gear,
+          gear: engine.gearShown,
+          rpm: engine.engineOn ? v.rpm : 0,
           handbrake: engine.lastInput.handbrake,
           indicator: engine.indicator,
           blinkOn: blink,
@@ -510,6 +514,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         speedKmh: speedOf(v) * MS_TO_KMH,
         limitKmh: loc.speedLimitKmh,
         gear: engine.gearShown,
+        manual: v.transmission === 'MT',
+        rpm: engine.engineOn ? v.rpm : 0,
         simTime: engine.simTime,
         distanceM: v.odometer,
         damagePct: engine.damage,

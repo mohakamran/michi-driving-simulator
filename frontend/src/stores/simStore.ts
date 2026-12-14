@@ -25,7 +25,11 @@ export interface PenaltyNotice {
 export interface HudSnapshot {
   speedKmh: number;
   limitKmh: number | null;
-  gear: 'P' | 'D' | 'R';
+  /** P R N D (automatic) or R N 1–6 (manual). */
+  gear: string;
+  /** Manual gearbox. */
+  manual?: boolean;
+  rpm?: number;
   simTime: number;
   distanceM: number;
   damagePct: number;

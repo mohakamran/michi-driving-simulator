@@ -409,6 +409,24 @@ export function DocsPage() {
                 '押しボタン式信号：大通りと中央通りの横断歩道では、歩行者がボタンを押して渡ります。押されるまで車側は青のままです。前方で押されると「まもなく赤になります」と表示されるので、停止線で止まり、歩行者が渡り終えるまで待ちましょう。赤で進むと信号無視です。',
               )}
             </li>
+            <li>
+              {t(
+                'Gearbox: in the garage, choose Automatic (AT) or Manual (MT). With AT the dashboard shows P R N D; the , and . keys step between R, N and D, and holding S at a stop still selects reverse. With MT the dashboard shows the gear (R, N, 1–6) and a rev counter: press . to shift up and , to shift down. ▲ means "shift up now", ▼ means "shift down". The clutch works by itself, so the car never stalls, and a downshift that would over-rev the engine is refused. In N (neutral) the engine is disconnected: the car rolls and the accelerator only revs the engine.',
+                'ギア：ガレージでオートマ（AT）かマニュアル（MT）を選びます。AT ではメーターに P R N D が表示され、「,」と「.」キーで R・N・D を切り替えます（停止中に S を長押ししてもバックに入ります）。MT ではギア（R、N、1〜6）と回転計が表示され、「.」でシフトアップ、「,」でシフトダウンします。▲はシフトアップ、▼はシフトダウンの合図です。クラッチは自動なのでエンストしません。回転が上がりすぎるシフトダウンは受け付けません。N（ニュートラル）ではエンジンが切り離され、車は惰性で進み、アクセルは空ぶかしになります。',
+              )}
+            </li>
+            <li>
+              {t(
+                'Rear camera: press O (or the number 0) to switch it on or off. It shows only while reversing.',
+                'バックモニター：O キー（または数字の 0）でオン / オフ。後退中だけ表示されます。',
+              )}
+            </li>
+            <li>
+              {t(
+                'Around town you will find office towers on the main roads, a general hospital, bank branches with ATM corners and green public phone booths (公衆電話) by shops and convenience stores.',
+                '町には大通り沿いのオフィスビル、総合病院、ATM コーナーのある銀行、商店やコンビニのそばの緑の公衆電話があります。',
+              )}
+            </li>
           </ul>
         </Section>
 

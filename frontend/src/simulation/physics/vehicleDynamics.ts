@@ -1,6 +1,7 @@
 import type { VehicleParams } from '../vehicles/params';
 import { type Vec2, approach, clamp, crossY, dot, forwardFromYaw, leftFromYaw } from '../../utils/math';
 import type { Contact } from './collision';
+import { type Transmission, autoRpm, kmhPer1000, KMH_PER_1000, manualDriveFactor, manualRpm } from './transmission';
 
 export const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
@@ -9,7 +10,7 @@ const BLEND_LOW = 2.0;
 const BLEND_HIGH = 5.0;
 const STATIONARY_EPS = 0.05;
 
-export type Gear = 'D' | 'R';
+export type Gear = 'D' | 'R' | 'N';
 
 /** Driver controls after input shaping. steer: +1 = full LEFT. */
 export interface DriverInput {
@@ -42,6 +43,12 @@ export interface VehicleState {
   /** Actual road-wheel steering angle (rad), positive = left. */
   steerAngle: number;
   gear: Gear;
+  /** Automatic (selector P/R/N/D) or manual (R, N, 1–6). */
+  transmission: Transmission;
+  /** Manual gear: −1 = R, 0 = N, 1..6. Kept in step with `gear` (R / N / D). */
+  mtGear: number;
+  /** Engine speed (rpm) from the last step, for the tachometer and the sound. */
+  rpm: number;
   /** Seconds the vehicle has been held stationary with the reverse request active. */
   reverseHold: number;
   /** Longitudinal / lateral acceleration in the body frame (m/s²), from the last step. */
@@ -82,6 +89,9 @@ export function createVehicleState(pos: Vec2, yaw: number): VehicleState {
     yawRate: 0,
     steerAngle: 0,
     gear: 'D',
+    transmission: 'AT',
+    mtGear: 1,
+    rpm: 800,
     reverseHold: 0,
     axLong: 0,
     ayLat: 0,
@@ -130,7 +140,12 @@ export function stepVehicle(
 
   // ── Gear selection ─────────────────────────────────────────────────────
   const stationary = Math.abs(s.vx) < 0.3;
-  if (input.gearRequest) {
+  const manual = s.transmission === 'MT';
+  if (manual) {
+    s.gear = s.mtGear < 0 ? 'R' : s.mtGear === 0 ? 'N' : 'D';
+  } else if (s.gear === 'N') {
+    // Neutral on the automatic: stays until the driver selects R or D.
+  } else if (input.gearRequest) {
     // Wheel/pedal mode: shift only when (nearly) stopped, like a real automatic.
     if (input.gearRequest !== s.gear && Math.abs(s.vx) < 0.6) s.gear = input.gearRequest;
   } else if (s.gear === 'D') {
@@ -145,9 +160,13 @@ export function stepVehicle(
     s.gear = 'D';
     s.reverseHold = 0;
   }
-  const pedalMode = !!input.gearRequest;
-  const drive = pedalMode || s.gear === 'D' ? input.throttle : input.brake;
-  const brake = pedalMode || s.gear === 'D' ? input.brake : input.throttle;
+  // Manual and wheel/pedal mode: the accelerator always drives and the brake always brakes.
+  const pedalMode = !!input.gearRequest || manual;
+  const neutral = s.gear === 'N';
+  const drive = neutral ? 0 : pedalMode || s.gear === 'D' ? input.throttle : input.brake;
+  const brake = neutral ? input.brake : pedalMode || s.gear === 'D' ? input.brake : input.throttle;
+  const kmh = Math.abs(s.vx) * 3.6;
+  s.rpm = manual ? manualRpm(s.mtGear, kmh, input.throttle) : autoRpm(kmh, input.throttle, neutral);
   const dirSign = s.gear === 'D' ? 1 : -1;
   s.appliedDrive = drive;
   s.appliedBrake = brake;
@@ -165,8 +184,9 @@ export function stepVehicle(
   const mu = p.tyreFriction * frictionScale;
 
   // ── Longitudinal forces ─────────────────────────────────────────────────
-  let Fdrive = drive * Math.min(p.maxDriveForce, p.maxPower / Math.max(Math.abs(s.vx), 1));
-  if (s.gear === 'R') Fdrive *= clamp((p.maxReverseSpeed - Math.abs(s.vx)) / 1.0, 0, 1);
+  const gearFactor = manual ? manualDriveFactor(s.mtGear, kmh, drive) : 1;
+  let Fdrive = drive * Math.min(p.maxDriveForce * gearFactor, p.maxPower / Math.max(Math.abs(s.vx), 1));
+  if (s.gear === 'R' && !manual) Fdrive *= clamp((p.maxReverseSpeed - Math.abs(s.vx)) / 1.0, 0, 1);
   const rwd = p.driveLayout === 'RWD';
   Fdrive = Math.min(Fdrive, mu * (rwd ? Fzr : Fzf)) * dirSign; // traction limit on the driven axle
 
@@ -179,7 +199,7 @@ export function stepVehicle(
     handbrakeForce +
     p.rollingResistanceCoeff * W +
     0.5 * AIR_DENSITY * p.dragArea * s.vx * s.vx +
-    (drive < 0.02 ? p.engineBrakeForce : 0);
+    (drive < 0.02 && !neutral ? p.engineBrakeForce * (manual && s.mtGear > 0 ? 0.6 + 1.4 * (KMH_PER_1000[0] / kmhPer1000(s.mtGear)) : 1) : 0);
 
   // ── Lateral tyre forces (dynamic model) ────────────────────────────────
   const cosD = Math.cos(delta);

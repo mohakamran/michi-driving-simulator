@@ -36,6 +36,8 @@ export interface HudSnapshot {
   /** Gap to the car ahead (m) and the guideline distance (m); null when nobody is close ahead. */
   leadGapM?: number | null;
   guideGapM?: number;
+  /** Electric bicycle: battery left (%), seconds left of a battery swap (0 = not swapping), assist on. */
+  battery?: { pct: number; charging: number; assist: boolean } | null;
   collisions: number;
   sinceCollisionS: number;
   locationLabel: string;
@@ -74,7 +76,7 @@ export interface HudSnapshot {
   lights: 'off' | 'low' | 'high';
 }
 
-export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'wrecked' | 'ended';
+export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'wrecked' | 'battery_empty' | 'ended';
 
 export interface MissionHud {
   title: string;

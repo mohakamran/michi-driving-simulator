@@ -245,6 +245,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     return engine.events.subscribe((e) => {
       const ui = useSimStore.getState();
       ui.pushEvent(e);
+      // Electric bicycle out of charge: stop and offer to swap the battery.
+      if (e.type === 'battery_empty' && ui.phase === 'driving') ui.setPhase('battery_empty');
       const pr = promptForEvent(e);
       // Bicycles have no indicators and no following-distance rule (hand signals are not simulated).
       const carOnly = engine.params.kind === 'bicycle' && pr && (pr.key === 'signal' || pr.key === 'following');
@@ -293,6 +295,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       },
     };
     const it = intro[k];
+    if (it && engine.params.batteryWh) {
+      it.en += ' Electric assist: strong up to 10 km/h, none from 24 km/h. Watch the 🔋 gauge — stop and press J to swap the battery.';
+      it.ja += ' 電動アシストは10 km/hまで強く、24 km/hでゼロ。🔋の残量に注意し、止まって J でバッテリー交換。';
+    }
     if (it) useSimStore.getState().pushPrompt({ key: 'vehicle_rules', icon: it.icon, tone: 'info', en: it.en, ja: it.ja, durationMs: 12000 });
   }, [phase, engine]);
 
@@ -652,6 +658,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         simTime: engine.simTime,
         distanceM: v.odometer,
         damagePct: engine.damage,
+        battery: engine.battery
+          ? { pct: Math.round((100 * engine.battery.wh) / engine.battery.capWh), charging: Math.ceil(engine.battery.charging), assist: engine.battery.wh > 0 && v.vx * 3.6 < 24 }
+          : null,
         leadGapM: engine.lead && v.vx > 20 / 3.6 && engine.lead.gap < guideGap(v.vx * 3.6, engine.environment.weather === 'clear' ? 1 : 2) * 1.6 ? engine.lead.gap : null,
         guideGapM: guideGap(Math.max(v.vx, 0) * 3.6, engine.environment.weather === 'clear' ? 1 : 2),
         collisions: engine.collisionCount,

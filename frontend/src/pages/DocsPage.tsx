@@ -499,8 +499,11 @@ export function DocsPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>{t('Bicycle: ride on the left of the road. You may ride on the pavement only slowly (about walking pace), on the roadway side, giving way to pedestrians — over ~10 km/h for 3 s is a ¥3,000 blue ticket. Signals and 止まれ apply; fines but no points.', '自転車：車道の左側を走行。歩道は徐行（歩く速さ程度）・車道寄り・歩行者優先のときのみ可。約10 km/h超が3秒続くと青切符（3,000円）。信号・止まれも守ります（反則金のみ・点数なし）。')}</li>
             <li>{t('50 cc scooter (原付): 30 km/h is your limit on every road, even where the sign says 50. No riding on the pavement.', '50cc原付：標識が50でも、どの道路でも最高30 km/h。歩道は走行禁止。')}</li>
-            <li>{t('250 cc motorcycle: the same limits and points as a car, with slightly lower fines.', '250ccバイク：制限速度と点数は車と同じ。反則金は少し安くなります。')}</li>
+            <li>{t('250 cc motorcycle, 1000 cc sports bike and 1300 cc cruiser: the same limits and points as a car, with slightly lower fines. The big bikes (大型二輪) are much faster and heavier — brake early.', '250ccバイク・1000ccスポーツ・1300ccクルーザー：制限速度と点数は車と同じ。反則金は少し安くなります。大型二輪はずっと速く重いので、早めにブレーキを。')}</li>
+            <li>{t('Electric-assist bicycle (電動アシスト自転車): the same rules as a bicycle. The motor doubles your effort up to 10 km/h and fades out by 24 km/h. Watch the 🔋 gauge under the speed: it turns amber at 20 %. When it is empty you can recharge, pedal on without assist, or end the ride. Stop and press J (or tap the gauge) at any time to swap the battery in about 4 s.', '電動アシスト自転車：ルールは自転車と同じ。10 km/hまでは力を2倍に、24 km/hでゼロに。速度の下の🔋表示に注意（20%で黄色）。空になったら充電・アシストなし・終了を選べます。いつでも止まって J（または表示をタップ）で約4秒でバッテリー交換。')}</li>
           </ul>
+          <Shot src="../features/heavy-bikes.jpg" alt={t('Big motorbikes', '大型バイク')} caption={t('The Motorbikes tab with the 1000 cc sports bike selected; the 1300 cruiser is next to it.', '1000ccスポーツを選んだバイクのタブ。隣は1300ccクルーザー。')} />
+          <Shot src="../features/ebike-ride.jpg" alt={t('E-bike battery gauge', '電動アシストのバッテリー表示')} caption={t('The e-bike battery gauge (bottom right) at 16 %, with the assist working.', '電動アシストのバッテリー表示（右下）：残り16%、補助中。')} />
           <Shot src="../features/bicycle-ride.jpg" alt={t('Riding the bicycle', '自転車で走行')} caption={t('Riding the city bicycle. The rider leans into turns and pedals; first person (C) shows the handlebars and basket.', 'ママチャリで走行。カーブでは車体を傾け、ペダルをこぎます。一人称視点（C）ではハンドルとかごが見えます。')} />
         </Section>
 

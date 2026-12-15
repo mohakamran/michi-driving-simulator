@@ -389,6 +389,67 @@ const MOTORCYCLE: VehicleParams = {
   driverEye: { right: 0, up: 0.78, forward: -0.2 },
 };
 
+/** 電動アシスト自転車: a heavier city bike (28 kg) with a motor that adds up to 2× the rider's effort. */
+const EBIKE: VehicleParams = {
+  ...BICYCLE,
+  name: 'Electric-assist bicycle',
+  bikeModel: 'ebike',
+  mass: 103,
+  inertiaZ: 25,
+  // Scaled-down battery so a charge lasts a few minutes of riding in the game (a real one: ~500 Wh, 50+ km).
+  batteryWh: 15,
+};
+
+/** 1000 cc sports bike (大型二輪) with its rider (~200 kg + 70 kg). */
+const SPORT_BIKE: VehicleParams = {
+  ...MOTORCYCLE,
+  name: '1000 cc sports bike',
+  bikeModel: 'sport',
+  mass: 270,
+  inertiaZ: 85,
+  length: 2.08,
+  width: 0.74,
+  cgToFront: 0.72,
+  cgToRear: 0.72,
+  cgHeight: 0.62,
+  maxSteerAngle: 0.4,
+  corneringStiffnessFront: 16000,
+  corneringStiffnessRear: 17500,
+  tyreFriction: 1.0,
+  maxDriveForce: 3000,
+  maxPower: 110000,
+  engineBrakeForce: 300,
+  maxBrakeForce: 2700,
+  dragArea: 0.42,
+  driverEye: { right: 0, up: 0.72, forward: -0.15 },
+};
+
+/** 1300 cc cruiser (大型二輪): long, low and heavy (~300 kg + 70 kg). */
+const CRUISER: VehicleParams = {
+  ...MOTORCYCLE,
+  name: '1300 cc cruiser',
+  bikeModel: 'cruiser',
+  mass: 370,
+  inertiaZ: 150,
+  length: 2.45,
+  width: 0.95,
+  cgToFront: 0.86,
+  cgToRear: 0.82,
+  cgHeight: 0.6,
+  wheelRadius: 0.33,
+  maxSteerAngle: 0.42,
+  steerRate: 1.4,
+  corneringStiffnessFront: 17000,
+  corneringStiffnessRear: 19000,
+  tyreFriction: 1.0,
+  maxDriveForce: 2800,
+  maxPower: 55000,
+  engineBrakeForce: 400,
+  maxBrakeForce: 3300,
+  dragArea: 0.75,
+  driverEye: { right: 0, up: 0.66, forward: -0.25 },
+};
+
 export const VEHICLE_MODELS: VehicleModel[] = [
   {
     id: 'compact-rhd',
@@ -584,6 +645,45 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     params: MOTORCYCLE,
     colors: [{ name: 'Racing red', hex: '#c21d1d' }, { name: 'Matte black', hex: '#202124' }, { name: 'Pearl white', hex: '#eeeeea' }, { name: 'Lime', hex: '#8a9a3a' }, { name: 'Blue', hex: '#2f6db5' }],
     specs: { engine: '0.25 L petrol (2 cyl)', power: '24 kW', drive: 'Chain, rear wheel', mass: '165 kg', size: '2.02 × 0.78 m' },
+  },
+  {
+    id: 'ebike',
+    name: 'Sakura E-Assist',
+    nameJa: 'さくら 電動アシスト',
+    category: 'Electric-assist bicycle (電動アシスト自転車)',
+    description: 'The Japanese family e-bike, with a child seat. The motor doubles your effort up to 10 km/h and fades out by 24 km/h (the legal limit). Watch the battery — when it runs out, swap it (stop and press J) or pedal the heavy bike yourself.',
+    categoryJa: '電動アシスト自転車',
+    descriptionJa: '子ども乗せ付きの電動アシスト自転車。10 km/h までは力を最大2倍に、24 km/h で補助ゼロ（法律の基準）。バッテリーが切れたら、止まって J で交換するか、重い自転車を自力でこぎます。',
+    body: 'hatch',
+    params: EBIKE,
+    colors: [{ name: 'Matte khaki', hex: '#8a8a6a' }, { name: 'Ivory', hex: '#ece4cf' }, { name: 'Navy', hex: '#24324f' }, { name: 'Black', hex: '#1d1e21' }, { name: 'Terracotta', hex: '#b5603e' }],
+    specs: { engine: 'Pedals + 250 W motor', power: '~0.2 kW + assist', drive: 'Rear wheel, hub motor', mass: '28 kg', size: '1.80 × 0.60 m' },
+  },
+  {
+    id: 'sport-1000',
+    name: 'Raiden 1000',
+    nameJa: '雷電 1000',
+    category: '1000 cc sports bike (大型二輪)',
+    description: 'A full-fairing 1000 cc sports bike: very fast, very strong brakes, a tucked riding position. Needs a large motorcycle licence (大型二輪). Same limits as cars — the speed is for the track, not the town.',
+    categoryJa: 'スポーツバイク（大型二輪）',
+    descriptionJa: 'フルカウルの1000ccスポーツバイク。加速もブレーキも強烈で、前傾姿勢。大型二輪免許が必要。制限速度は自動車と同じです。',
+    body: 'hatch',
+    params: SPORT_BIKE,
+    colors: [{ name: 'Racing blue', hex: '#1f4fb5' }, { name: 'Red', hex: '#c4161c' }, { name: 'Lime', hex: '#7cbf2a' }, { name: 'Black', hex: '#18191b' }, { name: 'White', hex: '#efefea' }],
+    specs: { engine: '1.0 L petrol (4 cyl)', power: '110 kW', drive: 'Chain, rear wheel', mass: '200 kg', size: '2.08 × 0.74 m' },
+  },
+  {
+    id: 'cruiser-1300',
+    name: 'Tenryū 1300',
+    nameJa: '天竜 1300',
+    category: '1300 cc cruiser (大型二輪)',
+    description: 'A long, low, heavy V-twin cruiser with wide bars and feet-forward pegs. Relaxed and torquey, but slow to turn and stop — give yourself room.',
+    categoryJa: 'クルーザー（大型二輪）',
+    descriptionJa: '長く低く重いVツインのクルーザー。幅広ハンドルに前方ステップ。トルクフルでゆったりだが、曲がる・止まるには余裕が必要。',
+    body: 'hatch',
+    params: CRUISER,
+    colors: [{ name: 'Black', hex: '#141416' }, { name: 'Burgundy', hex: '#5e1420' }, { name: 'Cream', hex: '#e8dcc0' }, { name: 'Gunmetal', hex: '#4a4f55' }, { name: 'Copper', hex: '#9a5b32' }],
+    specs: { engine: '1.3 L petrol (V-twin)', power: '55 kW', drive: 'Belt, rear wheel', mass: '300 kg', size: '2.45 × 0.95 m' },
   },
 ];
 

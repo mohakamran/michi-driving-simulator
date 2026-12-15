@@ -252,6 +252,7 @@ export class SimulationEngine {
     if (!params) throw new Error(`Unknown vehicle ${scenario.vehicleId}`);
     this.map = map;
     this.params = params;
+    if (params.batteryWh) this.battery = { wh: params.batteryWh, capWh: params.batteryWh, charging: 0 };
     this.network = new RoadNetwork(map);
     this.course = new CourseGeometry(map);
     this.layout = generateLayout(this.network, map.dressingSeed);
@@ -600,6 +601,66 @@ export class SimulationEngine {
     return this.accumulator / this.dt;
   }
 
+  /** Electric-assist bicycle battery (null for other vehicles). `charging` counts down while swapping. */
+  battery: { wh: number; capWh: number; charging: number } | null = null;
+  private assistP: VehicleParams | null = null;
+  /** Assist ratio allowed in Japan at this speed: 2 up to 10 km/h, down to 0 at 24 km/h. */
+  static assistRatio(kmh: number): number {
+    return kmh < 10 ? 2 : kmh < 24 ? (2 * (24 - kmh)) / 14 : 0;
+  }
+
+  /** Swap in a charged battery: the rider must be stopped; takes 4 s. Returns false if moving or full. */
+  rechargeBattery(): boolean {
+    const b = this.battery;
+    if (!b || b.charging > 0 || b.wh >= b.capWh - 0.01) return false;
+    if (speedOf(this.vehicle) > 0.5) {
+      this.emit('battery_charge_refused', { reason: 'moving' });
+      return false;
+    }
+    b.charging = 4;
+    this.emit('battery_charge_start', { battery_pct: Math.round((100 * b.wh) / b.capWh) });
+    return true;
+  }
+
+  /** Refill at once (from the battery-empty dialog). */
+  refillBattery(): void {
+    const b = this.battery;
+    if (!b) return;
+    b.wh = b.capWh;
+    b.charging = 0;
+    this.emit('battery_recharged', { battery_pct: 100 });
+  }
+
+  /** Vehicle numbers for this step: the e-bike's pedal force plus the motor's assist (battery permitting). */
+  private assisted(input: DriverInput, dt: number): VehicleParams {
+    const b = this.battery!;
+    const base = this.params;
+    const p = (this.assistP ??= { ...base });
+    const v = this.vehicle;
+    if (b.charging > 0) {
+      if (speedOf(v) > 0.5) {
+        b.charging = 0;
+        this.emit('battery_charge_refused', { reason: 'moved' });
+      } else if ((b.charging -= dt) <= 0) {
+        b.charging = 0;
+        b.wh = b.capWh;
+        this.emit('battery_recharged', { battery_pct: 100 });
+      }
+    }
+    const r = b.wh > 0 ? SimulationEngine.assistRatio(Math.abs(v.vx) * MS_TO_KMH) : 0;
+    p.maxDriveForce = base.maxDriveForce * (1 + r);
+    p.maxPower = base.maxPower * (1 + r);
+    if (r > 0 && input.throttle > 0.05 && v.gear !== 'R') {
+      const riderW = Math.min(base.maxPower, base.maxDriveForce * Math.max(Math.abs(v.vx), 0.5));
+      const before = b.wh;
+      b.wh = Math.max(0, b.wh - (r * riderW * input.throttle * dt) / 3600);
+      const pct = (x: number) => (100 * x) / b.capWh;
+      if (pct(before) > 20 && pct(b.wh) <= 20) this.emit('battery_low', { battery_pct: 20 });
+      if (before > 0 && b.wh <= 0) this.emit('battery_empty', { speed_kmh: round(speedOf(v) * MS_TO_KMH, 1) });
+    }
+    return p;
+  }
+
   /** Run exactly one physics step with the current controls (used by tests and advance()). */
   fixedStep(): void {
     const v = this.vehicle;
@@ -646,7 +707,7 @@ export class SimulationEngine {
     const friction = weatherFriction(this.environment);
     const grade = this.course.gradeAt(v.pos, v.yaw);
     v.slope = grade;
-    stepVehicle(v, input, p, dt, ground, friction, grade);
+    stepVehicle(v, input, this.battery ? this.assisted(input, dt) : p, dt, ground, friction, grade);
     this.updateSlip(dt);
     this.updateLights(dt);
     // Shoulder / mirror glances (目視): head turned ≥ ~35° to a side.

@@ -25,7 +25,8 @@ export type ControlAction =
   | 'rear_camera'
   | 'shift_up'
   | 'shift_down'
-  | 'reverse';
+  | 'reverse'
+  | 'recharge';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -51,6 +52,7 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   Period: 'shift_up',
   Comma: 'shift_down',
   Backspace: 'reverse',
+  KeyJ: 'recharge',
   Digit0: 'rear_camera',
   Numpad0: 'rear_camera',
   F3: 'debug',

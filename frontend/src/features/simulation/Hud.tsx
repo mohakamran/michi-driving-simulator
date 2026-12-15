@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useSimStore } from '../../stores/simStore';
 import { useT } from '../../i18n';
 import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../utils/fullscreen';
@@ -14,6 +14,19 @@ const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb3
 
 export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: string; onPause: () => void; showPenalties: boolean }) {
   const hud = useSimStore((s) => s.hud);
+  // The speed panel grows when chips (following distance, battery) appear: publish its height so
+  // the map above it moves up instead of overlapping.
+  const speedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = speedRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--hud-speed-h', `${Math.round(el.getBoundingClientRect().height)}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--hud-speed-h');
+    };
+  }, []);
   const rearCam = useSimStore((s) => s.rearCam);
   const cameraMode = useSimStore((s) => s.cameraMode);
   const touch = useSimStore((s) => s.touch);
@@ -171,7 +184,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       </div>
 
       {/* Speed cluster */}
-      <div className={`absolute flex items-end gap-3 ${compact ? 'top-10 left-1/2 origin-top -translate-x-1/2 scale-[0.6]' : touch ? 'top-14 left-1/2 origin-top -translate-x-1/2 scale-75' : 'bottom-5 right-5'}`}>
+      <div ref={speedRef} className={`absolute flex items-end gap-3 ${compact ? 'top-10 left-1/2 origin-top -translate-x-1/2 scale-[0.6]' : touch ? 'top-14 left-1/2 origin-top -translate-x-1/2 scale-75' : 'bottom-5 right-5'}`}>
         {(hud.slippery || hud.slip) && (
           <div className="flex flex-col items-end gap-1.5">
             {hud.slip && (
@@ -209,6 +222,33 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
             <GearIndicator gear={hud.gear} manual={!!hud.manual} rpm={hud.rpm ?? 0} />
             {hud.handbrake && <span className="rounded bg-red-700 px-1.5 font-mono text-sm">P</span>}
           </div>
+          {hud.battery && (
+            // 電動アシスト: battery gauge (G to swap the battery when stopped).
+            <button
+              type="button"
+              // Tap = same as J (phones and tablets have no keyboard).
+              onClick={() => {
+                window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', key: 'j' }));
+                window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ', key: 'j' }));
+              }}
+              className={`pointer-events-auto mt-1.5 flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold ${
+                hud.battery.charging > 0 ? 'bg-sky-600 text-white' : hud.battery.pct <= 0 ? 'bg-red-600 text-white' : hud.battery.pct <= 20 ? 'bg-amber-400 text-slate-900' : 'bg-emerald-700/80 text-white'
+              }`}
+              title={t('Electric assist battery. Stop and press J (or tap here) to swap in a charged battery.', 'アシスト用バッテリー。止まって J で充電済みバッテリーに交換。')}
+            >
+              <span aria-hidden>{hud.battery.charging > 0 ? '🔌' : '🔋'}</span>
+              <span className="relative h-2 w-12 overflow-hidden rounded-sm bg-black/30">
+                <span className="absolute inset-y-0 left-0 bg-current" style={{ width: `${hud.battery.pct}%` }} />
+              </span>
+              <span className="tabular-nums">
+                {hud.battery.charging > 0
+                  ? t(`Swapping… ${hud.battery.charging} s`, `交換中… ${hud.battery.charging} 秒`)
+                  : hud.battery.pct <= 0
+                    ? t('Empty · J', '空 · J')
+                    : `${hud.battery.pct}% ${hud.battery.assist ? t('assist', 'アシスト') : ''}`}
+              </span>
+            </button>
+          )}
           {hud.leadGapM != null && hud.guideGapM != null && (
             // 車間距離: live gap to the car ahead against the guideline (speed − 15 m; doubled when wet).
             <div

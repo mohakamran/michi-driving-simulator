@@ -9,8 +9,8 @@ import type { Vec2 } from '../../utils/math';
 
 export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports' | TwoWheelStyle;
 /** AI two-wheelers: ride near the kerb in the left lane. */
-export type TwoWheelStyle = 'bicycle' | 'scooter' | 'motorcycle';
-export const isTwoWheel = (s: CarStyle): s is TwoWheelStyle => s === 'bicycle' || s === 'scooter' || s === 'motorcycle';
+export type TwoWheelStyle = 'bicycle' | 'scooter' | 'motorcycle' | 'sport' | 'cruiser';
+export const isTwoWheel = (s: CarStyle): s is TwoWheelStyle => s === 'bicycle' || s === 'scooter' || s === 'motorcycle' || s === 'sport' || s === 'cruiser';
 
 export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }> = {
   hatch: { length: 3.99, width: 1.695 },
@@ -27,6 +27,8 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   bicycle: { length: 1.8, width: 0.6 },
   scooter: { length: 1.75, width: 0.68 },
   motorcycle: { length: 2.05, width: 0.8 },
+  sport: { length: 2.1, width: 0.75 },
+  cruiser: { length: 2.45, width: 0.95 },
 };
 
 export interface TrafficAgent {
@@ -160,7 +162,7 @@ export class TrafficSystem {
       // Two-wheelers (not in the school fleet): bicycles and 原付 keep to the kerb lane.
       const tw = school ? 0 : this.rng.range(0, 1);
       const kerb = lane.lane === 1;
-      const style: CarStyle = kerb && tw < 0.21 ? 'bicycle' : kerb && tw < 0.3 ? 'scooter' : tw > 0.92 ? 'motorcycle' : this.rng.pick(school ? SCHOOL_STYLES : STYLES);
+      const style: CarStyle = kerb && tw < 0.21 ? 'bicycle' : kerb && tw < 0.3 ? 'scooter' : tw > 0.92 ? this.rng.pick(['motorcycle', 'motorcycle', 'sport', 'cruiser'] as const) : this.rng.pick(school ? SCHOOL_STYLES : STYLES);
       const dims = CAR_STYLE_DIMS[style];
       const agent: TrafficAgent = {
         id: this.agents.length,
@@ -203,7 +205,7 @@ export class TrafficSystem {
         agent.vmax = this.rng.range(27, 31) / 3.6;
         agent.lateral = agent.lateralTarget = 0.75;
         agent.color = this.rng.pick(BIKE_COLORS);
-      } else if (style === 'motorcycle') {
+      } else if (style === 'motorcycle' || style === 'sport' || style === 'cruiser') {
         agent.lateral = agent.lateralTarget = 0.35;
       }
       agent.planned = this.chooseNext(lane, agent);

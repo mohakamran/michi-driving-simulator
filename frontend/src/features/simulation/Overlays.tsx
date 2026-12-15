@@ -27,6 +27,7 @@ export const controls = (t: T): [string, string][] => [
   ['K', t('High beam on / off — dip it for oncoming cars', 'ハイビーム切替 — 対向車がいるときは下向きに')],
   [', / .', t('Shift down / up — automatic: P R N D selector; manual: R N 1–6', 'シフトダウン / アップ — AT：P R N D、MT：R N 1〜6')],
   ['↓ / S (hold)', t('Reverse — every car: stop, keep holding ↓ / S and the car backs up. ↑ / W stops it and drives forward again', '後退（全車共通）：停止後も ↓ / S を押し続けると後退。↑ / W で止まり、再び前進')],
+  ['J', t('Electric bicycle: swap the battery (stop first, ~4 s)', '電動アシスト自転車：バッテリー交換（停止してから・約4秒）')],
   ['Backspace', t('Reverse gear (R) straight away when stopped (then ↓ / S backs up); press again for D / 1st', '停止中にすぐ R へ（その後 ↓ / S で後退）。もう一度押すと D / 1速')],
   ['O', t('Rear camera (バックモニター) on / off — it shows while reversing', 'バックモニター オン / オフ — 後退時に表示')],
   ['R', t('Reset vehicle to nearest lane', '車を近くの車線に戻す')],

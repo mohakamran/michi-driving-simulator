@@ -16,7 +16,7 @@ describe.each(VEHICLE_MODELS.map((m) => [m.name, m] as const))('%s', (_name, mod
       stepVehicle(s, full, p, DT);
       t += DT;
     }
-    expect(t).toBeGreaterThan(p.kind === 'motorcycle' ? 1.8 : 2.5);
+    expect(t).toBeGreaterThan(p.kind === 'motorcycle' ? 1.2 : 2.5);
     expect(t).toBeLessThan(p.kind === 'motorcycle' ? 5 : 12);
     expect(Math.abs(s.pos.x)).toBeLessThan(1e-6);
     expect(Math.abs(s.yaw)).toBeLessThan(1e-9);

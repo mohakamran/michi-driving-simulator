@@ -280,7 +280,10 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
     );
   }
   return (
-    <div className={`pointer-events-auto absolute flex flex-col items-end gap-2 select-none ${compact ? 'top-12 right-2' : `right-4 ${cockpit || touch ? 'top-14' : 'bottom-28'}`}`}>
+    <div
+      className={`pointer-events-auto absolute flex flex-col items-end gap-2 select-none ${compact ? 'top-12 right-2' : `right-4 ${cockpit || touch ? 'top-14' : ''}`}`}
+      style={compact || cockpit || touch ? undefined : { bottom: 'calc(var(--hud-speed-h, 92px) + 32px)' }}
+    >
       {nav && !engine.lesson && (
         <div className="flex items-center gap-3 rounded-md bg-blue-950/80 px-3 py-2 text-white backdrop-blur-sm" style={{ width: size }}>
           <span className="text-3xl leading-none">{MANOEUVRE_GLYPH[nav.manoeuvre]}</span>

@@ -4,6 +4,7 @@ import { LandingPage } from '../pages/LandingPage';
 import { DocsPage } from '../pages/DocsPage';
 import { FeaturesPage } from '../pages/site/FeaturesPage';
 import { InstallPage } from '../pages/site/InstallPage';
+import { DevelopersPage } from '../pages/site/DevelopersPage';
 import { AboutPage } from '../pages/site/AboutPage';
 import { ContactPage } from '../pages/site/ContactPage';
 import { useT } from '../i18n';
@@ -36,6 +37,7 @@ export function App() {
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/developers" element={<DevelopersPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

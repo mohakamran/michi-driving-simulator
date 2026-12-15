@@ -248,6 +248,44 @@ export function PoliceBanner() {
 
 /** Game over: the police caught the participant. Shown in Japanese and English together, whatever the UI language. */
 /** Damage reached 100 %: the car cannot be driven any more. */
+/** Electric bicycle battery ran out: swap it, ride on without assist, or end the ride. */
+export function BatteryEmptyOverlay({ onRecharge, onContinue, onSummary }: { onRecharge: () => void; onContinue: () => void; onSummary: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-sky-600" role="alertdialog" aria-labelledby="battery-title">
+        <div className="bg-gradient-to-r from-sky-600 to-indigo-700 px-6 py-4 text-white">
+          <div className="text-xs tracking-[0.3em]">🔋 BATTERY · バッテリー</div>
+          <div id="battery-title" className="text-2xl font-bold">バッテリー切れです</div>
+          <div className="text-lg font-semibold text-white/90">Your battery is empty</div>
+        </div>
+        <div className="space-y-2 px-6 py-4 text-sm">
+          <p>
+            電動アシストが止まりました。重い自転車を自力でこぐか、充電済みのバッテリーに交換できます。
+            <br />
+            <span className="text-slate-500">The electric assist has stopped. You can swap in a charged battery, or pedal the heavy bike on your own.</span>
+          </p>
+          <p className="text-slate-600">
+            走行中でも、止まって J キーを押せばいつでも交換できます（約4秒）。
+            <br />
+            <span className="text-slate-500">Any time during a ride: stop and press J to swap the battery (about 4 s).</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3">
+          <button type="button" onClick={onSummary} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
+            終了 · End ride
+          </button>
+          <button type="button" onClick={onContinue} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
+            アシストなしで続ける · Pedal on
+          </button>
+          <button type="button" autoFocus onClick={onRecharge} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">
+            🔌 充電 · Recharge ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function WreckedOverlay({ onRestart, onGarage, onSummary, collisions }: { onRestart: () => void; onGarage: () => void; onSummary: () => void; collisions: number }) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-sm">

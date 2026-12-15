@@ -77,7 +77,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       position: { x: 0, z: 0 },
       control: 'signal',
       signalGroupA: ['main_wc', 'main_ec'],
-      signalTiming: { greenA: 24, greenB: 16, yellow: 3, allRed: 2, offset: 0 },
+      signalTiming: { greenA: 30, greenB: 18, yellow: 3, allRed: 2, offset: 0, rightArrow: 6 },
       crosswalks: true,
     },
     {
@@ -85,7 +85,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       position: { x: 62, z: 0 },
       control: 'signal',
       signalGroupA: ['main_ec', 'main_e'],
-      signalTiming: { greenA: 22, greenB: 14, yellow: 3, allRed: 2, offset: 9 },
+      signalTiming: { greenA: 26, greenB: 16, yellow: 3, allRed: 2, offset: 9, rightArrow: 5 },
       crosswalks: true,
     },
     // Signals are everywhere on Japanese main roads: every junction on Main Road and both ends of
@@ -218,6 +218,10 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     { id: 'koban', min: { x: 5, z: -26 }, max: { x: 22, z: -9 } },
     // Clinic on Main Road east.
     { id: 'clinic', min: { x: 100, z: 24 }, max: { x: 134, z: 52 } },
+    // Large sites outside the ring road: warehouse store, university, general hospital.
+    { id: 'warehouse', min: { x: 68, z: 116 }, max: { x: 148, z: 168 } },
+    { id: 'university', min: { x: -98, z: -168 }, max: { x: -2, z: -116 } },
+    { id: 'hospital', min: { x: -98, z: 116 }, max: { x: -2, z: 168 } },
     // Sakura Logistics head office (mission destination).
     { id: 'office_hq', min: { x: -90, z: 84 }, max: { x: -54, z: 104 } },
     // Spawn area kept clear.
@@ -234,6 +238,9 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     { id: 'shrine', name: 'Sakuragaoka Shrine & park', nameJa: '桜ヶ丘神社', position: { x: 100, z: -108.375 }, roadId: 'ring_ne2' },
     { id: 'vending', name: 'Vending-machine corner', nameJa: '自販機コーナー', position: { x: -1.5, z: -56 }, roadId: 'cen_n' },
     { id: 'office', name: 'Sakura Logistics head office', nameJa: '桜ロジスティクス本社', position: { x: -72, z: 108.375 }, roadId: 'ring_sw2' },
+    { id: 'warehouse', name: 'KURA WAREHOUSE (warehouse store)', nameJa: '倉庫市場 KURA', position: { x: 106, z: 111.625 }, roadId: 'ring_se2' },
+    { id: 'university', name: 'Sakuragaoka University', nameJa: '桜ヶ丘大学', position: { x: -50, z: -111.625 }, roadId: 'ring_nw2' },
+    { id: 'hospital', name: 'Sakuragaoka General Hospital', nameJa: '桜ヶ丘総合病院', position: { x: -50, z: 111.625 }, roadId: 'ring_sw2' },
     { id: 'west_gate', name: 'Nishi-dōri (south-west)', nameJa: '西通り', position: { x: -151.625, z: 60 }, roadId: 'ring_ws' },
   ],
   // Spawn on Main Road, eastbound (−Z side, left-hand traffic), heading east.

@@ -409,6 +409,7 @@ export function DrivePage() {
       {(phase === 'driving' || phase === 'paused') && (
         <>
           <Hud
+            kind={engine.params.kind}
             scenarioName={scenarioName}
             onPause={() => useSimStore.getState().setPhase('paused')}
             showPenalties={scenario.rules.penaltiesEnabled && scenario.rules.feedback === 'notice'}
@@ -460,7 +461,7 @@ export function DrivePage() {
           onSummary={endSession}
         />
       )}
-      {phase === 'wrecked' && <WreckedOverlay collisions={engine.collisionCount} onRestart={() => restart(false)} onGarage={() => restart(true)} onSummary={endSession} />}
+      {phase === 'wrecked' && <WreckedOverlay collisions={engine.collisionCount} kind={engine.params.kind} onRestart={() => restart(false)} onGarage={() => restart(true)} onSummary={endSession} />}
       {phase === 'arrested' && <ArrestOverlay onRestart={() => restart(false)} onGarage={() => restart(true)} />}
       {phase === 'lesson_result' && (
         <LessonResult

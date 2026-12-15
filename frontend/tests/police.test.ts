@@ -60,8 +60,18 @@ describe('police', () => {
     for (let i = 0; i < n; i++) raise(e, 'turn_without_signal', { turn: 'left', intersection_id: 'C' });
   };
 
-  it('does not come for minor violations — they are only fined', () => {
+  // Most chase tests use an incident limit of 10 so that a chase is easy to start; the default has none.
+  const CHASE10 = { police: { ...DEFAULT_POLICE, incidentThreshold: 10 } };
+
+  it('by default, many violations only bring fines, not a chase', () => {
     const e = new SimulationEngine({ ...QUIET, ...spawn });
+    run(e, 5, W);
+    minor(e, 15);
+    expect(e.events.count('police_dispatched')).toBe(0);
+  });
+
+  it('does not come for minor violations — they are only fined', () => {
+    const e = new SimulationEngine({ ...QUIET, ...spawn, ...CHASE10 });
     run(e, 5, W);
     raise(e, 'red_light_violation', { speed_kmh: 40, approach_id: 'test', intersection_id: 'C', time_to_green_s: 5 });
     minor(e, 3);
@@ -71,7 +81,7 @@ describe('police', () => {
   });
 
   it('chases after 10 incidents', () => {
-    const e = new SimulationEngine({ ...QUIET, ...spawn });
+    const e = new SimulationEngine({ ...QUIET, ...spawn, ...CHASE10 });
     run(e, 5, W);
     minor(e, 9);
     expect(e.events.count('police_dispatched')).toBe(0);
@@ -81,27 +91,31 @@ describe('police', () => {
     expect(e.police.unit).not.toBeNull();
   });
 
-  it('chases once total fines reach ¥100,000', () => {
-    const e = new SimulationEngine({ ...QUIET, ...spawn, police: { ...DEFAULT_POLICE, incidentThreshold: 99 } });
-    run(e, 5, W);
-    let n = 0;
-    while (e.penalties.fines < 100_000 && n++ < 30) raise(e, 'red_light_violation', { speed_kmh: 40, approach_id: 't', intersection_id: 'C', time_to_green_s: 5 });
-    expect(e.penalties.fines).toBeGreaterThanOrEqual(100_000);
-    expect(e.events.count('police_dispatched')).toBe(1);
-    expect(e.events.events.find((x) => x.type === 'police_dispatched')!.data.reason).toMatch(/100,000/);
-  });
-
-  it('chases immediately after hitting a pedestrian', () => {
+  it('chases once total fines reach ¥300,000, not before', () => {
     const e = new SimulationEngine({ ...QUIET, ...spawn });
     run(e, 5, W);
-    raise(e, 'collision', { obstacle_type: 'pedestrian', impact_speed_mps: 5 });
+    let n = 0;
+    while (e.penalties.fines < 300_000 && n++ < 60) {
+      expect(e.events.count('police_dispatched')).toBe(0);
+      raise(e, 'red_light_violation', { speed_kmh: 40, approach_id: 't', intersection_id: 'C', time_to_green_s: 5 });
+    }
+    expect(e.penalties.fines).toBeGreaterThanOrEqual(300_000);
+    expect(e.events.count('police_dispatched')).toBe(1);
+    expect(e.events.events.find((x) => x.type === 'police_dispatched')!.data.reason).toMatch(/300,000/);
+  });
+
+  it('chases at once after striking a pedestrian at 40 km/h or more (likely fatal), not after a light contact', () => {
+    const e = new SimulationEngine({ ...QUIET, ...spawn });
+    run(e, 5, W);
     // The engine routes real collisions through registerImpact; emulate it here.
-    e.police.onCollision('pedestrian');
+    e.police.onCollision('pedestrian', 15);
+    expect(e.police.state).toBe('idle');
+    e.police.onCollision('pedestrian', 45);
     expect(e.police.state).toBe('chase');
   });
 
   it('arrests you when you stop with the patrol car behind (game over)', () => {
-    const e = new SimulationEngine({ ...QUIET, ...spawn });
+    const e = new SimulationEngine({ ...QUIET, ...spawn, ...CHASE10 });
     run(e, 6, W);
     minor(e, 10);
     run(e, 2, S);
@@ -113,7 +127,7 @@ describe('police', () => {
   });
 
   it('catches up with a car that keeps driving', () => {
-    const e = new SimulationEngine({ ...QUIET, ...spawn });
+    const e = new SimulationEngine({ ...QUIET, ...spawn, ...CHASE10 });
     run(e, 4, W);
     minor(e, 10);
     for (let t = 0; t < 60 && e.police.state === 'chase'; t += 0.5) {

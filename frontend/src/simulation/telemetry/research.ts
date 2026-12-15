@@ -205,7 +205,7 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   sudden_acceleration: 'Acceleration beyond the threshold',
   speeding_start: 'Speed above the posted limit (start of episode)',
   speeding_end: 'End of a speeding episode with its maximum speed',
-  red_light_violation: 'Crossed a stop line on red (信号無視)',
+  red_light_violation: 'Crossed a stop line on red, or rode across a zebra crossing on a red pedestrian light (on_crosswalk = true) (信号無視)',
   gear_change: 'Driver moved the selector or changed gear; data: from, to, transmission (AT/MT), speed_kmh',
   gear_refused: 'A shift was refused: reverse while moving, or a manual downshift that would over-rev; data: gear, reason',
   vehicle_wrecked: 'Damage reached 100 %: the car was out of action and the drive ended; data: collisions, damage_pct',

@@ -118,6 +118,22 @@ export interface WorldLayout {
   /** Overhead cable runs: ordered pole-top anchor points. */
   cableRuns: { points: Vec2[]; heights: number[] }[];
   obstacles: SpatialHash;
+  /**
+   * Car-park bays that AI drivers use: they turn in, park for a while and drive off again.
+   * `gate` is where the car park meets the road (the lot entrance).
+   */
+  parkingBays: ParkingBay[];
+}
+
+export interface ParkingBay {
+  x: number;
+  z: number;
+  /** Heading of a car parked nose-in. */
+  yaw: number;
+  gate: Vec2;
+  /** z of the aisle between the two rows of bays. */
+  aisle: number;
+  site: string;
 }
 
 const WALLS_HOUSE = ['#f1eee7', '#e8dfcc', '#d9d8d3', '#d6c4a4', '#c9d0d6', '#efe6d6', '#bfb6a8'];
@@ -164,6 +180,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const buildings: Building[] = [];
   const props: Prop[] = [];
   const groundAreas: GroundArea[] = [];
+  const parkingBays: ParkingBay[] = [];
   const lotMarkings: LineMark[] = [];
   const cableRuns: WorldLayout['cableRuns'] = [];
   const reserved: Rect[] = map.reserved.map((r) => ({ minX: r.min.x, maxX: r.max.x, minZ: r.min.z, maxZ: r.max.z }));
@@ -391,6 +408,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     buildExtras();
     buildOffice();
     buildSchoolKobanClinic();
+    buildTownSites();
   }
 
   // ── Road-side furniture ────────────────────────────────────────────────
@@ -598,7 +616,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   addProp({ kind: 'wall', pos: { x: min.x, z: (min.z + max.z) / 2 }, yaw: 0, length: H });
   addProp({ kind: 'wall', pos: { x: max.x, z: (min.z + max.z) / 2 }, yaw: 0, length: H });
 
-  return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles };
+  return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles, parkingBays };
 
   // ────────────────────────────────────────────────────────────────────────
   function fillBlock(b: Block): void {
@@ -1179,7 +1197,28 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     // Scatter groves on the infield lawns and a belt round the outside of the outer loop.
     const b = map.bounds;
     let trees = 0;
-    for (let i = 0; i < 1400 && trees < 140; i++) {
+    const c = campus ?? { min: map.bounds.min, max: map.bounds.max };
+    // Cherry avenue just inside the campus fence (where there is room), like many 教習所 entrances.
+    for (const zEdge of [c.min.z + 3, c.max.z - 3]) {
+      for (let x = c.min.x + 6; x < c.max.x - 6; x += 9) {
+        const p = { x: x + rng.range(-1, 1), z: zEdge };
+        if (ok(p, 3)) addProp({ kind: 'sakura_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+      }
+    }
+    for (const xEdge of [c.min.x + 3, c.max.x - 3]) {
+      for (let z = c.min.z + 6; z < c.max.z - 6; z += 9) {
+        const p = { x: xEdge, z: z + rng.range(-1, 1) };
+        if (ok(p, 3)) addProp({ kind: rng.chance(0.5) ? 'sakura_tree' : 'garden_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+      }
+    }
+    // Flower beds (planters) dotted over the infield lawns.
+    for (let i = 0, beds = 0; i < 600 && beds < 40; i++) {
+      const p = { x: rng.range(c.min.x + 8, c.max.x - 8), z: rng.range(c.min.z + 8, c.max.z - 8) };
+      if (!ok(p, 2.2)) continue;
+      addProp({ kind: 'planter', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
+      beds++;
+    }
+    for (let i = 0; i < 3000 && trees < 270; i++) {
       const p = { x: rng.range(b.min.x + 4, b.max.x - 4), z: rng.range(b.min.z + 4, b.max.z - 4) };
       if (!ok(p, 3.2)) continue;
       addProp({ kind: rng.chance(0.3) ? 'sakura_tree' : 'garden_tree', pos: p, yaw: rng.range(0, 6.28), variant: rng.int(0, 2) });
@@ -1522,6 +1561,88 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         }
       }
     }
+  }
+
+  /**
+   * Car park with two rows of bays either side of an aisle that runs parallel to the road.
+   * `near`/`far` are the row centre lines (z); bays face away from the aisle (nose-in).
+   */
+  function carPark(site: string, x0: number, x1: number, zRoadEdge: number, zFar: number, gates: number[]): void {
+    const dirZ = Math.sign(zFar - zRoadEdge);
+    const lot: Rect = { minX: x0, maxX: x1, minZ: Math.min(zRoadEdge, zFar), maxZ: Math.max(zRoadEdge, zFar) };
+    groundAreas.push({ kind: 'asphalt_lot', ...lot });
+    const rowNear = zRoadEdge + dirZ * 5.5;
+    const rowFar = zFar - dirZ * 3.2;
+    const n = Math.floor((x1 - x0 - 4) / 2.6);
+    for (const [zc, yaw] of [
+      [rowNear, dirZ > 0 ? Math.PI : 0],
+      [rowFar, dirZ > 0 ? 0 : Math.PI],
+    ] as [number, number][]) {
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + 2 + i * 2.6;
+        lotMarkings.push({ a: { x, z: zc - 2.5 }, b: { x, z: zc + 2.5 }, width: 0.12, color: 'white' });
+        if (i === n) break;
+        const cx = x + 1.3;
+        // Leave the entrance gaps in the near row free so cars can drive in.
+        if (zc === rowNear && gates.some((g) => Math.abs(g - cx) < 6.5)) continue;
+        const gate = gates.reduce((best, g) => (Math.abs(g - cx) < Math.abs(best - cx) ? g : best), gates[0]);
+        parkingBays.push({ x: cx, z: zc, yaw, gate: { x: gate, z: zRoadEdge }, aisle: (rowNear + rowFar) / 2, site });
+      }
+    }
+    for (const g of gates) addProp({ kind: 'parking_sign', pos: { x: g + 4.2, z: zRoadEdge + dirZ * 1.2 }, yaw: dirZ > 0 ? Math.PI : 0 });
+  }
+
+  /** Large town sites outside the ring road: a warehouse store, a university and a general hospital. */
+  function buildTownSites(): void {
+    if (!map.reserved?.some((r) => r.id === 'warehouse')) return;
+    // KURA WAREHOUSE (fictional members-only warehouse store), south-east, off Minami-dōri.
+    addBuilding({
+      minX: 78, maxX: 138, minZ: 141, maxZ: 165,
+      type: 'office', floors: 2, height: 11, facing: '-z',
+      wallColor: '#d7dce1', roofColor: '#9aa0a6', roof: 'flat',
+      signText: 'KURA WAREHOUSE 倉庫市場', signColor: '#b3261e',
+    });
+    carPark('warehouse', 70, 146, 117, 139, [96, 124]);
+    for (const x of [72, 144]) addProp({ kind: 'street_tree', pos: { x, z: 140 }, yaw: 0, variant: 1 });
+    addProp({ kind: 'bicycle_rack', pos: { x: 75, z: 138.5 }, yaw: 0, length: 4 });
+    addProp({ kind: 'vending_machine', pos: { x: 139.5, z: 140 }, yaw: Math.PI, variant: 2 });
+
+    // 桜ヶ丘大学 university campus, north-west, off Kita-dōri: main hall, library, lecture hall, lawn.
+    addBuilding({
+      minX: -72, maxX: -28, minZ: -166, maxZ: -150,
+      type: 'office', floors: 4, height: 15, facing: '+z',
+      wallColor: '#c9b59a', roofColor: '#6d6258', roof: 'flat',
+      signText: '桜ヶ丘大学 SAKURAGAOKA UNIV.', signColor: '#24476b',
+    });
+    addBuilding({
+      minX: -94, maxX: -78, minZ: -166, maxZ: -140,
+      type: 'office', floors: 3, height: 11.5, facing: '+x',
+      wallColor: '#d9d2c4', roofColor: '#6d6258', roof: 'flat',
+      signText: '図書館 LIBRARY', signColor: '#24476b',
+    });
+    addBuilding({
+      minX: -22, maxX: -6, minZ: -166, maxZ: -140,
+      type: 'office', floors: 3, height: 11.5, facing: '-x',
+      wallColor: '#d9d2c4', roofColor: '#6d6258', roof: 'flat',
+      signText: '講義棟 LECTURE HALLS', signColor: '#24476b',
+    });
+    const lawn: Rect = { minX: -74, maxX: -26, minZ: -148, maxZ: -138 };
+    groundAreas.push({ kind: 'park_grass', ...lawn });
+    for (let x = -71; x <= -29; x += 7) addProp({ kind: rng.chance(0.4) ? 'sakura_tree' : 'garden_tree', pos: { x, z: -143 + rng.range(-2, 2) }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+    for (const x of [-60, -40]) addProp({ kind: 'bench', pos: { x, z: -139.5 }, yaw: 0 });
+    addProp({ kind: 'bicycle_rack', pos: { x: -76, z: -138 }, yaw: 0, length: 6 });
+    carPark('university', -96, -4, -117, -136, [-68, -30]);
+
+    // 桜ヶ丘総合病院 general hospital, south-west, off Minami-dōri.
+    addBuilding({
+      minX: -82, maxX: -22, minZ: 141, maxZ: 165,
+      type: 'office', floors: 6, height: 21, facing: '-z',
+      wallColor: '#f3f3ef', roofColor: '#8a8a86', roof: 'flat',
+      signText: '桜ヶ丘総合病院 ✚ HOSPITAL', signColor: '#1f7a4d',
+    });
+    carPark('hospital', -96, -6, 117, 139, [-70, -30]);
+    addProp({ kind: 'bus_stop', pos: { x: -50, z: 118 }, yaw: Math.PI });
+    for (const x of [-92, -10]) addProp({ kind: 'garden_tree', pos: { x, z: 141 }, yaw: 0, variant: 0 });
   }
 
   function buildExtras(): void {

@@ -1,7 +1,8 @@
 import { CURB_HEIGHT } from '../maps/RoadNetwork';
 import { LaneGraph, type PathElement } from './LaneGraph';
 import { DRIVER_PROFILES, type DriverProfile } from './profiles';
-import { projectOnPolyline, samplePolyline, type PathPose } from './polyline';
+import { makePolyline, projectOnPolyline, samplePolyline, type PathPose, type Polyline } from './polyline';
+import type { ParkingBay } from '../world/layout';
 import type { SignalController } from '../traffic-lights/SignalController';
 import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/types';
 import { SeededRandom } from '../../utils/rng';
@@ -71,7 +72,51 @@ export interface TrafficAgent {
   ridesOn?: 'lane' | 'strip' | 'pavement';
   /** Height of the riding surface (pavement is at kerb height). */
   elev: number;
+  /** Using a car park: turning in, parked, or reversing out and driving back to the road. */
+  park?: ParkState;
+  /** Lane on which this agent last decided whether to stop at a car park (decided once per lane). */
+  parkChecked?: number;
+  /** Reversing (white reversing lamps). */
+  reversing?: boolean;
 }
+
+interface ParkState {
+  phase: 'in' | 'parked' | 'out';
+  spot: number;
+  path: Polyline | null;
+  /** Distance travelled along `path`. */
+  d: number;
+  /** Length at the start of the path driven in reverse (backing out of the bay). */
+  reverse: number;
+  /** Time left parked (s). */
+  wait: number;
+}
+
+/** A car-park bay linked to the lane that passes its entrance. */
+interface ParkSpot {
+  bay: ParkingBay;
+  /** Lane that passes the gate on the lot side, and the gate's arc length on it. */
+  el: number;
+  sGate: number;
+  taken: boolean;
+}
+
+type P2 = { x: number; z: number };
+const bezier = (p0: P2, p1: P2, p2: P2, p3: P2, n = 10): P2[] => {
+  const out: P2[] = [];
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const u = 1 - t;
+    out.push({
+      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      z: u * u * u * p0.z + 3 * u * u * t * p1.z + 3 * u * t * t * p2.z + t * t * t * p3.z,
+    });
+  }
+  return out;
+};
+const along = (p: P2, d: P2, k: number): P2 => ({ x: p.x + d.x * k, z: p.z + d.z * k });
+const fwdOf = (yaw: number): P2 => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
+const dedupe = (pts: P2[]): P2[] => pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > 0.05);
 
 /** Information about the participant vehicle the traffic system needs. */
 export interface PlayerInfo {
@@ -127,6 +172,7 @@ export class TrafficSystem {
   constructor(graph: LaneGraph, config: TrafficConfig, count: number, seed: number, avoid: Vec2[]) {
     this.graph = graph;
     this.rng = new SeededRandom(seed);
+    this.fleetSchool = config.fleet === 'school';
     const mix = config.profileMix;
     const names = Object.keys(mix) as DriverProfileName[];
     const total = names.reduce((a, n) => a + Math.max(0, mix[n]), 0) || 1;
@@ -159,16 +205,33 @@ export class TrafficSystem {
         }
       }
       const school = config.fleet === 'school';
-      // Two-wheelers (not in the school fleet): bicycles and 原付 keep to the kerb lane.
-      const tw = school ? 0 : this.rng.range(0, 1);
+      // Always a mix, whatever the participant rides. Bicycles and 原付 keep to the kerb lane.
+      // Town: ~21 % bicycles, ~9 % scooters (kerb lane), ~8 % motorcycles. School course: mostly
+      // training cars, plus motorcycle-course bikes (二輪教習), a few scooters and cyclists.
+      const tw = this.rng.range(0, 1);
       const kerb = lane.lane === 1;
-      const style: CarStyle = kerb && tw < 0.21 ? 'bicycle' : kerb && tw < 0.3 ? 'scooter' : tw > 0.92 ? this.rng.pick(['motorcycle', 'motorcycle', 'sport', 'cruiser'] as const) : this.rng.pick(school ? SCHOOL_STYLES : STYLES);
+      const style: CarStyle = school
+        ? tw < 0.1
+          ? 'bicycle'
+          : tw < 0.16
+            ? 'scooter'
+            : tw < 0.3
+              ? this.rng.pick(['motorcycle', 'motorcycle', 'sport'] as const)
+              : this.rng.pick(SCHOOL_STYLES)
+        : kerb && tw < 0.21
+          ? 'bicycle'
+          : kerb && tw < 0.3
+            ? 'scooter'
+            : tw > 0.92
+              ? this.rng.pick(['motorcycle', 'motorcycle', 'sport', 'cruiser'] as const)
+              : this.rng.pick(STYLES);
+      const twoWheel = isTwoWheel(style);
       const dims = CAR_STYLE_DIMS[style];
       const agent: TrafficAgent = {
         id: this.agents.length,
         style,
-        color: school ? this.rng.pick(SCHOOL_COLORS) : style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
-        trainer: school,
+        color: school && !twoWheel ? this.rng.pick(SCHOOL_COLORS) : style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
+        trainer: school && !twoWheel,
         length: dims.length,
         width: dims.width,
         profile: DRIVER_PROFILES[profileName],
@@ -196,7 +259,7 @@ export class TrafficSystem {
         // ママチャリ riders: on the pavement (allowed slowly, very common in Japan), on the 路側帯 strip
         // outside the white edge line, or in the lane near the kerb.
         const where = this.rng.next();
-        agent.ridesOn = where < 0.4 ? 'pavement' : where < 0.7 ? 'strip' : 'lane';
+        agent.ridesOn = school ? 'lane' : where < 0.4 ? 'pavement' : where < 0.7 ? 'strip' : 'lane';
         agent.vmax = (agent.ridesOn === 'pavement' ? this.rng.range(7, 10.5) : this.rng.range(12, 20)) / 3.6;
         agent.lateral = agent.lateralTarget = this.bikeLateral(agent, lane);
         agent.color = this.rng.pick(BIKE_COLORS);
@@ -244,9 +307,231 @@ export class TrafficSystem {
     return opts[opts.length - 1].id;
   }
 
+  private fleetSchool = false;
+  private spots: ParkSpot[] = [];
+  private spotsOnEl = new Map<number, number[]>();
+
+  /**
+   * Car parks at public places (hospital, university, warehouse store…): some drivers turn in and
+   * park; parked cars later reverse out and drive off. A share of the bays starts occupied.
+   */
+  setParking(bays: ParkingBay[], maxParked = 18): void {
+    this.spots = [];
+    this.spotsOnEl.clear();
+    for (const bay of bays) {
+      let best: { el: number; s: number; d: number } | null = null;
+      for (const l of this.graph.lanes) {
+        const pr = projectOnPolyline(l, bay.gate);
+        if (pr.dist > 7.5 || pr.s < 18 || pr.s > l.length - 12) continue;
+        const p = samplePolyline(l, pr.s);
+        // The lot must be on the lane's left (turn in left, Japan).
+        if ((bay.gate.x - p.x) * Math.cos(p.yaw) - (bay.gate.z - p.z) * Math.sin(p.yaw) <= 0) continue;
+        if (!best || pr.dist < best.d) best = { el: l.id, s: pr.s, d: pr.dist };
+      }
+      if (!best) continue;
+      const idx = this.spots.length;
+      this.spots.push({ bay, el: best.el, sGate: best.s, taken: false });
+      let list = this.spotsOnEl.get(best.el);
+      if (!list) this.spotsOnEl.set(best.el, (list = []));
+      list.push(idx);
+    }
+    if (this.fleetSchool) return;
+    const order = this.spots.map((_, i) => i).sort(() => this.rng.next() - 0.5);
+    for (const i of order.slice(0, Math.min(maxParked, Math.round(this.spots.length * 0.4)))) {
+      const sp = this.spots[i];
+      const style = this.rng.pick(STYLES);
+      const dims = CAR_STYLE_DIMS[style];
+      const pose = { x: sp.bay.x, z: sp.bay.z, yaw: sp.bay.yaw };
+      sp.taken = true;
+      this.agents.push({
+        id: this.agents.length,
+        style,
+        color: style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
+        length: dims.length,
+        width: dims.width,
+        profile: DRIVER_PROFILES.normal,
+        el: sp.el,
+        s: sp.sGate,
+        v: 0,
+        acc: 0,
+        planned: null,
+        pose: { ...pose },
+        prev: { ...pose },
+        braking: false,
+        indicator: null,
+        stunned: 0,
+        stopTimer: 0,
+        stopCleared: false,
+        yellowDecision: null,
+        railCleared: null,
+        railTimer: 0,
+        lateral: 0,
+        lateralTarget: 0,
+        lean: 0,
+        elev: 0,
+        park: { phase: 'parked', spot: i, path: null, d: 0, reverse: 0, wait: this.rng.range(8, 160) },
+      });
+    }
+  }
+
+  /** Path from the current pose on the lane, through the gate and along the aisle, nose-in to the bay. */
+  private pathIn(from: PathPose, sp: ParkSpot): Polyline {
+    const b = sp.bay;
+    const dirIn = { x: 0, z: Math.sign(b.aisle - b.gate.z) };
+    const f = fwdOf(b.yaw);
+    const E = { x: from.x, z: from.z };
+    const G = b.gate;
+    const pts: P2[] = [E, ...bezier(E, along(E, fwdOf(from.yaw), 5), along(G, dirIn, -3.5), G, 12)];
+    const bayP = { x: b.x, z: b.z };
+    const dx = b.x - G.x;
+    if (Math.abs(dx) < 6) {
+      pts.push(...bezier(G, along(G, dirIn, 4), along(bayP, f, -4), bayP, 10));
+    } else {
+      const sgn = Math.sign(dx);
+      const M = { x: G.x, z: b.aisle };
+      pts.push(...bezier(G, along(G, dirIn, 2), { x: G.x + sgn * 1.5, z: b.aisle }, { x: G.x + sgn * 4, z: b.aisle }, 6));
+      const A = { x: b.x - sgn * 4.5, z: b.aisle };
+      if (Math.abs(A.x - M.x) > 4.5) pts.push(A);
+      pts.push(...bezier(A, { x: A.x + sgn * 2.5, z: A.z }, along(bayP, f, -3), bayP, 10));
+    }
+    return makePolyline(dedupe(pts));
+  }
+
+  /** Reverse out of the bay into the aisle (turning to face the gate), drive to the gate and turn left onto the lane. */
+  private pathOut(sp: ParkSpot): { path: Polyline; reverse: number; sJoin: number } {
+    const b = sp.bay;
+    const dirIn = { x: 0, z: Math.sign(b.aisle - b.gate.z) };
+    const f = fwdOf(b.yaw);
+    const G = b.gate;
+    const bayP = { x: b.x, z: b.z };
+    const toGate = { x: Math.sign(G.x - b.x) || 1, z: 0 };
+    const R = { x: b.x - toGate.x * 3, z: b.aisle };
+    const rev = [bayP, ...bezier(bayP, along(bayP, f, -2.5), along(R, toGate, 2.5), R, 10)];
+    const reverse = makePolyline(dedupe(rev)).length;
+    const fwd: P2[] = [];
+    const N = { x: G.x - toGate.x * 4, z: b.aisle };
+    if ((N.x - R.x) * toGate.x > 1) fwd.push(N);
+    const from = fwd.length ? N : R;
+    fwd.push(...bezier(from, along(from, toGate, 2.5), along(G, dirIn, 3), G, 8));
+    const lane = this.graph.el(sp.el);
+    const sJoin = Math.min(lane.length - 2, sp.sGate + 9);
+    const J = samplePolyline(lane, sJoin);
+    fwd.push(...bezier(G, along(G, dirIn, -3.5), along(J, fwdOf(J.yaw), -4.5), J, 12));
+    return { path: makePolyline(dedupe([...rev, ...fwd])), reverse, sJoin };
+  }
+
+  /** Drive agents that are using a car park (kinematic, slow, giving way to anyone in front). */
+  private updateParking(a: TrafficAgent, dt: number, ctx: TrafficContext): void {
+    const pk = a.park!;
+    const sp = this.spots[pk.spot];
+    if (pk.phase === 'parked') {
+      a.v = 0;
+      a.braking = false;
+      a.indicator = null;
+      a.reversing = false;
+      pk.wait -= dt;
+      if (pk.wait > 0) return;
+      // One car moving in a car park at a time (no aisle gridlock).
+      if (this.siteBusy(sp.bay.site, a)) {
+        pk.wait = 2 + this.rng.range(0, 3);
+        return;
+      }
+      // Leave when nothing is coming along the lane near the entrance.
+      const lane = this.graph.el(sp.el);
+      const busy = (this.onEl.get(sp.el) ?? []).some((o) => o.s > sp.sGate - 30 && o.s < sp.sGate + 12);
+      const pl = ctx.player.pos;
+      const near = Math.hypot(pl.x - a.pose.x, pl.z - a.pose.z) < 9;
+      if (busy || near || lane.length < 1) {
+        pk.wait = 1.5;
+        return;
+      }
+      const out = this.pathOut(sp);
+      pk.phase = 'out';
+      pk.path = out.path;
+      pk.reverse = out.reverse;
+      pk.d = 0;
+      a.s = out.sJoin;
+      sp.taken = false;
+      return;
+    }
+    const path = pk.path!;
+    const reversing = pk.phase === 'out' && pk.d < pk.reverse;
+    const remaining = (reversing ? pk.reverse : path.length) - pk.d;
+    let vt = reversing ? 1.3 : pk.phase === 'in' ? 3.2 : 3.6;
+    if (pk.phase === 'in' || reversing) vt = Math.min(vt, Math.sqrt(2 * 1.2 * Math.max(0, remaining)) + 0.15);
+    // Give way to the participant and to other cars just ahead of where this car is heading.
+    const dir = fwdOf(a.pose.yaw + (reversing ? Math.PI : 0));
+    const blocked = (x: number, z: number, r: number) => {
+      const dx = x - a.pose.x;
+      const dz = z - a.pose.z;
+      const ahead = dx * dir.x + dz * dir.z;
+      return ahead > 0 && ahead < r && Math.abs(dx * dir.z - dz * dir.x) < 2;
+    };
+    if (blocked(ctx.player.pos.x, ctx.player.pos.z, 6) || this.agents.some((o) => o !== a && o.park?.phase !== 'parked' && blocked(o.pose.x, o.pose.z, 5.5))) vt = 0;
+    a.acc = vt > a.v ? 1.5 : -3;
+    a.v = vt > a.v ? Math.min(vt, a.v + 1.5 * dt) : Math.max(vt, a.v - 3 * dt);
+    a.braking = vt < a.v || a.v < 0.05;
+    a.reversing = reversing;
+    a.indicator = pk.phase === 'in' && pk.d < 14 ? 'left' : pk.phase === 'out' && pk.d > path.length - 14 ? 'left' : null;
+    pk.d = Math.min(reversing ? pk.reverse : path.length, pk.d + a.v * dt);
+    samplePolyline(path, pk.d, a.pose);
+    if (reversing) a.pose.yaw += Math.PI;
+    if (pk.phase === 'in' && pk.d >= path.length - 0.05) {
+      pk.phase = 'parked';
+      pk.wait = this.rng.range(25, 150);
+      a.pose.x = sp.bay.x;
+      a.pose.z = sp.bay.z;
+      a.pose.yaw = sp.bay.yaw;
+      a.v = 0;
+    } else if (pk.phase === 'out' && reversing && pk.d >= pk.reverse - 0.05) {
+      // Stopped at the end of the reverse; pull away forward (the loop continues next step).
+      pk.reverse = -1;
+      a.v = 0;
+    } else if (pk.phase === 'out' && pk.d >= path.length - 0.05) {
+      // Back on the road: hand over to normal lane following.
+      a.park = undefined;
+      a.reversing = false;
+      a.parkChecked = sp.el;
+      a.el = sp.el;
+      a.v = Math.max(a.v, 3.5);
+      a.lateral = a.lateralTarget = 0;
+      a.planned = this.chooseNext(this.graph.el(sp.el), a);
+      a.stopCleared = false;
+      a.stopTimer = 0;
+      a.yellowDecision = null;
+    }
+  }
+
+  private siteBusy(site: string, self: TrafficAgent): boolean {
+    return this.agents.some((o) => o !== self && o.park && o.park.phase !== 'parked' && this.spots[o.park.spot].bay.site === site);
+  }
+
+  /** Whether a car on its lane turns into a car park here (decided once per lane). */
+  private maybePark(a: TrafficAgent): void {
+    const list = this.spotsOnEl.get(a.el);
+    if (!list || a.parkChecked === a.el || isTwoWheel(a.style) || a.trainer || a.v > 13) return;
+    const sGate = this.spots[list[0]].sGate;
+    if (a.s < sGate - 20 || a.s > sGate - 11) return;
+    a.parkChecked = a.el;
+    if (this.rng.next() > 0.22) return;
+    // A free bay at the site whose entrance is just ahead.
+    const free = list.filter((i) => !this.spots[i].taken && Math.abs(this.spots[i].sGate - a.s) < 22 && this.spots[i].sGate > a.s);
+    if (!free.length) return;
+    const i = this.rng.pick(free);
+    const sp = this.spots[i];
+    if (this.siteBusy(sp.bay.site, a)) return;
+    // Nobody close behind (they would have to brake hard).
+    if ((this.onEl.get(a.el) ?? []).some((o) => o !== a && o.s < a.s && a.s - o.s < 10)) return;
+    sp.taken = true;
+    a.park = { phase: 'in', spot: i, path: this.pathIn({ ...a.pose }, sp), d: 0, reverse: 0, wait: 0 };
+    a.lateral = a.lateralTarget = 0;
+  }
+
   update(dt: number, ctx: TrafficContext): void {
     this.onEl.clear();
     for (const a of this.agents) {
+      // Cars in a car park are off the lane (except while just turning in, so followers still slow down).
+      if (a.park && !(a.park.phase === 'in' && a.park.d < 9)) continue;
       let list = this.onEl.get(a.el);
       if (!list) this.onEl.set(a.el, (list = []));
       list.push(a);
@@ -257,8 +542,14 @@ export class TrafficSystem {
       a.prev.yaw = a.pose.yaw;
     }
     // Decide all accelerations first (synchronous update), then integrate.
-    for (const a of this.agents) a.acc = this.decide(a, ctx);
-    for (const a of this.agents) this.integrate(a, dt);
+    for (const a of this.agents) if (!a.park) a.acc = this.decide(a, ctx);
+    for (const a of this.agents) {
+      if (a.park) this.updateParking(a, dt, ctx);
+      else {
+        this.integrate(a, dt);
+        if (this.spots.length && this.graph.el(a.el).kind === 'lane') this.maybePark(a);
+      }
+    }
   }
 
   private desiredSpeed(a: TrafficAgent, el: PathElement): number {
@@ -415,8 +706,11 @@ export class TrafficSystem {
           const aspect = ctrl.aspect(ap.signalGroup, ctx.simTime);
           if (aspect === 'green') a.yellowDecision = null;
           else if (aspect === 'red') {
-            // Stop unless already committed on yellow (then clear the junction).
-            mustStop = a.yellowDecision !== 'go' && toLine > -0.5;
+            // Stop unless already committed on yellow (then clear the junction), or turning right
+            // on the green right-turn arrow (右折矢印).
+            const turn = a.planned !== null ? this.graph.el(a.planned).turn : undefined;
+            const arrowGo = turn === 'right' && ctrl.rightArrow(ap.signalGroup, ctx.simTime);
+            mustStop = !arrowGo && a.yellowDecision !== 'go' && toLine > -0.5;
           } else {
             if (a.yellowDecision === null) {
               const need = (a.v * a.v) / (2 * Math.max(toLine, 0.1));

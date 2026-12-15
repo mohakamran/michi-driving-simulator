@@ -6,9 +6,11 @@ import type { Vec2 } from '../../utils/math';
  * Police response. Minor violations are only fined (they appear in the
  * violations list); the police are dispatched only for serious conduct:
  *
- *  - hitting a pedestrian (人身事故),
- *  - accumulated fines at or above `finesThresholdJpy` (default ¥100,000),
- *  - `incidentThreshold` or more incidents (violations + collisions).
+ *  - striking a pedestrian at `fatalImpactKmh` or more (default 40 km/h: a likely fatal 人身事故;
+ *    pedestrian fatality risk rises steeply from ~30–40 km/h),
+ *  - accumulated fines at or above `finesThresholdJpy` (default ¥300,000),
+ *  - optionally, `incidentThreshold` or more incidents (off by default).
+ * Lighter pedestrian contacts are recorded and penalised but do not bring a chase.
  *
  * Once dispatched the patrol car chases the participant (siren on), following
  * the participant's own driven path so it only uses drivable routes. The
@@ -22,19 +24,22 @@ export type PoliceState = 'idle' | 'chase' | 'arrested';
 
 export interface PoliceConfig {
   enabled: boolean;
-  /** Chase after hitting a pedestrian. */
+  /** Chase after striking a pedestrian at `fatalImpactKmh` or more. */
   chaseOnPedestrianHit: boolean;
+  /** Impact speed (km/h) from which hitting a pedestrian counts as likely fatal and brings a chase. */
+  fatalImpactKmh: number;
   /** Chase once the total of fines reaches this (JPY). */
   finesThresholdJpy: number;
-  /** Chase once this many incidents (violations + collisions) have happened. */
-  incidentThreshold: number;
+  /** Chase once this many incidents (violations + collisions) have happened; null = never. */
+  incidentThreshold: number | null;
 }
 
 export const DEFAULT_POLICE: PoliceConfig = {
   enabled: true,
   chaseOnPedestrianHit: true,
-  finesThresholdJpy: 100_000,
-  incidentThreshold: 10,
+  fatalImpactKmh: 40,
+  finesThresholdJpy: 300_000,
+  incidentThreshold: null,
 };
 
 export const NO_POLICE: PoliceConfig = { ...DEFAULT_POLICE, enabled: false };
@@ -134,18 +139,22 @@ export class PoliceSystem {
     return this.check();
   }
 
-  /** Collisions count as incidents through their penalty (安全運転義務違反); a pedestrian hit calls the police at once. */
-  onCollision(obstacleType: string): PoliceEvent | null {
+  /**
+   * Collisions count as incidents through their penalty (安全運転義務違反). Striking a pedestrian at
+   * high speed (likely fatal) calls the police at once; lighter contacts are fined only.
+   */
+  onCollision(obstacleType: string, impactKmh = 0): PoliceEvent | null {
     if (obstacleType !== 'pedestrian') return null;
     this.pedestriansHit += 1;
-    return this.config.chaseOnPedestrianHit ? this.trigger('歩行者との人身事故', 'You hit a pedestrian') : null;
+    if (!this.config.chaseOnPedestrianHit || impactKmh < this.config.fatalImpactKmh) return null;
+    return this.trigger('歩行者との重大な人身事故（死亡のおそれ）', 'You struck a pedestrian at high speed (likely fatal)');
   }
 
   private check(): PoliceEvent | null {
     if (this.fines >= this.config.finesThresholdJpy) {
       return this.trigger(`反則金の累計が¥${this.config.finesThresholdJpy.toLocaleString('ja-JP')}以上`, `Total fines reached ¥${this.config.finesThresholdJpy.toLocaleString('en-US')}`);
     }
-    if (this.incidents >= this.config.incidentThreshold) {
+    if (this.config.incidentThreshold !== null && this.incidents >= this.config.incidentThreshold) {
       return this.trigger(`違反・事故が${this.config.incidentThreshold}件以上`, `${this.config.incidentThreshold} or more violations / collisions`);
     }
     return null;

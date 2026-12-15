@@ -7,11 +7,31 @@ and rules. It runs entirely in the browser — no install, no back end.
 **A Muhammad Kamran production** — designed and developed by [Muhammad Kamran](https://kamranweb.vercel.app/) ([GitHub](https://github.com/mohakamran)).
 
 **▶ Live demo: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
+**⬇ No-install download: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — unzip and double-click *Play MICHI*; rebuilt automatically on every push.
+**🎬 Release trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (recorded in the simulator with `frontend/trailer.html`).
 
 ![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
 
 ## Highlights
 
+- **New in this release** —
+  - **Rider's view** for every motorbike and bicycle: gloved (or bare) hands on the grips,
+    a speedometer or e-bike assist display, and **live bar mirrors** on motorbikes.
+  - **Japanese signals as they really are**: lamps with hoods, **right-turn arrow phase (右折矢印)**
+    at main junctions, pedestrian heads hung from the vehicle-signal pole with a lit LED figure,
+    a **押ボタン式** plate and a yellow push-button box on the pole.
+  - **Town sites**: KURA WAREHOUSE (a fictional warehouse store), Sakuragaoka University and
+    Sakuragaoka General Hospital, each with a car park where **AI drivers turn in, park, then
+    reverse out and drive off**.
+  - **Police**: fines alone never start a chase below ¥300,000; a pursuit starts at ¥300,000 in
+    fines or after striking a pedestrian at 40 km/h or more. Riding across a zebra crossing
+    on red is a violation for cyclists and motorcyclists; riders apologise (「すみません！」).
+  - **Driving school**: canal with bridges, a wide curve, ~270 trees and flower beds; mixed AI
+    traffic (training cars, motorbikes, scooters, cyclists) whatever you ride.
+  - Lean-limited two-wheeler steering (no more slipping), damage messages that name your
+    vehicle, and the mouse pointer hides while you are moving.
+  - **Website**: redesigned pages with one shared background, a light/dark theme switch and a
+    **Downloads** page with a step-by-step guide for non-technical players.
 - **Car, motorbike or bicycle** — choose from right-hand-drive cars, a 50 cc 原付 scooter, a
   250 cc motorcycle or a ママチャリ city bicycle (three tabs in the menu). Each follows its own
   Japanese rules: bicycles may use the pavement slowly (blue-ticket fines, no points, since
@@ -197,7 +217,8 @@ npm run dev        # http://localhost:5173
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm test` | Unit and integration tests (Vitest) |
-| `npm run build` | Production build into `frontend/dist` |
+| `npm run build` | Production build into `frontend/dist`, plus the offline zip at `dist/downloads/michi-offline.zip` |
+| `npm run build:offline` | Only the offline zip (classic script, relative paths, opens from a file) |
 
 ## Controls
 

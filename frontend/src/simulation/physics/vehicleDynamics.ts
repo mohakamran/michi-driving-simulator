@@ -116,7 +116,15 @@ export const speedOf = (s: VehicleState): number => Math.hypot(s.vx, s.vy);
 
 /** Maximum road-wheel angle allowed at the current speed (speed-sensitive steering). */
 export function steerLimit(p: VehicleParams, speed: number): number {
-  return p.maxSteerAngle / (1 + Math.abs(speed) / p.steerSpeedRef);
+  const base = p.maxSteerAngle / (1 + Math.abs(speed) / p.steerSpeedRef);
+  if (!p.kind || p.kind === 'car') return base;
+  // Two-wheelers turn by leaning: the tightest turn at a speed is set by how far the rider can lean
+  // (bicycle ~25°, motorbikes ~35°), well inside tyre grip, so a full steer input never slides the bike.
+  const lean = p.kind === 'bicycle' ? 0.44 : 0.61;
+  const aMax = Math.min(9.81 * Math.tan(lean), 0.75 * 9.81 * p.tyreFriction);
+  const L = p.cgToFront + p.cgToRear;
+  const v2 = Math.max(speed * speed, 1);
+  return Math.min(base, Math.atan((L * aMax) / v2));
 }
 
 /**

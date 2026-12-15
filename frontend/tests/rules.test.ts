@@ -60,7 +60,7 @@ describe('Japanese rule table', () => {
     const e = new SimulationEngine({
       ...QUIET,
       spawn: { position: { x: -60, z: -4.875 }, yaw: Math.PI / 2 },
-      signalTimingOverrides: { C: { offset: 30 } },
+      signalTimingOverrides: { C: { offset: 45 } }, // group-B green: main road red
     });
     e.setControls({ ...NO_CONTROLS, up: true });
     for (let i = 0; i < 9 * PHYSICS_HZ; i++) e.fixedStep();

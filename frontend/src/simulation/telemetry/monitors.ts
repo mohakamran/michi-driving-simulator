@@ -33,6 +33,8 @@ interface ApproachState {
   zoneMinSpeed: number;
   inZone: boolean;
   waitingSince: number | null;
+  /** Crossed on red while the right-turn arrow was lit: legal only if the car then turns right. */
+  arrowPending: { t: number; yaw: number; speed: number; ttg: number } | null;
 }
 
 /**
@@ -53,7 +55,7 @@ export class StopLineMonitor implements Monitor {
     private readonly th: BehaviourThresholds,
   ) {
     for (const a of approaches) {
-      this.state.set(a.id, { prevD: null, zoneMinSpeed: Infinity, inZone: false, waitingSince: null });
+      this.state.set(a.id, { prevD: null, zoneMinSpeed: Infinity, inZone: false, waitingSince: null, arrowPending: null });
     }
   }
 
@@ -69,6 +71,23 @@ export class StopLineMonitor implements Monitor {
       const relevant = aligned && laterallyIn;
       const ctrl = a.signalGroup ? this.signals.get(a.intersectionId) : undefined;
       const aspect = ctrl && a.signalGroup ? ctrl.aspect(a.signalGroup, f.simTime) : null;
+
+      // Right-turn arrow: judge the crossing once it is clear whether the car turned right
+      // (heading swung to the right, i.e. yaw decreased) or went straight / left.
+      if (st.arrowPending) {
+        const p = st.arrowPending;
+        const dy = Math.atan2(Math.sin(f.yaw - p.yaw), Math.cos(f.yaw - p.yaw));
+        if (dy < -0.6) st.arrowPending = null;
+        else if (f.simTime - p.t > 6 || dy > 0.6) {
+          emit('red_light_violation', {
+            approach_id: a.id,
+            intersection_id: a.intersectionId,
+            speed_kmh: round(p.speed * MS_TO_KMH, 2),
+            time_to_green_s: round(p.ttg, 3),
+          });
+          st.arrowPending = null;
+        }
+      }
 
       // Stop-zone tracking.
       const inZone = relevant && d >= -this.th.stopZoneM && d <= 0.5;
@@ -105,7 +124,9 @@ export class StopLineMonitor implements Monitor {
             aspect,
             speed_kmh: round(f.speed * MS_TO_KMH, 2),
           });
-          if (aspect === 'red') {
+          if (aspect === 'red' && ctrl.rightArrow(a.signalGroup, f.simTime)) {
+            st.arrowPending = { t: f.simTime, yaw: f.yaw, speed: f.speed, ttg: ctrl.timeToChange(a.signalGroup, f.simTime) };
+          } else if (aspect === 'red') {
             emit('red_light_violation', {
               approach_id: a.id,
               intersection_id: a.intersectionId,

@@ -8,12 +8,15 @@ export interface SignalPhase {
   duration: number; // s
   A: SignalAspect;
   B: SignalAspect;
+  /** Group whose green right-turn arrow is lit (its main lamp shows red). */
+  arrow?: SignalGroup;
 }
 
 /**
  * Fixed-time two-group traffic-signal controller.
  *
- * Cycle: A green → A yellow → all red → B green → B yellow → all red.
+ * Cycle: A green → A yellow → (A right-turn arrow) → all red → B green → B yellow → (B arrow) → all red.
+ * Japanese practice: yellow 3 s (4 s on faster roads), all-red 2–3 s, arrow 5–7 s.
  * The state is a pure function of simulation time, so it is deterministic and
  * cannot drift with the frame rate.
  */
@@ -32,9 +35,11 @@ export class SignalController {
     const phases: SignalPhase[] = [
       { name: 'A_green', duration: timing.greenA, A: 'green', B: 'red' },
       { name: 'A_yellow', duration: timing.yellow, A: 'yellow', B: 'red' },
+      { name: 'A_arrow', duration: timing.rightArrow ?? 0, A: 'red', B: 'red', arrow: 'A' },
       { name: 'all_red_1', duration: timing.allRed, A: 'red', B: 'red' },
       { name: 'B_green', duration: timing.greenB, A: 'red', B: 'green' },
       { name: 'B_yellow', duration: timing.yellow, A: 'red', B: 'yellow' },
+      { name: 'B_arrow', duration: timing.rightArrow ?? 0, A: 'red', B: 'red', arrow: 'B' },
       { name: 'all_red_2', duration: timing.allRed, A: 'red', B: 'red' },
     ];
     this.phases = phases.filter((p) => p.duration > 0);
@@ -56,6 +61,16 @@ export class SignalController {
 
   aspect(group: SignalGroup, t: number): SignalAspect {
     return this.phaseAt(t).phase[group];
+  }
+
+  /** Whether the group's green right-turn arrow (右折矢印) is lit at time t. */
+  rightArrow(group: SignalGroup, t: number): boolean {
+    return this.phaseAt(t).phase.arrow === group;
+  }
+
+  /** Whether this junction has right-turn arrow units. */
+  get hasArrow(): boolean {
+    return this.phases.some((p) => p.arrow);
   }
 
   /** Seconds until the given group's aspect next changes. */

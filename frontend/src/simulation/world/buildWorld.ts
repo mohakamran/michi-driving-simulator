@@ -41,6 +41,8 @@ import {
   facadeNightTexture,
   glowTexture,
   pedLampTexture,
+  pushButtonSignTexture,
+  arrowLampTexture,
   schoolZoneSignTexture,
 } from './textures';
 import { aiSpec } from '../vehicles/carModel';
@@ -141,14 +143,14 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     mesh(blocks.paving, snowy(track(std({ map: pavingTexture() }))));
     mesh(blocks.lots, snowy(track(std({ map: lotTexture(), color: '#b5ad9a' }))));
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
-    // 川: the river, its stone embankments and the bridge decks.
-    const river = buildRiver(net);
-    if (river) {
-      const water = mesh(river.water, track(std({ color: '#3f6266', roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 })));
-      water.receiveShadow = false;
-      mesh(river.banks, track(std({ color: '#8f8a7e', roughness: 0.95 })));
-      mesh(river.decks, track(std({ color: '#b3afa5', roughness: 0.85 })), true, opts.shadows);
-    }
+  }
+  // 川: the river (town) or canal (school course), its stone embankments and the bridge decks.
+  const river = buildRiver(net);
+  if (river) {
+    const water = mesh(river.water, track(std({ color: '#3f6266', roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 })));
+    water.receiveShadow = false;
+    mesh(river.banks, track(std({ color: '#8f8a7e', roughness: 0.95 })));
+    mesh(river.decks, track(std({ color: '#b3afa5', roughness: 0.85 })), true, opts.shadows);
   }
   const grass = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
@@ -561,6 +563,10 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     return { green: mk('green', '#00e0a8'), yellow: mk('yellow', '#ffb300'), red: mk('red', '#ff3020') };
   };
   const lampMats = new Map<string, Record<SignalAspect, THREE.MeshStandardMaterial>>();
+  // Right-turn arrow lamps (one material per junction group) and the unlit straight-ahead arrow.
+  const arrowMats = new Map<string, THREE.MeshStandardMaterial>();
+  const arrowSets: { ctrl: SignalController; group: 'A' | 'B'; mat: THREE.MeshStandardMaterial }[] = [];
+  const arrowOff = track(std({ color: '#10241f', map: arrowLampTexture('up'), emissive: '#00d39a', emissiveIntensity: 0 }));
   for (const p of layout.props.filter((x) => x.kind === 'traffic_signal')) {
     const ctrl = engine.signals.get(p.intersectionId!);
     if (!ctrl || !p.signalGroup) continue;
@@ -570,12 +576,21 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       mats = {
         green: track(std({ color: '#0d2a22', emissive: '#00d39a', emissiveIntensity: 0 })),
         yellow: track(std({ color: '#2d2508', emissive: '#ffb300', emissiveIntensity: 0 })),
-        red: track(std({ color: '#2d0b0b', emissive: '#ff2a1a', emissiveIntensity: 0 })),
+        red: track(std({ color: '#2d0b0b', emissive: '#ff1608', emissiveIntensity: 0 })),
       };
       lampMats.set(key, mats);
       lampSets.push({ key, ctrl, group: p.signalGroup, mats });
     }
-    root.add(buildTrafficSignal(p, mats, opts.shadows, haloMats(key)));
+    let arrow: THREE.MeshStandardMaterial | undefined;
+    if (ctrl.hasArrow) {
+      arrow = arrowMats.get(key);
+      if (!arrow) {
+        arrow = track(std({ color: '#10241f', map: arrowLampTexture('right'), emissive: '#00d39a', emissiveMap: arrowLampTexture('right'), emissiveIntensity: 0 }));
+        arrowMats.set(key, arrow);
+        arrowSets.push({ ctrl, group: p.signalGroup, mat: arrow });
+      }
+    }
+    root.add(buildTrafficSignal(p, mats, opts.shadows, haloMats(key), arrow, arrowOff));
   }
 
   // ── Pedestrian signals at signalised crossings ─────────────────────────
@@ -585,44 +600,98 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     walk: THREE.MeshStandardMaterial;
   }[] = [];
   const pushBoxMat = track(std({ color: '#f2c21b', roughness: 0.5 }));
+  const pushSignMat = track(std({ map: pushButtonSignTexture(), roughness: 0.6 }));
+  const pedHousingMat = track(std({ color: '#cfcfc6', roughness: 0.6 }));
+  const pedPoleGeo = track(new THREE.CylinderGeometry(0.075, 0.085, 3.8, 10));
+  const pedArmGeo = track(new THREE.BoxGeometry(0.88, 0.07, 0.07));
+  const pedTieGeo = track(new THREE.CylinderGeometry(0.008, 0.008, 0.96, 4));
+  const pedHangerGeo = track(new THREE.BoxGeometry(0.1, 0.16, 0.1));
+  const pedHousingGeo = track(new THREE.BoxGeometry(0.42, 0.98, 0.22));
+  const pedHoodGeo = track(new THREE.BoxGeometry(0.36, 0.025, 0.12));
+  const pedPlateGeo = track(new THREE.PlaneGeometry(0.15, 0.62));
+  const pushPlateMat = track(new THREE.MeshStandardMaterial({ map: pushButtonPlateTexture(), roughness: 0.6 }));
+  // In Japan the pedestrian heads (and the 押ボタン box) are usually fixed to the same pole as the
+  // vehicle signals at the corner. Use that pole when one stands close to where the head belongs.
+  const signalPoles = layout.props.filter((x) => x.kind === 'traffic_signal').map((x) => x.pos);
   for (const link of engine.pedestrians.links) {
     if (!link.signal) continue;
-    const stop = track(std({ color: '#1a0d0d', emissive: '#ff3322', emissiveMap: pedLampTexture('stop'), emissiveIntensity: 0 }));
-    const walk = track(std({ color: '#0b1a18', emissive: '#19e0c0', emissiveMap: pedLampTexture('walk'), emissiveIntensity: 0 }));
+    const stop = track(std({ color: '#3a1c1c', map: pedLampTexture('stop'), emissive: '#ff3322', emissiveMap: pedLampTexture('stop'), emissiveIntensity: 0 }));
+    const walk = track(std({ color: '#163430', map: pedLampTexture('walk'), emissive: '#19e0c0', emissiveMap: pedLampTexture('walk'), emissiveIntensity: 0 }));
     pedHeads.push({ link, stop, walk });
     for (let e = 0; e < 2; e++) {
       const here = link.ends[e].kerb;
       const there = link.ends[1 - e].kerb;
       const dir = { x: there.x - here.x, z: there.z - here.z };
       // Head stands just behind the kerb at the FAR end, facing pedestrians waiting at this end.
-      const pos = PedestrianSystem.signalPolePos(link, e);
+      const own = PedestrianSystem.signalPolePos(link, e);
+      let shared: { x: number; z: number } | null = null;
+      let best = 6.5;
+      for (const sp of signalPoles) {
+        const d = Math.hypot(sp.x - own.x, sp.z - own.z);
+        if (d < best) {
+          best = d;
+          shared = sp;
+        }
+      }
+      const pos = shared ?? own;
       const g = new THREE.Group();
       g.position.set(pos.x, CURB_HEIGHT, pos.z);
       g.rotation.y = Math.atan2(-dir.x, -dir.z);
-      const pole = new THREE.Mesh(templates.pedPoleGeo, templates.metal);
-      pole.position.y = 1.5;
-      g.add(pole);
-      const box = new THREE.Mesh(templates.pedBoxGeo, templates.darkMetal);
-      box.position.set(0, 2.55, 0);
-      g.add(box);
+      // The head hangs from a side arm so it sits beside the pole, toward the crossing (local +Z
+      // faces the people waiting at the other end).
+      const toward = { x: there.x - pos.x, z: there.z - pos.z };
+      const ry = g.rotation.y;
+      const sgn = toward.x * Math.cos(ry) - toward.z * Math.sin(ry) >= 0 ? 1 : -1;
+      const reach = 0.78;
+      if (!shared) {
+        const pole = new THREE.Mesh(pedPoleGeo, templates.metal);
+        pole.position.y = 1.9;
+        g.add(pole);
+      }
+      const arm = new THREE.Mesh(pedArmGeo, templates.metal);
+      arm.position.set((sgn * (reach + 0.1)) / 2, 3.08, 0);
+      g.add(arm);
+      // Tie rod from higher up the pole to the arm end, as on real pedestrian-signal brackets.
+      const tie = new THREE.Mesh(pedTieGeo, templates.metal);
+      tie.position.set((sgn * reach) / 2, 3.36, 0);
+      tie.rotation.z = sgn * Math.atan2(reach, 0.56);
+      g.add(tie);
+      const hanger = new THREE.Mesh(pedHangerGeo, templates.darkMetal);
+      hanger.position.set(sgn * reach, 2.98, 0);
+      g.add(hanger);
+      const head = new THREE.Group();
+      head.position.set(sgn * reach, 2.45, 0);
+      g.add(head);
+      head.add(new THREE.Mesh(pedHousingGeo, pedHousingMat));
       for (const [mat, y] of [
-        [stop, 2.8],
-        [walk, 2.3],
+        [stop, 0.23],
+        [walk, -0.23],
       ] as [THREE.MeshStandardMaterial, number][]) {
         const lamp = new THREE.Mesh(templates.pedLampGeo, mat);
-        lamp.position.set(0, y, 0.14);
-        g.add(lamp);
+        lamp.position.set(0, y, 0.116);
+        head.add(lamp);
+        const hood = new THREE.Mesh(pedHoodGeo, templates.darkMetal);
+        hood.position.set(0, y + 0.19, 0.17);
+        head.add(hood);
       }
       if (link.crosswalk.pushButton) {
-        // 押しボタン箱: the yellow push-button box at hand height (both faces, for either kerb).
-        const btn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.12), pushBoxMat);
-        btn.position.set(0, 1.15, 0);
-        g.add(btn);
-        const press = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), templates.metal);
-        press.rotation.x = Math.PI / 2;
-        press.position.set(0, 1.1, 0);
-        g.add(press);
+        const plate = new THREE.Mesh(pedPlateGeo, pushSignMat);
+        plate.position.set(sgn * (reach - 0.36), 2.45, 0.02);
+        g.add(plate);
       }
+      // 押ボタン箱: the yellow push-button box at hand height on the pole, with its
+      // 「おしてください」 plate, on the road side where people wait at this corner.
+      const pz = (shared ? 0.17 : 0.07) + 0.06;
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.12), pushBoxMat);
+      btn.position.set(0, 1.15, pz);
+      g.add(btn);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.27), pushPlateMat);
+      plate.position.set(0, 1.15, pz + 0.061);
+      g.add(plate);
+      const press = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 12), templates.metal);
+      press.rotation.x = Math.PI / 2;
+      press.position.set(0, 1.09, pz + 0.07);
+      g.add(press);
       root.add(g);
     }
   }
@@ -660,6 +729,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
           if (h) h.opacity = on ? 1 : 0;
         }
       }
+      for (const s of arrowSets) s.mat.emissiveIntensity = s.ctrl.rightArrow(s.group, simTime) ? 4.5 : 0.03;
       for (const h of pedHeads) {
         const st = engine.pedestrians.signalFor(h.link, engine.signals, simTime);
         const blinkOn = Math.floor(simTime * 2) % 2 === 0;
@@ -1095,11 +1165,44 @@ function buildKonbini(
   return g;
 }
 
+/** Face plate of a Japanese pedestrian push-button box: 「おしてください」 and 押ボタン. */
+let pushPlateTex: THREE.CanvasTexture | null = null;
+function pushButtonPlateTexture(): THREE.Texture {
+  if (pushPlateTex) return pushPlateTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 180;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#f2c21b';
+  x.fillRect(0, 0, 128, 180);
+  x.fillStyle = '#1b1b1b';
+  x.font = 'bold 26px sans-serif';
+  x.textAlign = 'center';
+  x.fillText('押ボタン', 64, 36);
+  x.font = '18px sans-serif';
+  x.fillText('おしてください', 64, 64);
+  // The button ring and the "wait" lamp (おまちください).
+  x.fillStyle = '#d0d0d0';
+  x.beginPath();
+  x.arc(64, 112, 26, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#b3261e';
+  x.fillRect(30, 150, 68, 18);
+  x.fillStyle = '#ffffff';
+  x.font = '13px sans-serif';
+  x.fillText('おまちください', 64, 164);
+  pushPlateTex = new THREE.CanvasTexture(c);
+  pushPlateTex.colorSpace = THREE.SRGBColorSpace;
+  return pushPlateTex;
+}
+
 function buildTrafficSignal(
   p: Prop,
   mats: Record<SignalAspect, THREE.MeshStandardMaterial>,
   shadows: boolean,
   halos: Record<SignalAspect, THREE.MeshBasicMaterial>,
+  arrow?: THREE.MeshStandardMaterial,
+  arrowOff?: THREE.MeshStandardMaterial,
 ): THREE.Group {
   // Local frame: +Z = toward the carriageway (arm direction), +X = inbound
   // travel direction, so lamps face −X (toward approaching drivers).
@@ -1116,9 +1219,11 @@ function buildTrafficSignal(
   armMesh.position.set(0, 5.8, (arm + 0.3) / 2);
   g.add(armMesh);
   const housingMat = std({ color: '#7d8389', metalness: 0.3, roughness: 0.6 });
+  // Hoods (庇) are open half-shells: draw both faces so the inside shows from below.
+  const hoodMat = std({ color: '#6c7278', metalness: 0.3, roughness: 0.7, side: THREE.DoubleSide });
   const lampGeo = new THREE.CircleGeometry(0.26, 28);
-  const haloGeo = new THREE.PlaneGeometry(2.8, 2.8);
-  const visorGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.22, 18, 1, true, 0, Math.PI);
+  const haloGeo = new THREE.PlaneGeometry(1.7, 1.7);
+  const visorGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.32, 18, 1, true, 0, Math.PI);
   const backGeo = new THREE.BoxGeometry(0.02, 0.8, 2.0);
   // Japanese order seen by the driver: green (left) – yellow – red (right).
   // Driver's right is local +Z here.
@@ -1147,11 +1252,32 @@ function buildTrafficSignal(
       halo.rotation.y = -Math.PI / 2;
       halo.renderOrder = 3;
       h.add(halo);
-      const visor = new THREE.Mesh(visorGeo, housingMat);
+      const visor = new THREE.Mesh(visorGeo, hoodMat);
+      // Hood axis points at the driver; the half-shell covers the top of the lamp (庇).
       visor.rotation.z = Math.PI / 2;
-      visor.rotation.y = Math.PI / 2;
-      visor.position.set(-0.3, 0.02, dz);
+      visor.position.set(-0.35, 0.02, dz);
       h.add(visor);
+    }
+    // 矢印信号: arrow unit under the yellow and red lamps (↑ unlit here, → for the right-turn arrow).
+    if (arrow && arrowOff) {
+      const unit = new THREE.Group();
+      unit.position.set(0, -0.72, 0.31);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 1.32), housingMat);
+      unit.add(box);
+      for (const [mat, dz] of [
+        [arrowOff, -0.31],
+        [arrow, 0.31],
+      ] as [THREE.MeshStandardMaterial, number][]) {
+        const lamp = new THREE.Mesh(lampGeo, mat);
+        lamp.position.set(-0.175, 0, dz);
+        lamp.rotation.y = -Math.PI / 2;
+        unit.add(lamp);
+        const visor = new THREE.Mesh(visorGeo, hoodMat);
+        visor.rotation.z = Math.PI / 2;
+        visor.position.set(-0.34, 0.02, dz);
+        unit.add(visor);
+      }
+      h.add(unit);
     }
     g.add(h);
   };

@@ -25,13 +25,18 @@ const Td = ({ children }: { children: ReactNode }) => <td className="border-b bo
 export function FeaturesPage() {
   const t = useT();
   const toc: [string, string][] = [
+    ['trailer', t('Release trailer', 'リリース映像')],
     ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
+    ['riderview', t("Rider's view and mirrors", 'ライダー視点とミラー')],
     ['ebike', t('Electric-assist bicycle', '電動アシスト自転車')],
     ['bigbikes', t('Big motorbikes', '大型バイク')],
     ['rules', t('Rules for each vehicle', '乗り物ごとのルール')],
     ['traffic', t('Mixed AI traffic', '混在するAI交通')],
     ['pedestrians', t('Every kind of pedestrian', 'さまざまな歩行者')],
+    ['signals', t('Japanese signals', '日本の信号')],
     ['town', t('A Japanese town', '日本の街')],
+    ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
+    ['police', t('Police and crossings', '警察と横断歩道')],
     ['school', t('Driving school', '教習所')],
     ['cockpit', t('Cockpit and cameras', '運転席とカメラ')],
     ['weather', t('Time and weather', '時間帯と天気')],
@@ -58,6 +63,19 @@ export function FeaturesPage() {
         ))}
       </nav>
 
+      <section id="trailer" className="mt-10 scroll-mt-6">
+        <h2 className="text-xl font-semibold text-slate-900">{t('Release trailer', 'リリース映像')}</h2>
+        <p className="mt-2 text-sm leading-7 text-slate-600">
+          {t(
+            'One minute recorded inside the simulator: car, motorbike, bicycle and e-bike, the driving school, the town by day, by night and in the rain.',
+            'シミュレーター内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
+          )}
+        </p>
+        <video className="mt-4 w-full rounded-xl border border-slate-200 bg-black shadow-sm" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
+          <source src="/video/michi-release.mp4" type="video/mp4" />
+        </video>
+      </section>
+
       <Feature id="vehicles" icon="🚲" title={t('Choose a car, a motorbike or a bicycle', '車・バイク・自転車から選べる')} img="/img/features/vehicle-picker.jpg" caption={t('The vehicle step of the menu: three tabs — Cars, Motorbikes, Bicycles.', 'メニューの「乗り物」画面：自動車・バイク・自転車の3つのタブ。')}>
         <p>
           {t(
@@ -74,6 +92,22 @@ export function FeaturesPage() {
       </Feature>
       <Figure src="/img/features/bicycle-ride.jpg" alt={t('Riding the city bicycle', '自転車で走行')} caption={t('Riding the bicycle on the left of the road. The rules reminder appears at the start of each ride.', '車道の左側を自転車で走行。走り始めにルールの案内が出ます。')} />
       <Figure src="/img/features/motorbikes.jpg" alt={t('Motorbikes', 'バイク')} caption={t('The Motorbikes tab: 50 cc scooter (原付) and 250 cc motorcycle, with a turntable preview.', 'バイクのタブ：50cc原付と250ccバイク。ターンテーブルでプレビュー。')} />
+
+      <Feature id="riderview" icon="🪞" title={t("Rider's view with real hands and live mirrors", 'ライダー視点：手とリアルタイムのミラー')} img="/img/features/motorbike-rider-view.jpg" caption={t('Rider’s view on the 1000 cc sports bike: gloved hands on the grips, the dash, and the bar mirrors showing the car behind.', '1000ccスポーツバイクのライダー視点：グリップを握るグローブの手、メーター、後続車が映るミラー。')}>
+        <p>
+          {t(
+            'Every motorbike and bicycle has a first-person view: your hands on the grips (gloves on motorbikes), the handlebar, the speedometer or the e-bike assist display, and on motorbikes two bar-end mirrors that show the traffic behind you live. The ママチャリ view sits upright like the real bike. Two-wheelers steer by leaning, so at speed the bars turn less and the bike no longer slides out of a turn.',
+            'すべてのバイクと自転車に一人称視点があります：グリップを握る手（バイクはグローブ）、ハンドル、スピードメーターまたは電動アシストの表示。バイクは左右のミラーに後ろの交通がリアルタイムで映ります。ママチャリは実車のように上体を起こした視点。二輪車は車体を傾けて曲がるため、速度が上がるとハンドルの切れ角が小さくなり、カーブで滑らなくなりました。',
+          )}
+        </p>
+        <p>
+          {t(
+            'Damage messages name what you ride: “Your bicycle is too damaged to ride”, 「バイクが大破しました」. The mouse pointer hides while you are moving and comes back when you stop or pause.',
+            '損傷のメッセージは乗り物に合わせて表示されます（「自転車が大破しました」「バイクが大破しました」など）。走行中はマウスポインターが消え、停止・一時停止すると表示されます。',
+          )}
+        </p>
+      </Feature>
+      <Figure src="/img/features/bicycle-rider-view.jpg" alt={t('E-bike rider view', '電動アシスト自転車の視点')} caption={t('On the e-bike: hands on the grips and the assist display with battery level.', '電動アシスト自転車：グリップを握る手とバッテリー残量つきのアシスト表示。')} />
 
       <Feature id="ebike" icon="🔋" title={t('Electric-assist bicycle (電動アシスト自転車) with a real battery', 'バッテリー付きの電動アシスト自転車')} img="/img/features/ebike-picker.jpg" caption={t('The Sakura E-Assist in the Bicycles tab: battery pack on the frame, hub motor and a child seat on the carrier.', '自転車タブの「さくら 電動アシスト」：フレームのバッテリー、ハブモーター、荷台の子ども乗せ。')}>
         <p>
@@ -245,6 +279,22 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
+      <Feature id="signals" icon="🚥" title={t('Japanese traffic signals: hoods, arrows and push buttons', '日本の信号機：フード・矢印・押しボタン')} img="/img/features/signal-arrow.jpg" caption={t('A main junction: three lamps with hoods, and the green right-turn arrow lit while the main signal is red.', '主要交差点：フード付きの3灯と、赤信号の間に点灯する右折の青矢印。')}>
+        <p>
+          {t(
+            'Vehicle signals have a hood (visor) over every lamp. At the main junctions of the town and at the school crossroads an arrow unit sits under the lamps: after the yellow, the main light turns red and a green right-turn arrow (右折矢印) lets the waiting right-turners go for 5–6 seconds. Turning right on the arrow is legal; going straight on red is not. Green times follow Japanese practice (yellow 3 s, all-red 2 s, longer green on the main road).',
+            '車両用信号の各灯にはフードがあります。街の主要交差点と教習所の交差点には矢印灯があり、黄色のあと赤になってから右折の青矢印が5〜6秒点灯し、待っていた右折車が進めます。矢印での右折は合法、赤での直進は違反です。時間は日本の一般的な設定（黄3秒・全赤2秒、主道路は青が長い）。',
+          )}
+        </p>
+        <p>
+          {t(
+            'Pedestrian signals hang from an arm on the same pole as the vehicle signal (or on their own pole across the road), with a red standing figure and a green walking figure made of LEDs. Push-button crossings have the 押ボタン式 plate and a yellow box on the pole (「おしてください」).',
+            '歩行者用信号は車両用信号と同じ柱の腕木（または道路の反対側の専用柱）に付き、赤の立ち姿・青の歩く姿がLEDで表示されます。押しボタン式の横断歩道には「押ボタン式」の表示板と、柱の黄色い押しボタン箱（「おしてください」）があります。',
+          )}
+        </p>
+      </Feature>
+      <Figure src="/img/features/ped-signal-pushbutton.jpg" alt={t('Pedestrian signal with push button', '押しボタン式の歩行者用信号')} caption={t('Pedestrian signal on the shared pole, with the 押ボタン式 plate and the yellow push-button box.', '共用柱の歩行者用信号。「押ボタン式」の表示板と黄色い押しボタン箱。')} />
+
       <Feature id="town" icon="🏙" title={t('A Japanese town', '日本の街')} img="/img/features/river-bridge.jpg" caption={t('A wide junction by the Sakura River (桜川), with railings along its banks.', '桜川のそばの広い交差点。川岸には柵があります。')}>
         <p>
           {t(
@@ -254,11 +304,29 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="school" icon="🏫" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/school-course.jpg" alt={t('Driving-school course', '教習所コース')}>
+      <Feature id="sites" icon="🏥" title={t('Hospital, university and warehouse store — with AI parking', '病院・大学・倉庫市場とAIの駐車')} img="/img/features/hospital-parking.jpg" caption={t('Sakuragaoka General Hospital and its car park, with AI cars parked in the bays.', '桜ヶ丘総合病院と駐車場。AIの車が区画に駐車しています。')}>
         <p>
           {t(
-            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor who scores you out of 100, plus timed missions with rewards.',
-            '教習所コースで S字・クランク・坂道発進・踏切・駐車。教官が100点満点で採点します。報酬つきのタイムミッションもあります。',
+            'The town has three big destinations, each with a marked car park: KURA WAREHOUSE (a fictional warehouse store), Sakuragaoka University (main hall, library and lecture halls on a lawn) and Sakuragaoka General Hospital (with a bus stop). AI drivers slow down, indicate, turn in, park nose-in, wait a while, then reverse out, indicate and rejoin the traffic — one car at a time per car park, giving way to you.',
+            '街には駐車場つきの大きな目的地が3つあります：KURA WAREHOUSE 倉庫市場（架空の店）、桜ヶ丘大学（本館・図書館・講義棟と芝生）、桜ヶ丘総合病院（バス停あり）。AIの車は減速・合図して駐車場に入り、前向きに駐車し、しばらくしてバックで出て合図し、車の流れに戻ります（駐車場ごとに1台ずつ、プレイヤーに道を譲ります）。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="school" icon="🏫" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/features/school-campus.jpg" alt={t('Driving-school course', '教習所コース')} caption={t('The driving school from above: the canal with bridges, sakura trees and flower beds, the curves and the open practice area.', '上から見た教習所：橋のかかる水路、桜並木と花壇、カーブ、広い練習エリア。')}>
+        <p>
+          {t(
+            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor who scores you out of 100, plus timed missions with rewards. The course now has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
+            '教習所コースで S字・クランク・坂道発進・踏切・駐車。教官が100点満点で採点します。報酬つきのタイムミッションもあります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="police" icon="🚓" title={t('Police chases and crossings', '警察の追跡と横断歩道')}>
+        <p>
+          {t(
+            'Ordinary violations give fines and points, as in Japan. The police only chase you when the fines add up to ¥300,000 or more, or after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If a rider bumps into someone they say 「すみません！」.',
+            '通常の違反は日本と同じく反則金と点数。警察が追跡するのは、反則金の合計が30万円以上になったとき、または時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。ライダーが人にぶつかると「すみません！」と言います。',
           )}
         </p>
       </Feature>

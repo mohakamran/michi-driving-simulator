@@ -1,3 +1,5 @@
+import { vehicleNoun } from '../../simulation/vehicles/vehicleModel';
+import type { VehicleKind } from '../../simulation/vehicles/params';
 import { useEffect, useRef } from 'react';
 import { useSimStore } from '../../stores/simStore';
 import { useT } from '../../i18n';
@@ -12,7 +14,8 @@ const fmtTime = (s: number) => {
 const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb300', red: '#ff3b2f' };
 
 
-export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: string; onPause: () => void; showPenalties: boolean }) {
+export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioName: string; onPause: () => void; showPenalties: boolean; kind?: VehicleKind }) {
+  const noun = vehicleNoun(kind);
   const hud = useSimStore((s) => s.hud);
   // The speed panel grows when chips (following distance, battery) appear: publish its height so
   // the map above it moves up instead of overlapping.
@@ -266,7 +269,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       {/* Damage + camera */}
       <div className={`absolute bottom-5 left-5 rounded-md ${touch ? 'hidden' : ''} bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
         <div className="flex items-center gap-2">
-          <span className="text-slate-300" title={t('At 100% the car is out of action and the drive ends', '100% になると車は動かなくなり、運転は終了します')}>
+          <span className="text-slate-300" title={t(`At 100% your ${noun.en} is out of action and the ${kind && kind !== 'car' ? 'ride' : 'drive'} ends`, `100% になると${noun.ja}は動かなくなり、走行は終了します`)}>
             {t('Damage', '損傷')}
           </span>
           <div className="h-1.5 w-24 overflow-hidden rounded bg-slate-700">

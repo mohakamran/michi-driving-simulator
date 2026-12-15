@@ -78,7 +78,7 @@ function rider(
   grips: [THREE.Vector3, THREE.Vector3],
   feet: [THREE.Vector3, THREE.Vector3],
   lean: number,
-  mats: { top: THREE.Material; trousers: THREE.Material; skin: THREE.Material; helmet: THREE.Material | null; shoes: THREE.Material },
+  mats: { top: THREE.Material; trousers: THREE.Material; skin: THREE.Material; helmet: THREE.Material | null; shoes: THREE.Material; hair: THREE.Material; gloves: THREE.Material },
   fullFace: boolean,
   pedalling = false,
 ): THREE.Group {
@@ -92,11 +92,29 @@ function rider(
   torso.position.copy(hip).lerp(shoulder, 0.5);
   torso.rotation.x = lean;
   g.add(torso);
-  // Head (and helmet)
+  // Neck, head (slightly taller than wide) and, without a helmet, hair.
   const head = V(0, shoulder.y + 0.2, shoulder.z + 0.04);
-  const h = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), mats.skin);
+  g.add(tube(shoulder.clone().add(V(0, 0.02, 0)), head.clone().add(V(0, -0.08, -0.01)), 0.045, mats.skin, 8));
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), mats.skin);
+  h.scale.set(0.92, 1.1, 1);
   h.position.copy(head);
   g.add(h);
+  // Nose and ears so the head reads as a face, not a ball.
+  g.add(box(0.03, 0.04, 0.03, mats.skin, 0, head.y - 0.01, head.z + 0.1));
+  for (const sx of [1, -1]) g.add(box(0.02, 0.05, 0.03, mats.skin, sx * 0.093, head.y, head.z - 0.005));
+  if (!mats.helmet) {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.107, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mats.hair);
+    hair.scale.set(0.95, 1.1, 1.04);
+    hair.rotation.x = -0.35;
+    hair.position.copy(head).add(V(0, 0.012, -0.012));
+    g.add(hair);
+  }
+  // Shoulders, so the arms join the body.
+  for (const sx of [1, -1]) {
+    const j = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mats.top);
+    j.position.set(sx * 0.19, shoulder.y - 0.04, shoulder.z);
+    g.add(j);
+  }
   if (mats.helmet) {
     const hel = new THREE.Mesh(new THREE.SphereGeometry(fullFace ? 0.15 : 0.135, 16, 12, 0, Math.PI * 2, 0, fullFace ? Math.PI * 0.8 : Math.PI * 0.55), mats.helmet);
     hel.position.copy(head).add(V(0, 0.02, 0));
@@ -114,10 +132,14 @@ function rider(
     const sh = V(side * 0.2, shoulder.y - 0.04, shoulder.z);
     const gp = grips[i];
     const el = sh.clone().lerp(gp, 0.5).add(V(side * 0.06, -0.06, 0));
-    g.add(tube(sh, el, 0.045, mats.top, 6), tube(el, gp, 0.04, mats.top, 6));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mats.skin);
+    g.add(tube(sh, el, 0.05, mats.top, 8), tube(el, gp, 0.042, mats.top, 8));
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), mats.top);
+    elbow.position.copy(el);
+    // Hand wrapped round the grip (gloves on a motorbike).
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), fullFace || mats.helmet ? mats.gloves : mats.skin);
+    hand.scale.set(0.9, 0.8, 1.25);
     hand.position.copy(gp);
-    g.add(hand);
+    g.add(elbow, hand);
   }
   // Legs: hip → knee → foot. Pedalling legs (bicycle) are posed every frame by `pedal()`.
   if (pedalling) {
@@ -213,7 +235,7 @@ export const BIKE_DIMS: Record<BikeKind, BikeDims> = {
 export function buildBikeModel(
   kind: BikeKind,
   color: string,
-  opts: { lights: boolean; rider?: boolean; riderTop?: string; helmet?: string; pedalling?: boolean },
+  opts: { lights: boolean; rider?: boolean; riderTop?: string; helmet?: string; hair?: string; pedalling?: boolean },
 ): CarModel {
   const D = BIKE_DIMS[kind];
   const R = D.wheelRadius;
@@ -476,6 +498,8 @@ export function buildBikeModel(
       trousers: new THREE.MeshStandardMaterial({ color: '#2b2f3a', roughness: 0.85 }),
       skin: new THREE.MeshStandardMaterial({ color: '#e2b996', roughness: 0.7 }),
       shoes: new THREE.MeshStandardMaterial({ color: '#2a2422', roughness: 0.7 }),
+      hair: new THREE.MeshStandardMaterial({ color: opts.hair ?? '#1c1714', roughness: 0.9 }),
+      gloves: new THREE.MeshStandardMaterial({ color: '#1e1f22', roughness: 0.6 }),
       helmet: cycle ? (opts.helmet ? new THREE.MeshStandardMaterial({ color: opts.helmet, roughness: 0.4 }) : null) : new THREE.MeshStandardMaterial({ color: opts.helmet ?? (kind === 'motorcycle' ? '#e8e8e4' : '#f2f2ee'), metalness: 0.2, roughness: 0.25 }),
     };
     const r = rider(seat, grips, feet, lean, mats, kind === 'motorcycle' || kind === 'sport', cycle && opts.pedalling === true);
@@ -494,6 +518,10 @@ export function buildBikeModel(
 
   root.userData.bike = kind;
   root.userData.barMirrors = barMirrors;
+  // For the rider's first-person view: the grips (body frame), the steering pivot and the bike kind.
+  root.userData.grips = grips;
+  root.userData.pivot = pivot;
+  root.userData.bikeKind = kind;
   const zc = (D.zFront + D.zRear) / 2;
   const length = D.zFront - D.zRear + 2 * R;
   const model: CarModel = {

@@ -8,7 +8,7 @@ import { useSimStore } from '../../stores/simStore';
 export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
 
 /** Speaks instructor lines with the browser's speech synthesis (Japanese voice if installed). */
-function speak(text: string, lang: 'ja' | 'en') {
+export function speak(text: string, lang: 'ja' | 'en') {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang === 'ja' ? 'ja-JP' : 'en-GB';

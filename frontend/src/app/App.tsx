@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LandingPage } from '../pages/LandingPage';
 import { DocsPage } from '../pages/DocsPage';
 import { FeaturesPage } from '../pages/site/FeaturesPage';
 import { InstallPage } from '../pages/site/InstallPage';
+import { DownloadsPage } from '../pages/site/DownloadsPage';
 import { DevelopersPage } from '../pages/site/DevelopersPage';
 import { AboutPage } from '../pages/site/AboutPage';
 import { ContactPage } from '../pages/site/ContactPage';
@@ -21,9 +22,12 @@ function Loading() {
   );
 }
 
+// The downloaded offline copy runs from a file (file://), where only hash URLs work.
+const Router = typeof location !== 'undefined' && location.protocol === 'file:' ? HashRouter : BrowserRouter;
+
 export function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route
@@ -36,12 +40,14 @@ export function App() {
         />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/downloads" element={<DownloadsPage />} />
+        <Route path="/download" element={<Navigate to="/downloads" replace />} />
         <Route path="/install" element={<InstallPage />} />
         <Route path="/developers" element={<DevelopersPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }

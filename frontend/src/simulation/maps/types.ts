@@ -34,6 +34,11 @@ export interface SignalTiming {
   allRed: number;
   /** Offset into the cycle at t = 0 (s). */
   offset: number;
+  /**
+   * 右折矢印: seconds of green right-turn arrow after each group's yellow (main lamp red, → lit),
+   * so right-turners waiting in the junction can clear. Omit for no arrow unit.
+   */
+  rightArrow?: number;
 }
 
 export interface IntersectionDef {

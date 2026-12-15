@@ -328,7 +328,8 @@ const BICYCLE: VehicleParams = {
   suspensionDamping: 0.5,
   pitchPerAccel: 0.002,
   rollPerAccel: 0,
-  driverEye: { right: 0, up: 0.68, forward: -0.12 },
+  // Upright ママチャリ posture: head above and behind the saddle line, bars low in front.
+  driverEye: { right: 0, up: 0.66, forward: -0.3 },
 };
 
 /** 原付 50 cc scooter with its rider (~80 kg + 65 kg). Legal maximum 30 km/h. */

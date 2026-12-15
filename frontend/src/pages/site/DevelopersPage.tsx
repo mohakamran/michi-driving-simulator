@@ -308,11 +308,18 @@ e.battery                            // e-bike battery { wh, capWh, charging }`}
         <li>{t('Fork, make a branch, keep the checks green, and open a pull request describing what you changed and why.', 'フォークしてブランチを作り、チェックを通してから、変更内容と理由を書いたプルリクエストを送ってください。')}</li>
         <li>{t('Use fictional brands and original assets only; keep rule values sourced (comment where a fine or rule comes from).', '架空のブランドとオリジナル素材のみを使い、ルールの数値には出典をコメントで残してください。')}</li>
         <li>
-          {t('The project has no open-source licence file yet, so please ', 'まだオープンソースのライセンスファイルがないため、再利用や再配布の前に ')}
-          <Link to="/contact" className="text-blue-700 underline hover:no-underline">
-            {t('contact the author', '作者に連絡')}
-          </Link>
-          {t(' before reusing or redistributing the code.', ' してください。')}
+          {t('Every pull request is reviewed and approved by the maintainer before it is merged; only merged changes reach the live site and the download. See ', 'すべてのプルリクエストはメンテナーが確認・承認してからマージされます。マージされた変更だけがサイトとダウンロードに反映されます。詳しくは ')}
+          <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+            CONTRIBUTING.md
+          </a>
+          {t('.', ' を参照。')}
+        </li>
+        <li>
+          {t('MICHI is open source under the ', 'MICHI は ')}
+          <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+            {t('MIT licence', 'MIT ライセンス')}
+          </a>
+          {t(': you may use, change and share the code, keeping the copyright notice.', ' のオープンソースです。著作権表示を残せば、コードの利用・変更・再配布が自由にできます。')}
         </li>
       </ul>
     </SiteLayout>

@@ -194,12 +194,14 @@ function place(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
 export function pedal(model: CarModel, angle: number): void {
   const crank = model.root.userData.crank as THREE.Group | undefined;
   if (!crank) return;
-  crank.rotation.x = -angle;
+  // Forward pedalling: seen from the right (+z ahead) each foot goes top → front → bottom → back,
+  // i.e. the pedal at the front of the stroke moves down as `angle` increases.
+  crank.rotation.x = angle;
   const legs = model.root.userData.legs as PedalLeg[] | undefined;
   if (!legs) return;
   for (const L of legs) {
     const a = angle + (L.side > 0 ? 0 : Math.PI);
-    const foot = V(L.side * 0.14, BB.y + Math.sin(a) * CRANK, BB.z + Math.cos(a) * CRANK);
+    const foot = V(L.side * 0.14, BB.y - Math.sin(a) * CRANK, BB.z + Math.cos(a) * CRANK);
     const dz = foot.z - L.hip.z;
     const dy = foot.y - L.hip.y;
     const d = Math.min(Math.hypot(dz, dy), THIGH + SHIN - 0.005);

@@ -1,3 +1,5 @@
+import { TEST_DURATIONS, type TestMinutes } from '../simulation/skilltest/skillTest';
+import { TestPanel, TestResultOverlay } from '../features/simulation/SkillTestUI';
 import { tr, useLang } from '../i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimulationEngine, SIMULATION_VERSION, PHYSICS_HZ } from '../simulation/engine/SimulationEngine';
@@ -34,7 +36,7 @@ import { codebookCsv, fileSafe, loadSessionLog, rowsToCsv, saveSessionRow, sessi
 
 const SETUP_KEY = 'michi.setup';
 const IN_DRIVE_KEY = 'michi.inDrive';
-const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'battery_empty', 'arrested', 'lesson_result', 'mission_result'];
+const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'battery_empty', 'arrested', 'lesson_result', 'mission_result', 'test_result'];
 const DEFAULT_SETUP: DriveSetup = {
   mapId: DRIVING_SCHOOL_MAP.id,
   mode: 'free',
@@ -57,7 +59,8 @@ function loadSetup(): DriveSetup {
       const okMode =
         s.mode === 'free' ||
         (s.mode.startsWith('mission:') && MISSIONS_BY_ID[s.mode.slice(8)]?.mapId === s.mapId) ||
-        (s.mode.startsWith('lesson:') && LESSONS_BY_ID[s.mode.slice(7)] && s.mapId === DRIVING_SCHOOL_MAP.id);
+        (s.mode.startsWith('lesson:') && LESSONS_BY_ID[s.mode.slice(7)] && s.mapId === DRIVING_SCHOOL_MAP.id) ||
+        testMinutes(s.mode) !== null;
       if (!okMode) s.mode = 'free';
       if (VEHICLES_BY_ID[s.vehicleId]) return s;
     }
@@ -67,7 +70,26 @@ function loadSetup(): DriveSetup {
   return DEFAULT_SETUP;
 }
 
+/** Minutes of a "Test my driving" mode ('test:2' / 'test:5'), else null. */
+function testMinutes(mode: string): TestMinutes | null {
+  const m = Number(mode.startsWith('test:') ? mode.slice(5) : NaN);
+  return (TEST_DURATIONS as readonly number[]).includes(m) ? (m as TestMinutes) : null;
+}
+
 function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
+  const test = testMinutes(setup.mode);
+  if (test) {
+    // The test uses the same streets, traffic and conditions as practice, with no lesson or mission;
+    // only the countdown and the scoring are added. Conditions stay fixed during the test.
+    const practice = scenarioFrom({ ...setup, mode: 'free' }, spawnSeed);
+    return {
+      ...practice,
+      id: `test-${test}min`,
+      name: `${tr('Test my driving', '運転技能チェック')} · ${test} ${tr('min', '分')}`,
+      skillTest: { durationS: test * 60 },
+      allowEnvironmentChange: false,
+    };
+  }
   const mission = setup.mode.startsWith('mission:') ? MISSIONS_BY_ID[setup.mode.slice(8)] : undefined;
   const lesson = setup.mode.startsWith('lesson:') ? LESSONS_BY_ID[setup.mode.slice(7)] : undefined;
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
@@ -336,6 +358,7 @@ export function DrivePage() {
 
   const research = useResearch();
   const endSession = () => {
+    engine.endSkillTest('quit');
     useSimStore.getState().setPhase('ended');
     const sum = summarise(engine.telemetry.samples, engine.events.events);
     setSummary(sum);
@@ -365,6 +388,7 @@ export function DrivePage() {
           pedestrians: scenario.pedestrians.density,
           lesson_score: L ? L.score : null,
           lesson_passed: L ? (L.status === 'passed' ? 1 : 0) : null,
+          test_score: engine.skillTestResult()?.score ?? null,
           mission_status: engine.mission ? engine.mission.result(engine.penalties.points).status : null,
           simulation_version: SIMULATION_VERSION,
         },
@@ -383,6 +407,7 @@ export function DrivePage() {
     scenario,
     final_environment: engine.environment,
     mission_result: engine.mission ? engine.mission.result(engine.penalties.points) : null,
+    skill_test_result: engine.skillTestResult(),
     map_id: engine.map.id,
     vehicle: engine.params,
     simulation_version: SIMULATION_VERSION,
@@ -415,6 +440,7 @@ export function DrivePage() {
             showPenalties={scenario.rules.penaltiesEnabled && scenario.rules.feedback === 'notice'}
           />
           <MissionPanel />
+          {engine.skillTest && <TestPanel engine={engine} />}
           <BackMonitorPanel />
           {engine.lesson && <InstructorPanel engine={engine} voice={voice} />}
           <PoliceBanner />
@@ -479,6 +505,20 @@ export function DrivePage() {
               restart(false);
             };
           })()}
+        />
+      )}
+      {phase === 'test_result' && (
+        <TestResultOverlay
+          engine={engine}
+          minutes={testMinutes(setup.mode) ?? 2}
+          mapName={school ? tr('driving school', '教習所') : tr('town', '街')}
+          onRetry={() => restart(false)}
+          onMenu={() => restart(true)}
+          onSummary={endSession}
+          onOther={(m) => {
+            setSetup({ ...setup, mode: `test:${m}` });
+            restart(false);
+          }}
         />
       )}
       {phase === 'mission_result' && <MissionResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />}

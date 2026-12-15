@@ -26,6 +26,7 @@ export function FeaturesPage() {
   const t = useT();
   const toc: [string, string][] = [
     ['trailer', t('Release trailer', 'リリース映像')],
+    ['skilltest', t('Test my driving', '運転技能チェック')],
     ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
     ['riderview', t("Rider's view and mirrors", 'ライダー視点とミラー')],
     ['ebike', t('Electric-assist bicycle', '電動アシスト自転車')],
@@ -75,6 +76,25 @@ export function FeaturesPage() {
           <source src="/video/michi-release.mp4" type="video/mp4" />
         </video>
       </section>
+
+      <Feature id="skilltest" icon="🎯" title={t('Test my driving: a score out of 100 and a grade', '運転技能チェック：100点満点のスコアと評価')} img="/img/features/test-result.jpg" caption={t('A test result after a careless 2-minute drive: 59/100, grade E, “not ready yet”, with every lost point listed.', '雑な運転をした2分テストの結果：59点・E評価・「まだ不合格」。減点がすべて表示されます。')}>
+        <p>
+          {t(
+            'Want to know whether you could drive in Japan? In the menu choose the driving school or the town, then “Test my driving” and 2 or 5 minutes, then any car, motorbike or bicycle. Drive normally: a countdown and your live score are shown at the top. Every mistake the simulator detects costs points from 100 — official violations by severity (5, 10 or 20), collisions (a pedestrian costs 35), near misses, no indicator, no shoulder check, following too closely, harsh braking and skids. Standing still is not a way to score: too little distance for the time also costs points.',
+            '日本で運転できるか知りたいですか？メニューで教習所か街を選び、「運転技能チェック」と2分または5分を選んで、好きな車・バイク・自転車で走ります。上部に残り時間と現在のスコアが表示されます。シミュレーターが検出したミスごとに100点から減点：違反は重さにより5・10・20点、衝突（歩行者は35点）、歩行者への接近、合図なし、巻き込み確認なし、車間距離不足、急ブレーキ、スリップなど。止まっているだけでは高得点になりません（走行距離が短すぎると減点）。',
+          )}
+        </p>
+        <p>
+          {t(
+            'At the end you get your score, a grade (A+ 95–100, A 90, B 80, C 70, D 60, E 40, F below 40), the verdict — ready (80+), almost (60–79) or not ready yet — for that vehicle in Japanese traffic, and the list of where you lost points. Your best score for each place, vehicle type and length is kept in the browser. It is a practice tool, not an official licence test.',
+            '終了するとスコア、評価（A+ 95〜100・A 90・B 80・C 70・D 60・E 40・F 40未満）、その乗り物で日本の交通を走れるかの判定（80点以上：合格レベル、60〜79：あと少し、60未満：まだ不合格）と減点の内訳が表示されます。場所・乗り物・時間ごとの最高点はブラウザに保存されます。練習用で、公式の運転免許試験ではありません。',
+          )}
+        </p>
+      </Feature>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Figure src="/img/features/test-menu.jpg" alt={t('Choosing the test', 'テストの選択')} caption={t('In the menu: “Test my driving”, 2 or 5 minutes.', 'メニュー：「運転技能チェック」2分または5分。')} />
+        <Figure src="/img/features/test-drive.jpg" alt={t('During the test', 'テスト中')} caption={t('During the test: time left, live score and mistakes at the top.', 'テスト中：上部に残り時間・スコア・ミスの数。')} />
+      </div>
 
       <Feature id="vehicles" icon="🚲" title={t('Choose a car, a motorbike or a bicycle', '車・バイク・自転車から選べる')} img="/img/features/vehicle-picker.jpg" caption={t('The vehicle step of the menu: three tabs — Cars, Motorbikes, Bicycles.', 'メニューの「乗り物」画面：自動車・バイク・自転車の3つのタブ。')}>
         <p>

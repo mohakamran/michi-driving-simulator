@@ -113,6 +113,7 @@ export function sessionRow(
     pedestrians: string;
     lesson_score: number | null;
     lesson_passed: number | null;
+    test_score?: number | null;
     mission_status: string | null;
     simulation_version: string;
   },
@@ -246,6 +247,7 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   lesson_deduction: 'Instructor deducted points in a lesson',
   lesson_complete: 'Lesson finished with score and pass / fail',
   mission_complete: 'Mission reached the destination in time',
+  skill_test_complete: 'Test my driving finished; data: score (0–100), grade, verdict, end_reason, mistakes, distance_m',
   mission_failed: 'Mission ran out of time or failed',
   environment_change: 'Time of day, weather or lighting changed during the drive',
 };

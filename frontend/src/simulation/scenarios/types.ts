@@ -59,6 +59,8 @@ export interface ScenarioConfig {
   lessonId?: string;
   /** Optional timed mission (destination + deadline + rules). */
   mission?: MissionDef;
+  /** "Test my driving": a timed drive scored out of 100 (see skilltest/skillTest.ts). */
+  skillTest?: { durationS: number };
   /** Whether the participant may change time of day / weather during the drive (practice only). */
   allowEnvironmentChange: boolean;
 }

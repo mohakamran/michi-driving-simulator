@@ -388,7 +388,10 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
     localStorage.setItem(SEEN_KEY, '1');
     onStart();
   };
-  const activity = lesson
+  const testMin = setup.mode.startsWith('test:') ? Number(setup.mode.slice(5)) : null;
+  const activity = testMin
+    ? `${t('Test my driving', '運転技能チェック')} · ${t(`${testMin} min`, `${testMin}分`)}`
+    : lesson
     ? `${t('Lesson', '教習')}: ${t(lesson.title, lesson.titleJa)}`
     : mission
       ? `${t('Mission', 'ミッション')}: ${t(mission.title, mission.titleJa)}`
@@ -401,7 +404,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const conditionsText = school
     ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[setup.pedestrians]} · ${t('other cars', '他の車')} ${DENSITY_LABEL[setup.traffic]}`
     : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('traffic', '交通量')} ${DENSITY_LABEL[traffic]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[peds]}`;
-  const startLabel = lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
+  const startLabel = testMin ? t('Start the test ▶', 'テスト開始 ▶') : lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#16233d,#070b14_70%)] text-white">
@@ -529,6 +532,32 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       : t('Explore Sakuragaoka. Pick any destination on the map; change time and weather with T / Y.', '桜ヶ丘を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。')}
                   </p>
                 </button>
+                <div className={`${card(setup.mode.startsWith('test:'))} w-full p-5 text-left`} data-testid="test-card">
+                  <div className="text-lg font-semibold">🎯 {t('Test my driving', '運転技能チェック')}</div>
+                  <p className="mt-1 text-sm text-slate-300">
+                    {t(
+                      `Drive for 2 or 5 minutes ${school ? 'on the course' : 'in the town'} with any car, motorbike or bicycle. Every mistake costs points: you get a score out of 100, a grade from A+ to F and whether you could handle that vehicle in Japan.`,
+                      `${school ? 'コース' : '街'}を好きな車・バイク・自転車で2分または5分走ります。ミスごとに減点され、100点満点のスコア、A+〜Fの評価、日本でその乗り物を運転できるかの判定が出ます。`,
+                    )}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t('Test length', 'テストの長さ')}>
+                    {([2, 5] as const).map((m) => {
+                      const on = setup.mode === `test:${m}`;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => set({ mode: `test:${m}` })}
+                          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${on ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'}`}
+                        >
+                          ⏱ {t(`${m} minutes`, `${m}分`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 {school && (
                   <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                     <div className="text-sm font-semibold text-slate-200">{t('On the course', 'コース内')}</div>
@@ -825,7 +854,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 {(
                   [
                     ['map', school ? '🏫' : '🏙', stepName.map, school ? t('Driving school', '教習所') : t('Town', '市街地')],
-                    ['mode', lesson ? '👨‍🏫' : mission ? '🎯' : '🚗', stepName.mode, activity],
+                    ['mode', testMin ? '⏱' : lesson ? '👨‍🏫' : mission ? '🎯' : '🚗', stepName.mode, activity],
                     ['car', '🚙', stepName.car, nameOf(model)],
                     ['conditions', '🌤', stepName.conditions, conditionsText],
                   ] as [Step, string, string, string][]

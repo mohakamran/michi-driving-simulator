@@ -34,7 +34,7 @@ const saveTrailer = (): Plugin => ({
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));
       req.on('end', () => {
-        const dir = path.resolve(__dirname, 'public/video');
+        const dir = path.resolve(import.meta.dirname, 'public/video');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks));
         res.end('saved');

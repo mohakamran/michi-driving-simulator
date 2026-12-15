@@ -1,3 +1,4 @@
+import { SkillTest, scoreDrive, type TestEndReason, type TestResult } from '../skilltest/skillTest';
 import { RoadNetwork, type LocationInfo } from '../maps/RoadNetwork';
 import { MAPS } from '../maps/registry';
 import type { MapDef, PlaceDef } from '../maps/types';
@@ -215,6 +216,8 @@ export class SimulationEngine {
   readonly police: PoliceSystem;
   readonly course: CourseGeometry;
   readonly lesson: LessonSystem | null;
+  /** "Test my driving" countdown (null in other modes). */
+  readonly skillTest: SkillTest | null;
   /** 乗車前の確認 / start-up routine (lessons that begin with the engine off). */
   readonly startup: StartupRoutine | null;
   private prevRawHandbrake = false;
@@ -332,6 +335,7 @@ export class SimulationEngine {
       missionDef = { ...missionDef, spawn, timeLimitS: limit };
     }
     this.mission = missionDef ? new MissionTracker(missionDef) : null;
+    this.skillTest = scenario.skillTest ? new SkillTest(scenario.skillTest.durationS) : null;
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
@@ -701,6 +705,41 @@ export class SimulationEngine {
   }
 
   /** Run exactly one physics step with the current controls (used by tests and advance()). */
+  /** Score of the "Test my driving" run so far (or final once it has ended). */
+  skillTestResult(): TestResult | null {
+    const t = this.skillTest;
+    if (!t) return null;
+    return scoreDrive(this.events.events, {
+      durationS: t.durationS,
+      drivenS: t.drivenS(this.simTime),
+      distanceM: this.vehicle.odometer,
+      endReason: t.status === 'done' ? t.endReason : 'time',
+    });
+  }
+
+  /** End the test early (wrecked, arrested or the driver quit) and log the result. */
+  endSkillTest(reason: TestEndReason): void {
+    if (!this.skillTest || this.skillTest.status !== 'active') return;
+    this.skillTest.end(reason, this.simTime);
+    this.emitTestResult();
+  }
+
+  private emitTestResult(): void {
+    const r = this.skillTestResult();
+    if (!r) return;
+    this.emit('skill_test_complete', {
+      score: r.score,
+      grade: r.grade,
+      verdict: r.verdict,
+      end_reason: r.endReason,
+      duration_s: r.durationS,
+      distance_m: Math.round(r.distanceM),
+      violations: r.violations,
+      collisions: r.collisions,
+      mistakes: r.mistakes.map((m) => `${m.key}×${m.count}(-${m.lost})`).join(' '),
+    });
+  }
+
   fixedStep(): void {
     const v = this.vehicle;
     const p = this.params;
@@ -755,6 +794,7 @@ export class SimulationEngine {
     if (hy < -0.6) this.lastLook.right = this.simTime;
     this.step += 1;
     this.simTime = this.step * dt;
+    if (this.skillTest?.update(this.simTime)) this.emitTestResult();
 
     // AI traffic and pedestrians see the participant's new pose.
     const playerSpeed = speedOf(v);

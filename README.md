@@ -15,6 +15,10 @@ and rules. It runs entirely in the browser — no install, no back end.
 ## Highlights
 
 - **New in this release** —
+  - **Test my driving** — choose the school or the town, 2 or 5 minutes and any vehicle; every
+    mistake costs points from 100 and you get a grade (A+ to F) and a verdict on whether you could
+    drive that vehicle in Japan, with the list of where you lost points.
+  - All website screenshots re-taken in HD (1920 × 1080); the cyclist now pedals forwards.
   - **Rider's view** for every motorbike and bicycle: gloved (or bare) hands on the grips,
     a speedometer or e-bike assist display, and **live bar mirrors** on motorbikes.
   - **Japanese signals as they really are**: lamps with hoods, **right-turn arrow phase (右折矢印)**
@@ -257,6 +261,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 This is an independent, original project for education and research prototyping. The
 rules and fines are a simplified reference for training feedback, not legal advice, and
 the simulator has not been validated against real-world driving.
+
+## Contributing and licence
+
+MICHI is open source under the [MIT licence](LICENSE): you may use, change and share it, keeping
+the copyright notice. Contributions are welcome through pull requests: fork the repository,
+make your change on a branch, run `npm test` and `npm run build` in `frontend/`, and open a pull
+request. Every pull request is reviewed and approved by the maintainer before it is merged, and
+only merged changes reach the live site. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md); report security problems privately as described in
+[SECURITY.md](SECURITY.md).
 
 ## Author
 

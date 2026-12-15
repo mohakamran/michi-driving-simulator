@@ -122,6 +122,7 @@ export type BehaviourEventType =
   | 'destination_reached'
   | 'mission_start'
   | 'mission_complete'
+  | 'skill_test_complete'
   | 'mission_failed'
   | 'pedestrian_knocked_down'
   | 'police_dispatched'

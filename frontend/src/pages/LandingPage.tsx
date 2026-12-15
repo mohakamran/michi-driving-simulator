@@ -11,12 +11,15 @@ export const TRAILER_POSTER = '/img/town-cockpit.jpg';
 export function LandingPage() {
   const t = useT();
   const features: [string, string, string][] = [
+    ['🎯', t('Test my driving', '運転技能チェック'), t('Drive 2 or 5 minutes in any vehicle and get a score out of 100, a grade from A+ to F and whether you are ready for Japanese roads.', '好きな乗り物で2分または5分走り、100点満点のスコア、A+〜Fの評価、日本の道路を走れるかの判定が出ます。')],
     ['🏫', t('Driving-school course', '教習所コース'), t('S-curve, crank, hill start, level crossing, canal bridges and parking — with an instructor who scores you out of 100.', 'S字・クランク・坂道発進・踏切・水路の橋・駐車。教官が100点満点で採点します。')],
     ['🏙', t('A real Japanese town', '本物らしい日本の街'), t('Left-hand traffic, signals with arrow lights and push-button crossings, 止まれ, school zones, a river, a hospital, a university and a warehouse store.', '左側通行、矢印信号、押しボタン式横断歩道、止まれ、スクールゾーン、川、病院、大学、倉庫型店舗。')],
     ['🚲', t('Car, motorbike or bicycle', '車・バイク・自転車'), t('Cars, 50 cc to 1300 cc motorbikes, a city bicycle and an e-bike — each with its own view, arms, mirrors and Japanese rules.', '自動車、50cc〜1300ccのバイク、ママチャリ、電動アシスト自転車。それぞれの視点・腕・ミラーと日本のルール。')],
     ['🚶', t('Living streets', '生きている街'), t('Children, students, office workers and older people; AI cars that park at the hospital and drive off again; cyclists and riders everywhere.', '子ども・学生・会社員・高齢者。病院に駐車してまた走り出すAIの車、たくさんの自転車とバイク。')],
     ['🚓', t('Japanese rules and police', '日本の交通ルールと警察'), t('Demerit points and fines by severity; serious offences or a fatal accident bring a police pursuit.', '違反点数と重さに応じた反則金。重大な違反や死亡事故ではパトカーが追跡。')],
     ['🌙', t('Day, night, rain, snow, fog', '昼・夜・雨・雪・霧'), t('Lighting and weather change what you can see and how much grip the tyres have.', '明るさと天候で、見え方とタイヤのグリップが変わります。')],
+    ['📊', t('Research-ready data', '研究用データ'), t('Telemetry, events, violations and a PDF report for every drive — CSV and JSON with a codebook.', '走行ごとにテレメトリ・イベント・違反・PDFレポート。CSVとJSON、コードブック付き。')],
+    ['⬇', t('Free, even offline', '無料・オフラインでも'), t('Play in the browser or download one zip and double-click — no install, no account, open source.', 'ブラウザで遊ぶか、zipをダウンロードしてダブルクリック。インストール・アカウント不要、オープンソース。')],
   ];
   const rides: [string, string, string][] = [
     ['/img/town-cockpit.jpg', t('Car', '自動車'), t('Right-hand drive, live mirrors, manual or automatic', '右ハンドル、リアルタイムのミラー、MT / AT')],

@@ -76,7 +76,7 @@ export interface HudSnapshot {
   lights: 'off' | 'low' | 'high';
 }
 
-export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'wrecked' | 'battery_empty' | 'ended';
+export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'test_result' | 'arrested' | 'wrecked' | 'battery_empty' | 'ended';
 
 export interface MissionHud {
   title: string;

@@ -825,13 +825,19 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       if (engine.lesson && engine.lesson.status !== 'active' && ui.phase === 'driving' && engine.instructorQueue.length === 0) {
         if (++lessonEndTicks.current > 25) ui.setPhase('lesson_result');
       }
+      // Test my driving: time up, or the test ends early when the vehicle is wrecked.
+      if (engine.skillTest && ui.phase === 'driving') {
+        if (engine.wrecked && speedOf(engine.vehicle) < 0.5) engine.endSkillTest('wrecked');
+        if (engine.skillTest.status === 'done') ui.setPhase('test_result');
+      }
       // Game over when the car is wrecked (damage 100 %).
       if (engine.wrecked && ui.phase === 'driving' && speedOf(engine.vehicle) < 0.5) ui.setPhase('wrecked');
       // Game over when the police catch the participant.
       const ar = engine.police.arrest;
       if (ar && ar !== ui.arrest && ui.phase === 'driving') {
         ui.setArrest(ar);
-        ui.setPhase('arrested');
+        engine.endSkillTest('arrested');
+        ui.setPhase(engine.skillTest ? 'test_result' : 'arrested');
       }
     }
   });

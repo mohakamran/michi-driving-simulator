@@ -69,6 +69,7 @@ export function DocsPage() {
     ['bikes', t('Riding a bicycle or a motorbike', '自転車・バイクに乗る')],
     ['people', t('Pedestrians, cyclists and motorbikes around you', '周りの歩行者・自転車・バイク')],
     ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
+    ['test', t('Test my driving', '運転技能チェック')],
     ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
     ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
     ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
@@ -548,7 +549,24 @@ export function DocsPage() {
             </Link>
           </p>
         </Section>
-        <Section id="signals" title={t('19. Signals, right-turn arrows and push buttons', '19. 信号・右折矢印・押しボタン')}>
+        <Section id="test" title={t('19. Test my driving (score and grade)', '19. 運転技能チェック（スコアと評価）')}>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t('Place: choose the driving school or the town.', '場所：教習所か街を選びます。')}</li>
+            <li>{t('What to do: choose “Test my driving”, then 2 minutes or 5 minutes.', 'やること：「運転技能チェック」を選び、2分か5分を選びます。')}</li>
+            <li>{t('Vehicle: any car, motorbike or bicycle — you are tested on the rules for that vehicle.', '乗り物：車・バイク・自転車のどれでも。その乗り物のルールで判定されます。')}</li>
+            <li>{t('Press “Start the test” and drive normally until the time runs out. The panel at the top shows the time left, your score and your mistakes.', '「テスト開始」を押し、時間切れまで普通に走ります。上部に残り時間・スコア・ミスが表示されます。')}</li>
+          </ol>
+          <Shot src="../features/test-drive.jpg" alt={t('Test panel', 'テストの表示')} caption={t('The test panel: 4:56 left, score 100, no mistakes yet.', 'テストの表示：残り4:56、スコア100、ミスなし。')} />
+          <p>
+            {t(
+              'You start with 100 points. Violations cost 5, 10 or 20 points by severity, hitting a pedestrian 35, another vehicle 15, an object 8; near misses, no indicator, no shoulder check, tailgating, harsh braking and skids cost a few points each. If the vehicle is wrecked the score is at most 25; if the police stop you, at most 15. 80 or more means you could handle that vehicle in Japan.',
+              '持ち点は100点。違反は重さにより5・10・20点、歩行者との接触35点、車両15点、物8点。歩行者への接近・合図なし・確認なし・車間距離不足・急ブレーキ・スリップは数点ずつ。車両が大破すると最高25点、警察に止められると最高15点。80点以上なら、その乗り物で日本を走れるレベルです。',
+            )}
+          </p>
+          <Shot src="../features/test-result.jpg" alt={t('Test result', 'テスト結果')} caption={t('The result: score, grade, verdict and where the points were lost. “Try again”, switch to the other length, or change the vehicle.', '結果：スコア・評価・判定・減点の内訳。「もう一度」、もう一方の長さ、乗り物の変更ができます。')} />
+        </Section>
+
+        <Section id="signals" title={t('20. Signals, right-turn arrows and push buttons', '20. 信号・右折矢印・押しボタン')}>
           <p>
             {t(
               'At the main junctions the signal has a green arrow unit under the lamps. After yellow, the main light turns red and the right arrow (→) lights for a few seconds: if you are waiting to turn right you may go now — but only right. Going straight while the main light is red is still running a red light.',
@@ -565,7 +583,7 @@ export function DocsPage() {
           <Shot src="../features/ped-signal-pushbutton.jpg" alt={t('Push-button pedestrian signal', '押しボタン式の歩行者用信号')} caption={t('Pedestrian signal with the 押ボタン式 plate and the yellow button box.', '「押ボタン式」の表示板と黄色い押しボタン箱。')} />
         </Section>
 
-        <Section id="town-sites" title={t('20. Car parks and destinations', '20. 駐車場と目的地')}>
+        <Section id="town-sites" title={t('21. Car parks and destinations', '21. 駐車場と目的地')}>
           <p>
             {t(
               'The town has a hospital, a university and the KURA WAREHOUSE store, each with a car park. AI cars indicate and slow down to turn in, and later reverse out of their bay and rejoin the road — expect slow cars and indicators near the gates, and leave them room. You can pick any of the three as a destination on the map.',
@@ -575,7 +593,7 @@ export function DocsPage() {
           <Shot src="../features/hospital-parking.jpg" alt={t('Hospital car park', '病院の駐車場')} caption={t('Sakuragaoka General Hospital and its car park.', '桜ヶ丘総合病院と駐車場。')} />
         </Section>
 
-        <Section id="download" title={t('21. Download and play without the internet', '21. ダウンロードしてインターネットなしで遊ぶ')}>
+        <Section id="download" title={t('22. Download and play without the internet', '22. ダウンロードしてインターネットなしで遊ぶ')}>
           <p>
             {t(
               'No programming needed: download one zip file, unzip it and double-click “Play MICHI”. The download always has the newest version. The Downloads page shows each step with pictures for Windows and Mac.',

@@ -10,6 +10,7 @@ export function SiteNav({ dark = true }: { dark?: boolean }) {
     ['/docs', t('Guide', 'ガイド')],
     ['/features', t('Features', '機能')],
     ['/install', t('Install', 'インストール')],
+    ['/developers', t('Developers', '開発者')],
     ['/about', t('About', 'プロフィール')],
     ['/contact', t('Contact', 'お問い合わせ')],
   ];

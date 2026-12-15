@@ -9,6 +9,6 @@ export const isTwoWheeler = (m: VehicleModel) => kindOf(m) !== 'car';
 /** The 3-D model of a catalogue vehicle: a car body, or a bike with its rider. */
 export function buildVehicleModel(m: VehicleModel, color: string, opts: { lights: boolean }): CarModel {
   const k = kindOf(m);
-  if (k !== 'car') return buildBikeModel(k, color, { lights: opts.lights, pedalling: true });
+  if (k !== 'car') return buildBikeModel(m.params.bikeModel ?? k, color, { lights: opts.lights, pedalling: true });
   return buildCarModel(m.params, color, { lights: opts.lights, style: m.body });
 }

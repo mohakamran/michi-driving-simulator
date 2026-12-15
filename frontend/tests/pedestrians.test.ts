@@ -17,7 +17,7 @@ describe('pedestrians', () => {
     expect(e.pedestrians.peds.length).toBe(48);
   });
 
-  it('starts crossing signalised crosswalks only on a walk signal, and crossings happen', () => {
+  it('starts crossing signalised crosswalks only on a walk signal (except deliberate risk-takers), and crossings happen', () => {
     const e = new SimulationEngine(scenario);
     const ps = e.pedestrians;
     let started = 0;
@@ -31,7 +31,8 @@ describe('pedestrians', () => {
         if (was === 'wait' && p.mode === 'cross') {
           started++;
           const link = ps.links[p.crossing!.link];
-          if (link.signal && ps.signalFor(link, e.signals, e.simTime) === 'dont_walk') illegal++;
+          // Risk-takers cross on red on purpose (logged as ped_red_light_cross, rushing); nobody else may.
+          if (link.signal && !p.rushing && ps.signalFor(link, e.signals, e.simTime) === 'dont_walk') illegal++;
         }
         prevMode.set(p.id, p.mode);
       }

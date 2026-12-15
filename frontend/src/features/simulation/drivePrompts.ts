@@ -10,6 +10,14 @@ type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
 /** A prompt for a driving event (null = nothing to show). Shown in free drives, missions and lessons alike. */
 export function promptForEvent(e: BehaviourEvent): PromptIn | null {
   switch (e.type) {
+    case 'battery_low':
+      return { key: 'battery', icon: '🔋', tone: 'warn', en: 'Battery at 20 %. Stop and press J to swap in a charged battery, or the assist will stop soon.', ja: 'バッテリー残り20%。止まって J で交換しないと、まもなくアシストが止まります。' };
+    case 'battery_charge_start':
+      return { key: 'battery', icon: '🔌', tone: 'info', en: 'Swapping the battery… stay stopped for about 4 seconds.', ja: 'バッテリー交換中… 約4秒そのまま止まっていてください。' };
+    case 'battery_charge_refused':
+      return { key: 'battery', icon: '🔌', tone: 'warn', en: 'Stop first, then press J to swap the battery.', ja: 'まず止まってから J でバッテリーを交換してください。' };
+    case 'battery_recharged':
+      return { key: 'battery', icon: '🔋', tone: 'info', en: 'Battery full — electric assist is back.', ja: 'バッテリー満タン。アシストが復活しました。' };
     case 'cycle_on_sidewalk':
       return {
         key: 'cycle_walk',

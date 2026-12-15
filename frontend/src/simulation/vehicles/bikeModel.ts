@@ -10,7 +10,8 @@ import type { CarModel } from './carModel';
  * with a seated rider. Returned in the same shape as a car so the scene, instancing and
  * lights code can treat them alike.
  */
-export type BikeKind = 'bicycle' | 'scooter' | 'motorcycle';
+export type BikeKind = 'bicycle' | 'ebike' | 'scooter' | 'motorcycle' | 'sport' | 'cruiser';
+const isCycle = (k: BikeKind) => k === 'bicycle' || k === 'ebike';
 
 export interface BikeDims {
   wheelRadius: number;
@@ -50,7 +51,7 @@ function wheel(R: number, tyre: number, kind: BikeKind, mats: { tyre: THREE.Mate
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R - tyre * 2, tyre * 0.35, 6, 28), mats.metal);
   rim.rotation.y = Math.PI / 2;
   g.add(rim);
-  if (kind === 'bicycle') {
+  if (isCycle(kind)) {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       g.add(tube(V(0, 0, 0), V(0, Math.sin(a) * (R - tyre * 2), Math.cos(a) * (R - tyre * 2)), 0.004, mats.metal, 4));
@@ -65,7 +66,7 @@ function wheel(R: number, tyre: number, kind: BikeKind, mats: { tyre: THREE.Mate
       g.add(tube(V(0, 0, 0), V(0, Math.sin(a) * (R - tyre * 2), Math.cos(a) * (R - tyre * 2)), 0.018, mats.metal, 5));
     }
   }
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, kind === 'bicycle' ? 0.1 : 0.16, 10), mats.metal);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, isCycle(kind) ? 0.1 : 0.16, 10), mats.metal);
   hub.rotation.z = Math.PI / 2;
   g.add(hub);
   return g;
@@ -202,8 +203,11 @@ export function pedal(model: CarModel, angle: number): void {
 /** Axle positions and wheel size of each kind (must match the vehicle params). */
 export const BIKE_DIMS: Record<BikeKind, BikeDims> = {
   bicycle: { wheelRadius: 0.33, zFront: 0.55, zRear: -0.55 },
+  ebike: { wheelRadius: 0.33, zFront: 0.55, zRear: -0.55 },
   scooter: { wheelRadius: 0.26, zFront: 0.6, zRear: -0.6 },
   motorcycle: { wheelRadius: 0.31, zFront: 0.7, zRear: -0.7 },
+  sport: { wheelRadius: 0.31, zFront: 0.72, zRear: -0.72 },
+  cruiser: { wheelRadius: 0.33, zFront: 0.86, zRear: -0.82 },
 };
 
 export function buildBikeModel(
@@ -232,10 +236,11 @@ export function buildBikeModel(
   const pivot = new THREE.Group();
   pivot.position.set(0, 0, D.zFront);
   body.add(pivot);
-  const fw = wheel(R, kind === 'bicycle' ? 0.022 : 0.055, kind, wm);
+  const cycle = isCycle(kind);
+  const fw = wheel(R, cycle ? 0.022 : kind === 'cruiser' ? 0.065 : 0.055, kind, wm);
   fw.position.set(0, R, 0);
   pivot.add(fw);
-  const rw = wheel(R, kind === 'bicycle' ? 0.022 : kind === 'scooter' ? 0.06 : 0.065, kind, wm);
+  const rw = wheel(R, cycle ? 0.022 : kind === 'scooter' ? 0.06 : kind === 'motorcycle' ? 0.065 : 0.085, kind, wm);
   rw.position.set(0, R, D.zRear);
   body.add(rw);
   const rel = (v: THREE.Vector3) => v.clone().sub(V(0, 0, D.zFront)); // body → pivot frame
@@ -246,7 +251,7 @@ export function buildBikeModel(
   let lean: number;
   const barMirrors: THREE.Vector3[] = [];
 
-  if (kind === 'bicycle') {
+  if (cycle) {
     // ママチャリ: low step-through frame, upright bars, basket, mudguards, chain case.
     const head = V(0, 0.82, D.zFront - 0.1);
     const bb = V(0, 0.3, 0.02); // bottom bracket
@@ -298,6 +303,20 @@ export function buildBikeModel(
     pivot.add(fguard);
     // Rear reflector / lamp
     body.add(box(0.06, 0.04, 0.02, tailMat, 0, R + 0.36, D.zRear - 0.13));
+    if (kind === 'ebike') {
+      // 電動アシスト: battery pack behind the seat tube (with a charge LED), hub motor, bar display,
+      // and the child seat on the rear carrier that many Japanese parents fit.
+      const pack = box(0.11, 0.34, 0.12, dark, 0, 0.62, -0.13, -0.38);
+      body.add(pack, box(0.02, 0.02, 0.02, new THREE.MeshStandardMaterial({ color: '#2bd46b', emissive: '#2bd46b', emissiveIntensity: 1 }), 0.056, 0.7, -0.15));
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.09, 16), dark);
+      motor.rotation.z = Math.PI / 2;
+      fw.add(motor);
+      pivot.add(box(0.07, 0.04, 0.05, dark, 0.1, rel(head).y + 0.23, rel(head).z - 0.06));
+      const child = new THREE.Group();
+      child.add(box(0.3, 0.05, 0.3, seatM, 0, 0, 0), box(0.3, 0.32, 0.05, paint, 0, 0.16, -0.14), box(0.05, 0.18, 0.3, paint, 0.14, 0.09, 0), box(0.05, 0.18, 0.3, paint, -0.14, 0.09, 0));
+      child.position.set(0, R + 0.44, D.zRear + 0.02);
+      body.add(child);
+    }
     seat = V(0, 0.95, -0.24);
     grips = [gl.clone().add(V(0, 0, D.zFront)), gr.clone().add(V(0, 0, D.zFront))];
     feet = [V(0.14, 0.42, 0.12), V(-0.14, 0.2, -0.06)];
@@ -335,6 +354,82 @@ export function buildBikeModel(
     grips = [gl.clone().add(V(0, 0, D.zFront)), gr.clone().add(V(0, 0, D.zFront))];
     feet = [V(0.12, 0.36, 0.12), V(-0.12, 0.36, 0.12)];
     lean = 0.02;
+  } else if (kind === 'sport') {
+    // 1000 cc sports bike: full fairing with screen, twin headlamps, clip-on bars, rear-set pegs.
+    const fairing = box(0.36, 0.42, 0.92, paint, 0, 0.62, 0.1);
+    body.add(fairing);
+    const nose = box(0.34, 0.26, 0.3, paint, 0, 0.86, D.zFront - 0.12, -0.5);
+    body.add(nose, box(0.24, 0.05, 0.04, headMat, 0, 0.82, D.zFront + 0.02));
+    const screen = box(0.28, 0.2, 0.02, glass, 0, 1.02, D.zFront - 0.2, -0.75);
+    body.add(screen);
+    const tank = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint);
+    tank.scale.set(0.2, 0.13, 0.3);
+    tank.position.set(0, 0.93, 0.02);
+    body.add(tank);
+    body.add(box(0.24, 0.08, 0.36, seatM, 0, 0.9, -0.3));
+    body.add(box(0.18, 0.14, 0.38, paint, 0, 0.96, -0.62, 0.28)); // up-swept tail
+    body.add(box(0.12, 0.04, 0.03, tailMat, 0, 0.99, -0.82));
+    body.add(box(0.05, 0.035, 0.05, blinkL, 0.11, 0.9, -0.8), box(0.05, 0.035, 0.05, blinkR, -0.11, 0.9, -0.8));
+    body.add(box(0.05, 0.035, 0.05, blinkL, 0.2, 0.8, D.zFront - 0.18), box(0.05, 0.035, 0.05, blinkR, -0.2, 0.8, D.zFront - 0.18));
+    body.add(tube(V(-0.1, 0.35, -0.1), V(-0.13, 0.55, -0.7), 0.045, metal)); // exhaust
+    body.add(tube(V(0, 0.55, -0.1), V(0, R, D.zRear), 0.035, dark)); // swing arm
+    for (const s of [1, -1]) {
+      body.add(box(0.1, 0.06, 0.02, dark, s * 0.27, 0.98, D.zFront - 0.2));
+      barMirrors.push(V(s * 0.27, 0.98, D.zFront - 0.2));
+    }
+    const steer = V(0, 0.92, D.zFront - 0.24);
+    for (const s of [1, -1]) pivot.add(tube(rel(steer).add(V(s * 0.08, 0, 0)), V(s * 0.08, R, 0), 0.028, metal));
+    pivot.add(box(0.14, 0.04, 0.4, paint, 0, R + 0.1, 0.02));
+    const gl = rel(steer).add(V(0.3, -0.02, -0.1));
+    const gr = rel(steer).add(V(-0.3, -0.02, -0.1));
+    pivot.add(tube(rel(steer).add(V(0.08, -0.02, -0.05)), gl, 0.016, dark), tube(rel(steer).add(V(-0.08, -0.02, -0.05)), gr, 0.016, dark));
+    seat = V(0, 0.93, -0.28);
+    grips = [gl.clone().add(V(0, 0, D.zFront)), gr.clone().add(V(0, 0, D.zFront))];
+    feet = [V(0.15, 0.5, -0.22), V(-0.15, 0.5, -0.22)];
+    lean = 0.78;
+  } else if (kind === 'cruiser') {
+    // 1300 cc cruiser: long and low, raked fork, V-twin, wide pull-back bars, feet forward.
+    const tank = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint);
+    tank.scale.set(0.2, 0.13, 0.36);
+    tank.position.set(0, 0.88, 0.28);
+    body.add(tank);
+    body.add(tube(V(0, 1.0, D.zFront - 0.32), V(0, 0.42, 0.25), 0.035, dark), tube(V(0, 0.42, 0.25), V(0, 0.42, -0.4), 0.035, dark)); // frame
+    for (const [z, rx] of [[0.2, -0.45], [-0.05, 0.45]] as const) body.add(box(0.16, 0.34, 0.16, metal, 0, 0.62, z, rx)); // V-twin
+    body.add(box(0.26, 0.22, 0.34, dark, 0, 0.42, 0.06)); // crankcase
+    for (const y of [0.36, 0.48]) body.add(tube(V(-0.14, y, 0.2), V(-0.2, y - 0.04, -1.05), 0.04, metal)); // twin pipes
+    body.add(box(0.36, 0.1, 0.46, seatM, 0, 0.72, -0.24), box(0.3, 0.16, 0.12, seatM, 0, 0.82, -0.48));
+    const fender = new THREE.Mesh(new THREE.TorusGeometry(R + 0.05, 0.1, 6, 18, Math.PI * 0.85), paint);
+    fender.rotation.y = Math.PI / 2;
+    fender.rotation.z = 0.2;
+    fender.position.set(0, R, D.zRear);
+    body.add(fender);
+    body.add(box(0.12, 0.05, 0.03, tailMat, 0, 0.78, -1.14));
+    body.add(box(0.05, 0.04, 0.05, blinkL, 0.16, 0.72, -1.1), box(0.05, 0.04, 0.05, blinkR, -0.16, 0.72, -1.1));
+    body.add(tube(V(0.22, 0.45, 0.42), V(-0.22, 0.45, 0.42), 0.02, metal)); // forward pegs
+    const steer = V(0, 1.04, D.zFront - 0.34);
+    for (const s of [1, -1]) pivot.add(tube(rel(steer).add(V(s * 0.1, 0, 0)), V(s * 0.1, R, 0.02), 0.03, metal));
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 18), headMat);
+    lamp.rotation.x = Math.PI / 2;
+    lamp.position.copy(rel(steer)).add(V(0, -0.12, 0.16));
+    pivot.add(lamp);
+    pivot.add(box(0.05, 0.04, 0.05, blinkL, 0.2, 0.9, -0.2), box(0.05, 0.04, 0.05, blinkR, -0.2, 0.9, -0.2));
+    const ff = new THREE.Mesh(new THREE.TorusGeometry(R + 0.04, 0.08, 6, 16, Math.PI * 0.6), paint);
+    ff.rotation.y = Math.PI / 2;
+    ff.rotation.z = 0.9;
+    ff.position.set(0, R, 0);
+    pivot.add(ff);
+    const gl = rel(steer).add(V(0.42, 0.2, -0.3));
+    const gr = rel(steer).add(V(-0.42, 0.2, -0.3));
+    pivot.add(tube(rel(steer).add(V(0.12, 0.12, 0)), gl, 0.016, metal), tube(rel(steer).add(V(-0.12, 0.12, 0)), gr, 0.016, metal), tube(rel(steer).add(V(0.12, 0.12, 0)), rel(steer).add(V(-0.12, 0.12, 0)), 0.016, metal));
+    for (const s of [1, -1]) {
+      pivot.add(tube(rel(steer).add(V(s * 0.3, 0.2, -0.22)), rel(steer).add(V(s * 0.36, 0.42, -0.22)), 0.008, metal));
+      pivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), metal).translateX(s * 0.36).translateY(rel(steer).y + 0.44).translateZ(rel(steer).z - 0.22));
+      barMirrors.push(V(s * 0.36, steer.y + 0.44, steer.z - 0.22));
+    }
+    seat = V(0, 0.74, -0.22);
+    grips = [gl.clone().add(V(0, 0, D.zFront)), gr.clone().add(V(0, 0, D.zFront))];
+    feet = [V(0.22, 0.46, 0.46), V(-0.22, 0.46, 0.46)];
+    lean = -0.06;
   } else {
     // 250 cc naked bike: tank, engine, seat, tail, upright bars.
     const tank = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint);
@@ -373,17 +468,17 @@ export function buildBikeModel(
     lean = 0.32;
   }
   // Licence plate (white for 原付 / bicycles have none; green-white for 250 cc)
-  if (kind !== 'bicycle') body.add(box(0.2, 0.12, 0.01, named(new THREE.MeshStandardMaterial({ color: kind === 'scooter' ? '#f1f1ea' : '#f1f1ea' }), 'plate'), 0, kind === 'scooter' ? 0.5 : 0.7, D.zRear - 0.28));
+  if (!cycle) body.add(box(0.2, 0.12, 0.01, named(new THREE.MeshStandardMaterial({ color: '#f1f1ea' }), 'plate'), 0, kind === 'scooter' ? 0.5 : kind === 'sport' ? 0.85 : 0.7, kind === 'cruiser' ? -1.12 : D.zRear - 0.28));
 
   if (opts.rider !== false) {
     const mats = {
-      top: new THREE.MeshStandardMaterial({ color: opts.riderTop ?? (kind === 'motorcycle' ? '#202227' : kind === 'scooter' ? '#3b4f6b' : '#6c7f95'), roughness: 0.8 }),
+      top: new THREE.MeshStandardMaterial({ color: opts.riderTop ?? (kind === 'motorcycle' || kind === 'sport' ? '#202227' : kind === 'cruiser' ? '#3a2a20' : kind === 'scooter' ? '#3b4f6b' : '#6c7f95'), roughness: 0.8 }),
       trousers: new THREE.MeshStandardMaterial({ color: '#2b2f3a', roughness: 0.85 }),
       skin: new THREE.MeshStandardMaterial({ color: '#e2b996', roughness: 0.7 }),
       shoes: new THREE.MeshStandardMaterial({ color: '#2a2422', roughness: 0.7 }),
-      helmet: kind === 'bicycle' ? (opts.helmet ? new THREE.MeshStandardMaterial({ color: opts.helmet, roughness: 0.4 }) : null) : new THREE.MeshStandardMaterial({ color: opts.helmet ?? (kind === 'motorcycle' ? '#e8e8e4' : '#f2f2ee'), metalness: 0.2, roughness: 0.25 }),
+      helmet: cycle ? (opts.helmet ? new THREE.MeshStandardMaterial({ color: opts.helmet, roughness: 0.4 }) : null) : new THREE.MeshStandardMaterial({ color: opts.helmet ?? (kind === 'motorcycle' ? '#e8e8e4' : '#f2f2ee'), metalness: 0.2, roughness: 0.25 }),
     };
-    const r = rider(seat, grips, feet, lean, mats, kind === 'motorcycle', kind === 'bicycle' && opts.pedalling === true);
+    const r = rider(seat, grips, feet, lean, mats, kind === 'motorcycle' || kind === 'sport', cycle && opts.pedalling === true);
     body.add(r);
     if (r.userData.legs) root.userData.legs = r.userData.legs;
   }

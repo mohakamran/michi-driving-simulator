@@ -24,7 +24,7 @@ import { Minimap } from '../features/simulation/Minimap';
 import { PauseOverlay } from '../features/simulation/Overlays';
 import { GarageMenu, type DriveSetup } from '../features/simulation/GarageMenu';
 import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay,
-  WreckedOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
+  WreckedOverlay, BatteryEmptyOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
 import { downloadText } from '../utils/download';
 import { RulesManual } from '../features/simulation/RulesManual';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +34,7 @@ import { codebookCsv, fileSafe, loadSessionLog, rowsToCsv, saveSessionRow, sessi
 
 const SETUP_KEY = 'michi.setup';
 const IN_DRIVE_KEY = 'michi.inDrive';
-const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'arrested', 'lesson_result', 'mission_result'];
+const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'battery_empty', 'arrested', 'lesson_result', 'mission_result'];
 const DEFAULT_SETUP: DriveSetup = {
   mapId: DRIVING_SCHOOL_MAP.id,
   mode: 'free',
@@ -279,6 +279,9 @@ export function DrivePage() {
         case 'reverse':
           if (driving) engine.toggleReverse();
           break;
+        case 'recharge':
+          if (driving) engine.rechargeBattery();
+          break;
         case 'rear_camera':
           if (driving) useSimStore.getState().toggleRearCam();
           break;
@@ -447,6 +450,16 @@ export function DrivePage() {
         />
       )}
       {showManual && <RulesManual initial={school ? 'school' : 'town'} onClose={() => useSimStore.getState().setManual(false)} />}
+      {phase === 'battery_empty' && (
+        <BatteryEmptyOverlay
+          onRecharge={() => {
+            engine.refillBattery();
+            useSimStore.getState().setPhase('driving');
+          }}
+          onContinue={() => useSimStore.getState().setPhase('driving')}
+          onSummary={endSession}
+        />
+      )}
       {phase === 'wrecked' && <WreckedOverlay collisions={engine.collisionCount} onRestart={() => restart(false)} onGarage={() => restart(true)} onSummary={endSession} />}
       {phase === 'arrested' && <ArrestOverlay onRestart={() => restart(false)} onGarage={() => restart(true)} />}
       {phase === 'lesson_result' && (

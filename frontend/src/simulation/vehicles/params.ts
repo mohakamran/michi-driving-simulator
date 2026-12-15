@@ -11,6 +11,14 @@ export interface VehicleParams {
   name: string;
   /** Default 'car'. Two-wheelers use the same single-track dynamics with their own numbers. */
   kind?: VehicleKind;
+  /** 3-D model of a two-wheeler when it differs from `kind` (e.g. an electric bicycle, a big sports bike). */
+  bikeModel?: 'bicycle' | 'ebike' | 'scooter' | 'motorcycle' | 'sport' | 'cruiser';
+  /**
+   * Electric-assist bicycle (電動アシスト自転車): battery size in Wh as used in the game (scaled down
+   * so a charge lasts a few minutes of riding). Assist follows the Japanese limit: up to 2× the
+   * rider's effort below 10 km/h, fading to nothing at 24 km/h.
+   */
+  batteryWh?: number;
   // Body
   mass: number; // kg
   inertiaZ: number; // kg·m², yaw inertia

@@ -221,6 +221,11 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   turn_without_signal: 'Turn without the indicator (合図不履行)',
   signal_reminder: 'Real-time reminder: turning with no indicator on',
   tailgating_start: 'Following too closely (車間距離不保持): gap under half the guideline distance (speed − 15 m up to 60 km/h, speed in m above; doubled when wet) and under 1.5 s for 3 s; data: time_headway_s, gap_m, guide_m, speed_kmh',
+  battery_low: 'Electric bicycle: battery down to 20 %',
+  battery_empty: 'Electric bicycle: battery empty, assist off; data: speed_kmh',
+  battery_charge_start: 'Electric bicycle: rider stopped and started a battery swap (J); data: battery_pct',
+  battery_charge_refused: 'Electric bicycle: tried to recharge while moving; data: reason',
+  battery_recharged: 'Electric bicycle: battery full again',
   pedestrian_behaviour:
     'A pedestrian within 80 m did something risky: red_light_cross (crossed against the signal after waiting), flash_start (started on the flashing signal), no_look_cross (child ran out at an unsignalised crossing), distracted_cross (phone user started late). data: behaviour, pedestrian_kind (child/teen/adult/elderly), pedestrian_gender, distracted, distance_to_driver_m, driver_speed_kmh',
   cycle_on_sidewalk: 'Bicycle: entered the pavement (allowed only slowly, pedestrians first); data: speed_kmh',

@@ -46,3 +46,13 @@ describe('rules by vehicle type', () => {
     expect(new PenaltySystem(cfg, 'car').assess({ seq: 2, sim_time_s: 4, type: 'cycle_sidewalk_fast', data: fast.data } as never)).toBeNull();
   });
 });
+
+describe('electric-assist bicycle', () => {
+  it('assists up to 2× below 10 km/h and not at all from 24 km/h (Japanese limit)', async () => {
+    const { SimulationEngine } = await import('../src/simulation/engine/SimulationEngine');
+    expect(SimulationEngine.assistRatio(5)).toBe(2);
+    expect(SimulationEngine.assistRatio(17)).toBeCloseTo(1, 5);
+    expect(SimulationEngine.assistRatio(24)).toBe(0);
+    expect(SimulationEngine.assistRatio(30)).toBe(0);
+  });
+});

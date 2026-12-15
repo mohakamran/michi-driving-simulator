@@ -156,6 +156,12 @@ const DRIVE_JA: Record<string, string> = {
   'Chain, rear wheel': 'チェーン・後輪',
   'Rear wheel, 3 speeds': '後輪・3段変速',
   Pedals: 'ペダル',
+  'Pedals + 250 W motor': 'ペダル＋250 W モーター',
+  '~0.2 kW + assist': '約0.2 kW＋アシスト',
+  'Rear wheel, hub motor': '後輪・ハブモーター',
+  'Belt, rear wheel': 'ベルト・後輪',
+  '1.0 L petrol (4 cyl)': '1.0 L ガソリン（4気筒）',
+  '1.3 L petrol (V-twin)': '1.3 L ガソリン（Vツイン）',
   '~0.2 kW (rider)': '約0.2 kW（人力）',
   '0.05 L petrol (1 cyl)': '0.05 L ガソリン（単気筒）',
   '0.25 L petrol (2 cyl)': '0.25 L ガソリン（2気筒）',
@@ -640,7 +646,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 {vcat === 'car'
                   ? t('All right-hand drive; choose automatic or manual below. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル。AT / MT は下で選べます。「軽」は軽自動車（黄色ナンバー）。')
                   : vcat === 'motorbike'
-                    ? t('原付 (50 cc): 30 km/h maximum everywhere. 250 cc: same limits as cars. Helmets on; no riding on the pavement.', '原付（50cc）はどこでも最高 30 km/h。250cc は自動車と同じ制限速度。ヘルメット着用、歩道は走行禁止。')
+                    ? t('原付 (50 cc): 30 km/h maximum everywhere. 250 cc and the big 大型二輪 bikes (1000 cc sports, 1300 cc cruiser): same limits as cars. Helmets on; no riding on the pavement.', '原付（50cc）はどこでも最高 30 km/h。250cc と大型二輪（1000cc スポーツ・1300cc クルーザー）は自動車と同じ制限速度。ヘルメット着用、歩道は走行禁止。')
                     : t('Ride on the left of the road. The pavement only slowly, pedestrians first. Fines without points (blue ticket, since April 2026).', '車道の左側を走行。歩道は徐行・歩行者優先のときのみ。違反は青切符（反則金・点数なし、2026年4月から）。')}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">

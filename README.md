@@ -17,6 +17,14 @@ and rules. It runs entirely in the browser — no install, no back end.
   Japanese rules: bicycles may use the pavement slowly (blue-ticket fines, no points, since
   April 2026), 原付 are limited to 30 km/h everywhere, motorbikes pay their own fine scale.
   Riders lean into turns, the cyclist pedals, motorbikes have indicators and lights.
+- **Electric-assist bicycle (電動アシスト自転車)** — the legal Japanese assist (2× below 10 km/h,
+  none from 24 km/h), a battery that drains with assist, a 20 % warning, and when it is empty:
+  recharge, pedal on without assist, or end the ride (J swaps the battery when stopped).
+- **Big motorbikes (大型二輪)** — a 1000 cc full-fairing sports bike and a 1300 cc V-twin cruiser,
+  for the player and in AI traffic.
+- **Developer guide and CARLA comparison** — a [developers page](https://michi-driving-sim.vercel.app/developers)
+  explains the code and how to add vehicles, maps, rules and research events; the
+  [features page](https://michi-driving-sim.vercel.app/features#carla) compares MICHI with CARLA.
 - **Mixed AI traffic** — AI cars, cyclists, scooters and motorbikes on both sides of the road
   whatever you ride. AI cyclists use the pavement (slowly, giving way to pedestrians), the 路側帯
   strip outside the white line or the lane; cars slow down and move out to pass them.
@@ -140,6 +148,10 @@ All 3-D models, textures and sounds are generated in code — no third-party ass
 | ![Vehicle picker](frontend/public/img/features/vehicle-picker.jpg) | ![Bicycle](frontend/public/img/features/bicycle-ride.jpg) |
 | **AI cyclist in traffic** | **Cycling slowly on the pavement among pedestrians** |
 | ![AI cyclist](frontend/public/img/features/ai-cyclists.jpg) | ![Pedestrians](frontend/public/img/features/pedestrians.jpg) |
+| **Electric-assist bicycle** | **Battery empty: recharge or pedal on** |
+| ![E-bike](frontend/public/img/features/ebike-picker.jpg) | ![Battery empty](frontend/public/img/features/ebike-battery-empty.jpg) |
+| **Big motorbikes: 1000 cc sports and 1300 cc cruiser** | **E-bike battery gauge while riding** |
+| ![Big bikes](frontend/public/img/features/heavy-bikes.jpg) | ![E-bike ride](frontend/public/img/features/ebike-ride.jpg) |
 
 | Driving-school course | Driver's view at the school |
 | --- | --- |
@@ -230,4 +242,4 @@ the simulator has not been validated against real-world driving.
 **Muhammad Kamran** — design and development.
 MICHI 道 is a Muhammad Kamran production · Website: [kamranweb.vercel.app](https://kamranweb.vercel.app/) · GitHub: [github.com/mohakamran](https://github.com/mohakamran)
 
-The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).
+The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [developers](https://michi-driving-sim.vercel.app/developers), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).

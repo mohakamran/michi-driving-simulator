@@ -26,6 +26,8 @@ export function FeaturesPage() {
   const t = useT();
   const toc: [string, string][] = [
     ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
+    ['ebike', t('Electric-assist bicycle', '電動アシスト自転車')],
+    ['bigbikes', t('Big motorbikes', '大型バイク')],
     ['rules', t('Rules for each vehicle', '乗り物ごとのルール')],
     ['traffic', t('Mixed AI traffic', '混在するAI交通')],
     ['pedestrians', t('Every kind of pedestrian', 'さまざまな歩行者')],
@@ -36,6 +38,8 @@ export function FeaturesPage() {
     ['safety', t('Following distance and damage', '車間距離と損傷')],
     ['devices', t('PC, tablet, phone and wheels', 'PC・タブレット・スマホ・ハンコン')],
     ['research', t('Research data', '研究データ')],
+    ['carla', t('MICHI vs CARLA', 'MICHI と CARLA の比較')],
+    ['developers', t('Change the code', 'コードを変更する')],
   ];
   return (
     <SiteLayout
@@ -57,8 +61,8 @@ export function FeaturesPage() {
       <Feature id="vehicles" icon="🚲" title={t('Choose a car, a motorbike or a bicycle', '車・バイク・自転車から選べる')} img="/img/features/vehicle-picker.jpg" caption={t('The vehicle step of the menu: three tabs — Cars, Motorbikes, Bicycles.', 'メニューの「乗り物」画面：自動車・バイク・自転車の3つのタブ。')}>
         <p>
           {t(
-            'Pick from right-hand-drive cars (kei cars to SUVs, automatic or manual), a 50 cc 原付 scooter, a 250 cc motorcycle or a ママチャリ city bicycle. Each has its own physics: a bicycle is pedalled at cycling pace, the scooter buzzes up to its legal 30 km/h, the 250 pulls like a car.',
-            '右ハンドルの車（軽自動車からSUVまで、AT/MT）、50cc原付スクーター、250ccバイク、ママチャリから選べます。自転車はペダルをこぐ速さ、原付は法定の30 km/hまで、250ccは車並みの加速など、それぞれ物理特性が違います。',
+            'Pick from right-hand-drive cars (kei cars to SUVs, automatic or manual), a 50 cc 原付 scooter, a 250 cc motorcycle, a 1000 cc sports bike, a 1300 cc cruiser, a ママチャリ city bicycle or an electric-assist bicycle. Each has its own physics: a bicycle is pedalled at cycling pace, the e-bike gets a boost from its motor, the scooter buzzes up to its legal 30 km/h, the 250 pulls like a car and the 1000 like a race bike.',
+            '右ハンドルの車（軽自動車からSUVまで、AT/MT）、50cc原付スクーター、250ccバイク、1000ccスポーツバイク、1300ccクルーザー、ママチャリ、電動アシスト自転車から選べます。自転車はペダルをこぐ速さ、電動アシストはモーターの補助、原付は法定の30 km/hまで、250ccは車並み、1000ccはレーサー並みの加速など、それぞれ物理特性が違います。',
           )}
         </p>
         <p>
@@ -70,6 +74,38 @@ export function FeaturesPage() {
       </Feature>
       <Figure src="/img/features/bicycle-ride.jpg" alt={t('Riding the city bicycle', '自転車で走行')} caption={t('Riding the bicycle on the left of the road. The rules reminder appears at the start of each ride.', '車道の左側を自転車で走行。走り始めにルールの案内が出ます。')} />
       <Figure src="/img/features/motorbikes.jpg" alt={t('Motorbikes', 'バイク')} caption={t('The Motorbikes tab: 50 cc scooter (原付) and 250 cc motorcycle, with a turntable preview.', 'バイクのタブ：50cc原付と250ccバイク。ターンテーブルでプレビュー。')} />
+
+      <Feature id="ebike" icon="🔋" title={t('Electric-assist bicycle (電動アシスト自転車) with a real battery', 'バッテリー付きの電動アシスト自転車')} img="/img/features/ebike-picker.jpg" caption={t('The Sakura E-Assist in the Bicycles tab: battery pack on the frame, hub motor and a child seat on the carrier.', '自転車タブの「さくら 電動アシスト」：フレームのバッテリー、ハブモーター、荷台の子ども乗せ。')}>
+        <p>
+          {t(
+            'Japan has two kinds of everyday bicycle: the ordinary ママチャリ and the electric-assist bicycle used by parents, students and commuters. MICHI has both. The e-bike follows the Japanese legal assist limit: the motor adds up to twice your pedalling force below 10 km/h, less and less above that, and nothing from 24 km/h. It pulls away from a light much faster than the ordinary bicycle, but its top speed is still about 25 km/h.',
+            '日本の普段使いの自転車には、普通のママチャリと、親・学生・通勤者が使う電動アシスト自転車の2種類があります。MICHI には両方あります。電動アシストは日本の法律の基準どおり、10 km/h 未満では力を最大2倍に、それ以上では徐々に弱く、24 km/h でゼロになります。信号からの発進は普通の自転車よりずっと速いですが、最高速度は約25 km/hのままです。',
+          )}
+        </p>
+        <p>
+          {t(
+            'The battery drains with how much the motor helps (hill starts and hard pedalling use more). The HUD shows the charge; at 20 % you get a warning. When it is empty the assist stops and a dialog offers: Recharge (swap in a charged battery), Pedal on without assist (the bike is heavy), or End ride. At any time you can stop and press J — or tap the battery gauge on a phone — to swap the battery in about 4 seconds. Battery warnings, empty battery and swaps are recorded in the research data.',
+            'バッテリーはモーターの補助量に応じて減ります（坂の発進や強くこぐと多く消費）。HUD に残量が表示され、20%で警告。空になるとアシストが止まり、「充電（バッテリー交換）」「アシストなしで続ける（重い自転車）」「終了」を選べます。いつでも止まって J キー（スマホではバッテリー表示をタップ）で約4秒で交換できます。警告・バッテリー切れ・交換は研究データに記録されます。',
+          )}
+        </p>
+      </Feature>
+      <Figure src="/img/features/ebike-ride.jpg" alt={t('Riding the e-bike', '電動アシスト自転車で走行')} caption={t('Riding the e-bike: the battery gauge under the speed turns amber at 20 % and shows “assist” while the motor is helping.', '電動アシスト自転車で走行：速度の下のバッテリー表示は20%で黄色になり、補助中は「アシスト」と表示。')} />
+      <Figure src="/img/features/ebike-battery-empty.jpg" alt={t('Battery empty', 'バッテリー切れ')} caption={t('Battery empty: recharge, pedal on without assist, or end the ride.', 'バッテリー切れ：充電・アシストなしで続ける・終了。')} />
+
+      <Feature id="bigbikes" icon="🏍" title={t('Big motorbikes: 1000 cc sports bike and 1300 cc cruiser', '大型バイク：1000ccスポーツと1300ccクルーザー')} img="/img/features/heavy-bikes.jpg" caption={t('The Motorbikes tab: Hibari 50 scooter, Hayate 250, Raiden 1000 sports bike and Tenryū 1300 cruiser.', 'バイクのタブ：ひばり50原付、疾風250、雷電1000スポーツ、天竜1300クルーザー。')}>
+        <p>
+          {t(
+            'Besides the 原付 scooter and the 250, there are two 大型二輪 bikes (large motorcycle licence). The Raiden 1000 is a full-fairing sports bike: 110 kW, 0–50 km/h in about 1.5 s, strong brakes and a tucked riding position. The Tenryū 1300 is a long, low V-twin cruiser with wide bars and feet-forward pegs: relaxed and torquey, but heavy (370 kg with rider) and slow to turn and stop. Both follow the same speed limits and rules as cars, with motorcycle fines.',
+            '原付と250ccに加えて、大型二輪（大型自動二輪免許）が2台あります。雷電1000はフルカウルのスポーツバイク：110 kW、0–50 km/h 約1.5秒、強力なブレーキ、前傾姿勢。天竜1300は長く低いVツインのクルーザー：幅広ハンドルと前方ステップ、トルクフルでゆったりだが重く（ライダー込み370 kg）、曲がる・止まるには余裕が必要。どちらも自動車と同じ制限速度・ルールで、反則金は二輪の額です。',
+          )}
+        </p>
+        <p>
+          {t(
+            'Big bikes also appear in the AI traffic, mixed with the 250s, scooters, cyclists and cars.',
+            '大型バイクはAI交通にも登場し、250cc・原付・自転車・車と混ざって走ります。',
+          )}
+        </p>
+      </Feature>
 
       <Feature id="rules" icon="⚖️" title={t('Japanese rules for each kind of vehicle', '乗り物ごとの日本の交通ルール')}>
         <p>
@@ -110,7 +146,7 @@ export function FeaturesPage() {
               <tr>
                 <Td>{t('Speed limit', '最高速度')}</Td>
                 <Td>{t('As signed', '標識どおり')}</Td>
-                <Td>{t('250 cc as signed; 原付 30 km/h everywhere', '250ccは標識どおり、原付はどこでも30 km/h')}</Td>
+                <Td>{t('250 cc and big bikes as signed; 原付 30 km/h everywhere', '250cc・大型は標識どおり、原付はどこでも30 km/h')}</Td>
                 <Td>{t('No speeding offence in the simulator', 'シミュレーター上は速度違反なし')}</Td>
               </tr>
               <tr>
@@ -277,6 +313,101 @@ export function FeaturesPage() {
             {t('guide', 'ガイド')}
           </Link>
           {t('.', 'へ。')}
+        </p>
+      </Feature>
+      <section id="carla" className="mt-14 scroll-mt-6">
+        <h2 className="flex items-start gap-3 text-xl font-semibold text-slate-900">
+          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-lg leading-none">
+            ⚖
+          </span>
+          <span className="pt-1">{t('MICHI compared with CARLA', 'MICHI と CARLA の比較')}</span>
+        </h2>
+        <div className="mt-3 space-y-3 text-sm leading-7 text-slate-600">
+          <p>
+            {t(
+              'CARLA is the best-known open-source driving simulator. It is built for autonomous-driving research: training and testing self-driving software with realistic sensors. MICHI is built for a different question — how people drive, ride and walk in Japanese traffic — so it can be seen as a Japanese, human-centred alternative. They are good at different things:',
+              'CARLA は最もよく知られたオープンソースの運転シミュレーターで、自動運転の研究（リアルなセンサーで自動運転ソフトを学習・評価）のために作られています。MICHI は「日本の交通の中で人がどう運転し、乗り、歩くか」という別の問いのために作られており、日本向け・人間中心の代替と考えられます。得意分野が違います：',
+            )}
+          </p>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] border border-slate-200 text-sm">
+            <thead>
+              <tr>
+                <Th>{t('Area', '項目')}</Th>
+                <Th>MICHI 道</Th>
+                <Th>CARLA</Th>
+              </tr>
+            </thead>
+            <tbody className="text-slate-700">
+              {(
+                [
+                  [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
+                  [t('Runs on', '動作環境'), t('Any browser: PC, Mac, tablet, phone. Nothing to install; works offline from a static build', 'ブラウザだけ：PC・Mac・タブレット・スマホ。インストール不要、静的ビルドでオフライン可'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Engine', 'エンジン'), t('TypeScript + three.js (light, starts in seconds)', 'TypeScript + three.js（軽量、数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
+                  [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
+                  [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police pull-overs', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、警察の取り締まり'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
+                  [t('Player vehicles', '操作できる乗り物'), t('RHD cars (kei to SUV, AT/MT), 原付, 250 cc, 1000 cc sports, 1300 cc cruiser, city bicycle, electric-assist bicycle', '右ハンドル車（軽〜SUV、AT/MT）、原付、250cc、1000ccスポーツ、1300ccクルーザー、ママチャリ、電動アシスト自転車'), t('Many cars, plus motorbikes and bicycles as vehicle blueprints, in right-hand traffic', '多数の車、バイク・自転車もブループリントとして用意（右側通行）')],
+                  [t('Electric-assist bicycle', '電動アシスト自転車'), t('Yes — legal assist curve, battery drain, warnings, swap or pedal on', 'あり：法定の補助曲線、バッテリー消費、警告、交換またはアシストなし走行'), t('No built-in assist or battery model', '補助やバッテリーのモデルはなし')],
+                  [t('Cyclist behaviour', '自転車の行動'), t('AI cyclists ride in the lane, on the 路側帯 strip or slowly on the pavement, yield to walkers, avoid right turns', 'AI自転車が車線・路側帯・歩道（徐行）を走り、歩行者に譲り、右折を避ける'), t('Cyclists are driven like other vehicles in the lanes', '自転車は他の車両と同じく車線を走行')],
+                  [t('Pedestrians', '歩行者'), t('Children, teens, adults, elderly; men and women; each with patience, red-light risk, gap choice, reaction time, phone use, children who dash out — all logged', '子ども・10代・大人・高齢者、男女。それぞれ我慢強さ・赤信号リスク・車間の選び方・反応時間・スマホ・子どもの飛び出しを持ち、すべて記録'), t('Many walker models, including children; behaviour comes from a generic AI controller and a global crossing factor — personal traits must be scripted', '子どもを含む多様な歩行者モデル。行動は汎用AIコントローラーと全体の横断係数で決まり、個人の特性はスクリプトで作る必要あり')],
+                  [t('Driver training', '運転教育'), t('Driving-school course with an instructor, pre-drive checks, lessons and scoring; coaching prompts in English and Japanese', '教官付きの教習所コース、運転前点検、課題と採点。日英の指導メッセージ'), t('Not a training product', '教育用ではない')],
+                  [t('Research data', '研究データ'), t('Driver telemetry, behaviour events, pedestrian decisions, summary, PDF report and codebook, exported as CSV/JSON — no programming needed', '運転テレメトリ、行動イベント、歩行者の判断、サマリー、PDFレポート、コードブックを CSV/JSON で出力（プログラム不要）'), t('Anything you record through the Python API', 'Python API で記録したもの')],
+                  [t('Sensors for AI', 'AI用センサー'), t('Not the goal: driver view, mirrors, rear camera only', '目的外：運転席視点・ミラー・バックカメラのみ'), t('Cameras (RGB, depth, segmentation), LiDAR, radar, GNSS, IMU and more', 'カメラ（RGB・深度・セグメンテーション）、LiDAR、レーダー、GNSS、IMU など')],
+                  [t('Programming interface', 'プログラミング'), t('Edit the TypeScript source; scripting from the browser console or tests', 'TypeScript のソースを編集。ブラウザのコンソールやテストからスクリプト操作'), t('Python and C++ client API, ROS / ROS 2 bridge, ScenarioRunner with OpenSCENARIO', 'Python・C++ クライアントAPI、ROS／ROS 2 ブリッジ、OpenSCENARIO 対応の ScenarioRunner')],
+                  [t('Languages', '言語'), t('English and Japanese everywhere', 'すべて英語と日本語'), t('English', '英語')],
+                ] as [string, string, string][]
+              ).map(([area, m, c]) => (
+                <tr key={area}>
+                  <Td>
+                    <span className="font-medium text-slate-800">{area}</span>
+                  </Td>
+                  <Td>{m}</Td>
+                  <Td>{c}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 grid gap-3 text-sm leading-6 sm:grid-cols-2">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+            <div className="font-semibold">{t('Choose MICHI when…', 'MICHI が向いているのは…')}</div>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>{t('you study people: drivers, riders, cyclists or pedestrians in Japan', '日本の運転者・ライダー・自転車・歩行者など「人」を研究する')}</li>
+              <li>{t('participants must run it on ordinary PCs, tablets or phones', '参加者が普通のPC・タブレット・スマホで使う')}</li>
+              <li>{t('you need Japanese rules, fines and road culture out of the box', '日本のルール・反則金・道路文化がすぐに必要')}</li>
+              <li>{t('you want ready-made CSV data without writing code', 'コードを書かずに CSV データがほしい')}</li>
+            </ul>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-slate-800">
+            <div className="font-semibold">{t('Choose CARLA when…', 'CARLA が向いているのは…')}</div>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>{t('you develop or test self-driving software', '自動運転ソフトを開発・評価する')}</li>
+              <li>{t('you need realistic sensors (LiDAR, radar, segmented cameras)', 'リアルなセンサー（LiDAR・レーダー・セグメンテーションカメラ）が必要')}</li>
+              <li>{t('you need photo-realistic graphics and a GPU workstation is available', '写実的なグラフィックが必要で、GPUワークステーションがある')}</li>
+              <li>{t('you work with ROS, Python agents or OpenSCENARIO', 'ROS・Python エージェント・OpenSCENARIO を使う')}</li>
+            </ul>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          {t(
+            'CARLA details are from its public documentation (carla.readthedocs.io) at the time of writing and may change. MICHI is an independent project and is not affiliated with CARLA.',
+            'CARLA の情報は執筆時点の公開ドキュメント（carla.readthedocs.io）に基づくもので、変わる可能性があります。MICHI は独立したプロジェクトで、CARLA とは関係ありません。',
+          )}
+        </p>
+      </section>
+
+      <Feature id="developers" icon="🛠" title={t('Change it for your own research', '自分の研究に合わせて変更する')}>
+        <p>
+          {t(
+            'Like CARLA, MICHI can be changed to fit your study — but you only need TypeScript, not Unreal Engine or C++. Add vehicles, build your own town, change how pedestrians or AI riders behave, add rules and fines, record new events, or fix the conditions of an experiment with one scenario file.',
+            'CARLA と同じく、MICHI も研究に合わせて変更できます。必要なのは TypeScript だけで、Unreal Engine や C++ は不要です。車両の追加、街の作成、歩行者やAIライダーの行動の変更、ルール・反則金の追加、新しいイベントの記録、1つのシナリオで実験条件を固定することができます。',
+          )}
+        </p>
+        <p>
+          <Link to="/developers" className="inline-block rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800">
+            {t('Developer guide →', '開発者ガイド →')}
+          </Link>
         </p>
       </Feature>
     </SiteLayout>

@@ -2,6 +2,10 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LandingPage } from '../pages/LandingPage';
 import { DocsPage } from '../pages/DocsPage';
+import { FeaturesPage } from '../pages/site/FeaturesPage';
+import { InstallPage } from '../pages/site/InstallPage';
+import { AboutPage } from '../pages/site/AboutPage';
+import { ContactPage } from '../pages/site/ContactPage';
 import { useT } from '../i18n';
 
 // The 3-D simulator (Three.js) is loaded only when a drive starts.
@@ -30,6 +34,10 @@ export function App() {
           }
         />
         <Route path="/docs" element={<DocsPage />} />
+        <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/install" element={<InstallPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

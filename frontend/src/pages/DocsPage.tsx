@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
-import { LanguageSwitch } from '../i18n/LanguageSwitch';
-import { Credit, REPO_URL } from '../components/Credit';
+import { Credit } from '../components/Credit';
+import { SiteHeader } from '../components/SiteNav';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -66,17 +66,16 @@ export function DocsPage() {
     ['lights', t('Lights, indicators and checks', 'ライト・合図・安全確認')],
     ['wheel', t('Steering wheels and pedals', 'ハンドルとペダル')],
     ['research', t('Collecting research data', '研究データの収集')],
+    ['bikes', t('Riding a bicycle or a motorbike', '自転車・バイクに乗る')],
+    ['people', t('Pedestrians, cyclists and motorbikes around you', '周りの歩行者・自転車・バイク')],
     ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
   ];
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <div className="border-b border-slate-200 bg-slate-50">
+        <SiteHeader dark={false} />
+      </div>
       <div className="mx-auto max-w-3xl px-6 py-10">
-        <div className="flex items-center justify-between">
-          <Link to="/" className="text-sm text-blue-800 hover:underline">
-            ← {t('Home', 'ホーム')}
-          </Link>
-          <LanguageSwitch dark={false} />
-        </div>
         <h1 className="mt-4 text-3xl font-semibold">{t('How to play', '遊び方')}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           {t(
@@ -489,71 +488,53 @@ export function DocsPage() {
             )}
           </p>
         </Section>
-        <Section id="offline" title={t('16. Slow or stuck? Run MICHI on your own computer', '16. 重い・止まる場合：自分のPCで動かす')}>
+        <Section id="bikes" title={t('16. Riding a bicycle or a motorbike', '16. 自転車・バイクに乗る')}>
           <p>
             {t(
-              'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag or stop on a page. You can run exactly the same simulator from the source code on your own computer instead. Once it is installed it needs no internet at all.',
-              'オンライン版は3Dの街をまるごとブラウザに読み込むため、回線が遅い場合や古いPCでは重くなったり、画面が止まったりすることがあります。その場合は、同じシミュレーターをソースコードから自分のPCで動かせます。インストール後はインターネット不要です。',
+              'In the Vehicle step choose the Motorbikes or Bicycles tab. The controls are the same as for a car: W / ↑ to pedal or accelerate, S / ↓ to brake, A / D to steer, L for the lamp. Motorbikes use Q / E for indicators; bicycles have no indicators.',
+              '「乗り物」でバイクまたは自転車のタブを選びます。操作は車と同じ：W / ↑ でこぐ・加速、S / ↓ でブレーキ、A / D でハンドル、L でライト。バイクは Q / E でウインカー（自転車にはありません）。',
             )}
           </p>
-          <p className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900">
-            💻 {t(
-              'Recommended: a desktop PC or laptop (best), or a tablet. MICHI is a full 3-D simulator — on a mobile phone it may lag, heat up or show missing details, so use a phone only for a short try.',
-              '推奨：デスクトップPC・ノートPC（最適）またはタブレット。MICHI は本格的な3Dシミュレーターのため、スマートフォンでは動作が重くなる・発熱する・一部が表示されないことがあります。スマホはお試し程度にご利用ください。',
-            )}
-          </p>
-          <p>
-            <span className="font-semibold">{t('Source code:', 'ソースコード：')}</span>{' '}
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
-              {REPO_URL}
-            </a>
-          </p>
-          <div className="font-semibold text-slate-800">{t('What you need (free)', '必要なもの（無料）')}</div>
+          <Shot src="../features/vehicle-picker.jpg" alt={t('Vehicle tabs', '乗り物のタブ')} caption={t('Three tabs: Cars, Motorbikes and Bicycles. The note under the tabs sums up the rules for that kind.', '自動車・バイク・自転車の3つのタブ。タブの下にその乗り物のルールの要点が出ます。')} />
           <ul className="list-disc space-y-1 pl-5">
-            <li>
-              <b>Node.js</b> {t('— version 20 or newer (the “LTS” download). npm comes with it:', '— バージョン 20 以上（「LTS」版）。npm も一緒に入ります：')}{' '}
-              <a href="https://nodejs.org/" target="_blank" rel="noreferrer" className="text-blue-800 underline">nodejs.org</a>
-            </li>
-            <li>
-              <b>Git</b> {t('— to download the code (or use “Code → Download ZIP” on GitHub instead):', '— コードの取得に使います（GitHub の「Code → Download ZIP」でも可）：')}{' '}
-              <a href="https://git-scm.com/" target="_blank" rel="noreferrer" className="text-blue-800 underline">git-scm.com</a>
-            </li>
-            <li>{t('A desktop browser: Chrome or Edge recommended. About 500 MB of disk space.', 'PC 用ブラウザ（Chrome または Edge 推奨）。空き容量 約500 MB。')}</li>
+            <li>{t('Bicycle: ride on the left of the road. You may ride on the pavement only slowly (about walking pace), on the roadway side, giving way to pedestrians — over ~10 km/h for 3 s is a ¥3,000 blue ticket. Signals and 止まれ apply; fines but no points.', '自転車：車道の左側を走行。歩道は徐行（歩く速さ程度）・車道寄り・歩行者優先のときのみ可。約10 km/h超が3秒続くと青切符（3,000円）。信号・止まれも守ります（反則金のみ・点数なし）。')}</li>
+            <li>{t('50 cc scooter (原付): 30 km/h is your limit on every road, even where the sign says 50. No riding on the pavement.', '50cc原付：標識が50でも、どの道路でも最高30 km/h。歩道は走行禁止。')}</li>
+            <li>{t('250 cc motorcycle: the same limits and points as a car, with slightly lower fines.', '250ccバイク：制限速度と点数は車と同じ。反則金は少し安くなります。')}</li>
           </ul>
-          <div className="font-semibold text-slate-800">{t('Install and run (Terminal on Mac / Linux, PowerShell on Windows)', 'インストールと起動（Mac/Linux はターミナル、Windows は PowerShell）')}</div>
-          <ol className="list-decimal space-y-2 pl-5">
-            <li>
-              {t('Download the code:', 'コードを取得：')}
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">git clone {REPO_URL}.git</pre>
-            </li>
-            <li>
-              {t('Go into the app folder and install its libraries (once; needs internet):', 'アプリのフォルダーに移動し、ライブラリをインストール（初回のみ・要インターネット）：')}
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">{'cd michi-driving-simulator/frontend\nnpm install'}</pre>
-            </li>
-            <li>
-              {t('Start it:', '起動：')}
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">npm run dev</pre>
-              {t('then open', '表示されたら')}{' '}
-              <code className="rounded bg-slate-100 px-1">http://localhost:5173</code>{' '}
-              {t('in your browser.', 'をブラウザで開きます。')}
-            </li>
-            <li>
-              {t('For the smoothest version, build it once and run the optimised build:', 'さらに軽く動かすには、一度ビルドして最適化版を起動します：')}
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">{'npm run build\nnpm run preview'}</pre>
-              {t('and open the address it shows (usually http://localhost:4173).', '表示されたアドレス（通常 http://localhost:4173）を開きます。')}
-            </li>
-          </ol>
+          <Shot src="../features/bicycle-ride.jpg" alt={t('Riding the bicycle', '自転車で走行')} caption={t('Riding the city bicycle. The rider leans into turns and pedals; first person (C) shows the handlebars and basket.', 'ママチャリで走行。カーブでは車体を傾け、ペダルをこぎます。一人称視点（C）ではハンドルとかごが見えます。')} />
+        </Section>
+
+        <Section id="people" title={t('17. Pedestrians, cyclists and motorbikes around you', '17. 周りの歩行者・自転車・バイク')}>
           <p>
             {t(
-              'Next time, just run “npm run dev” (or “npm run preview”) in the frontend folder — no internet needed. To get updates later, run “git pull” and then “npm install” again.',
-              '次回からは frontend フォルダーで「npm run dev」（または「npm run preview」）を実行するだけです（インターネット不要）。更新するときは「git pull」のあと「npm install」をもう一度実行します。',
+              'Whatever you drive, the town is a mix of cars, cyclists, scooters and motorbikes. Cyclists may be on the pavement, on the strip outside the white line or in the lane — give them room when you pass (keep a safe gap or slow down). Watch for them on your left when you turn left.',
+              '何に乗っていても、街には車・自転車・原付・バイクが混在しています。自転車は歩道・白線の外側・車線内を走ります。追い越すときは十分な間隔をとるか減速を。左折時は左側の自転車の巻き込みに注意。',
             )}
           </p>
-          <p className="rounded-md bg-slate-50 px-3 py-2">
+          <Shot src="../features/ai-cyclists.jpg" alt={t('An AI cyclist ahead', '前を走るAIの自転車')} caption={t('An AI cyclist near the kerb on the main road.', '大通りの路肩寄りを走るAIの自転車。')} />
+          <p>
             {t(
-              'Still slow? In ⚙ Settings set Graphics quality to Low, use the chase camera, and set traffic and pedestrians to Low. Close other browser tabs and plug in a laptop charger.',
-              'それでも重い場合：⚙ 設定で画質を「低」にし、追従カメラを使い、交通量・歩行者を「少ない」にします。他のタブを閉じ、ノートPCは電源につなぎましょう。',
+              'Pedestrians are children, teenagers, adults and older people, women and men, and they behave differently: older people walk slowly and wait for long gaps; teenagers are the least patient and the most likely to cross on red; children can run out at unsignalised crossings; people on their phones start late. See the Features page for the full table.',
+              '歩行者は子ども・10代・大人・高齢者、女性・男性で、行動が違います。高齢者はゆっくり歩き、長い間隔を待つ。10代は待てず赤で渡りやすい。子どもは信号のない横断歩道で飛び出すことも。スマホを見ている人は歩き出しが遅れます。詳しくは「機能」ページの表を参照。',
+            )}{' '}
+            <Link to="/features#pedestrians" className="text-blue-800 underline">
+              {t('Features → pedestrians', '機能 → 歩行者')}
+            </Link>
+          </p>
+          <Shot src="../features/pedestrians.jpg" alt={t('Pedestrians on the pavement', '歩道の歩行者')} caption={t('Pedestrians of different ages and genders on the pavement.', '年齢・性別の異なる歩道の歩行者。')} />
+        </Section>
+
+        <Section id="offline" title={t('18. Slow or stuck? Run MICHI on your own computer', '18. 重い・止まる場合：自分のPCで動かす')}>
+          <p>
+            {t(
+              'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag. You can run exactly the same simulator on your own computer instead — once installed, it needs no internet.',
+              'オンライン版は3Dの街をまるごとブラウザに読み込むため、回線や古いPCでは重くなることがあります。同じシミュレーターを自分のPCで動かせます（インストール後はインターネット不要）。',
             )}
+          </p>
+          <p>
+            <Link to="/install" className="font-semibold text-blue-800 underline">
+              {t('Step-by-step install guide →', 'インストール手順を見る →')}
+            </Link>
           </p>
         </Section>
         <Credit variant="footer" className="mt-10 border-slate-200 text-slate-500" />

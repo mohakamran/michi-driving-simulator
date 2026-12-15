@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildCarModel, type CarSpec } from './carModel';
+import { buildCarModel, type CarModel, type CarSpec } from './carModel';
+import { buildBikeModel, type BikeKind } from './bikeModel';
 
 export type PartRole = 'paint' | 'head' | 'tail' | 'blinkL' | 'blinkR' | 'static';
 
@@ -20,9 +21,16 @@ const cache = new Map<string, CarPart[]>();
  */
 export function carParts(spec: CarSpec): CarPart[] {
   const key = `${spec.style}:${spec.length}:${spec.width}:${spec.bodyCentre}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const car = buildCarModel(spec, '#ffffff', { lights: true, lod: 'low' });
+  return cache.get(key) ?? bake(key, buildCarModel(spec, '#ffffff', { lights: true, lod: 'low' }));
+}
+
+/** Instanced parts of an AI two-wheeler with its rider. */
+export function bikeParts(kind: BikeKind): CarPart[] {
+  const key = `bike:${kind}`;
+  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: true }));
+}
+
+function bake(key: string, car: CarModel): CarPart[] {
   car.root.updateMatrixWorld(true);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   car.root.traverse((o) => {

@@ -9,7 +9,8 @@ import { tr } from '../../i18n';
 import { placeName } from '../../i18n/placeNames';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
-import { buildCarModel } from '../../simulation/vehicles/carModel';
+import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
+import { pedal } from '../../simulation/vehicles/bikeModel';
 import { CarInterior } from '../../simulation/vehicles/interior';
 import { VEHICLES_BY_ID } from '../../simulation/vehicles/catalog';
 import { TrafficRenderer } from '../../simulation/world/TrafficRenderer';
@@ -70,10 +71,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     [engine],
   );
   const eventIdx = useRef(0);
+  const crankAngle = useRef(0.6);
 
   const model = VEHICLES_BY_ID[engine.scenario.vehicleId];
   const car = useMemo(
-    () => buildCarModel(engine.params, engine.scenario.vehicleColor ?? model.colors[0].hex, { lights: true, style: model.body }),
+    () => buildVehicleModel(model, engine.scenario.vehicleColor ?? model.colors[0].hex, { lights: true }),
     [engine, model],
   );
   // Live mirror views: rear-view mirror plus one camera per door mirror, each looking
@@ -156,7 +158,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     if (engine.lesson) it.addInstructor();
     return it;
   }, [engine, car, mirror]);
+  // Two-wheelers have no cabin: the rider sits in the open.
+  const bike = (engine.params.kind ?? 'car') !== 'car';
   useEffect(() => {
+    if (bike) return;
     car.body.add(interior.group);
     if (import.meta.env.DEV) (window as unknown as { __interior?: CarInterior }).__interior = interior;
     return () => {
@@ -241,7 +246,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       const ui = useSimStore.getState();
       ui.pushEvent(e);
       const pr = promptForEvent(e);
-      if (pr) ui.pushPrompt(pr);
+      // Bicycles have no indicators and no following-distance rule (hand signals are not simulated).
+      const carOnly = engine.params.kind === 'bicycle' && pr && (pr.key === 'signal' || pr.key === 'following');
+      if (pr && !carOnly) ui.pushPrompt(pr);
       if (e.type === 'environment_change') {
         const c = promptForConditions(engine.environment, engine.headlightsOn);
         if (c) ui.pushPrompt(c);
@@ -267,6 +274,26 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     advised.current = true;
     const c = promptForConditions(engine.environment, engine.headlightsOn);
     if (c) useSimStore.getState().pushPrompt(c);
+    const k = engine.params.kind ?? 'car';
+    const intro: Record<string, { en: string; ja: string; icon: string }> = {
+      bicycle: {
+        icon: '🚲',
+        en: 'Bicycle rules: ride on the LEFT of the road, obey signals and 止まれ. The pavement is allowed only slowly, pedestrians first. Lights on at night. Breaking these is a blue ticket (fine, no points).',
+        ja: '自転車のルール：車道の左側を走行、信号と止まれを守る。歩道は徐行・歩行者優先のときのみ。夜はライト点灯。違反は青切符（反則金・点数なし）。',
+      },
+      scooter: {
+        icon: '🛵',
+        en: '原付 (50 cc): your legal maximum is 30 km/h on every road. Keep left, no riding on the pavement, use your indicators. Helmet on.',
+        ja: '原付（50cc）：法定最高速度はどの道路でも 30 km/h。左側を走行、歩道は走行禁止、ウインカーを使う。ヘルメット着用。',
+      },
+      motorcycle: {
+        icon: '🏍',
+        en: 'Motorcycle: same speed limits and rules as cars. Keep your distance, indicate, and watch for cars turning across you.',
+        ja: 'オートバイ：制限速度とルールは自動車と同じ。車間距離を保ち、合図を出し、右折車・左折車の巻き込みに注意。',
+      },
+    };
+    const it = intro[k];
+    if (it) useSimStore.getState().pushPrompt({ key: 'vehicle_rules', icon: it.icon, tone: 'info', en: it.en, ja: it.ja, durationMs: 12000 });
   }, [phase, engine]);
 
   useFrame((_, delta) => {
@@ -284,19 +311,31 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     // Participant car.
     car.root.position.set(x, v.height, z);
     car.root.rotation.y = yaw;
-    car.body.rotation.set(-v.pitch, 0, v.roll);
+    if (bike) {
+      // Pedal while pushing (cadence ≈ wheel speed / 2.2 gear ratio); coast with the cranks still.
+      if (engine.lastInput.throttle > 0.05 && v.vx > 0.2) crankAngle.current += (v.vx / engine.params.wheelRadius / 2.2) * delta;
+      else if (engine.lastInput.throttle > 0.05) crankAngle.current += 3 * delta;
+      pedal(car, crankAngle.current);
+      // Lean into the turn: tan(lean) = v·r / g (bikes lean, cars roll outward).
+      const lean = Math.max(-0.65, Math.min(0.65, Math.atan((v.vx * v.yawRate) / 9.81)));
+      car.body.rotation.set(-v.pitch, 0, -lean);
+    } else car.body.rotation.set(-v.pitch, 0, v.roll);
     for (const w of car.wheels) w.mesh.rotation.x = w.front ? v.wheelSpinFront : v.wheelSpinRear;
     for (const p of car.frontWheelPivots) p.rotation.y = v.steerAngle;
     // Tail lamps follow the light switch; brake lamps are always live.
     const lightsOn = engine.headlightsOn;
     const high = engine.lights === 'high';
-    if (car.brakeLights) car.brakeLights.emissiveIntensity = v.appliedBrake > 0.05 ? 3 : lightsOn ? 1.2 : 0.25;
+    // Bicycles have a plain rear lamp (no brake light); motor vehicles light up when braking.
+    const brakeLit = v.appliedBrake > 0.05 && engine.params.kind !== 'bicycle';
+    if (car.brakeLights) car.brakeLights.emissiveIntensity = brakeLit ? 3 : lightsOn ? 1.2 : 0.25;
     if (car.reverseLights) car.reverseLights.emissiveIntensity = v.gear === 'R' ? 2 : 0;
     car.blinkers.left.emissiveIntensity = engine.indicator === 'left' && blink ? 6 : 0;
     car.blinkers.right.emissiveIntensity = engine.indicator === 'right' && blink ? 6 : 0;
     car.headLights.emissiveIntensity = lightsOn ? (high ? 4 : 3) : 0.25;
     // Low beam: aimed down at the road ~30 m ahead. High beam: longer, flatter, brighter (~100 m+).
-    headlight.intensity = lightsOn ? (high ? 60 : 26) : 0;
+    // A bicycle lamp is much weaker than a car's; a scooter's a little weaker.
+    const lampK = engine.params.kind === 'bicycle' ? 0.35 : engine.params.kind === 'scooter' ? 0.7 : 1;
+    headlight.intensity = lightsOn ? (high ? 60 : 26) * lampK : 0;
     headlight.distance = high ? 160 : 80;
     headlight.angle = high ? 0.42 : 0.5;
     headlight.target.position.set(0, high ? 0.9 : 0, high ? 70 : 30);
@@ -347,7 +386,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     const sf = soundFrame;
     sf.active = ui.phase === 'driving';
     sf.inCar = rig.mode === 'driver';
-    sf.engineOn = engine.engineOn;
+    sf.engineOn = engine.engineOn && engine.params.kind !== 'bicycle';
+    sf.engineScale = engine.params.kind === 'scooter' ? 2.2 : engine.params.kind === 'motorcycle' ? 1.5 : 1;
     sf.listener.x = x;
     sf.listener.z = z;
     sf.speed = speedOf(v);
@@ -370,7 +410,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     }
     sf.cars.length = 0;
     for (const a of engine.traffic.agents) {
-      if (Math.abs(a.pose.x - x) < 46 && Math.abs(a.pose.z - z) < 46) sf.cars.push({ x: a.pose.x, z: a.pose.z, v: a.v });
+      if (a.style !== 'bicycle' && Math.abs(a.pose.x - x) < 46 && Math.abs(a.pose.z - z) < 46) sf.cars.push({ x: a.pose.x, z: a.pose.z, v: a.v });
     }
     sf.impacts.length = 0;
     const evs = engine.events.events;
@@ -404,7 +444,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         if ((o as THREE.Mesh).isMesh && !interior.group.getObjectById(o.id)) o.castShadow = !inCar;
       });
     }
-    if (inCar) {
+    // First person on a bike: hide the rider's body, keep the handlebars in view.
+    if (bike) car.body.traverse((o) => {
+      if (o.userData.rider) o.visible = !inCar;
+    });
+    if (inCar && !bike) {
       const route = engine.route;
       const m = ui.mission;
       interior.update(
@@ -467,7 +511,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     // Live mirrors, redrawn every frame so they move smoothly with the car (on Low quality, every
     // other frame). The door-mirror glass is visible from outside too, so they update in every
     // camera view; the rear-view mirror only matters from the driver's seat.
-    if (quality !== 'low' || mirrorFrame.current++ % 2 === 0) {
+    if (!bike && (quality !== 'low' || mirrorFrame.current++ % 2 === 0)) {
       const list = inCar ? mirror.all : mirror.sides;
       // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.
       interior.group.visible = false;

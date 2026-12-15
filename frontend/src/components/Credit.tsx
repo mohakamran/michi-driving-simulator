@@ -5,6 +5,8 @@ export const AUTHOR_JA = 'ムハンマド・カムラン';
 export const REPO_URL = 'https://github.com/mohakamran/michi-driving-simulator';
 export const GITHUB_URL = 'https://github.com/mohakamran';
 export const WEBSITE_URL = 'https://kamranweb.vercel.app/';
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/mokamran/';
+export const CONTACT_EMAIL = 'kamran.ecomgladiators@gmail.com';
 
 /** "A Muhammad Kamran production" credit, used on the landing page, menu, guide and in game. */
 export function Credit({ variant = 'line', className = '' }: { variant?: 'line' | 'badge' | 'footer'; className?: string }) {

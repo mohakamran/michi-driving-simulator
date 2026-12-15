@@ -7,6 +7,15 @@ import { loadMissionRecords } from './missionRecords';
 import { isDaylight, envDarkness, envIntensity, envStreetLights, type Density, type EnvironmentConfig } from '../../simulation/scenarios/types';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { CarPreview } from './CarPreview';
+import { kindOf } from '../../simulation/vehicles/vehicleModel';
+
+type VehicleCat = 'car' | 'motorbike' | 'bicycle';
+const catOf = (m: VehicleModel): VehicleCat => (kindOf(m) === 'bicycle' ? 'bicycle' : kindOf(m) === 'car' ? 'car' : 'motorbike');
+const VEHICLE_CATS: [VehicleCat, string, string, string][] = [
+  ['car', '🚗', 'Cars', '自動車'],
+  ['motorbike', '🏍', 'Motorbikes', 'バイク'],
+  ['bicycle', '🚲', 'Bicycles', '自転車'],
+];
 import { useCarThumbnail } from './carThumbnails';
 import { useResearch } from '../../simulation/telemetry/research';
 import { controls, levelLabel, lightsLabel } from './Overlays';
@@ -143,6 +152,13 @@ const densityLabel = (t: T): Record<Density, string> => ({
   high: t('High', '多い'),
 });
 const DRIVE_JA: Record<string, string> = {
+  'Rear wheel, CVT': '後輪・CVT',
+  'Chain, rear wheel': 'チェーン・後輪',
+  'Rear wheel, 3 speeds': '後輪・3段変速',
+  Pedals: 'ペダル',
+  '~0.2 kW (rider)': '約0.2 kW（人力）',
+  '0.05 L petrol (1 cyl)': '0.05 L ガソリン（単気筒）',
+  '0.25 L petrol (2 cyl)': '0.25 L ガソリン（2気筒）',
   'Front-wheel drive': '前輪駆動 (FF)',
   'Rear-wheel drive': '後輪駆動 (FR)',
   'All-wheel drive': '四輪駆動 (4WD)',
@@ -155,7 +171,7 @@ const SPEC_LABEL = (t: T): Record<string, string> => ({
   size: t('Size', 'サイズ'),
 });
 const specJa = (v: string) => DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド').replace('LPG', 'LPガス');
-const isKei = (m: VehicleModel) => m.params.length < 3.4 && m.params.width < 1.48;
+const isKei = (m: VehicleModel) => kindOf(m) === 'car' && m.params.length < 3.4 && m.params.width < 1.48;
 const stageLabel = (t: T, s: LessonDef['stage']) =>
   s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : s === 'チャレンジ' ? t('Challenge', 'チャレンジ') : t('Driving test', '技能検定');
 const COURSE_LESSONS = LESSONS.filter((l) => !l.challenge);
@@ -327,6 +343,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   // Everyone walks through the steps in order: place → what to do → car → conditions → start.
   // The tracker can jump back to a step already visited, never ahead past the next one.
   const [step, setStepRaw] = useState<Step>('map');
+  const [vcat, setVcat] = useState<VehicleCat>(() => catOf(VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0]));
   const [furthest, setFurthest] = useState(0);
   const setStep = (k: Step) => {
     const i = STEPS.indexOf(k);
@@ -357,7 +374,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const stepName: Record<Step, string> = {
     map: t('Place', '場所'),
     mode: t('What to do', 'やること'),
-    car: t('Car', '車'),
+    car: t('Vehicle', '乗り物'),
     conditions: t('Conditions', '条件'),
     ready: t('Start', 'スタート'),
   };
@@ -593,10 +610,41 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
         {step === 'car' && (
           <div className="grid h-full gap-5 lg:grid-cols-[minmax(380px,1fr)_1.2fr]">
             <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-              <h1 className="text-2xl font-semibold">{t('Choose your car', '車を選ぶ')}</h1>
-              <p className="mt-1 mb-4 text-sm text-slate-400">{t('All right-hand drive; choose automatic or manual below. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル。AT / MT は下で選べます。「軽」は軽自動車（黄色ナンバー）。')}</p>
+              <h1 className="text-2xl font-semibold">{t('Choose your vehicle', '乗り物を選ぶ')}</h1>
+              {/* Three kinds, each with its own rules: cars, motorbikes and bicycles. */}
+              <div role="tablist" aria-label={t('Vehicle type', '乗り物の種類')} className="mt-3 mb-3 grid grid-cols-3 gap-2">
+                {VEHICLE_CATS.map(([c, icon, en, ja]) => {
+                  const on = vcat === c;
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      role="tab"
+                      aria-selected={on}
+                      onClick={() => {
+                        setVcat(c);
+                        if (catOf(model) !== c) {
+                          const first = VEHICLE_MODELS.find((m) => catOf(m) === c)!;
+                          set({ vehicleId: first.id, color: first.colors[0].hex });
+                        }
+                      }}
+                      className={`rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 transition ${on ? 'bg-sky-500/25 ring-sky-400' : 'bg-white/5 ring-white/10 hover:bg-white/10'}`}
+                    >
+                      <span className="mr-1.5 text-lg">{icon}</span>
+                      {t(en, ja)}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mb-4 text-sm text-slate-400">
+                {vcat === 'car'
+                  ? t('All right-hand drive; choose automatic or manual below. 軽 = kei car (small, yellow plates).', 'すべて右ハンドル。AT / MT は下で選べます。「軽」は軽自動車（黄色ナンバー）。')
+                  : vcat === 'motorbike'
+                    ? t('原付 (50 cc): 30 km/h maximum everywhere. 250 cc: same limits as cars. Helmets on; no riding on the pavement.', '原付（50cc）はどこでも最高 30 km/h。250cc は自動車と同じ制限速度。ヘルメット着用、歩道は走行禁止。')
+                    : t('Ride on the left of the road. The pavement only slowly, pedestrians first. Fines without points (blue ticket, since April 2026).', '車道の左側を走行。歩道は徐行・歩行者優先のときのみ。違反は青切符（反則金・点数なし、2026年4月から）。')}
+              </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {VEHICLE_MODELS.map((m) => {
+                {VEHICLE_MODELS.filter((m) => catOf(m) === vcat).map((m) => {
                   const on = setup.vehicleId === m.id;
                   return (
                     <button key={m.id} type="button" aria-pressed={on} onClick={() => set({ vehicleId: m.id, color: m.colors[0].hex })} className={`${card(on)} p-3`}>
@@ -616,12 +664,15 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               </div>
             </div>
             <div className="flex min-h-[460px] flex-col overflow-hidden rounded-2xl border border-white/10">
-              <div className="relative min-h-0 flex-1">
-                <CarPreview model={model} color={setup.color} />
-                <div className="pointer-events-none absolute top-4 left-5 right-5">
-                  <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
-                  <div className="text-3xl font-semibold">{nameOf(model)}</div>
-                  <p className="mt-1 max-w-md text-sm text-slate-300">{t(model.description, model.descriptionJa)}</p>
+              {/* Name and description above the 3-D preview, so the model never covers the text. */}
+              <div className="border-b border-white/5 bg-slate-950/40 px-5 pt-4 pb-3">
+                <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
+                <div className="text-2xl font-semibold">{nameOf(model)}</div>
+                <p className="mt-1 text-sm text-slate-300">{t(model.description, model.descriptionJa)}</p>
+              </div>
+              <div className="relative min-h-[150px] flex-1 overflow-hidden">
+                <div className="absolute inset-0">
+                  <CarPreview model={model} color={setup.color} />
                 </div>
               </div>
               <div className="border-t border-white/10 bg-slate-950/60 p-4">
@@ -640,6 +691,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     />
                   ))}
                 </div>
+                {kindOf(model) !== 'bicycle' && kindOf(model) !== 'scooter' && (
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <span className="mr-1 text-sm text-slate-300">{t('Gearbox', 'ミッション')}</span>
                   {(
@@ -663,6 +715,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     );
                   })}
                 </div>
+                )}
                 <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
                   {Object.entries(model.specs).map(([k, v]) => (
                     <div key={k} className="rounded-lg bg-white/5 px-2 py-1.5 ring-1 ring-white/10">
@@ -810,11 +863,13 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 <p className="mt-2 text-xs text-slate-500">{t('Remember: in Japan you drive on the LEFT.', '日本は左側通行です。')}</p>
               </div>
             </div>
-            <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-white/10">
-              <CarPreview model={model} color={setup.color} />
-              <div className="pointer-events-none absolute top-4 left-5">
+            <div className="relative flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-white/10">
+              <div className="border-b border-white/5 bg-slate-950/40 px-5 pt-4 pb-3">
                 <div className="text-xs tracking-widest text-sky-300 uppercase">{t(model.category, model.categoryJa)}</div>
                 <div className="text-2xl font-semibold">{nameOf(model)}</div>
+              </div>
+              <div className="relative min-h-[300px] flex-1">
+                <CarPreview model={model} color={setup.color} />
               </div>
               {lesson && (
                 <div className="absolute right-5 bottom-5 left-5 rounded-xl bg-slate-950/70 p-3 text-sm backdrop-blur">

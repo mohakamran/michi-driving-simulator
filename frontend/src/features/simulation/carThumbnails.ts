@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildCarModel } from '../../simulation/vehicles/carModel';
+import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
 import type { VehicleModel } from '../../simulation/vehicles/catalog';
 
 /**
@@ -71,10 +71,7 @@ function getStudio() {
 
 function renderOne(model: VehicleModel, color: string): string {
   const { renderer, scene, camera } = getStudio();
-  const car = buildCarModel(model.params, color, {
-    lights: true,
-    style: model.body,
-  });
+  const car = buildVehicleModel(model, color, { lights: true });
   car.headLights.emissiveIntensity = 1.4;
   scene.add(car.root);
   // Frame the car from its bounding box: three-quarter front view, as in a brochure.

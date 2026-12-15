@@ -419,6 +419,38 @@ export class FollowingMonitor implements Monitor {
   }
 }
 
+/**
+ * Bicycle on the pavement (自転車の歩道通行). Allowed here, but only slowly (徐行, about walking
+ * pace) on the roadway side, giving way to pedestrians. Riding faster than ~10 km/h for 3 s is the
+ * blue-ticket offence 歩道徐行等義務違反.
+ */
+export class CycleSidewalkMonitor implements Monitor {
+  private fastT = 0;
+  private flagged = false;
+  private onWalk = false;
+  private lastInfo = -Infinity;
+
+  update(f: MonitorFrame, emit: Emit): void {
+    const kmh = f.speed * MS_TO_KMH;
+    const on = f.location.kind === 'sidewalk' && f.speed > 0.5;
+    if (on && !this.onWalk && f.simTime - this.lastInfo > 30) {
+      this.lastInfo = f.simTime;
+      emit('cycle_on_sidewalk', { speed_kmh: round(kmh, 1) });
+    }
+    this.onWalk = on;
+    if (on && kmh > 10) {
+      this.fastT += f.dt;
+      if (!this.flagged && this.fastT >= 3) {
+        this.flagged = true;
+        emit('cycle_sidewalk_fast', { speed_kmh: round(kmh, 1) });
+      }
+    } else if (!on || kmh < 8) {
+      this.fastT = 0;
+      this.flagged = false;
+    }
+  }
+}
+
 function round(v: number, dp: number): number {
   const k = 10 ** dp;
   return Math.round(v * k) / k;

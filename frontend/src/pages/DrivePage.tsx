@@ -33,6 +33,8 @@ import { exitFullscreen, toggleFullscreen } from '../utils/fullscreen';
 import { codebookCsv, fileSafe, loadSessionLog, rowsToCsv, saveSessionRow, sessionRow, useResearch } from '../simulation/telemetry/research';
 
 const SETUP_KEY = 'michi.setup';
+const IN_DRIVE_KEY = 'michi.inDrive';
+const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'arrested', 'lesson_result', 'mission_result'];
 const DEFAULT_SETUP: DriveSetup = {
   mapId: DRIVING_SCHOOL_MAP.id,
   mode: 'free',
@@ -151,6 +153,28 @@ export function DrivePage() {
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   // A fresh engine whenever the session restarts or its configuration changes (garage only).
   const engine = useMemo(() => new SimulationEngine(scenario), [scenario, sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A page refresh during a drive goes straight back into the drive (same setup) instead of the
+  // menu. The flag lives in this tab's sessionStorage and is cleared when the driver goes to the
+  // garage, ends the drive or leaves for the home page.
+  const [resume] = useState(() => {
+    try {
+      return sessionStorage.getItem(IN_DRIVE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (resume) useSimStore.getState().setPhase('driving');
+  }, [resume]);
+  useEffect(() => {
+    try {
+      if (IN_DRIVE_PHASES.includes(phase)) sessionStorage.setItem(IN_DRIVE_KEY, '1');
+      else if (phase === 'briefing' || phase === 'ended') sessionStorage.removeItem(IN_DRIVE_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [phase]);
 
   useEffect(() => {
     try {
@@ -412,6 +436,11 @@ export function DrivePage() {
           onExitGarage={() => restart(true)}
           onExitHome={() => {
             void exitFullscreen();
+            try {
+              sessionStorage.removeItem(IN_DRIVE_KEY);
+            } catch {
+              /* ignore */
+            }
             useSimStore.getState().resetSession();
             navigate('/');
           }}

@@ -6,6 +6,7 @@ import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
 import { makePolyline, projectOnPolyline, samplePolyline, type PathPose, type Polyline } from '../traffic/polyline';
 import { SeededRandom } from '../../utils/rng';
 import { type Vec2, add, dot, scale, sub } from '../../utils/math';
+import { footbridgeRoute, footbridgeSolids, stairFoot, type FootbridgeProp, type RoutePoint } from '../world/footbridge';
 
 export type PedSignal = 'walk' | 'flash' | 'dont_walk';
 
@@ -25,9 +26,10 @@ export interface CrossingLink {
 /**
  * walk / wait / cross: normal behaviour. stagger: pushed at low speed;
  * down: knocked over (sliding, then lying); rising: getting up; return:
- * walking back to the sidewalk after an incident.
+ * walking back to the sidewalk after an incident. bridge: walking over a footbridge (歩道橋): up the
+ * stairs, across the deck, down the other side.
  */
-export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return';
+export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return' | 'bridge';
 /** Age group: child (~6–12), teen (~13–19), adult (20–64), elderly (65+). */
 export type PedKind = 'child' | 'teen' | 'adult' | 'elderly';
 export type PedGender = 'female' | 'male';
@@ -120,7 +122,16 @@ export interface Pedestrian {
   blocked: boolean;
   /** How long the pedestrian has been held up by a vehicle in their way (s): after a moment they step round it. */
   blockedFor: number;
+  /** Height above the pavement (m): > 0 on a footbridge's stairs or deck. */
+  elev: number;
+  /** Walking over a footbridge: the route and the distance along it (horizontal metres). */
+  bridge: { pts: RoutePoint[]; cum: number[]; d: number } | null;
 }
+
+/** Up on a footbridge (above the traffic): not in the road, cannot be hit by or block a vehicle. */
+export const aboveRoad = (p: Pedestrian): boolean => p.elev > 1;
+/** Chance someone walking past a footbridge's stairs uses it to cross the road. */
+const BRIDGE_CHANCE = 0.55;
 
 export interface VehicleState2D {
   pos: Vec2;
@@ -201,6 +212,8 @@ export class PedestrianSystem {
         fallYaw: 0,
         blocked: false,
         blockedFor: 0,
+        elev: 0,
+        bridge: null,
       };
       this.placeOnPath(ped);
       ped.prev = { ...ped.pose };
@@ -335,10 +348,16 @@ export class PedestrianSystem {
         case 'cross':
           this.cross(p, dt, simTime, signals);
           break;
+        case 'bridge':
+          this.overBridge(p, dt);
+          break;
         default:
           this.incident(p, dt);
       }
-      if (p.mode === 'walk' || p.mode === 'wait') this.clearPoles(p);
+      if (p.mode === 'walk' || p.mode === 'wait') {
+        this.clearPoles(p);
+        this.clearSolids(p);
+      }
       p.fall = p.mode === 'down' ? Math.min(1, p.fall + dt * 3.5) : p.mode === 'rising' ? Math.max(0, p.fall - dt * 0.8) : Math.max(0, p.fall - dt * 3);
     }
     this.busy.clear();
@@ -381,6 +400,118 @@ export class PedestrianSystem {
       }
     }
     this.poles = grid;
+  }
+
+  /** Footbridges: where people step on (each staircase foot) and the solid stairs / columns on the pavement. */
+  private bridges: { prop: FootbridgeProp; feet: [Vec2, Vec2] }[] = [];
+  private solids: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [];
+  setFootbridges(props: FootbridgeProp[]): void {
+    this.bridges = props.map((prop) => ({ prop, feet: [stairFoot(prop, 1), stairFoot(prop, -1)] }));
+    this.solids = props.flatMap(footbridgeSolids);
+  }
+
+  /** Keep pavement walkers out of solid structures (a footbridge's stairs and columns): they walk round them. */
+  private clearSolids(p: Pedestrian): void {
+    for (const b of this.solids) {
+      const dx = p.pose.x - b.center.x;
+      const dz = p.pose.z - b.center.z;
+      if (dx * dx + dz * dz > (b.halfU + 2) * (b.halfU + 2)) continue;
+      const f = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
+      const l = { x: Math.cos(b.yaw), z: -Math.sin(b.yaw) };
+      const u = dx * f.x + dz * f.z;
+      const v = dx * l.x + dz * l.z;
+      const mU = b.halfU + PED_RADIUS + 0.05;
+      const mV = b.halfV + PED_RADIUS + 0.05;
+      if (Math.abs(u) >= mU || Math.abs(v) >= mV) continue;
+      // Step out across the box's short side (sideways on the pavement), or off its end if that is nearer.
+      let push: Vec2;
+      if (mV - Math.abs(v) <= mU - Math.abs(u)) {
+        const k = (Math.sign(v) || 1) * mV - v;
+        push = { x: l.x * k, z: l.z * k };
+      } else {
+        const k = (Math.sign(u) || 1) * mU - u;
+        push = { x: f.x * k, z: f.z * k };
+      }
+      p.pose.x += push.x;
+      p.pose.z += push.z;
+      if (p.mode === 'walk') {
+        // Keep the new line on the pavement (the offset relaxes back once past the structure).
+        const tmp = { x: 0, z: 0, yaw: 0 };
+        samplePolyline(this.paths[p.path], p.s, tmp);
+        const left = leftOf({ x: Math.sin(tmp.yaw), z: Math.cos(tmp.yaw) });
+        p.offset = Math.max(-1.6, Math.min(1.6, p.offset + push.x * left.x + push.z * left.z));
+      }
+    }
+  }
+
+  /** Walking along a sidewalk past the foot of a footbridge's stairs: maybe go over it. */
+  private maybeTakeBridge(p: Pedestrian): boolean {
+    for (const b of this.bridges) {
+      for (let e = 0; e < 2; e++) {
+        const foot = b.feet[e];
+        // Anyone passing within a few metres of the foot of the stairs (the pavement is several metres wide).
+        if (Math.hypot(p.pose.x - foot.x, p.pose.z - foot.z) > 3.2) continue;
+        p.cooldown = 12;
+        if (!this.rng.chance(BRIDGE_CHANCE)) return false;
+        const pts = footbridgeRoute(b.prop, e === 0 ? 1 : -1);
+        // Start from where they are, then step to the foot of the stairs.
+        pts.unshift({ x: p.pose.x, z: p.pose.z, h: 0 });
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+        p.bridge = { pts, cum, d: 0 };
+        p.mode = 'bridge';
+        p.modeTime = 0;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Up the stairs (slower), across the deck, down the far stairs, then back onto the nearest sidewalk. */
+  private overBridge(p: Pedestrian, dt: number): void {
+    const b = p.bridge!;
+    const total = b.cum[b.cum.length - 1];
+    let i = 0;
+    while (i < b.cum.length - 2 && b.cum[i + 1] <= b.d) i++;
+    const a = b.pts[i];
+    const c = b.pts[i + 1];
+    const seg = b.cum[i + 1] - b.cum[i];
+    const stairs = seg > 0.01 && Math.abs(c.h - a.h) / seg > 0.2;
+    const v = p.speed * (stairs ? (c.h > a.h ? 0.55 : 0.7) : 1);
+    b.d = Math.min(total, b.d + v * dt);
+    p.phase += (v * dt * 2 * Math.PI) / (strideOf(p) * (stairs ? 0.6 : 1));
+    // Position on the current segment.
+    while (i < b.cum.length - 2 && b.cum[i + 1] <= b.d) i++;
+    const A = b.pts[i];
+    const C = b.pts[i + 1];
+    const L = b.cum[i + 1] - b.cum[i];
+    const t = L > 1e-6 ? (b.d - b.cum[i]) / L : 1;
+    p.pose.x = A.x + (C.x - A.x) * t;
+    p.pose.z = A.z + (C.z - A.z) * t;
+    p.elev = A.h + (C.h - A.h) * t;
+    if (L > 1e-6) p.pose.yaw = Math.atan2(C.x - A.x, C.z - A.z);
+    if (b.d < total) return;
+    // Down on the far pavement: carry on along the nearest sidewalk path.
+    p.elev = 0;
+    p.bridge = null;
+    p.mode = 'walk';
+    p.cooldown = 15;
+    const here = { x: p.pose.x, z: p.pose.z };
+    let best: { path: number; s: number; d: number } | null = null;
+    for (const path of this.paths) {
+      const pr = projectOnPolyline(path, here);
+      if (!best || pr.dist < best.d) best = { path: path.id, s: pr.s, d: pr.dist };
+    }
+    if (!best) return;
+    p.path = best.path;
+    p.s = best.s;
+    const tmp = { x: 0, z: 0, yaw: 0 };
+    samplePolyline(this.paths[p.path], p.s, tmp);
+    const fwd = { x: Math.sin(tmp.yaw), z: Math.cos(tmp.yaw) };
+    // Keep walking the way they came off the stairs.
+    p.dir = fwd.x * Math.sin(p.pose.yaw) + fwd.z * Math.cos(p.pose.yaw) >= 0 ? 1 : -1;
+    const left = leftOf(fwd);
+    p.offset = Math.max(-1.6, Math.min(1.6, (here.x - tmp.x) * left.x + (here.z - tmp.z) * left.z));
   }
 
   /** Step out round any pole the pedestrian is about to walk into (keeps them from passing through it). */
@@ -527,6 +658,8 @@ export class PedestrianSystem {
       p.dir = (p.dir * -1) as 1 | -1;
       p.s = Math.max(0, Math.min(path.length, p.s));
     }
+    // Passing the foot of a footbridge? Some go up and over.
+    if (p.cooldown <= 0 && this.bridges.length && this.maybeTakeBridge(p)) return;
     // Passing a crossing end?
     if (p.cooldown <= 0) {
       for (let i = 0; i < this.links.length; i++) {

@@ -1,4 +1,4 @@
-import type { PedestrianSystem } from '../pedestrians/PedestrianSystem';
+import { aboveRoad, type PedestrianSystem } from '../pedestrians/PedestrianSystem';
 import type { SignalController } from '../traffic-lights/SignalController';
 import { closestPointOnOBB, type OBB } from '../physics/collision';
 import type { Emit, MonitorFrame } from './monitors';
@@ -81,6 +81,7 @@ export class PedestrianMonitor {
 
     if (f.speed > 2) {
       for (const p of this.peds.peds) {
+        if (aboveRoad(p)) continue; // on a footbridge, not near the car
         const q: Vec2 = { x: p.pose.x, z: p.pose.z };
         if (Math.abs(q.x - body.center.x) > 6 || Math.abs(q.z - body.center.z) > 6) continue;
         const cp = closestPointOnOBB(q, body);

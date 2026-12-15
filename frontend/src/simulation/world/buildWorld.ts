@@ -996,24 +996,214 @@ function createTemplates() {
   };
 }
 
+/**
+ * A parked Japanese city bicycle (ママチャリ), ground at y = 0, front +Z: black tyres, silver rims,
+ * spokes and hubs, a painted step-through frame, saddle on a seat post, swept-back bars with grips,
+ * a wire front basket, mudguards, chain guard, crank and pedals, rear carrier and kickstand.
+ * Returned as one merged geometry per material; the paint is tinted per bike.
+ */
+let parkedBikeCache: { paint: THREE.BufferGeometry; metal: THREE.BufferGeometry; rubber: THREE.BufferGeometry; dark: THREE.BufferGeometry } | null = null;
+function parkedBicycleGeometry() {
+  if (parkedBikeCache) return parkedBikeCache;
+  const paint: THREE.BufferGeometry[] = [];
+  const metal: THREE.BufferGeometry[] = [];
+  const rubber: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const up = V(0, 1, 0);
+  /** A round tube from a to b. */
+  const tube = (out: THREE.BufferGeometry[], a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 8) => {
+    const d = b.clone().sub(a);
+    const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    out.push(g);
+  };
+  const R = 0.33;
+  const zF = 0.54;
+  const zR = -0.54;
+  const yA = R + 0.01;
+  for (const z of [zF, zR]) {
+    const tyre = new THREE.TorusGeometry(R, 0.028, 8, 32);
+    tyre.rotateY(Math.PI / 2);
+    tyre.translate(0, yA, z);
+    rubber.push(tyre);
+    const rim = new THREE.TorusGeometry(R - 0.03, 0.01, 4, 32);
+    rim.rotateY(Math.PI / 2);
+    rim.translate(0, yA, z);
+    metal.push(rim);
+    // 18 spokes and the hub.
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * Math.PI * 2;
+      tube(metal, V(0, yA, z), V(0, yA + Math.sin(a) * (R - 0.035), z + Math.cos(a) * (R - 0.035)), 0.0035, 3);
+    }
+    const hub = new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10);
+    hub.rotateZ(Math.PI / 2);
+    hub.translate(0, yA, z);
+    metal.push(hub);
+    // Mudguard over the top of the wheel.
+    const guard = new THREE.TorusGeometry(R + 0.045, 0.022, 4, 20, Math.PI * 0.85);
+    guard.rotateY(Math.PI / 2);
+    guard.rotateX(z > 0 ? -0.15 : 0.15 - Math.PI * 0.85 + Math.PI);
+    guard.translate(0, yA, z);
+    metal.push(guard);
+  }
+  // Step-through frame.
+  const rear = V(0, yA, zR);
+  const bb = V(0, 0.3, -0.03);
+  const seatC = V(0, 0.8, -0.24);
+  const headTop = V(0, 0.86, 0.36);
+  const headBot = V(0, 0.66, 0.41);
+  const lowMid = V(0, 0.38, 0.14);
+  tube(paint, headBot, lowMid, 0.022);
+  tube(paint, lowMid, bb, 0.022);
+  tube(paint, bb, seatC, 0.02);
+  tube(paint, bb, rear, 0.014);
+  tube(paint, seatC, rear, 0.012);
+  tube(paint, headBot, headTop, 0.024);
+  // Fork (silver) down to the front axle.
+  tube(metal, headBot, V(0.05, yA, zF), 0.012);
+  tube(metal, headBot, V(-0.05, yA, zF), 0.012);
+  // Seat post and saddle.
+  const postTop = V(0, 0.93, -0.28);
+  tube(metal, seatC, postTop, 0.013);
+  const saddle = new THREE.SphereGeometry(1, 14, 8);
+  saddle.scale(0.1, 0.04, 0.15);
+  saddle.translate(0, 0.965, -0.3);
+  rubber.push(saddle);
+  const nose = new THREE.SphereGeometry(1, 10, 6);
+  nose.scale(0.04, 0.03, 0.08);
+  nose.translate(0, 0.965, -0.17);
+  rubber.push(nose);
+  // Stem and swept-back handlebar with grips.
+  const stemTop = V(0, 0.99, 0.33);
+  tube(metal, headTop, stemTop, 0.014);
+  for (const sx of [-1, 1]) {
+    const mid = V(sx * 0.15, 0.99, 0.33);
+    const end = V(sx * 0.27, 0.97, 0.18);
+    tube(metal, stemTop, mid, 0.011);
+    tube(metal, mid, end, 0.011);
+    tube(rubber, end, V(sx * 0.3, 0.965, 0.08), 0.017);
+    // Brake lever.
+    tube(dark, V(sx * 0.2, 0.985, 0.27), V(sx * 0.27, 0.96, 0.3), 0.006, 4);
+  }
+  // Wire front basket (frame + sides), on a bracket above the front wheel.
+  const bw = 0.36;
+  const bh = 0.24;
+  const bd = 0.3;
+  const bz = 0.66;
+  const by = 0.86;
+  for (const [w, h, d, x, y, z] of [
+    [bw, 0.012, bd, 0, by - bh / 2, bz],
+    [bw, bh, 0.008, 0, by, bz - bd / 2],
+    [bw, bh, 0.008, 0, by, bz + bd / 2],
+    [0.008, bh, bd, -bw / 2, by, bz],
+    [0.008, bh, bd, bw / 2, by, bz],
+  ] as number[][]) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    metal.push(g);
+  }
+  tube(metal, V(0, by + bh / 2, bz + bd / 2), V(0, by + bh / 2, bz - bd / 2), 0.006, 4);
+  tube(metal, V(0, by - bh / 2, bz - bd / 2), headBot, 0.01);
+  // Chain guard (painted), crank and pedals.
+  const cg = new THREE.BoxGeometry(0.02, 0.1, 0.62);
+  cg.translate(0.075, 0.34, -0.29);
+  paint.push(cg);
+  const ring = new THREE.CylinderGeometry(0.09, 0.09, 0.012, 16);
+  ring.rotateZ(Math.PI / 2);
+  ring.translate(0.06, 0.3, -0.03);
+  dark.push(ring);
+  for (const sx of [-1, 1]) {
+    const pedalEnd = V(sx * 0.1, 0.3 - sx * 0.14, -0.03 + sx * 0.05);
+    tube(dark, V(sx * 0.06, 0.3, -0.03), pedalEnd, 0.01, 4);
+    const pedal = new THREE.BoxGeometry(0.09, 0.02, 0.06);
+    pedal.translate(pedalEnd.x + sx * 0.04, pedalEnd.y, pedalEnd.z);
+    dark.push(pedal);
+  }
+  // Rear carrier.
+  const carrier = new THREE.BoxGeometry(0.15, 0.015, 0.36);
+  carrier.translate(0, 0.78, -0.52);
+  metal.push(carrier);
+  for (const sx of [-1, 1]) tube(metal, V(sx * 0.07, 0.78, -0.62), V(sx * 0.05, yA, zR), 0.007, 4);
+  // Centre kickstand (両立スタンド) down to the pavement.
+  for (const sx of [-1, 1]) tube(metal, V(sx * 0.05, yA - 0.02, zR + 0.02), V(sx * 0.13, 0.01, zR - 0.1), 0.01, 4);
+  // Front lamp on the fork crown.
+  const lamp = new THREE.CylinderGeometry(0.03, 0.035, 0.06, 10);
+  lamp.rotateX(Math.PI / 2);
+  lamp.translate(0, 0.62, 0.47);
+  metal.push(lamp);
+  const merge = (list: THREE.BufferGeometry[]) => {
+    const m = mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute('uv'), g)))!;
+    m.computeVertexNormals();
+    return m;
+  };
+  parkedBikeCache = { paint: merge(paint), metal: merge(metal), rubber: merge(rubber), dark: merge(dark) };
+  return parkedBikeCache;
+}
+
+const BIKE_PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.35, roughness: 0.35 });
+const BIKE_METAL = new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: 0.85, roughness: 0.3 });
+const BIKE_RUBBER = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.85 });
+const BIKE_DARK = new THREE.MeshStandardMaterial({ color: '#3a3c40', metalness: 0.5, roughness: 0.5 });
+
+/** Bicycle parking (駐輪場): a front-wheel rack with city bikes parked side by side in a neat row. */
 function buildBicycleRack(p: Prop, t: ReturnType<typeof createTemplates>): THREE.Group {
   const g = new THREE.Group();
   g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
   g.rotation.y = p.yaw;
   const L = p.length ?? 3;
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(L, 0.05, 0.05), t.metal);
-  rail.position.set(0, 0.35, 0.6);
+  const gap = 0.62;
+  const n = Math.max(1, Math.floor((L - 0.2) / gap));
+  const x0 = -((n - 1) * gap) / 2;
+  // The rack: a low steel rail with a wheel slot (two hoops) for each front wheel.
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(n * gap + 0.2, 0.05, 0.05), t.metal);
+  rail.position.set(0, 0.12, 0.62);
   g.add(rail);
-  const n = Math.floor(L / 0.75);
-  const colors = ['#c0392b', '#ecf0f1', '#2c3e50', '#7f8c8d', '#16a085', '#f1c40f', '#8e44ad'];
-  const im = new THREE.InstancedMesh(t.bicycleGeo, t.bicycleMat, n);
+  const rail2 = rail.clone();
+  rail2.position.set(0, 0.12, 0.38);
+  g.add(rail2);
+  const hoopGeo = new THREE.TorusGeometry(0.2, 0.012, 4, 12, Math.PI);
+  const hoops: THREE.Matrix4[] = [];
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Matrix4().makeTranslation(-L / 2 + 0.4 + i * 0.75, 0, 0);
-    im.setMatrixAt(i, m);
-    im.setColorAt(i, new THREE.Color(colors[(i * 3 + Math.round(p.pos.x)) % colors.length]));
+    for (const dx of [-0.07, 0.07]) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x0 + i * gap + dx, 0.12, 0.5), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(1, 1, 1));
+      hoops.push(m);
+    }
   }
-  im.castShadow = true;
-  g.add(im);
+  const hoopMesh = new THREE.InstancedMesh(hoopGeo, t.metal, hoops.length);
+  hoops.forEach((m, i) => hoopMesh.setMatrixAt(i, m));
+  g.add(hoopMesh);
+  // The bicycles, all facing the rack, with a little natural variety (lean on the stand, bars turned).
+  const geo = parkedBicycleGeometry();
+  const colors = ['#c0392b', '#f2f2ee', '#2c3e50', '#8a8f94', '#16a085', '#e3c341', '#7d4a9e', '#d97a9a', '#3d6fb6'];
+  const mats: [THREE.BufferGeometry, THREE.Material, boolean][] = [
+    [geo.paint, BIKE_PAINT, true],
+    [geo.metal, BIKE_METAL, false],
+    [geo.rubber, BIKE_RUBBER, false],
+    [geo.dark, BIKE_DARK, false],
+  ];
+  const seed = Math.round(p.pos.x * 7 + p.pos.z * 13);
+  const rand = (k: number) => {
+    const v = Math.sin((seed + k) * 12.9898) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const mtx: THREE.Matrix4[] = [];
+  for (let i = 0; i < n; i++) {
+    const lean = (rand(i) - 0.5) * 0.06;
+    const yaw = (rand(i + 50) - 0.5) * 0.05;
+    mtx.push(new THREE.Matrix4().compose(new THREE.Vector3(x0 + i * gap, 0, -0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, lean)), new THREE.Vector3(1, 1, 1)));
+  }
+  for (const [geom, mat, tint] of mats) {
+    const im = new THREE.InstancedMesh(geom, mat, n);
+    for (let i = 0; i < n; i++) {
+      im.setMatrixAt(i, mtx[i]);
+      if (tint) im.setColorAt(i, new THREE.Color(colors[Math.floor(rand(i + 100) * colors.length)]));
+    }
+    im.castShadow = true;
+    im.receiveShadow = true;
+    g.add(im);
+  }
   return g;
 }
 

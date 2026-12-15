@@ -1,3 +1,4 @@
+import { footbridgeSolids } from './footbridge';
 import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/RoadNetwork';
 import type { RoadKind } from '../maps/types';
 import { SpatialHash, boundingRadius, closestPointOnOBB, type ObstacleTag, type Shape } from '../physics/collision';
@@ -308,15 +309,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       }
       case 'footbridge': {
-        // Stairs + pillars on both sidewalks; the deck is overhead.
-        const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
-        const f = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
-        const half = (p.span ?? 19) / 2;
-        for (const side of [1, -1]) {
-          const c = { x: p.pos.x + l.x * side * (half - 0.7), z: p.pos.z + l.z * side * (half - 0.7) };
-          addBox('street_furniture', { x: c.x - f.x * 4.5, z: c.z - f.z * 4.5 }, 5.0, 0.75, p.yaw);
-          addBox('street_furniture', { x: c.x + f.x * 0.4, z: c.z + f.z * 0.4 }, 0.9, 0.75, p.yaw);
-        }
+        // Stairs + columns on both pavements (shared with the model and the walkers' route); the deck is overhead.
+        for (const s of footbridgeSolids(p)) addBox('street_furniture', s.center, s.halfU, s.halfV, s.yaw);
         break;
       }
       case 'speed_sign':
@@ -471,11 +465,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
           addProp({ kind: 'streetlight', pos: p, yaw: yawFromDir(scale(r.left, -side)) });
         }
       }
+      // Street trees stand behind the pavement (the pavement is kept clear for people and bicycles).
       for (let s = s0 + 27; s < s1 - 10; s += 30) {
         for (const side of [1, -1]) {
           if (inRanges(s, xw)) continue;
-          const p = roadPoint(r, s, side * (curb + 1.4));
+          const p = roadPoint(r, s, side * (curb + sw + 1.1));
           if (reserved.some((rr) => pointInRect(p, rr, 1))) continue;
+          if (network.locate(p).kind !== 'offroad' || blocked(p, 1.0)) continue;
           addProp({ kind: 'street_tree', pos: p, yaw: rng.range(0, Math.PI * 2), variant: rng.int(0, 2) });
         }
       }
@@ -519,7 +515,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const run: Vec2[] = [];
       for (let s = s0 + 8; s < s1 - 4; s += 31) {
         if (inRanges(s, xw)) continue;
-        const p = roadPoint(r, s, curb + sw - 0.3);
+        // At the kerb edge, in line with the street lights, leaving the pavement behind clear to walk.
+        const p = roadPoint(r, s, curb + 0.45);
         if (reserved.some((rr) => pointInRect(p, rr, 0.3))) {
           if (run.length > 1) cableRuns.push({ points: [...run], heights: [9.2, 8.6, 7.6, 5.8] });
           run.length = 0;
@@ -1255,10 +1252,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   /** Street fronts: planters and standing A-boards at shops, planters by houses, 飛び出し注意 figures near the school. */
   function dressStreetFronts(): void {
     const outward: Record<Facing, Vec2> = { '+x': { x: 1, z: 0 }, '-x': { x: -1, z: 0 }, '+z': { x: 0, z: 1 }, '-z': { x: 0, z: -1 } };
-    const sidewalkFree = (p: Vec2, r: number) => {
-      const k = network.locate(p).kind;
-      return (k === 'sidewalk' || k === 'offroad') && !blocked(p, r);
-    };
+    // Shop boards and planters stand on the frontage, never out on the pavement.
+    const sidewalkFree = (p: Vec2, r: number) => network.locate(p).kind === 'offroad' && !blocked(p, r);
     for (const b of buildings) {
       const o = outward[b.facing];
       const along = { x: Math.abs(o.z), z: Math.abs(o.x) };
@@ -1286,7 +1281,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const l = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
       for (const side of [1.3, -1.3]) {
         const q = { x: p.pos.x + l.x * side, z: p.pos.z + l.z * side };
-        if (sidewalkFree(q, 0.25)) {
+        if (network.locate(q).kind === 'sidewalk' && !blocked(q, 0.25)) {
           addProp({ kind: 'tobidashi', pos: q, yaw: p.yaw });
           break;
         }
@@ -1380,7 +1375,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       [-76, 58],
       [-70, 72],
       [-124, 30],
-    ]) addProp({ kind: 'sakura_tree', pos: { x, z }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
+    ]) if (network.locate({ x, z }).kind === 'offroad') addProp({ kind: 'sakura_tree', pos: { x, z }, yaw: rng.range(0, 6), variant: rng.int(0, 2) });
 
     // Lawns with trees on the open inner blocks (away from the course elements).
     const treeSpots: Vec2[] = [

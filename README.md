@@ -12,6 +12,19 @@ and rules. It runs entirely in the browser — no install, no back end.
 
 ## Highlights
 
+- **Car, motorbike or bicycle** — choose from right-hand-drive cars, a 50 cc 原付 scooter, a
+  250 cc motorcycle or a ママチャリ city bicycle (three tabs in the menu). Each follows its own
+  Japanese rules: bicycles may use the pavement slowly (blue-ticket fines, no points, since
+  April 2026), 原付 are limited to 30 km/h everywhere, motorbikes pay their own fine scale.
+  Riders lean into turns, the cyclist pedals, motorbikes have indicators and lights.
+- **Mixed AI traffic** — AI cars, cyclists, scooters and motorbikes on both sides of the road
+  whatever you ride. AI cyclists use the pavement (slowly, giving way to pedestrians), the 路側帯
+  strip outside the white line or the lane; cars slow down and move out to pass them.
+- **Every kind of pedestrian** — children, teenagers, adults and older people, women and men,
+  each with traits (walking speed, patience at red lights, accepted gaps, phone distraction,
+  children running out). Risky pedestrian behaviour near the driver is logged for research.
+- **Refresh-safe** — reloading the page during a drive puts you straight back into the drive.
+
 - **Two maps**
   - **教習所 Driving school** — an original course modelled on a Japanese designated
     driving school: outer loop, signalised crossroads, 止まれ junctions, 踏切 level crossing,
@@ -122,6 +135,12 @@ All 3-D models, textures and sounds are generated in code — no third-party ass
 
 ## Screenshots
 
+| Choose a car, motorbike or bicycle | Riding the city bicycle |
+| --- | --- |
+| ![Vehicle picker](frontend/public/img/features/vehicle-picker.jpg) | ![Bicycle](frontend/public/img/features/bicycle-ride.jpg) |
+| **AI cyclist in traffic** | **Cycling slowly on the pavement among pedestrians** |
+| ![AI cyclist](frontend/public/img/features/ai-cyclists.jpg) | ![Pedestrians](frontend/public/img/features/pedestrians.jpg) |
+
 | Driving-school course | Driver's view at the school |
 | --- | --- |
 | ![Driving school](docs/screenshots/school-course.jpg) | ![School cockpit](docs/screenshots/school-cockpit.jpg) |
@@ -210,3 +229,5 @@ the simulator has not been validated against real-world driving.
 
 **Muhammad Kamran** — design and development.
 MICHI 道 is a Muhammad Kamran production · Website: [kamranweb.vercel.app](https://kamranweb.vercel.app/) · GitHub: [github.com/mohakamran](https://github.com/mohakamran)
+
+The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).

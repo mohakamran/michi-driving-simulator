@@ -38,6 +38,8 @@ export interface SoundFrame {
   reverse: boolean;
   /** Engine speed from the gearbox model (rpm), when known. */
   rpm?: number;
+  /** Pitch multiplier for small engines (scooter / motorcycle buzz higher than a car). */
+  engineScale?: number;
   /** Brake pedal 0..1 (for the brake / tyre sound). */
   brake?: number;
   /** Share of tyre grip in use 0..1 (≈1 = sliding: tyre screech). */
@@ -314,7 +316,7 @@ export class SoundSystem {
     } else this.set(this.starterGain.gain, 0, 0.03);
     if (f.engineOn && since >= 0.8 && since < 2.2) rpm = Math.max(rpm, 800 + 700 * Math.exp(-(since - 0.8) * 2.5) * Math.min(1, (since - 0.8) * 8));
     rpm += Math.sin(now * 7.3) * 12 + Math.sin(now * 3.1) * 8; // idle unevenness
-    const fire = rpm / 30; // four-cylinder firing frequency
+    const fire = (rpm / 30) * (f.engineScale ?? 1); // four-cylinder firing frequency (small bikes: higher)
     const load = clamp01(f.throttle);
     this.set(this.engA.frequency, fire, 0.03);
     this.set(this.engB.frequency, fire * 0.5, 0.03);

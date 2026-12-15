@@ -1,7 +1,8 @@
 import { tr } from '../../i18n';
 import type { BehaviourEvent } from '../telemetry/types';
 import type { RulesConfig } from '../scenarios/types';
-import { RULES, speedingRule, type RuleCode, type RuleDef } from './japaneseRules';
+import { FINES_BY_CLASS, RULES, speedingRule, type RuleCode, type RuleDef } from './japaneseRules';
+import type { VehicleKind } from '../vehicles/params';
 
 export interface Penalty {
   rule: RuleDef;
@@ -18,7 +19,11 @@ export interface Penalty {
 export class PenaltySystem {
   readonly penalties: Penalty[] = [];
 
-  constructor(private readonly config: RulesConfig) {}
+  constructor(
+    private readonly config: RulesConfig,
+    /** What the participant rides: fines (and which offences apply) depend on it. */
+    private readonly kind: VehicleKind = 'car',
+  ) {}
 
   get points(): number {
     return this.penalties.reduce((a, p) => a + p.rule.points, 0);
@@ -99,8 +104,19 @@ export class PenaltySystem {
         break;
       }
     }
+    if (e.type === 'cycle_sidewalk_fast') {
+      code = 'cycle_sidewalk';
+      detail = tr(`${e.data.speed_kmh} km/h on the pavement — ride slowly (about walking pace), pedestrians first`, `歩道を ${e.data.speed_kmh} km/h で走行 — 徐行し、歩行者優先で`);
+    }
     if (!code) return null;
-    const p: Penalty = { rule: RULES[code], simTime: e.sim_time_s, sourceEventSeq: e.seq, detail };
+    let rule = RULES[code];
+    if (this.kind !== 'car') {
+      const table = FINES_BY_CLASS[this.kind];
+      if (!(code in table)) return null; // not an offence for this vehicle class
+      rule = { ...rule, fineJpy: table[code] ?? null, points: this.kind === 'bicycle' ? 0 : rule.points };
+      if (this.kind === 'bicycle') rule = { ...rule, nameEn: `${rule.nameEn} (bicycle blue ticket)`, nameJa: `${rule.nameJa}（自転車・青切符）` };
+    } else if (code === 'cycle_sidewalk') return null;
+    const p: Penalty = { rule, simTime: e.sim_time_s, sourceEventSeq: e.seq, detail };
     this.penalties.push(p);
     return p;
   }

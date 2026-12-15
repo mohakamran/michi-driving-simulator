@@ -4,8 +4,13 @@
  * right-hand-drive cabin. They are plausible engineering estimates, NOT
  * measured data for any real vehicle, and must be calibrated before research use.
  */
+/** What the player rides: a car, or a two-wheeler (they follow different rules). */
+export type VehicleKind = 'car' | 'bicycle' | 'scooter' | 'motorcycle';
+
 export interface VehicleParams {
   name: string;
+  /** Default 'car'. Two-wheelers use the same single-track dynamics with their own numbers. */
+  kind?: VehicleKind;
   // Body
   mass: number; // kg
   inertiaZ: number; // kg·m², yaw inertia

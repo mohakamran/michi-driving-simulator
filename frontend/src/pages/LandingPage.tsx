@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
-import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { SiteHeader } from '../components/SiteNav';
 import { Credit } from '../components/Credit';
 
 export function LandingPage() {
   const t = useT();
   const features: [string, string, string][] = [
     ['🏫', t('Driving-school course', '教習所コース'), t('S-curve, crank, hill start, level crossing, parking — with an instructor who scores you out of 100.', 'S字・クランク・坂道発進・踏切・駐車。教官が100点満点で採点します。')],
-    ['🏙', t('Japanese town', '日本の街'), t('Left-hand traffic, signals, 止まれ, school zones, pedestrians and AI cars.', '左側通行、信号、止まれ、スクールゾーン、歩行者、他の車。')],
+    ['🏙', t('Japanese town', '日本の街'), t('Left-hand traffic, signals, 止まれ, school zones, a river with bridges, AI cars, cyclists and motorbikes.', '左側通行、信号、止まれ、スクールゾーン、川と橋、他の車・自転車・バイク。')],
+    ['🚲', t('Car, motorbike or bicycle', '車・バイク・自転車'), t('Ride a city bicycle, a 50 cc scooter or a 250 cc motorbike, each with its own Japanese rules and fines.', 'ママチャリ・50cc原付・250ccバイクにも乗れます。それぞれ日本のルールと反則金に対応。')],
+    ['🚶', t('Every kind of pedestrian', 'さまざまな歩行者'), t('Children, teens, adults and older people, women and men — each walks, waits and crosses differently.', '子ども・10代・大人・高齢者、女性・男性。歩き方や待ち方、渡り方がそれぞれ違います。')],
     ['🚓', t('Japanese rules', '日本の交通ルール'), t('Demerit points and fines; serious offences bring a police pursuit.', '違反点数と反則金。重大な違反ではパトカーが追跡します。')],
     ['🎛', t('Real cockpit', 'リアルな運転席'), t('Right-hand drive, live mirrors, a dashboard for each car, steering wheel support.', '右ハンドル、ミラー、車種ごとのメーター、ハンコン対応。')],
     ['🌧', t('Day, night, rain, fog', '昼・夜・雨・霧'), t('Lighting and weather change visibility and tyre grip.', '明るさと天候で視界やタイヤのグリップが変わります。')],
@@ -15,21 +17,7 @@ export function LandingPage() {
   ];
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,#16233d,#070b14_70%)] text-white">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/20 text-xl font-bold text-sky-200 ring-1 ring-sky-400/40">道</span>
-          <div>
-            <div className="text-sm font-semibold tracking-[0.25em]">MICHI</div>
-            <div className="text-xs text-slate-400">{t('Japanese driving simulator', '日本の運転シミュレーター')}</div>
-          </div>
-        </div>
-        <nav className="flex items-center gap-4 text-sm text-slate-300">
-          <Link to="/docs" className="hover:text-white">
-            {t('Guide', 'ガイド')}
-          </Link>
-          <LanguageSwitch />
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-6 pb-16">
         <section className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr]">
@@ -51,6 +39,9 @@ export function LandingPage() {
               </Link>
               <Link to="/docs" className="rounded-xl px-6 py-3 text-base text-slate-200 ring-1 ring-white/20 hover:bg-white/10">
                 {t('How to play', '遊び方')}
+              </Link>
+              <Link to="/features" className="rounded-xl px-6 py-3 text-base text-slate-200 ring-1 ring-white/20 hover:bg-white/10">
+                {t('All features', '機能一覧')}
               </Link>
             </div>
             <p className="mt-4 text-xs text-slate-500">{t('Works best on a desktop PC (Chrome or Edge) or a tablet. Phones may lag. Keyboard, touch or steering wheel.', 'PC（Chrome / Edge）またはタブレット推奨。スマホでは重くなることがあります。キーボード・タッチ・ハンドルコントローラーで操作。')}</p>

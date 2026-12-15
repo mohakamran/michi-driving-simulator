@@ -22,6 +22,7 @@ import { TelemetryRecorder } from '../telemetry/TelemetryRecorder';
 import {
   AccelerationMonitor,
   FollowingMonitor,
+  CycleSidewalkMonitor,
   LaneMonitor,
   type Monitor,
   type MonitorFrame,
@@ -277,7 +278,8 @@ export class SimulationEngine {
         : (scenario.spawn ?? map.spawn);
     this.spawn = spawn;
     this.vehicle = createVehicleState(spawn.position, spawn.yaw);
-    this.vehicle.transmission = scenario.transmission ?? 'AT';
+    // Bicycles and 原付 scooters have no gearbox to choose (pedals / CVT): always automatic.
+    this.vehicle.transmission = params.kind === 'bicycle' || params.kind === 'scooter' ? 'AT' : (scenario.transmission ?? 'AT');
     // A manual starts in first gear, or in neutral when the start-up routine will put it in gear.
     this.vehicle.mtGear = lessonDef?.predrive ? 0 : 1;
     this.prevPose = { x: spawn.position.x, z: spawn.position.z, yaw: spawn.yaw };
@@ -301,7 +303,7 @@ export class SimulationEngine {
       if (!link.signal) continue;
       for (let e = 0; e < 2; e++) this.layout.obstacles.insert('signal_pole', { kind: 'circle', center: PedestrianSystem.signalPolePos(link, e), radius: 0.12 });
     }
-    this.penalties = new PenaltySystem(scenario.rules);
+    this.penalties = new PenaltySystem(scenario.rules, params.kind ?? 'car');
     this.police = new PoliceSystem(scenario.police ?? DEFAULT_POLICE);
 
     this.location = this.locate(this.vehicle.pos);
@@ -313,6 +315,7 @@ export class SimulationEngine {
       new LaneMonitor(this.network),
       new TurnMonitor(),
       new FollowingMonitor(() => (this.environment.weather === 'clear' ? 1 : 2)),
+      ...(params.kind === 'bicycle' ? [new CycleSidewalkMonitor()] : []),
     ];
     this.pedMonitor = new PedestrianMonitor(this.pedestrians);
     this.courseMonitor = new CourseMonitor(this.course, this.network, params);
@@ -330,7 +333,7 @@ export class SimulationEngine {
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
-    this.startup = lessonDef?.predrive
+    this.startup = lessonDef?.predrive && (params.kind ?? 'car') === 'car'
       ? new StartupRoutine(
           (say, kind) => this.instructorQueue.push({ say, kind }),
           (ja, en) => {
@@ -665,13 +668,31 @@ export class SimulationEngine {
         speed: v.vx,
         length: p.length,
         inIntersection: preLoc.kind === 'intersection' ? preLoc.intersectionId : null,
+        bicycle: this.params.kind === 'bicycle',
       },
       crosswalkBusy: (id) => this.pedestrians.crosswalkBusy(id),
+      walkers: this.pedestrians.peds.map((p) => p.pose),
       hazards: this.police.unit ? [...this.pedestrianHazards(), { x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : this.pedestrianHazards(),
     });
     this.police.recordTrail(v.pos);
     for (const pe of this.police.update(dt, { pos: v.pos, speed: playerSpeed }, (pose) => this.blockedAhead(pose))) this.emit(pe.type, pe.data);
     this.pedestrians.update(dt, this.simTime, this.signals, this.vehicleStates(), this.vehicleBoxes());
+    // Pedestrian behaviours near the participant (for research on driver–pedestrian interaction).
+    for (const b of this.pedestrians.behaviour) {
+      const d = Math.hypot(b.x - this.vehicle.pos.x, b.z - this.vehicle.pos.z);
+      if (d > 80) continue;
+      const ped = this.pedestrians.peds[b.pedId];
+      this.emit('pedestrian_behaviour', {
+        behaviour: b.type.replace('ped_', ''),
+        pedestrian_id: b.pedId,
+        pedestrian_kind: b.kind,
+        pedestrian_gender: b.gender,
+        distracted: ped?.traits.distracted ?? false,
+        distance_to_driver_m: round(d, 1),
+        driver_speed_kmh: round(speedOf(this.vehicle) * MS_TO_KMH, 1),
+      });
+    }
+    this.pedestrians.behaviour.length = 0;
     this.checkCrossingButtons();
 
     this.resolveCollisions();
@@ -831,6 +852,15 @@ export class SimulationEngine {
   }
 
   locate(p: Vec2): LocationInfo {
+    const loc = this.locateAny(p);
+    // 原付 (50 cc): the legal maximum is 30 km/h on every road, whatever the signs say.
+    if (this.params.kind === 'scooter' && (loc.kind === 'road' || loc.kind === 'intersection' || loc.kind === 'course')) {
+      return { ...loc, speedLimitKmh: Math.min(loc.speedLimitKmh ?? 30, 30) };
+    }
+    return loc;
+  }
+
+  private locateAny(p: Vec2): LocationInfo {
     const ch = this.course.locate(p);
     if (ch?.paved) {
       return {
@@ -996,6 +1026,7 @@ export class SimulationEngine {
           obstacle_id: `ped_${ped.id}`,
           obstacle_type: 'pedestrian',
           pedestrian_kind: ped.kind,
+          pedestrian_gender: ped.gender,
           outcome,
         });
         if (outcome === 'down' && this.simTime - (this.recentContacts.get(`pd${ped.id}`) ?? -Infinity) > 5) {
@@ -1003,6 +1034,7 @@ export class SimulationEngine {
           this.emit('pedestrian_knocked_down', {
             pedestrian_id: ped.id,
             pedestrian_kind: ped.kind,
+            pedestrian_gender: ped.gender,
             impact_speed_kmh: round(impactSpeed * MS_TO_KMH, 2),
             throw_speed_mps: round(Math.hypot(ped.vel.x, ped.vel.z), 3),
           });

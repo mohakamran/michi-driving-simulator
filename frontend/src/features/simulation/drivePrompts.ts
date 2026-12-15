@@ -10,6 +10,22 @@ type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
 /** A prompt for a driving event (null = nothing to show). Shown in free drives, missions and lessons alike. */
 export function promptForEvent(e: BehaviourEvent): PromptIn | null {
   switch (e.type) {
+    case 'cycle_on_sidewalk':
+      return {
+        key: 'cycle_walk',
+        icon: '🚲',
+        tone: 'info',
+        en: 'On the pavement: ride slowly (walking pace) on the roadway side and give way to pedestrians. Faster than ~10 km/h is a ¥3,000 blue ticket.',
+        ja: '歩道では車道寄りを徐行し、歩行者優先で。約10 km/h を超えると青切符（3,000円）。',
+      };
+    case 'cycle_sidewalk_fast':
+      return {
+        key: 'cycle_walk',
+        icon: '🚲',
+        tone: 'warn',
+        en: `Too fast on the pavement (${e.data.speed_kmh} km/h)! Slow down or ride on the left of the road.`,
+        ja: `歩道で速すぎます（${e.data.speed_kmh} km/h）！ 減速するか、車道の左側を走りましょう。`,
+      };
     case 'following_close':
       return {
         key: 'following',

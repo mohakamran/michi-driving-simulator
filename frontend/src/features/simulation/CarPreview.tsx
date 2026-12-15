@@ -2,18 +2,22 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import { buildCarModel } from '../../simulation/vehicles/carModel';
+import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
+import { pedal } from '../../simulation/vehicles/bikeModel';
 import type { VehicleModel } from '../../simulation/vehicles/catalog';
 
 function Turntable({ model, color }: { model: VehicleModel; color: string }) {
   const group = useRef<THREE.Group>(null);
-  const car = useMemo(() => buildCarModel(model.params, color, { lights: true, style: model.body }), [model, color]);
+  const crank = useRef(0.6);
+  const car = useMemo(() => buildVehicleModel(model, color, { lights: true }), [model, color]);
   useEffect(() => {
     car.headLights.emissiveIntensity = 1.6;
     car.root.position.z = -car.profile.zc; // centre the body on the turntable
   }, [car]);
   useFrame((_, dt) => {
     if (group.current) group.current.rotation.y += dt * 0.35;
+    crank.current += dt * 2.4; // a bicycle rider pedals on the turntable
+    pedal(car, crank.current);
   });
   return (
     <group ref={group} rotation={[0, -0.6, 0]}>

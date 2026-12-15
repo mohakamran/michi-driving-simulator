@@ -45,7 +45,7 @@ import {
 } from './textures';
 import { aiSpec } from '../vehicles/carModel';
 import { carParts, LIGHT_COLORS } from '../vehicles/carInstancing';
-import { CAR_STYLE_DIMS, type CarStyle } from '../traffic/TrafficSystem';
+import { CAR_STYLE_DIMS, type CarStyle, type TwoWheelStyle } from '../traffic/TrafficSystem';
 import { envDarkness, envIntensity, envStreetLights, isDaylight, type EnvironmentConfig } from '../scenarios/types';
 import { treeGeometry, treeMaterials, type TreeKind } from './trees';
 import { buildCourse } from './courseRender';
@@ -437,8 +437,8 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // Parked cars: merged per-material geometry, instanced per body style.
-  const parkedStyles: CarStyle[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'suv', 'kei_van', 'liftback', 'wagon', 'hatch', 'sports'];
-  const byStyle = new Map<CarStyle, Prop[]>();
+  const parkedStyles: Exclude<CarStyle, TwoWheelStyle>[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'suv', 'kei_van', 'liftback', 'wagon', 'hatch', 'sports'];
+  const byStyle = new Map<Exclude<CarStyle, TwoWheelStyle>, Prop[]>();
   parkedCars.forEach((p, i) => {
     const st = parkedStyles[i % parkedStyles.length];
     (byStyle.get(st) ?? byStyle.set(st, []).get(st)!).push(p);

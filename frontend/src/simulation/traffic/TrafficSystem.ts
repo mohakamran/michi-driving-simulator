@@ -1,3 +1,4 @@
+import { CURB_HEIGHT } from '../maps/RoadNetwork';
 import { LaneGraph, type PathElement } from './LaneGraph';
 import { DRIVER_PROFILES, type DriverProfile } from './profiles';
 import { projectOnPolyline, samplePolyline, type PathPose } from './polyline';
@@ -6,7 +7,10 @@ import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/typ
 import { SeededRandom } from '../../utils/rng';
 import type { Vec2 } from '../../utils/math';
 
-export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports';
+export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports' | TwoWheelStyle;
+/** AI two-wheelers: ride near the kerb in the left lane. */
+export type TwoWheelStyle = 'bicycle' | 'scooter' | 'motorcycle';
+export const isTwoWheel = (s: CarStyle): s is TwoWheelStyle => s === 'bicycle' || s === 'scooter' || s === 'motorcycle';
 
 export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }> = {
   hatch: { length: 3.99, width: 1.695 },
@@ -20,6 +24,9 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   kei_van: { length: 3.395, width: 1.475 },
   liftback: { length: 4.54, width: 1.76 },
   sports: { length: 4.3, width: 1.78 },
+  bicycle: { length: 1.8, width: 0.6 },
+  scooter: { length: 1.75, width: 0.68 },
+  motorcycle: { length: 2.05, width: 0.8 },
 };
 
 export interface TrafficAgent {
@@ -51,6 +58,17 @@ export interface TrafficAgent {
   /** Level crossing already stopped at on the current lane (and dwell timer). */
   railCleared: string | null;
   railTimer: number;
+  /** Sideways offset from the lane centre toward the kerb (m, + = left). Bikes keep left; cars move out to pass them. */
+  lateral: number;
+  /** Where `lateral` is heading (smoothed). */
+  lateralTarget: number;
+  /** Two-wheelers: own top speed (m/s) and lean angle (rad) for drawing. */
+  vmax?: number;
+  lean: number;
+  /** Where a cyclist rides on straight road: in the lane, on the 路側帯 strip outside the edge line, or on the pavement. */
+  ridesOn?: 'lane' | 'strip' | 'pavement';
+  /** Height of the riding surface (pavement is at kerb height). */
+  elev: number;
 }
 
 /** Information about the participant vehicle the traffic system needs. */
@@ -60,6 +78,8 @@ export interface PlayerInfo {
   speed: number;
   length: number;
   inIntersection: string | null;
+  /** The participant rides a bicycle (cars may pass it when it keeps left). */
+  bicycle?: boolean;
 }
 
 export interface TrafficContext {
@@ -70,11 +90,14 @@ export interface TrafficContext {
   crosswalkBusy: (id: string) => boolean;
   /** Points to stop for (e.g. a fallen pedestrian in the road). */
   hazards?: Vec2[];
+  /** Where pedestrians are (cyclists on the pavement give way to them). */
+  walkers?: Vec2[];
 }
 
 // A mixed fleet: every body type, with kei cars and hatchbacks most common (as on Japanese streets).
 const STYLES: CarStyle[] = ['hatch', 'hatch', 'kei', 'kei', 'kei', 'kei_van', 'sedan', 'sedan', 'taxi', 'liftback', 'minivan', 'minivan', 'suv', 'suv', 'wagon', 'kei_truck', 'sports'];
 // Mostly distinct colours: one white and one silver among many, so no single colour dominates the road.
+const BIKE_COLORS = ['#b4b9bf', '#efe6cf', '#7fb2d9', '#1d1e21', '#e7a4b4', '#9fd3c0', '#c8282d', '#eeeeea'];
 const COLORS = [
   '#f2f2ef', '#17181b', '#a7adb3', '#5b6168', '#a3161c', '#c8282d', '#1f3463', '#2f6db5', '#7fb2d9', '#3d6b45',
   '#2a7a78', '#e7c13a', '#d9702a', '#e7a4b4', '#6b4a32', '#d6c9a8', '#5c1a2b', '#9fd3c0', '#4a3f6b', '#8a9a3a',
@@ -134,7 +157,10 @@ export class TrafficSystem {
         }
       }
       const school = config.fleet === 'school';
-      const style = this.rng.pick(school ? SCHOOL_STYLES : STYLES);
+      // Two-wheelers (not in the school fleet): bicycles and 原付 keep to the kerb lane.
+      const tw = school ? 0 : this.rng.range(0, 1);
+      const kerb = lane.lane === 1;
+      const style: CarStyle = kerb && tw < 0.21 ? 'bicycle' : kerb && tw < 0.3 ? 'scooter' : tw > 0.92 ? 'motorcycle' : this.rng.pick(school ? SCHOOL_STYLES : STYLES);
       const dims = CAR_STYLE_DIMS[style];
       const agent: TrafficAgent = {
         id: this.agents.length,
@@ -159,8 +185,28 @@ export class TrafficSystem {
         yellowDecision: null,
         railCleared: null,
         railTimer: 0,
+        lateral: 0,
+        lateralTarget: 0,
+        lean: 0,
+        elev: 0,
       };
-      agent.planned = this.chooseNext(lane);
+      if (style === 'bicycle') {
+        // ママチャリ riders: on the pavement (allowed slowly, very common in Japan), on the 路側帯 strip
+        // outside the white edge line, or in the lane near the kerb.
+        const where = this.rng.next();
+        agent.ridesOn = where < 0.4 ? 'pavement' : where < 0.7 ? 'strip' : 'lane';
+        agent.vmax = (agent.ridesOn === 'pavement' ? this.rng.range(7, 10.5) : this.rng.range(12, 20)) / 3.6;
+        agent.lateral = agent.lateralTarget = this.bikeLateral(agent, lane);
+        agent.color = this.rng.pick(BIKE_COLORS);
+      } else if (style === 'scooter') {
+        // 原付: legal maximum 30 km/h.
+        agent.vmax = this.rng.range(27, 31) / 3.6;
+        agent.lateral = agent.lateralTarget = 0.75;
+        agent.color = this.rng.pick(BIKE_COLORS);
+      } else if (style === 'motorcycle') {
+        agent.lateral = agent.lateralTarget = 0.35;
+      }
+      agent.planned = this.chooseNext(lane, agent);
       this.agents.push(agent);
     }
   }
@@ -171,9 +217,23 @@ export class TrafficSystem {
     this.weatherIntensity = intensity;
   }
 
-  private chooseNext(lane: PathElement): number {
+  /** Offset from the lane centre for a cyclist on this element (pavement, strip or lane). */
+  private bikeLateral(a: TrafficAgent, el: PathElement): number {
+    if (el.kind !== 'lane') return 1.0; // through junctions: near the edge of the carriageway
+    const road = this.graph.network.roads.find((r) => r.def.id === el.roadId);
+    if (!road) return 1.0;
+    const { laneWidth, shoulderWidth, sidewalkWidth } = road.def;
+    if (a.ridesOn === 'pavement' && sidewalkWidth >= 2) return laneWidth / 2 + shoulderWidth + Math.min(1.0, sidewalkWidth / 3); // roadway side of the pavement
+    if ((a.ridesOn === 'strip' || a.ridesOn === 'pavement') && shoulderWidth >= 0.6) return laneWidth / 2 + shoulderWidth / 2;
+    return Math.min(1.0, laneWidth / 2 - 0.45);
+  }
+
+  private chooseNext(lane: PathElement, a?: TrafficAgent): number {
     const opts = lane.next.map((id) => this.graph.el(id));
-    const w = opts.map((c) => (c.turn === 'straight' ? 0.5 : 0.25));
+    // Bicycles and 原付 rarely turn right across traffic (they make a two-stage right turn, 二段階右折,
+    // which is not simulated); they go straight or left instead when they can.
+    const slow = a && (a.style === 'bicycle' || a.style === 'scooter');
+    const w = opts.map((c) => (c.turn === 'straight' ? 0.5 : slow && c.turn === 'right' ? 0.03 : 0.25));
     let r = this.rng.range(0, w.reduce((a, b) => a + b, 0));
     for (let i = 0; i < opts.length; i++) {
       r -= w[i];
@@ -204,6 +264,7 @@ export class TrafficSystem {
     // AI drivers slow down in bad weather — more so in heavy rain, thick fog and snow.
     const wf = this.weather === 'rain' ? 0.95 - 0.1 * k : this.weather === 'fog' ? 0.92 - 0.14 * k : this.weather === 'snow' ? 0.8 - 0.2 * k : 1;
     let v0 = el.speedLimit * a.profile.speedFactor * wf;
+    if (a.vmax) v0 = Math.min(v0, a.vmax * (wf < 1 ? 0.9 : 1));
     if (el.kind === 'connector' && el.turn !== 'straight') v0 = Math.min(v0, a.profile.turnSpeed);
     // Respect zone limits (school zones), with the profile's usual margin.
     // Look ahead by the braking distance so the car is already slow when it enters the zone.
@@ -235,6 +296,7 @@ export class TrafficSystem {
     let acc = a.profile.accel * (1 - Math.pow(a.v / v0, 4));
     const half = a.length / 2;
     a.indicator = null;
+    let passing = false;
 
     // Path ahead: current element, planned connector, the lane after it.
     const seq: { el: PathElement; off: number }[] = [{ el, off: -a.s }];
@@ -274,6 +336,18 @@ export class TrafficSystem {
         const along = off + o.s;
         if (along <= 0) continue;
         if (along > 80) continue;
+        // Cyclists off the lane (strip / pavement) and vehicles in the lane do not block each other;
+        // cyclists on the same strip still follow one another.
+        const offLane = (x: TrafficAgent) => x.style === 'bicycle' && x.lateral > 1.55;
+        if (offLane(o) !== offLane(a) || (offLane(o) && Math.abs(o.lateral - a.lateral) > 0.8)) continue;
+        // A car passes a bicycle in its lane: moves out and slows to a safe passing speed
+        // (2026 rule: keep a safe gap or slow down when passing a cyclist). Only on lanes, not in junctions.
+        if (o.style === 'bicycle' && !isTwoWheel(a.style) && e.kind === 'lane' && el.kind === 'lane' && along < 25 && el.length - a.s > 20) {
+          passing = true;
+          a.lateralTarget = -0.7;
+          acc = Math.min(acc, this.idm(a, Math.min(v0, o.v + 20 / 3.6), 200, 0));
+          continue;
+        }
         consider(along - half - o.length / 2, a.v - o.v);
       }
     }
@@ -285,9 +359,35 @@ export class TrafficSystem {
       if (pr.dist > 1.9) continue;
       const along = off + pr.s;
       if (along <= -half || along > 80) continue;
-      const head = Math.cos(pl.yaw - samplePolyline(e, pr.s).yaw);
+      const lp = samplePolyline(e, pr.s);
+      const head = Math.cos(pl.yaw - lp.yaw);
+      // A player cyclist riding near the kerb is passed like an AI bicycle.
+      const lat = (pl.pos.x - lp.x) * Math.cos(lp.yaw) - (pl.pos.z - lp.z) * Math.sin(lp.yaw);
+      if (pl.bicycle && lat > 0.55 && !isTwoWheel(a.style) && e.kind === 'lane' && el.kind === 'lane' && along > 0 && along < 25 && el.length - a.s > 20) {
+        passing = true;
+        a.lateralTarget = -0.7;
+        acc = Math.min(acc, this.idm(a, Math.min(v0, pl.speed + 20 / 3.6), 200, 0));
+        break;
+      }
       consider(along - half - pl.length / 2, a.v - pl.speed * head);
       break;
+    }
+
+    // 2a) A cyclist on the pavement gives way to pedestrians: slows to walking pace near them and
+    // stops behind anyone right in front (歩行者優先).
+    if (a.style === 'bicycle' && a.elev > 0 && ctx.walkers) {
+      const fx = Math.sin(a.pose.yaw);
+      const fz = Math.cos(a.pose.yaw);
+      for (const w of ctx.walkers) {
+        const dx = w.x - a.pose.x;
+        const dz = w.z - a.pose.z;
+        if (Math.abs(dx) > 12 || Math.abs(dz) > 12) continue;
+        const ahead = dx * fx + dz * fz;
+        const side = Math.abs(dx * fz - dz * fx);
+        if (ahead < 0 || ahead > 10 || side > 1.6) continue;
+        if (side < 0.8) consider(ahead - half - 0.6, a.v);
+        else acc = Math.min(acc, this.idm(a, 1.4, 50, 0)); // pass slowly
+      }
     }
 
     // 2b) Hazards on the path (pedestrians in the road after an incident).
@@ -380,6 +480,7 @@ export class TrafficSystem {
       }
     }
 
+    if (!passing && !isTwoWheel(a.style)) a.lateralTarget = 0;
     return Math.max(-9, Math.min(acc, a.profile.accel));
   }
 
@@ -456,7 +557,7 @@ export class TrafficSystem {
       } else {
         a.el = el.next[0];
         const lane = this.graph.el(a.el);
-        a.planned = this.chooseNext(lane);
+        a.planned = this.chooseNext(lane, a);
         a.stopCleared = false;
         a.stopTimer = 0;
         a.yellowDecision = null;
@@ -466,6 +567,23 @@ export class TrafficSystem {
       el = this.graph.el(a.el);
     }
     samplePolyline(el, a.s, a.pose);
+    if (a.style === 'bicycle') {
+      a.lateralTarget = this.bikeLateral(a, el);
+      const road = el.kind === 'lane' ? this.graph.network.roads.find((r) => r.def.id === el.roadId) : undefined;
+      const kerb = road ? road.def.laneWidth / 2 + road.def.shoulderWidth : Infinity;
+      a.elev = a.lateral > kerb + 0.2 ? CURB_HEIGHT : 0;
+    }
+    // Keep-left offset (bikes) or passing offset (cars), eased.
+    a.lateral += (a.lateralTarget - a.lateral) * Math.min(1, dt * 1.5);
+    if (a.lateral !== 0) {
+      a.pose.x += Math.cos(a.pose.yaw) * a.lateral;
+      a.pose.z -= Math.sin(a.pose.yaw) * a.lateral;
+    }
+    if (isTwoWheel(a.style) && dt > 0) {
+      const yr = Math.atan2(Math.sin(a.pose.yaw - a.prev.yaw), Math.cos(a.pose.yaw - a.prev.yaw)) / dt;
+      const target = Math.max(-0.5, Math.min(0.5, Math.atan((a.v * yr) / 9.81)));
+      a.lean += (target - a.lean) * Math.min(1, dt * 6);
+    }
   }
 
   private entryBlockedForStop(a: TrafficAgent, c: PathElement): boolean {

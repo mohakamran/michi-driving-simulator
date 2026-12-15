@@ -31,16 +31,19 @@ function lookOf(p: Pedestrian): Look {
   };
   const elderly = p.kind === 'elderly';
   const child = p.kind === 'child';
-  return {
-    skin: SKIN[next(SKIN.length)],
-    hair: elderly ? HAIR[4 + next(2)] : HAIR[next(4)],
-    hairStyle: next(3) as 0 | 1 | 2,
-    skirt: !child && next(3) === 0,
-    jacket: next(2) === 0,
-    bag: child ? 2 : (next(4) === 0 ? 1 : next(5) === 0 ? 2 : 0) as 0 | 1 | 2,
-    shoes: SHOES[next(SHOES.length)],
-    phone: !child && !elderly && next(4) === 0,
-  };
+  const female = p.gender === 'female';
+  const teen = p.kind === 'teen';
+  const skin = SKIN[next(SKIN.length)];
+  const hair = elderly ? HAIR[4 + next(2)] : HAIR[next(4)];
+  // Women: long hair or a bun more often, skirts sometimes; men: short hair, trousers.
+  const hs = next(10);
+  const hairStyle = (female ? (hs < 2 ? 0 : hs < 7 ? 1 : 2) : hs < 9 ? 0 : 2) as 0 | 1 | 2;
+  const skirt = female && !child && next(elderly ? 4 : 2) === 0;
+  const jacket = next(2) === 0;
+  const b = next(20);
+  // School children carry a randoseru; teens a school backpack or shoulder bag; adults sometimes a bag.
+  const bag = (child ? 2 : teen ? (b < 12 ? 2 : 1) : female ? (b < 8 ? 1 : b < 10 ? 2 : 0) : b < 4 ? 1 : b < 7 ? 2 : 0) as 0 | 1 | 2;
+  return { skin, hair, hairStyle, skirt, jacket, bag, shoes: SHOES[next(SHOES.length)], phone: p.traits.distracted };
 }
 
 type PartName =

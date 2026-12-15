@@ -27,10 +27,47 @@ export interface CrossingLink {
  * walking back to the sidewalk after an incident.
  */
 export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return';
-export type PedKind = 'adult' | 'child' | 'elderly';
+/** Age group: child (~6–12), teen (~13–19), adult (20–64), elderly (65+). */
+export type PedKind = 'child' | 'teen' | 'adult' | 'elderly';
+export type PedGender = 'female' | 'male';
 
 export const PED_RADIUS = 0.28;
-export const PED_MASS = { adult: 70, child: 30, elderly: 62 } as const;
+export const PED_MASS = { adult: 70, teen: 58, child: 30, elderly: 62 } as const;
+
+/**
+ * Behavioural traits drawn per pedestrian from their age group and gender. Values follow common
+ * findings in pedestrian research (e.g. younger people and men cross against the signal more
+ * often and accept shorter gaps; older people walk slower and choose longer gaps; children are
+ * impulsive and judge vehicle speed poorly; phone use delays starting and reduces checking).
+ * They are plausible simulation settings, not measured data.
+ */
+export interface PedTraits {
+  /** Seconds a pedestrian will wait at a red light before they might cross anyway. */
+  patience: number;
+  /** Probability, once patience runs out, of crossing against the red when no car is close. */
+  redRisk: number;
+  /** Shortest time gap to an approaching vehicle they accept at an unsignalised crossing (s). */
+  gapS: number;
+  /** Delay before starting to cross after the WALK signal (s). */
+  reaction: number;
+  /** Looking at a phone: slower, later to react, checks traffic less. */
+  distracted: boolean;
+  /** Children: may run onto an unsignalised crossing without looking. */
+  dashChance: number;
+  /** Speed factor when in a hurry on the crossing (flashing / red). */
+  hurry: number;
+}
+
+/** A behaviour by a pedestrian that researchers may want to relate to the driver's response. */
+export interface PedBehaviourEvent {
+  type: 'ped_red_light_cross' | 'ped_flash_start' | 'ped_no_look_cross' | 'ped_distracted_cross';
+  pedId: number;
+  kind: PedKind;
+  gender: PedGender;
+  x: number;
+  z: number;
+  t: number;
+}
 
 export interface Pedestrian {
   id: number;
@@ -50,6 +87,14 @@ export interface Pedestrian {
   cooldown: number;
   waitTime: number;
   kind: PedKind;
+  gender: PedGender;
+  traits: PedTraits;
+  /** Decided at the kerb: will this person cross on red if they get impatient? */
+  willRisk: boolean;
+  /** Time since the WALK signal came on while waiting (s). */
+  react: number;
+  /** Crossing against the signal / without looking (runs or hurries). */
+  rushing: boolean;
   /** Appearance variant seed (hair, clothing, accessories). */
   look: number;
   /** Velocity while being pushed / sliding (m/s, world). */
@@ -108,26 +153,34 @@ export class PedestrianSystem {
         }
       }
       const s = this.rng.range(0, path.length);
+      // Japanese street mix: many older people (~29 % of Japan is 65+), school children and teens.
       const kr = this.rng.next();
-      const kind: PedKind = kr < 0.16 ? 'child' : kr < 0.3 ? 'elderly' : 'adult';
+      const kind: PedKind = kr < 0.13 ? 'child' : kr < 0.25 ? 'teen' : kr < 0.47 ? 'elderly' : 'adult';
+      const gender: PedGender = this.rng.chance(0.5) ? 'female' : 'male';
+      const traits = this.traitsFor(kind, gender);
       const ped: Pedestrian = {
         id: i,
         mode: 'walk',
         path: path.id,
         s,
         dir: this.rng.chance(0.5) ? 1 : -1,
-        speed: kind === 'elderly' ? this.rng.range(0.8, 1.05) : kind === 'child' ? this.rng.range(1.15, 1.45) : this.rng.range(1.1, 1.5),
+        speed: this.walkSpeed(kind, gender) * (traits.distracted ? 0.88 : 1),
         offset: this.rng.range(-0.45, 0.45),
         pose: { x: 0, z: 0, yaw: 0 },
         prev: { x: 0, z: 0, yaw: 0 },
         shirt: this.rng.pick(SHIRTS),
         trousers: this.rng.pick(TROUSERS),
-        height: kind === 'child' ? this.rng.range(1.18, 1.38) : kind === 'elderly' ? this.rng.range(1.48, 1.64) : this.rng.range(1.55, 1.84),
+        height: this.heightOf(kind, gender),
         phase: this.rng.range(0, Math.PI * 2),
         crossing: null,
         cooldown: this.rng.range(0, 10),
         waitTime: 0,
         kind,
+        gender,
+        traits,
+        willRisk: false,
+        react: 0,
+        rushing: false,
         look: this.rng.int(0, 1_000_000),
         vel: { x: 0, z: 0 },
         modeTime: 0,
@@ -413,20 +466,103 @@ export class PedestrianSystem {
 
   private waitAtKerb(p: Pedestrian, dt: number, t: number, signals: Map<string, SignalController>, vehicles: VehicleState2D[]): void {
     const link = this.links[p.crossing!.link];
+    const tr = p.traits;
+    if (p.waitTime === 0) {
+      p.willRisk = this.rng.chance(tr.redRisk);
+      p.react = 0;
+      p.rushing = false;
+    }
     p.waitTime += dt;
-    let go: boolean;
+    let go = false;
     if (link.signal) {
-      go = this.signalFor(link, signals, t) === 'walk';
+      const sig = this.signalFor(link, signals, t);
+      if (sig === 'walk') {
+        // Start after a personal reaction time (longer for older and distracted people).
+        p.react += dt;
+        go = p.react >= tr.reaction;
+        if (go && tr.distracted) this.note(p, 'ped_distracted_cross', t);
+      } else {
+        p.react = 0;
+        // Risk-takers start on the flashing signal; impatient ones cross on red when no car is close.
+        if (sig === 'flash' && p.willRisk && p.waitTime < 1.5) {
+          go = true;
+          p.rushing = true;
+          this.note(p, 'ped_flash_start', t);
+        } else if (sig === 'dont_walk' && p.willRisk && p.waitTime > tr.patience && !this.vehicleApproaching(link.crosswalk, vehicles, tr.gapS + 1)) {
+          go = true;
+          p.rushing = true;
+          this.note(p, 'ped_red_light_cross', t);
+        }
+      }
       // At a push-button crossing, press the button after a moment at the kerb.
       const ctrl = signals.get(link.signal.intersectionId);
       if (!go && ctrl instanceof PushButtonSignal && p.waitTime > 1 && !ctrl.pending(t)) ctrl.request(t);
     } else {
-      go = !this.vehicleApproaching(link.crosswalk, vehicles) || p.waitTime > 45;
+      // A child may run straight out without looking (decided once at the kerb).
+      if (p.waitTime <= dt && this.rng.chance(tr.dashChance)) {
+        go = true;
+        p.rushing = true;
+        this.note(p, 'ped_no_look_cross', t);
+      } else go = !this.vehicleApproaching(link.crosswalk, vehicles, tr.gapS) || p.waitTime > 45;
     }
     if (go) p.mode = 'cross';
   }
 
-  private vehicleApproaching(c: CrosswalkGeometry, vehicles: VehicleState2D[]): boolean {
+  /** Walking speed (m/s) by age and gender (typical free walking speeds). */
+  private walkSpeed(kind: PedKind, g: PedGender): number {
+    const m = g === 'male';
+    switch (kind) {
+      case 'child':
+        return this.rng.range(1.1, 1.45);
+      case 'teen':
+        return this.rng.range(m ? 1.3 : 1.25, m ? 1.6 : 1.5);
+      case 'elderly':
+        return this.rng.range(m ? 0.85 : 0.78, m ? 1.1 : 1.02);
+      default:
+        return this.rng.range(m ? 1.25 : 1.15, m ? 1.55 : 1.45);
+    }
+  }
+
+  private heightOf(kind: PedKind, g: PedGender): number {
+    const m = g === 'male';
+    switch (kind) {
+      case 'child':
+        return this.rng.range(1.15, 1.45);
+      case 'teen':
+        return m ? this.rng.range(1.58, 1.78) : this.rng.range(1.5, 1.64);
+      case 'elderly':
+        return m ? this.rng.range(1.55, 1.7) : this.rng.range(1.45, 1.58);
+      default:
+        return m ? this.rng.range(1.63, 1.84) : this.rng.range(1.52, 1.68);
+    }
+  }
+
+  private traitsFor(kind: PedKind, g: PedGender): PedTraits {
+    const m = g === 'male';
+    const r = this.rng;
+    const phone = kind === 'teen' ? 0.35 : kind === 'adult' ? 0.22 : kind === 'elderly' ? 0.03 : 0;
+    const distracted = r.chance(phone);
+    const base: Record<PedKind, Omit<PedTraits, 'distracted'>> = {
+      child: { patience: r.range(20, 60), redRisk: 0.08, gapS: r.range(2.8, 4), reaction: r.range(0.2, 0.6), dashChance: 0.25, hurry: 1.7 },
+      teen: { patience: r.range(12, 35), redRisk: m ? 0.3 : 0.18, gapS: r.range(3, 4.2), reaction: r.range(0.3, 0.7), dashChance: 0, hurry: 1.5 },
+      adult: { patience: r.range(18, 50), redRisk: m ? 0.16 : 0.08, gapS: r.range(3.8, 5.2), reaction: r.range(0.4, 0.9), dashChance: 0, hurry: 1.35 },
+      elderly: { patience: r.range(40, 90), redRisk: m ? 0.05 : 0.03, gapS: r.range(5.5, 7.5), reaction: r.range(0.9, 1.6), dashChance: 0, hurry: 1.1 },
+    };
+    const t: PedTraits = { ...base[kind], distracted };
+    if (distracted) {
+      t.reaction += 1.2;
+      t.gapS -= 0.8; // looks up late, misjudges the gap
+    }
+    return t;
+  }
+
+  /** Pedestrian behaviours since the last drain (for the research log). */
+  readonly behaviour: PedBehaviourEvent[] = [];
+  private note(p: Pedestrian, type: PedBehaviourEvent['type'], t: number): void {
+    if (this.behaviour.length < 200) this.behaviour.push({ type, pedId: p.id, kind: p.kind, gender: p.gender, x: p.pose.x, z: p.pose.z, t });
+  }
+
+  private vehicleApproaching(c: CrosswalkGeometry, vehicles: VehicleState2D[], gapS = 5): boolean {
     for (const v of vehicles) {
       const rel = sub(c.center, v.pos);
       const lat = Math.abs(dot(rel, leftOf(c.roadDir)));
@@ -435,7 +571,7 @@ export class PedestrianSystem {
       const speedToward = dot(v.vel, c.roadDir) * Math.sign(along || 1);
       const dist = Math.abs(along) - c.width / 2;
       if (dist < 4) return true;
-      if (speedToward > 0.5 && dist < 45 && dist / speedToward < 5) return true;
+      if (speedToward > 0.5 && dist < 45 && dist / speedToward < gapS) return true;
     }
     return false;
   }
@@ -446,7 +582,8 @@ export class PedestrianSystem {
     const a = link.ends[cr.from].kerb;
     const b = link.ends[1 - cr.from].kerb;
     const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const hurry = link.signal && this.signalFor(link, signals, t) !== 'walk' ? 1.35 : 1;
+    const late = link.signal && this.signalFor(link, signals, t) !== 'walk';
+    const hurry = p.rushing || late ? p.traits.hurry : 1;
     const ahead = { x: p.pose.x + Math.sin(p.pose.yaw) * 0.45, z: p.pose.z + Math.cos(p.pose.yaw) * 0.45 };
     p.blocked = cr.t > 0 && this.blockedAt(ahead);
     if (p.blocked) return;

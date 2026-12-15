@@ -221,6 +221,11 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   turn_without_signal: 'Turn without the indicator (合図不履行)',
   signal_reminder: 'Real-time reminder: turning with no indicator on',
   tailgating_start: 'Following too closely (車間距離不保持): gap under half the guideline distance (speed − 15 m up to 60 km/h, speed in m above; doubled when wet) and under 1.5 s for 3 s; data: time_headway_s, gap_m, guide_m, speed_kmh',
+  pedestrian_behaviour:
+    'A pedestrian within 80 m did something risky: red_light_cross (crossed against the signal after waiting), flash_start (started on the flashing signal), no_look_cross (child ran out at an unsignalised crossing), distracted_cross (phone user started late). data: behaviour, pedestrian_kind (child/teen/adult/elderly), pedestrian_gender, distracted, distance_to_driver_m, driver_speed_kmh',
+  cycle_on_sidewalk: 'Bicycle: entered the pavement (allowed only slowly, pedestrians first); data: speed_kmh',
+  cycle_sidewalk_fast: 'Bicycle: faster than ~10 km/h on the pavement for 3 s (歩道徐行等義務違反, blue ticket ¥3,000); data: speed_kmh',
+  two_stage_turn: 'Reserved: two-stage right turn (二段階右折) by a moped or bicycle',
   following_close: 'Warning: gap to the car ahead under the guideline distance for 1.5 s; data: gap_m, guide_m, speed_kmh',
   pedestrian_yield_violation: 'Did not give way to a pedestrian at a crossing',
   pedestrian_near_miss: 'Passed a pedestrian too closely or too fast',

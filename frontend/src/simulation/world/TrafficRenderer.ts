@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { TrafficSystem, TrafficAgent, CarStyle } from '../traffic/TrafficSystem';
-import { aiSpec } from '../vehicles/carModel';
-import { carParts, LIGHT_COLORS, type CarPart } from '../vehicles/carInstancing';
+import { isTwoWheel, type TrafficSystem, type TrafficAgent, type CarStyle } from '../traffic/TrafficSystem';
+import { aiSpec, type CarBodyStyle } from '../vehicles/carModel';
+import { bikeParts, carParts, LIGHT_COLORS, type CarPart } from '../vehicles/carInstancing';
 import { wrapAngle } from '../../utils/math';
 
 interface StyleBatch {
@@ -43,14 +43,15 @@ export class TrafficRenderer {
   private p = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
   private up = new THREE.Vector3(0, 1, 0);
+  private fwd = new THREE.Vector3(0, 0, 1);
+  private qr = new THREE.Quaternion();
   private c = new THREE.Color();
 
   constructor(traffic: TrafficSystem, shadows: boolean) {
     const byStyle = new Map<CarStyle, TrafficAgent[]>();
     for (const a of traffic.agents) (byStyle.get(a.style) ?? byStyle.set(a.style, []).get(a.style)!).push(a);
     for (const [style, agents] of byStyle) {
-      const spec = aiSpec(style === 'taxi' ? 'taxi' : style, agents[0].length, agents[0].width);
-      const parts = carParts(spec).map((part) => {
+      const parts = (isTwoWheel(style) ? bikeParts(style) : carParts(aiSpec(style as CarBodyStyle, agents[0].length, agents[0].width))).map((part) => {
         const mesh = new THREE.InstancedMesh(part.geometry, part.material, agents.length);
         mesh.castShadow = shadows && (part.role === 'paint' || part.role === 'static');
         mesh.receiveShadow = shadows && part.role === 'paint';
@@ -90,7 +91,9 @@ export class TrafficRenderer {
         const x = a.prev.x + (a.pose.x - a.prev.x) * alpha;
         const z = a.prev.z + (a.pose.z - a.prev.z) * alpha;
         const yaw = a.prev.yaw + wrapAngle(a.pose.yaw - a.prev.yaw) * alpha;
-        this.m.compose(this.p.set(x, 0, z), this.q.setFromAxisAngle(this.up, yaw), this.one);
+        this.q.setFromAxisAngle(this.up, yaw);
+        if (a.lean) this.q.multiply(this.qr.setFromAxisAngle(this.fwd, -a.lean)); // bikes lean into turns
+        this.m.compose(this.p.set(x, a.elev, z), this.q, this.one);
         if (b.sign) {
           const sm = new THREE.Matrix4().makeTranslation(0, a.trainer ? b.sign.y : -10, b.sign.z);
           b.sign.mesh.setMatrixAt(i, sm.premultiply(this.m));

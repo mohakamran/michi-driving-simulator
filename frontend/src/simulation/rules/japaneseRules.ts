@@ -22,7 +22,8 @@ export type RuleCode =
   | 'railroad_stop'
   | 'no_lights'
   | 'dimming'
-  | 'injury_accident';
+  | 'injury_accident'
+  | 'cycle_sidewalk';
 
 export interface RuleDef {
   code: RuleCode;
@@ -34,6 +35,13 @@ export interface RuleDef {
 }
 
 export const RULES: Record<RuleCode, RuleDef> = {
+  cycle_sidewalk: {
+    code: 'cycle_sidewalk',
+    nameJa: '歩道徐行等義務違反（自転車）',
+    nameEn: 'Cycling too fast on the pavement (bicycle)',
+    points: 0,
+    fineJpy: 3000,
+  },
   signal_disregard: { code: 'signal_disregard', nameJa: '信号無視（赤色等）', nameEn: 'Ran a red light', points: 2, fineJpy: 9000 },
   stop_sign: { code: 'stop_sign', nameJa: '指定場所一時不停止等', nameEn: 'Failed to stop at 止まれ', points: 2, fineJpy: 7000 },
   pedestrian_obstruction: {
@@ -134,6 +142,29 @@ export const RULES: Record<RuleCode, RuleDef> = {
     nameEn: 'Speeding (30+ km/h over) — criminal case',
     points: 6,
     fineJpy: null,
+  },
+};
+
+/**
+ * Fines by vehicle class. The table above is for an ordinary car (普通車). Motorcycles (二輪) and
+ * 50 cc mopeds (原付) pay less for the same offence, with the same points. Bicycles (16 and over)
+ * are under the blue-ticket system (青切符) since 1 April 2026: fines, no licence points, and only
+ * for the listed offences — anything else (e.g. speeding, indicators, following distance) is not a
+ * bicycle offence here (undefined).
+ */
+export const FINES_BY_CLASS: Record<'motorcycle' | 'scooter' | 'bicycle', Partial<Record<RuleCode, number | null>>> = {
+  motorcycle: {
+    signal_disregard: 7000, stop_sign: 6000, pedestrian_obstruction: 7000, lane_division: 7000, sidewalk_driving: 7000,
+    following_distance: 6000, signal_failure: 5000, safe_driving: 7000, speeding_lt15: 7000, speeding_15_19: 9000,
+    speeding_20_24: 12000, speeding_25_29: 15000, speeding_30_plus: null, railroad_stop: 7000, no_lights: 6000, dimming: 5000, injury_accident: null,
+  },
+  scooter: {
+    signal_disregard: 6000, stop_sign: 5000, pedestrian_obstruction: 6000, lane_division: 6000, sidewalk_driving: 6000,
+    following_distance: 5000, signal_failure: 5000, safe_driving: 6000, speeding_lt15: 6000, speeding_15_19: 7000,
+    speeding_20_24: 10000, speeding_25_29: 12000, speeding_30_plus: null, railroad_stop: 6000, no_lights: 5000, dimming: 5000, injury_accident: null,
+  },
+  bicycle: {
+    signal_disregard: 6000, stop_sign: 5000, lane_division: 6000, cycle_sidewalk: 3000, railroad_stop: 7000, no_lights: 5000, injury_accident: null,
   },
 };
 

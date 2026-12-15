@@ -203,7 +203,7 @@ export function DocsPage() {
             )}
           </p>
           <ol className="list-decimal space-y-1 pl-5">
-            <li>{t('Look all round: left (Z), right (X) and behind (G).', '周囲の確認：左（Z）、右（X）、後ろ（G）。')}</li>
+            <li>{t('Look all round: left (Z), right (X), behind over the left shoulder (G) and over the right shoulder (G + X).', '周囲の確認：左（Z）、右（X）、左肩越しの後方（G）、右肩越しの後方（G + X）。')}</li>
             <li>{t('Fasten your seatbelt (F).', 'シートベルトを締める（F）。')}</li>
             <li>{t('Press and hold the brake (S or ↓).', 'ブレーキを踏んだままにする（S または ↓）。')}</li>
             <li>{t('Start the engine (I).', 'エンジンをかける（I）。')}</li>
@@ -330,6 +330,12 @@ export function DocsPage() {
         </Section>
 
         <Section id="controls" title={t('9. Controls', '9. 操作方法')}>
+          <p>
+            <Link to="/controls" className="font-semibold text-blue-800 underline">
+              {t('Controls page →', '操作方法のページ →')}
+            </Link>{' '}
+            {t('separate keys and tips for the car, motorbike and bicycle, plus touch and steering-wheel controls.', '車・バイク・自転車ごとのキーとコツ、タッチ操作とハンドルコントローラー。')}
+          </p>
           <ControlsTable />
           <p>
             {t(
@@ -493,8 +499,8 @@ export function DocsPage() {
         <Section id="bikes" title={t('16. Riding a bicycle or a motorbike', '16. 自転車・バイクに乗る')}>
           <p>
             {t(
-              'In the Vehicle step choose the Motorbikes or Bicycles tab. The controls are the same as for a car: W / ↑ to pedal or accelerate, S / ↓ to brake, A / D to steer, L for the lamp. Motorbikes use Q / E for indicators; bicycles have no indicators.',
-              '「乗り物」でバイクまたは自転車のタブを選びます。操作は車と同じ：W / ↑ でこぐ・加速、S / ↓ でブレーキ、A / D でハンドル、L でライト。バイクは Q / E でウインカー（自転車にはありません）。',
+              'In the Vehicle step choose the Motorbikes or Bicycles tab. The controls are the same as for a car: W / ↑ to pedal or accelerate, S / ↓ to brake, A / D to steer, L for the lamp. Motorbikes use Q / E for indicators; bicycles have no indicators. Hold U for the horn, or the bell on a bicycle.',
+              '「乗り物」でバイクまたは自転車のタブを選びます。操作は車と同じ：W / ↑ でこぐ・加速、S / ↓ でブレーキ、A / D でハンドル、L でライト。バイクは Q / E でウインカー（自転車にはありません）。U 長押しでクラクション（自転車はベル）。',
             )}
           </p>
           <Shot src="../features/vehicle-picker.jpg" alt={t('Vehicle tabs', '乗り物のタブ')} caption={t('Three tabs: Cars, Motorbikes and Bicycles. The note under the tabs sums up the rules for that kind.', '自動車・バイク・自転車の3つのタブ。タブの下にその乗り物のルールの要点が出ます。')} />
@@ -554,16 +560,23 @@ export function DocsPage() {
             <li>{t('Place: choose the driving school or the town.', '場所：教習所か街を選びます。')}</li>
             <li>{t('What to do: choose “Test my driving”, then 2 minutes or 5 minutes.', 'やること：「運転技能チェック」を選び、2分か5分を選びます。')}</li>
             <li>{t('Vehicle: any car, motorbike or bicycle — you are tested on the rules for that vehicle.', '乗り物：車・バイク・自転車のどれでも。その乗り物のルールで判定されます。')}</li>
-            <li>{t('Press “Start the test” and drive normally until the time runs out. The panel at the top shows the time left, your score and your mistakes.', '「テスト開始」を押し、時間切れまで普通に走ります。上部に残り時間・スコア・ミスが表示されます。')}</li>
+            <li>{t('Press “Start the test”. You start somewhere random and get a random goal: drive to a place (a building or a roadside point), or — in a car — drive there and park in a marked bay (parallel parking, reversing into a garage, or a town car park). A 5-minute test is a longer trip with one or two stops on the way.', '「テスト開始」を押します。出発地はランダムで、課題もランダムに決まります：目的地（建物や路肩）まで走る、または車なら到着して枠内に駐車（縦列駐車・方向変換・街の駐車場）。5分テストは経由地のある長いルートです。')}</li>
+            <li>{t('Follow the route on the map and the beacon. The panel at the top shows the time left, your score, your mistakes and the next stop with its distance. The test ends when you reach the goal (or park neatly), or when the time runs out.', '地図のルートと目印に従って走ります。上部に残り時間・スコア・ミス・次の目的地と距離が表示されます。目的地に着く（またはきれいに駐車する）か、時間切れで終了します。')}</li>
           </ol>
           <Shot src="../features/test-drive.jpg" alt={t('Test panel', 'テストの表示')} caption={t('The test panel: 4:56 left, score 100, no mistakes yet.', 'テストの表示：残り4:56、スコア100、ミスなし。')} />
           <p>
             {t(
-              'You start with 100 points. Violations cost 5, 10 or 20 points by severity, hitting a pedestrian 35, another vehicle 15, an object 8; near misses, no indicator, no shoulder check, tailgating, harsh braking and skids cost a few points each. If the vehicle is wrecked the score is at most 25; if the police stop you, at most 15. 80 or more means you could handle that vehicle in Japan.',
-              '持ち点は100点。違反は重さにより5・10・20点、歩行者との接触35点、車両15点、物8点。歩行者への接近・合図なし・確認なし・車間距離不足・急ブレーキ・スリップは数点ずつ。車両が大破すると最高25点、警察に止められると最高15点。80点以上なら、その乗り物で日本を走れるレベルです。',
+              'You start with 100 points. Violations cost 5, 10 or 20 points by severity, hitting a pedestrian 35, another vehicle 15, an object 8; near misses, no indicator, no shoulder check, tailgating, harsh braking and skids cost a few points each. Not reaching the goal costs up to 30 points (by how much of the route was left); reaching the car park but not parking inside the lines costs 15. Parking is judged too: too many shunts, off centre, at an angle, slow, or driving into a 方向変換 garage forwards. If the vehicle is wrecked the score is at most 25; if the police stop you, at most 15. 80 or more means you could handle that vehicle in Japan.',
+              '持ち点は100点。違反は重さにより5・10・20点、歩行者との接触35点、車両15点、物8点。歩行者への接近・合図なし・確認なし・車間距離不足・急ブレーキ・スリップは数点ずつ。目的地に着けないと残りのルートに応じて最大30点、駐車場に着いても枠内に止められないと15点の減点。駐車も評価されます：切り返しが多い・中心からずれている・斜め・時間がかかる・方向変換で前進のまま入れる。車両が大破すると最高25点、警察に止められると最高15点。80点以上なら、その乗り物で日本を走れるレベルです。',
             )}
           </p>
-          <Shot src="../features/test-result.jpg" alt={t('Test result', 'テスト結果')} caption={t('The result: score, grade, verdict and where the points were lost. “Try again”, switch to the other length, or change the vehicle.', '結果：スコア・評価・判定・減点の内訳。「もう一度」、もう一方の長さ、乗り物の変更ができます。')} />
+          <Shot src="../features/test-result.jpg" alt={t('Test result', 'テスト結果')} caption={t('The result: score, grade, verdict and where the points were lost.', '結果：スコア・評価・判定・減点の内訳。')} />
+          <p>
+            {t(
+              'The result also scores seven skills — traffic rules, speed control, signalling and checks, vehicle control, hazards, reaching the goal and parking — and gives tips to improve for each kind of mistake. “⬇ PDF report” downloads a 3-page report: score and skills, your route on a map with the goal and every mistake (with times), and what you did well plus how to improve. “New random test” gives a new start and goal.',
+              '結果では、交通ルール・速度・合図と確認・車両操作・危険予測・目的地への到着・駐車の7つのスキルも採点し、ミスの種類ごとに上達のアドバイスを表示します。「⬇ PDF レポート」で3ページのレポート（スコアとスキル、目的地とミスの場所・時刻を示したルート地図、良かった点と上達のアドバイス）をダウンロードできます。「新しいテスト」で出発地と目的地が変わります。',
+            )}
+          </p>
         </Section>
 
         <Section id="signals" title={t('20. Signals, right-turn arrows and push buttons', '20. 信号・右折矢印・押しボタン')}>

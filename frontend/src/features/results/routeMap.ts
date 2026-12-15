@@ -14,8 +14,9 @@ export interface MapView {
 }
 
 /** Fit the driven route (plus a margin) into a w×h box, keeping metres square. */
-export function fitRoute(engine: SimulationEngine, report: SessionReport, w: number, h: number): MapView {
-  const { x, z } = report.series;
+export function fitRoute(engine: SimulationEngine, report: SessionReport, w: number, h: number, extra: { x: number; z: number }[] = []): MapView {
+  const x = [...report.series.x, ...extra.map((p) => p.x)];
+  const z = [...report.series.z, ...extra.map((p) => p.z)];
   const b = engine.map.bounds;
   let minX = Math.min(...x, engine.spawn.position.x);
   let maxX = Math.max(...x, engine.spawn.position.x);
@@ -44,8 +45,8 @@ export function fitRoute(engine: SimulationEngine, report: SessionReport, w: num
  * Draws the session route on a light base map: the road layout, the path
  * coloured by speed, event markers and (optionally) the car at a hovered sample.
  */
-export function drawRouteMap(g: CanvasRenderingContext2D, engine: SimulationEngine, report: SessionReport, w: number, h: number, hover: number | null = null): MapView {
-  const v = fitRoute(engine, report, w, h);
+export function drawRouteMap(g: CanvasRenderingContext2D, engine: SimulationEngine, report: SessionReport, w: number, h: number, hover: number | null = null, extra: { x: number; z: number }[] = []): MapView {
+  const v = fitRoute(engine, report, w, h, extra);
   const X = (x: number) => v.ox + (x - v.minX) * v.scale;
   const Z = (z: number) => v.oy + (z - v.minZ) * v.scale;
   const S = (m: number) => m * v.scale;

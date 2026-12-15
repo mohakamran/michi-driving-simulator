@@ -109,8 +109,9 @@ export function HelpPanel() {
   const t = useT();
   if (!show) return null;
   return (
-    <div className="pointer-events-auto absolute top-1/2 left-1/2 w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-slate-950/90 p-6 text-white shadow-2xl backdrop-blur">
-      <KeyGrid />
+    // Never taller or wider than the screen: two columns where there is room, and it scrolls if still too long.
+    <div className="pointer-events-auto absolute top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(880px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-slate-950/90 p-5 text-white shadow-2xl backdrop-blur md:p-6">
+      <KeyGrid wide />
       <p className="mt-4 text-xs text-slate-400">{t('Press H to close.', 'H で閉じる。')}</p>
     </div>
   );

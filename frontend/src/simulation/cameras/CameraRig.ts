@@ -37,6 +37,8 @@ export interface CameraTarget {
  */
 export class CameraRig {
   mode: CameraMode = 'chase';
+  /** Downward tilt of the rider's view (rad), set per bike so the bars and hands sit low in view. */
+  riderTilt: number | null = null;
   private smoothYaw = 0;
   private smoothHeight = 0;
   private initialised = false;
@@ -69,8 +71,9 @@ export class CameraRig {
     const lo = Math.min(...ang);
     const hi = Math.max(...ang);
     this.viewBias = Math.max(-0.26, Math.min(0.26, (lo + hi) / 2));
-    const half = Math.max(hi - this.viewBias, this.viewBias - lo) + 0.13; // + half a mirror and a margin
-    this.driverHfov = Math.max((96 * Math.PI) / 180, Math.min((118 * Math.PI) / 180, 2 * half));
+    const half = Math.max(hi - this.viewBias, this.viewBias - lo) + 0.12; // + half a mirror and a margin
+    // Up to 124° across: wide enough for both door mirrors on a normal monitor without a fish-eye look.
+    this.driverHfov = Math.max((96 * Math.PI) / 180, Math.min((124 * Math.PI) / 180, 2 * half));
   }
 
   snap(): void {
@@ -151,13 +154,15 @@ export class CameraRig {
       cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
       // Look straight ahead with a slight downward tilt.
       // On a bicycle the rider sits upright over low bars and looks a little further down.
-      const tilt = this.params.kind === 'bicycle' ? 0.3 : 0.11;
+      const tilt = this.riderTilt ?? (this.params.kind === 'bicycle' ? 0.3 : 0.11);
       this.tmpEuler.set(t.pitch - tilt + this.lookPitch, t.yaw + Math.PI + this.lookYaw + this.viewBias, -t.roll, 'YXZ');
       cam.quaternion.setFromEuler(this.tmpEuler);
       cam.up.set(0, 1, 0);
       // Same horizontal view on every screen shape (within sensible vertical limits).
       const vfov = (2 * Math.atan(Math.tan(this.driverHfov / 2) / Math.max(cam.aspect, 0.5)) * 180) / Math.PI;
-      this.setFov(cam, Math.max(50, Math.min(82, vfov)));
+      // Capped at 90° tall; on narrower screens a door mirror that still does not fit is shown as an
+      // edge panel instead (SimulationScene).
+      this.setFov(cam, Math.max(50, Math.min(90, vfov)));
       cam.near = 0.05;
     } else {
       cam.position.set(t.x, 85, t.z + 0.001);

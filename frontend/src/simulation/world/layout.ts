@@ -215,8 +215,26 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const addCircle = (tag: ObstacleTag, center: Vec2, radius: number) =>
     addObstacle(tag, { kind: 'circle', center, radius });
 
+  // Driving-school course pieces (S-curve, crank, wide curve, hill…): nothing may stand on them or
+  // overhang them except the course's own markers (entry cones, course numbers).
+  const coursePieces = map.coursePieces ?? [];
+  const onCourse = (q: Vec2, margin: number): boolean =>
+    coursePieces.some((c) => {
+      for (let i = 1; i < c.points.length; i++) {
+        const a = c.points[i - 1];
+        const b = c.points[i];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / l2));
+        if (Math.hypot(a.x + dx * t - q.x, a.z + dz * t - q.z) < c.width / 2 + margin) return true;
+      }
+      return false;
+    });
+  const COURSE_MARKERS = new Set<Prop['kind']>(['traffic_cone']);
   const addProp = (p: Prop): Prop => {
     if (inRiver(p.pos)) return p; // would stand in the water
+    if (!COURSE_MARKERS.has(p.kind) && onCourse(p.pos, /tree/.test(p.kind) ? 1.8 : 1.0)) return p;
     props.push(p);
     switch (p.kind) {
       case 'utility_pole':

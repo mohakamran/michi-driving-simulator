@@ -8,14 +8,18 @@ import { useSimStore } from '../../stores/simStore';
 export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
 
 /** Speaks instructor lines with the browser's speech synthesis (Japanese voice if installed). */
-export function speak(text: string, lang: 'ja' | 'en') {
+export function speak(text: string, lang: 'ja' | 'en', opts: { pitch?: number; rate?: number; voice?: 'female' | 'male' } = {}) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang === 'ja' ? 'ja-JP' : 'en-GB';
-  const voices = window.speechSynthesis.getVoices();
-  const v = voices.find((x) => x.lang.startsWith(lang === 'ja' ? 'ja' : 'en'));
+  const voices = window.speechSynthesis.getVoices().filter((x) => x.lang.startsWith(lang === 'ja' ? 'ja' : 'en'));
+  // A different person (not the instructor): prefer a voice whose name suggests the wanted gender.
+  const female = /kyoko|o-ren|female|nanami|haruka|ayumi|sayaka|mizuki/i;
+  const male = /otoya|hattori|male|keita|ichiro|takumi|kenji/i;
+  const v = opts.voice ? (voices.find((x) => (opts.voice === 'female' ? female : male).test(x.name)) ?? voices[0]) : voices[0];
   if (v) u.voice = v;
-  u.rate = lang === 'ja' ? 1.05 : 1;
+  u.rate = opts.rate ?? (lang === 'ja' ? 1.05 : 1);
+  if (opts.pitch) u.pitch = opts.pitch;
   window.speechSynthesis.speak(u);
 }
 

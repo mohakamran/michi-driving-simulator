@@ -1,4 +1,5 @@
 import type { DriverInput, Gear } from '../physics/vehicleDynamics';
+import { HORN } from './horn';
 
 /**
  * Steering wheel / pedal support via the browser Gamepad API (works with
@@ -39,6 +40,8 @@ export interface WheelConfig {
     pause: number;
     /** Start-up routine: get the car ready to pull away (lessons that start parked). −1 = none. */
     autostart: number;
+    /** Horn (held); −1 = not assigned. */
+    horn: number;
   };
 }
 
@@ -61,6 +64,7 @@ export const DEFAULT_WHEEL: WheelConfig = {
     camera: 2,
     pause: 9,
     autostart: 8,
+    horn: -1, // assign in Settings → Controls
   },
 };
 
@@ -134,6 +138,7 @@ export class WheelInput {
     if (edge(c.buttons.indicatorRight)) onAction('indicator_right');
     if (edge(c.buttons.camera)) onAction('camera');
     if (edge(c.buttons.pause)) onAction('pause');
+    HORN.wheel = c.buttons.horn >= 0 && btn(c.buttons.horn);
     this.prevButtons = pad.buttons.map((b) => b.pressed);
     return {
       steer,

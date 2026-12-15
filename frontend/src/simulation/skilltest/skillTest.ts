@@ -8,11 +8,12 @@
  * result screen, research export) and unit-tested without the engine.
  */
 import type { BehaviourEvent } from '../telemetry/types';
+import type { ParkingStats, TestGoalKind } from './testGoal';
 
 export const TEST_DURATIONS = [2, 5] as const;
 export type TestMinutes = (typeof TEST_DURATIONS)[number];
 
-export type TestEndReason = 'time' | 'wrecked' | 'arrested' | 'quit';
+export type TestEndReason = 'goal' | 'time' | 'wrecked' | 'arrested' | 'quit';
 export type TestVerdict = 'ready' | 'almost' | 'not_ready';
 
 export interface TestMistake {
@@ -22,6 +23,8 @@ export interface TestMistake {
   count: number;
   /** Points lost for this kind of mistake (after its cap). */
   lost: number;
+  /** When it happened (s from the start; empty for whole-drive marks like "goal missed"). */
+  times: number[];
 }
 
 export interface TestResult {
@@ -35,6 +38,22 @@ export interface TestResult {
   mistakes: TestMistake[];
   violations: number;
   collisions: number;
+  goal: GoalOutcome | null;
+}
+
+/** How the driver did on the test's goal (drive to a place, or drive there and park). */
+export interface GoalOutcome {
+  kind: TestGoalKind;
+  en: string;
+  ja: string;
+  /** Route length from the start (m). */
+  routeM: number;
+  /** Route still left when the test ended (m); 0 once reached. */
+  remainingM: number;
+  reached: boolean;
+  /** Seconds from the start to reaching the goal (or parking). */
+  reachedAtS: number | null;
+  parking?: ParkingStats;
 }
 
 /** Points lost per official violation (反則), by severity of the Japanese rule. */
@@ -88,15 +107,17 @@ export function verdictOf(score: number): TestVerdict {
 
 export function scoreDrive(
   events: readonly BehaviourEvent[],
-  info: { durationS: number; drivenS: number; distanceM: number; endReason: TestEndReason },
+  info: { durationS: number; drivenS: number; distanceM: number; endReason: TestEndReason; goal?: GoalOutcome | null; live?: boolean },
 ): TestResult {
   const penalised = new Set<number>();
   for (const e of events) if (e.type === 'penalty' && typeof e.data.source_event_seq === 'number') penalised.add(e.data.source_event_seq);
 
   const byKey = new Map<string, TestMistake & { cap: number }>();
+  let at = 0;
   const add = (key: string, en: string, ja: string, pts: number, cap = Infinity) => {
-    const m = byKey.get(key) ?? { key, en, ja, count: 0, lost: 0, cap };
+    const m = byKey.get(key) ?? { key, en, ja, count: 0, lost: 0, cap, times: [] as number[] };
     m.count++;
+    m.times.push(at);
     m.lost = Math.min(m.cap, m.lost + pts);
     byKey.set(key, m);
   };
@@ -104,6 +125,7 @@ export function scoreDrive(
   let violations = 0;
   let collisions = 0;
   for (const e of events) {
+    at = e.sim_time_s;
     if (e.type === 'penalty') {
       violations++;
       const code = String(e.data.rule_code ?? 'violation');
@@ -129,11 +151,34 @@ export function scoreDrive(
     if (c) add(e.type, c.en, c.ja, c.pts, c.cap);
   }
 
+  const goal = info.goal ?? null;
+  const set = (key: string, en: string, ja: string, lost: number) => {
+    if (lost > 0) byKey.set(key, { key, en, ja, count: 1, lost, cap: lost, times: [] });
+  };
+  if (goal && !goal.reached && !info.live && (info.endReason === 'time' || info.endReason === 'quit')) {
+    const p = goal.parking;
+    if (goal.kind === 'park' && p?.reachedBay) {
+      set('not_parked', 'Reached the car park but did not park in the bay', '駐車場に着いたが枠内に駐車できなかった', 15);
+    } else {
+      // Up to 30 points for the share of the route not driven.
+      const left = Math.max(0, Math.min(1, goal.remainingM / Math.max(goal.routeM, 1)));
+      set('goal_missed', 'Did not reach the goal in time', '時間内に目的地に到着できなかった', Math.max(8, Math.round(30 * left)));
+    }
+  }
+  const pk = goal?.parking;
+  if (pk?.parked) {
+    if (pk.shunts > 2) set('park_shunts', `Too many shunts to park (${pk.shunts} direction changes)`, `切り返しが多い（${pk.shunts}回）`, Math.min(9, 3 * (pk.shunts - 2)));
+    if ((pk.offsetM ?? 0) > 0.45) set('park_offset', 'Not centred in the bay', '枠の中央に止められていない', 4);
+    if ((pk.angleDeg ?? 0) > 6) set('park_angle', 'Parked at an angle to the lines', '枠に対して斜めに駐車', 3);
+    if (pk.requireReverse && pk.reversedIn === false) set('park_direction', 'Drove into the garage forwards instead of reversing in', '方向変換で前進のまま車庫に入れた', 4);
+    if ((pk.timeS ?? 0) > 90) set('park_slow', 'Took a long time to park', '駐車に時間がかかった', 3);
+  }
+
   // Standing still is not driving well: too short a distance for the time costs up to 30 points.
   const expected = MIN_PACE_MPS * Math.min(info.durationS, Math.max(info.drivenS, 1));
-  if (info.endReason === 'time' && info.distanceM < expected) {
+  if (!goal && info.endReason === 'time' && info.distanceM < expected) {
     const lost = Math.round(30 * (1 - info.distanceM / expected));
-    if (lost > 0) byKey.set('too_little', { key: 'too_little', en: 'Drove too little to judge', ja: '走行距離が短すぎる', count: 1, lost, cap: lost });
+    if (lost > 0) byKey.set('too_little', { key: 'too_little', en: 'Drove too little to judge', ja: '走行距離が短すぎる', count: 1, lost, cap: lost, times: [] });
   }
 
   const mistakes = [...byKey.values()].map(({ cap: _cap, ...m }) => m).sort((a, b) => b.lost - a.lost);
@@ -152,6 +197,7 @@ export function scoreDrive(
     mistakes,
     violations,
     collisions,
+    goal,
   };
 }
 

@@ -3,6 +3,7 @@ import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router
 import { LandingPage } from '../pages/LandingPage';
 import { DocsPage } from '../pages/DocsPage';
 import { FeaturesPage } from '../pages/site/FeaturesPage';
+import { ControlsPage } from '../pages/site/ControlsPage';
 import { InstallPage } from '../pages/site/InstallPage';
 import { DownloadsPage } from '../pages/site/DownloadsPage';
 import { DevelopersPage } from '../pages/site/DevelopersPage';
@@ -40,6 +41,7 @@ export function App() {
         />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/controls" element={<ControlsPage />} />
         <Route path="/downloads" element={<DownloadsPage />} />
         <Route path="/download" element={<Navigate to="/downloads" replace />} />
         <Route path="/install" element={<InstallPage />} />

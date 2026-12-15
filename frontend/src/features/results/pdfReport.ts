@@ -8,10 +8,10 @@ import { FONT, STATUS, markerPath } from './TimeChart';
 import { markerName } from './ResultsDashboard';
 
 /** A4 at 150 dpi. */
-const PW = 1240;
-const PH = 1754;
-const M = 70;
-const CW = PW - 2 * M;
+export const PW = 1240;
+export const PH = 1754;
+export const M = 70;
+export const CW = PW - 2 * M;
 
 async function svgToImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -32,7 +32,7 @@ async function svgToImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
   }
 }
 
-class Page {
+export class Page {
   readonly c = document.createElement('canvas');
   readonly g: CanvasRenderingContext2D;
   y = M;

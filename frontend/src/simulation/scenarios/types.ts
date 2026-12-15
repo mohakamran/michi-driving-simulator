@@ -60,7 +60,8 @@ export interface ScenarioConfig {
   /** Optional timed mission (destination + deadline + rules). */
   mission?: MissionDef;
   /** "Test my driving": a timed drive scored out of 100 (see skilltest/skillTest.ts). */
-  skillTest?: { durationS: number };
+  /** Timed test. `goal: false` turns off the random destination / parking goal (unit tests). */
+  skillTest?: { durationS: number; goal?: boolean };
   /** Whether the participant may change time of day / weather during the drive (practice only). */
   allowEnvironmentChange: boolean;
 }

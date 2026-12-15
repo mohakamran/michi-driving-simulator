@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import type { RawControls } from '../../simulation/controls/InputShaper';
 import type { ControlAction } from '../../simulation/controls/KeyboardControls';
 import { HEAD_LOOK } from '../../simulation/controls/headLook';
+import { HORN } from '../../simulation/controls/horn';
 import { TOUCH_STEER } from '../../simulation/controls/touchInput';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
@@ -94,6 +95,29 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
     onPointerUp: () => (raw[key] = false),
     onPointerCancel: () => (raw[key] = false),
   });
+  const horn = {
+    onPointerDown: (e: RPointerEvent) => {
+      capture(e);
+      HORN.touch = true;
+    },
+    onPointerUp: () => (HORN.touch = false),
+    onPointerCancel: () => (HORN.touch = false),
+  };
+  // Look back over the left or right shoulder (same as G / G + X).
+  const lookBack = (side: 'left' | 'right') => {
+    const set = (on: boolean) => {
+      HEAD_LOOK.back = on;
+      if (side === 'right') HEAD_LOOK.right = on;
+    };
+    return {
+      onPointerDown: (e: RPointerEvent) => {
+        capture(e);
+        set(true);
+      },
+      onPointerUp: () => set(false),
+      onPointerCancel: () => set(false),
+    };
+  };
   const look = (side: 'left' | 'right') => ({
     onPointerDown: (e: RPointerEvent) => {
       capture(e);
@@ -143,6 +167,9 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         <Btn onClick={() => onAction('shift_up')} title={t('Gear up / drive', 'シフトアップ / D')}>
           {hud.manual ? '▲' : 'D'}
         </Btn>
+        <HoldBtn title={t('Horn (hold) — bell on a bicycle', 'クラクション（長押し）— 自転車はベル')} {...horn}>
+          📯
+        </HoldBtn>
         {compact && (
           <Btn on={more} onClick={() => setMore((m) => !m)} title={t('More controls', 'その他の操作')}>
             ⋯
@@ -158,6 +185,12 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         </HoldBtn>
         <HoldBtn title={t('Look right (hold)', '右を見る（長押し）')} {...look('right')}>
           ▶👀
+        </HoldBtn>
+        <HoldBtn title={t('Look back over the left shoulder (hold)', '左肩越しに後方確認（長押し）')} {...lookBack('left')}>
+          ↰👀
+        </HoldBtn>
+        <HoldBtn title={t('Look back over the right shoulder (hold)', '右肩越しに後方確認（長押し）')} {...lookBack('right')}>
+          👀↱
         </HoldBtn>
         <Btn onClick={() => onAction('camera')} title={t('Camera view', '視点切替')}>🎥</Btn>
         <Btn on={lights} onClick={() => onAction('headlights')} title={t('Headlights', 'ライト')}>💡</Btn>

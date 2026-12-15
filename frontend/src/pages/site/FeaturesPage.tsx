@@ -90,6 +90,18 @@ export function FeaturesPage() {
             '終了するとスコア、評価（A+ 95〜100・A 90・B 80・C 70・D 60・E 40・F 40未満）、その乗り物で日本の交通を走れるかの判定（80点以上：合格レベル、60〜79：あと少し、60未満：まだ不合格）と減点の内訳が表示されます。場所・乗り物・時間ごとの最高点はブラウザに保存されます。練習用で、公式の運転免許試験ではありません。',
           )}
         </p>
+        <p>
+          {t(
+            'Every test is different: a random start and a random goal sized to the time — reach a building or a roadside point, or (in a car) drive there and park in a marked bay: parallel parking or reversing into a garage at the driving school, a hospital, university or warehouse car park in town. A 5-minute test is a longer trip with stops on the way. Missing the goal costs points, and parking is judged on shunts, centring, angle and time.',
+            'テストは毎回違います。出発地も目的地もランダムで、時間に合わせた距離になります：建物や路肩まで走る、または（車なら）到着して枠内に駐車――教習所では縦列駐車や方向変換、街では病院・大学・倉庫市場の駐車場。5分テストは経由地のある長いルートです。目的地に着けないと減点、駐車は切り返し・中心・角度・時間で評価されます。',
+          )}
+        </p>
+        <p>
+          {t(
+            'The result also scores seven skills (rules, speed, signalling and checks, vehicle control, hazards, reaching the goal, parking), lists what you did well and gives tips to improve for each mistake. Download it all as a 3-page PDF report with your route on a map.',
+            '結果では7つのスキル（交通ルール・速度・合図と確認・車両操作・危険予測・目的地への到着・駐車）も採点し、良かった点とミスごとの上達アドバイスを表示します。ルート地図付きの3ページの PDF レポートとしてダウンロードできます。',
+          )}
+        </p>
       </Feature>
       <div className="grid gap-4 sm:grid-cols-2">
         <Figure src="/img/features/test-menu.jpg" alt={t('Choosing the test', 'テストの選択')} caption={t('In the menu: “Test my driving”, 2 or 5 minutes.', 'メニュー：「運転技能チェック」2分または5分。')} />
@@ -345,8 +357,8 @@ export function FeaturesPage() {
       <Feature id="police" icon="🚓" title={t('Police chases and crossings', '警察の追跡と横断歩道')}>
         <p>
           {t(
-            'Ordinary violations give fines and points, as in Japan. The police only chase you when the fines add up to ¥300,000 or more, or after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If a rider bumps into someone they say 「すみません！」.',
-            '通常の違反は日本と同じく反則金と点数。警察が追跡するのは、反則金の合計が30万円以上になったとき、または時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。ライダーが人にぶつかると「すみません！」と言います。',
+            'Ordinary violations give fines and points, as in Japan. The police only chase you when the fines add up to ¥300,000 or more, or after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If you bump into a pedestrian, they call out 「すみません！」 in their own voice.',
+            '通常の違反は日本と同じく反則金と点数。警察が追跡するのは、反則金の合計が30万円以上になったとき、または時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。歩行者にぶつかると、その歩行者が「すみません！」と声を上げます。',
           )}
         </p>
       </Feature>
@@ -356,6 +368,12 @@ export function FeaturesPage() {
           {t(
             'Right-hand-drive cockpit with live rear-view and door mirrors, a dashboard for each car, a rear camera when reversing, and a chase view (C to switch).',
             '右ハンドルの運転席。ルームミラー・ドアミラーが実際に映り、車種ごとのメーター、後退時のバックカメラ、追従視点（C で切替）。',
+          )}
+        </p>
+        <p className="mt-2">
+          {t(
+            'Both door mirrors are in view from the driver’s seat in every car; on a narrow screen they also appear as panels at the screen edges. Hold U for the horn: a two-tone horn on a car, a lighter one on a motorbike, and a ringing bell (チリンチリン) on a bicycle. Each use is logged in the research data.',
+            'どの車でも運転席から左右のドアミラーが見えます。画面が狭いときは画面の端にもミラーを表示。U 長押しでクラクション：車は2音のホーン、バイクは軽めのホーン、自転車はベル（チリンチリン）。使用はすべて研究データに記録されます。',
           )}
         </p>
       </Feature>

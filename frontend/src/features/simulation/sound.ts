@@ -56,7 +56,11 @@ export interface SoundFrame {
   siren: number;
   /** Impact speeds (m/s) of collisions since the last frame. */
   impacts: number[];
+  /** Horn held: a car's two-tone horn, a motorbike's lighter horn, or a bicycle bell. */
+  horn?: HornKind | null;
 }
+
+export type HornKind = 'car' | 'moto' | 'bell';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const GEARS = [0, 18, 36, 56, 80, 110, 300];
@@ -93,6 +97,12 @@ export class SoundSystem {
   private murmurFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
   private sirenGain!: GainNode;
+  private hornA!: OscillatorNode;
+  private hornB!: OscillatorNode;
+  private hornGain!: GainNode;
+  private hornFilter!: BiquadFilterNode;
+  private nextBell = 0;
+  private bellHeld = false;
   // Schedulers.
   private nextCuckoo = 0;
   private nextPiyo = 0;
@@ -200,6 +210,29 @@ export class SoundSystem {
       this.sirenOsc.connect(sf).connect(this.sirenGain).connect(this.bus.siren);
       this.sirenOsc.start();
       lfo.start();
+
+      // Horn: two square-wave reeds (Japanese cars use a ~400 / 500 Hz pair, a major third apart),
+      // band-passed and slightly clipped so it blares rather than beeps. Motorbikes use one higher pair.
+      this.hornA = ctx.createOscillator();
+      this.hornB = ctx.createOscillator();
+      this.hornA.type = this.hornB.type = 'square';
+      this.hornFilter = ctx.createBiquadFilter();
+      this.hornFilter.type = 'bandpass';
+      this.hornFilter.frequency.value = 900;
+      this.hornFilter.Q.value = 0.8;
+      const hornShape = ctx.createWaveShaper();
+      const hc = new Float32Array(256);
+      for (let i = 0; i < hc.length; i++) hc[i] = Math.tanh(((i / 255) * 2 - 1) * 2.2);
+      hornShape.curve = hc;
+      this.hornGain = ctx.createGain();
+      this.hornGain.gain.value = 0;
+      const mix = ctx.createGain();
+      mix.gain.value = 0.5;
+      this.hornA.connect(mix);
+      this.hornB.connect(mix);
+      mix.connect(hornShape).connect(this.hornFilter).connect(this.hornGain).connect(this.bus.effects);
+      this.hornA.start();
+      this.hornB.start();
       this.bindUnlock();
       return true;
     } catch {
@@ -398,6 +431,51 @@ export class SoundSystem {
 
     // --- Siren.
     this.set(this.sirenGain.gain, clamp01(f.siren) * 0.12, 0.1);
+    this.updateHorn(f.horn ?? null, now);
+  }
+
+  private updateHorn(kind: HornKind | null, now: number): void {
+    const blare = kind === 'car' || kind === 'moto';
+    if (blare) {
+      const [a, b] = kind === 'car' ? [415, 520] : [560, 700];
+      this.hornA.frequency.setValueAtTime(a, now);
+      this.hornB.frequency.setValueAtTime(b, now);
+      this.hornFilter.frequency.setValueAtTime(kind === 'car' ? 900 : 1300, now);
+    }
+    // Fast attack, quick release (a horn stops as soon as you let go).
+    this.set(this.hornGain.gain, blare ? (kind === 'car' ? 0.22 : 0.15) : 0, blare ? 0.012 : 0.03);
+    // Bicycle bell: "chirin-chirin" — two quick strikes, repeated while the lever is held.
+    if (kind === 'bell') {
+      if (!this.bellHeld || now >= this.nextBell) {
+        this.bellStrike(now + 0.005);
+        this.bellStrike(now + 0.13);
+        this.nextBell = now + 0.45;
+      }
+    }
+    this.bellHeld = kind === 'bell';
+  }
+
+  /** One strike of a small dome bell: inharmonic partials with a bright, fast-decaying ring. */
+  private bellStrike(at: number): void {
+    const ctx = this.ctx!;
+    const out = this.bus.effects;
+    for (const [mult, vol, decay] of [
+      [1, 0.09, 0.9],
+      [2.32, 0.05, 0.55],
+      [4.25, 0.03, 0.3],
+      [5.4, 0.015, 0.2],
+    ] as const) {
+      const o = ctx.createOscillator();
+      o.frequency.value = 2350 * mult;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(vol, at + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0003, at + decay);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + decay + 0.05);
+    }
+    this.burst(at, 0.02, 0.05, 'highpass', 5000, out); // the clapper's tick
   }
 
   dispose(): void {

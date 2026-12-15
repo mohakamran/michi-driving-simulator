@@ -39,7 +39,7 @@ describe('pedestrians', () => {
     }
     expect(started).toBeGreaterThan(5);
     expect(illegal).toBe(0);
-  }, 20_000);
+  }, 30_000); // ~10 s alone; extra room for a busy machine running the whole suite in parallel
 
   it('AI vehicles do not hit pedestrians on crosswalks', () => {
     const e = new SimulationEngine(scenario);

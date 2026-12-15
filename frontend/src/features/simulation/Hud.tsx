@@ -16,6 +16,8 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
   const hud = useSimStore((s) => s.hud);
   const rearCam = useSimStore((s) => s.rearCam);
   const cameraMode = useSimStore((s) => s.cameraMode);
+  const touch = useSimStore((s) => s.touch);
+  const compact = useSimStore((s) => s.compact);
   const env = useSimStore((s) => s.environment);
   const blink = Math.floor(hud.simTime * 2.5) % 2 === 0;
   const speed = Math.round(hud.speedKmh);
@@ -38,6 +40,10 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
   };
   const CAMERA_LABEL: Record<string, string> = {
     chase: t('Chase view', '後方視点'),
+    far: t('Far chase', '遠景視点'),
+    hood: t('Bonnet view', 'ボンネット視点'),
+    bumper: t('Bumper view', 'バンパー視点'),
+    cinematic: t('Cinematic', 'シネマ視点'),
     driver: t("Driver's seat", '運転席視点'),
     overhead: t('Overhead', '真上視点'),
   };
@@ -46,8 +52,17 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
     <div className="pointer-events-none absolute inset-0 select-none text-white">
       {flash && <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 140px 30px rgba(220,30,30,0.55)' }} />}
 
-      {/* Session status (moves to the lower left in the driver's view so the rear-view mirror stays clear) */}
-      <div className={`absolute left-4 flex items-start gap-2 ${cameraMode === 'driver' ? 'bottom-[84px] max-w-[200px] flex-col-reverse' : 'top-4 flex-col'}`}>
+      {compact ? (
+        // Phones: one small chip (time, and violations once there are any).
+        <div className="absolute top-2 left-2 rounded-md bg-slate-950/55 px-2 py-1 font-mono text-xs backdrop-blur-sm">
+          {fmtTime(hud.simTime)}
+          {showPenalties && hud.violations > 0 && <span className="ml-2 text-amber-300">⚠ {hud.violations}</span>}
+        </div>
+      ) : (
+        <>
+      {/* Session status, top left. In the driver's view it is narrower, so the rear-view mirror (upper
+          centre-left) and the left door mirror (lower left) both stay clear. */}
+      <div className={`absolute left-4 top-4 flex flex-col items-start gap-2 ${cameraMode === 'driver' ? 'max-w-[210px]' : ''}`}>
         <div className="rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm">
           <div className="font-semibold tracking-wide text-slate-100">{scenarioName}</div>
           <div className="font-mono text-base tabular-nums">{fmtTime(hud.simTime)}</div>
@@ -73,14 +88,16 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
         </div>
       )}
       </div>
+        </>
+      )}
       {/* Toasts on the left edge, clear of the road ahead: driving tips first, then violations. */}
-      <div className="pointer-events-none absolute left-3 top-[42%] flex w-[min(340px,calc(100vw-1.5rem))] flex-col gap-2">
+      <div className={`pointer-events-none absolute left-3 flex flex-col gap-2 ${compact ? 'top-11 w-[min(250px,62vw)] origin-top-left scale-90' : touch ? 'top-[32%] w-[min(280px,40vw)]' : 'top-[42%] w-[min(340px,calc(100vw-1.5rem))]'}`}>
         <DrivePrompts />
         {showPenalties && <PenaltyNotices />}
       </div>
 
       {/* Indicators (with their keys) and the light tell-tales */}
-      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5">
+      <div className={`absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5 ${touch ? 'hidden' : ''}`}>
         <IndicatorLamp side="left" on={hud.indicator === 'left'} blink={blink} keyName="Q" label={t('Left', '左')} />
         <div className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300">
           <span
@@ -112,7 +129,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
 
       {/* Upcoming control */}
       {hud.control && (
-        <div className="absolute left-1/2 top-4 flex -translate-x-1/2 items-center gap-3 rounded-md bg-slate-950/55 px-3 py-2 text-xs backdrop-blur-sm">
+        <div className={`absolute left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-slate-950/55 px-3 py-2 text-xs backdrop-blur-sm ${compact ? 'top-24 origin-top scale-75' : 'top-4'}`}>
           {hud.control.control === 'signal' ? (
             <div className="flex gap-1.5 rounded bg-slate-800 px-1.5 py-1">
               {(['green', 'yellow', 'red'] as const).map((a) => (
@@ -131,7 +148,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
       )}
 
       {/* Full screen + pause */}
-      <div className="pointer-events-auto absolute right-4 top-4 flex gap-2">
+      <div className={`pointer-events-auto absolute flex gap-2 ${compact ? 'top-2 right-2' : 'top-4 right-4'}`}>
         {fullscreenSupported() && (
           <button
             type="button"
@@ -140,7 +157,7 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
             aria-label={fs ? t('Exit full screen', '全画面を終了') : t('Full screen', '全画面')}
             title={`${fs ? t('Exit full screen', '全画面を終了') : t('Full screen', '全画面')} (F2)`}
           >
-            {fs ? '🗗' : '⛶'} <span className="text-slate-400">(F2)</span>
+            {fs ? '🗗' : '⛶'} {!touch && <span className="text-slate-400">(F2)</span>}
           </button>
         )}
         <button
@@ -149,12 +166,12 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
           className="rounded-md bg-slate-950/55 px-3 py-2 text-xs font-medium backdrop-blur-sm hover:bg-slate-900/80"
           aria-label={t('Pause', '一時停止')}
         >
-          ❚❚ {t('Pause', '一時停止')} <span className="text-slate-400">(Esc)</span>
+          ❚❚ {!compact && t('Pause', '一時停止')} {!touch && <span className="text-slate-400">(Esc)</span>}
         </button>
       </div>
 
       {/* Speed cluster */}
-      <div className="absolute bottom-5 right-5 flex items-end gap-3">
+      <div className={`absolute flex items-end gap-3 ${compact ? 'top-10 left-1/2 origin-top -translate-x-1/2 scale-[0.6]' : touch ? 'top-14 left-1/2 origin-top -translate-x-1/2 scale-75' : 'bottom-5 right-5'}`}>
         {(hud.slippery || hud.slip) && (
           <div className="flex flex-col items-end gap-1.5">
             {hud.slip && (
@@ -192,17 +209,36 @@ export function Hud({ scenarioName, onPause, showPenalties }: { scenarioName: st
             <GearIndicator gear={hud.gear} manual={!!hud.manual} rpm={hud.rpm ?? 0} />
             {hud.handbrake && <span className="rounded bg-red-700 px-1.5 font-mono text-sm">P</span>}
           </div>
+          {hud.leadGapM != null && hud.guideGapM != null && (
+            // 車間距離: live gap to the car ahead against the guideline (speed − 15 m; doubled when wet).
+            <div
+              className={`mt-1.5 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold ${
+                hud.leadGapM < hud.guideGapM * 0.5 ? 'bg-red-600 text-white' : hud.leadGapM < hud.guideGapM ? 'bg-amber-400 text-slate-900' : 'bg-emerald-700/80 text-white'
+              }`}
+              title={t('Following distance: keep at least speed − 15 m (more when wet)', '車間距離：速度 −15 m 以上（雨・雪の日はさらに長く）')}
+            >
+              ↔ {t('Gap', '車間')} {Math.round(hud.leadGapM)} m / {t('keep', '目安')} {Math.round(hud.guideGapM)} m
+            </div>
+          )}
         </div>
       </div>
 
       {/* Damage + camera */}
-      <div className={`absolute bottom-5 left-5 rounded-md bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
+      <div className={`absolute bottom-5 left-5 rounded-md ${touch ? 'hidden' : ''} bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
         <div className="flex items-center gap-2">
-          <span className="text-slate-300">{t('Damage', '損傷')}</span>
+          <span className="text-slate-300" title={t('At 100% the car is out of action and the drive ends', '100% になると車は動かなくなり、運転は終了します')}>
+            {t('Damage', '損傷')}
+          </span>
           <div className="h-1.5 w-24 overflow-hidden rounded bg-slate-700">
-            <div className="h-full bg-red-500" style={{ width: `${Math.min(100, hud.damagePct)}%` }} />
+            <div
+              className={`h-full ${hud.damagePct >= 75 ? 'bg-red-500' : hud.damagePct >= 40 ? 'bg-amber-400' : 'bg-emerald-400'}`}
+              style={{ width: `${Math.min(100, hud.damagePct)}%` }}
+            />
           </div>
-          <span className="font-mono tabular-nums">{hud.collisions}×</span>
+          <span className={`font-mono tabular-nums ${hud.damagePct >= 75 ? 'text-red-300' : ''}`}>{Math.round(hud.damagePct)}%</span>
+          <span className="text-slate-400">
+            · {hud.collisions} {t(hud.collisions === 1 ? 'hit' : 'hits', '回')}
+          </span>
         </div>
         <div className="text-slate-400">
           {CAMERA_LABEL[cameraMode]} · <kbd className="font-mono">C</kbd> {t('camera', '視点')}
@@ -222,7 +258,7 @@ function GearIndicator({ gear, manual, rpm }: { gear: string; manual: boolean; r
   const t = useT();
   if (!manual) {
     return (
-      <span className="flex gap-0.5 rounded bg-slate-800 px-1 font-mono text-sm" title={t('Selector: , and . move it (P R N D)', 'シフト：, と . で操作（P R N D）')}>
+      <span className="flex gap-0.5 rounded bg-slate-800 px-1 font-mono text-sm" title={t('Selector: , and . move it (P R N D); to reverse, stop and hold ↓ / S', 'シフト：, と . で操作（P R N D）。後退は停止後 ↓ / S 長押し')}>
         {['P', 'R', 'N', 'D'].map((g) => (
           <span key={g} className={g === gear ? (g === 'R' ? 'font-bold text-amber-300' : 'font-bold text-white') : 'text-slate-500'}>
             {g}

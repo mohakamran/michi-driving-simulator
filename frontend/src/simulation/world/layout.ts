@@ -167,6 +167,10 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const lotMarkings: LineMark[] = [];
   const cableRuns: WorldLayout['cableRuns'] = [];
   const reserved: Rect[] = map.reserved.map((r) => ({ minX: r.min.x, maxX: r.max.x, minZ: r.min.z, maxZ: r.max.z }));
+  // 川: nothing is built in the river or on its banks.
+  const river = map.river ? { x0: map.river.x - map.river.width / 2, x1: map.river.x + map.river.width / 2 } : null;
+  if (river) reserved.push({ minX: river.x0 - 1.5, maxX: river.x1 + 1.5, minZ: map.bounds.min.z, maxZ: map.bounds.max.z });
+  const inRiver = (p: Vec2) => !!river && p.x > river.x0 - 0.3 && p.x < river.x1 + 0.3 && network.locate(p).kind === 'offroad';
   let nextBuildingId = 1;
   // Separate stream for street dressing added later, so the base town keeps its layout.
   const dress = new SeededRandom(seed * 31 + 7);
@@ -195,6 +199,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     addObstacle(tag, { kind: 'circle', center, radius });
 
   const addProp = (p: Prop): Prop => {
+    if (inRiver(p.pos)) return p; // would stand in the water
     props.push(p);
     switch (p.kind) {
       case 'utility_pole':
@@ -563,6 +568,27 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   if (isSchool) dressSchoolInfield();
   else dressStreetFronts();
 
+  // ── River: railings along both banks, concrete parapets on the bridges ──
+  if (river) {
+    for (const b of network.blocks) {
+      if (!(river.x0 < b.max.x && river.x1 > b.min.x)) continue;
+      const z0 = b.min.z + b.sidewalk.minZ;
+      const z1 = b.max.z - b.sidewalk.maxZ;
+      if (z1 - z0 < 1) continue;
+      for (const x of [river.x0 - 0.35, river.x1 + 0.35]) addProp({ kind: 'fence', pos: { x, z: (z0 + z1) / 2 }, yaw: 0, length: z1 - z0 });
+    }
+    for (const r of network.roads) {
+      if (Math.abs(r.dir.x) < 0.5) continue;
+      const xa = Math.min(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+      const xb = Math.max(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+      if (xa > river.x0 || xb < river.x1) continue;
+      const off = r.halfWidth + r.def.sidewalkWidth - 0.15;
+      for (const side of [1, -1]) {
+        addProp({ kind: 'wall', variant: 2, pos: { x: (river.x0 + river.x1) / 2, z: r.fullStart.z + side * off }, yaw: Math.PI / 2, length: river.x1 - river.x0 + 1.4 });
+      }
+    }
+  }
+
   // ── Map boundary walls ─────────────────────────────────────────────────
   const { min, max } = map.bounds;
   const W = max.x - min.x;
@@ -658,8 +684,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   function pickBuilding(kind: RoadKind): Spec {
     const r = rng.next();
     if (kind === 'arterial') {
-      // オフィスビル: glass-fronted towers on the main roads (10–22 floors).
-      if (dress.chance(0.2)) return { type: 'office', width: rng.range(16, 22), depth: rng.range(16, 20), setback: 2.5, floors: 10 + dress.int(0, 12), special: 'tower' };
+      // オフィスビル: glass-fronted towers on the main roads (10–32 floors).
+      if (dress.chance(0.36)) return { type: 'office', width: rng.range(16, 24), depth: rng.range(16, 22), setback: 2.5, floors: 10 + dress.int(0, 22), special: 'tower' };
       if (r < 0.4) return { type: 'shop', width: rng.range(8, 13), depth: rng.range(10, 14), setback: 0.4, floors: rng.int(2, 4) };
       if (r < 0.75) return { type: 'apartment', width: rng.range(14, 22), depth: rng.range(11, 15), setback: 1.5, floors: rng.int(4, 7) };
       return { type: 'office', width: rng.range(12, 18), depth: rng.range(12, 16), setback: 1.0, floors: rng.int(3, 6) };

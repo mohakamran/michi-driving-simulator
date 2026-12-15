@@ -1,3 +1,4 @@
+import { guideGap } from '../../simulation/telemetry/monitors';
 import { computeReward } from '../../simulation/missions/missions';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -53,6 +54,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   const police = useMemo(() => new PoliceRenderer(engine.police), [engine]);
   const sound = useMemo(() => new SoundSystem(), []);
   useEffect(() => () => sound.dispose(), [sound]);
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __sound?: SoundSystem }).__sound = sound;
+  }, [sound]);
   const soundFrame = useMemo<SoundFrame>(
     () => ({ active: false, engineOn: true, inCar: false, listener: { x: 0, z: 0 }, speed: 0, throttle: 0, reverse: false, blink: null, rain: false, walk: [], peds: [], cars: [], siren: 0, impacts: [] }),
     [],
@@ -123,16 +127,29 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   }, [car, back]);
   const backFrame = useRef(0);
   // Live reflection for the nearest curve mirror (カーブミラー).
+  // Live curve mirror (カーブミラー): the nearest one ahead shows a real reflection on both faces,
+  // each rendered from the face itself along the driver's line of sight bounced off it.
   const curve = useMemo(() => {
-    const rt = new THREE.WebGLCubeRenderTarget(quality === 'low' ? 64 : 128);
-    rt.texture.colorSpace = THREE.SRGBColorSpace;
-    const cam = new THREE.CubeCamera(0.5, 160, rt);
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.03, envMap: rt.texture, envMapIntensity: 1.1 });
-    return { rt, cam, mat, active: null as null | { faces: THREE.Mesh[]; saved: THREE.Material[] } };
+    const res = quality === 'low' ? 128 : 256;
+    const faceRts = [0, 1].map(() => {
+      const r = new THREE.WebGLRenderTarget(res, res, { samples: 0 });
+      r.texture.colorSpace = THREE.SRGBColorSpace;
+      return r;
+    });
+    // Convex mirror: a wide view squeezed onto a small face.
+    const faceCam = new THREE.PerspectiveCamera(78, 1, 0.3, 160);
+    const mats = faceRts.map((r) => new THREE.MeshBasicMaterial({ map: r.texture, color: '#dfe6ea' }));
+    return {
+      faceRts,
+      faceCam,
+      mats,
+      active: null as null | { faces: THREE.Mesh[]; saved: THREE.Material[] },
+      near: null as null | THREE.Mesh[],
+    };
   }, [quality]);
   useEffect(() => () => {
-    curve.rt.dispose();
-    curve.mat.dispose();
+    curve.faceRts.forEach((r) => r.dispose());
+    curve.mats.forEach((m) => m.dispose());
   }, [curve]);
   const interior = useMemo(() => {
     const it = new CarInterior(engine.params, car, { rear: mirror.rear.rt.texture, side: mirror.sides.map((m) => m.rt.texture) });
@@ -148,6 +165,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   }, [car, interior]);
   const mirrorFrame = useRef(0);
   const curveFrame = useRef(0);
+  const curveTraffic = useRef({ left: false, right: false });
   // Destination beacon: a soft light column and ground ring at the target.
   const beacon = useMemo(() => {
     const g = new THREE.Group();
@@ -192,6 +210,10 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   const lampTick = useRef(0);
   const lessonEndTicks = useRef(0);
   const rig = useMemo(() => new CameraRig(engine.params), [engine]);
+  useEffect(() => {
+    const p = engine.params;
+    rig.setDriverFrame(new THREE.Vector3(-p.driverEye.right, p.cgHeight + p.driverEye.up, p.driverEye.forward), car.mirrors);
+  }, [rig, car, engine]);
   // Steering wheel & pedals (Gamepad API), when enabled in the garage.
   const wheelCfg = useSettings((s) => s.wheel);
   const wheel = useMemo(() => new WheelInput(wheelCfg), [wheelCfg]);
@@ -366,7 +388,6 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       HEAD_LOOK.mousePitch *= decay;
     }
     rig.lookTarget = headTarget();
-    rig.driverFov = useSettings.getState().driverFov;
     if (rig.mode !== ui.cameraMode) {
       rig.mode = ui.cameraMode;
       rig.snap();
@@ -443,28 +464,36 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       });
       backMonitor.version++;
     }
-    // Live mirrors, round-robin (one per frame) to keep the cost low. The door-mirror glass is
-    // visible from outside too, so they update in every camera view; the rear-view mirror only
-    // matters from the driver's seat.
-    {
+    // Live mirrors, redrawn every frame so they move smoothly with the car (on Low quality, every
+    // other frame). The door-mirror glass is visible from outside too, so they update in every
+    // camera view; the rear-view mirror only matters from the driver's seat.
+    if (quality !== 'low' || mirrorFrame.current++ % 2 === 0) {
       const list = inCar ? mirror.all : mirror.sides;
-      const mm = list[mirrorFrame.current++ % list.length];
       // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.
       interior.group.visible = false;
+      car.root.updateMatrixWorld(true); // this frame's pose, not last frame's
       const prevTarget = gl.getRenderTarget();
-      gl.setRenderTarget(mm.rt);
-      gl.render(scene, mm.cam);
+      for (const mm of list) {
+        gl.setRenderTarget(mm.rt);
+        gl.render(scene, mm.cam);
+      }
       gl.setRenderTarget(prevTarget);
       interior.group.visible = true;
     }
 
-    // Curve mirror: the nearest one within 60 m reflects the live scene.
-    if (++curveFrame.current % 5 === 0) {
+    // Curve mirror: the nearest one ahead (within 60 m) reflects the live scene on its faces.
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const cf = ++curveFrame.current;
+    {
       let best: (typeof world.curveMirrors)[number] | null = null;
       let bd = 60;
       for (const cm of world.curveMirrors) {
-        const d = Math.hypot(cm.pos.x - x, cm.pos.z - z);
-        if (d < bd) {
+        const dx = cm.pos.x - x;
+        const dz = cm.pos.z - z;
+        const d = Math.hypot(dx, dz);
+        // Ahead of the car (within ±50°), or right beside it while waiting at the line.
+        if (d < bd && (dx * fwdX + dz * fwdZ > d * 0.64 || d < 6)) {
           bd = d;
           best = cm;
         }
@@ -476,12 +505,72 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       if (best) {
         if (!curve.active) {
           curve.active = { faces: best.faces, saved: best.faces.map((f) => f.material as THREE.Material) };
-          for (const f of best.faces) f.material = curve.mat;
+          best.faces.forEach((f, k) => (f.material = curve.mats[k % 2]));
         }
-        for (const f of best.faces) f.visible = false;
-        curve.cam.position.copy(best.pos);
-        curve.cam.update(gl, scene);
-        for (const f of best.faces) f.visible = true;
+        // One face per frame (alternating): each face refreshes at half the frame rate.
+        const k = cf % 2;
+        const f = best.faces[k];
+        if (f) {
+          const eye = camera.position;
+          const P = new THREE.Vector3();
+          const N = new THREE.Vector3();
+          f.getWorldPosition(P);
+          (f.parent ?? f).getWorldDirection(N); // the face looks along its head's +Z
+          const d = P.clone().sub(eye).normalize();
+          const r = d.clone().addScaledVector(N, -2 * d.dot(N)).normalize();
+          curve.faceCam.position.copy(P).addScaledVector(N, 0.12);
+          curve.faceCam.up.set(0, 1, 0);
+          curve.faceCam.lookAt(P.clone().addScaledVector(r, 20));
+          const heads = best.faces.map((m) => m.parent as THREE.Object3D | null);
+          heads.forEach((h) => h && (h.visible = false));
+          const prev = gl.getRenderTarget();
+          gl.setRenderTarget(curve.faceRts[k]);
+          gl.render(scene, curve.faceCam);
+          gl.setRenderTarget(prev);
+          heads.forEach((h) => h && (h.visible = true));
+        }
+      }
+      // Prompts: approaching a junction with a curve mirror, and crossing traffic it would show.
+      if (cf % 6 === 0) {
+        const near = !!best && bd < 38 && speedOf(v) < 14;
+        const tr = { left: false, right: false };
+        if (near && best) {
+          for (const a of engine.traffic.agents) {
+            const ax = a.pose.x - best.pos.x;
+            const az = a.pose.z - best.pos.z;
+            if (Math.hypot(ax, az) > 42 || a.v < 1.5) continue;
+            const hx = Math.sin(a.pose.yaw);
+            const hz = Math.cos(a.pose.yaw);
+            if (Math.abs(hx * fwdX + hz * fwdZ) > 0.5) continue; // same or opposite direction: not crossing
+            if (hx * -ax + hz * -az <= 0) continue; // moving away from the junction
+            const rx = a.pose.x - x;
+            const rz = a.pose.z - z;
+            if (rx * fwdZ - rz * fwdX > 0) tr.left = true;
+            else tr.right = true;
+          }
+          if (curve.near !== best.faces) {
+            curve.near = best.faces;
+            useSimStore.getState().pushPrompt({
+              key: 'curve_mirror',
+              icon: '🪞',
+              tone: 'info',
+              en: 'Curve mirror ahead (カーブミラー): stop at the line and look in it for cars and bikes coming from the sides.',
+              ja: 'カーブミラーがあります：停止線で止まり、左右から来る車や自転車をミラーで確認しましょう。',
+            });
+          }
+        } else if (!best || bd > 50) curve.near = null;
+        const was = curveTraffic.current;
+        if ((tr.left && !was.left) || (tr.right && !was.right)) {
+          const both = tr.left && tr.right;
+          useSimStore.getState().pushPrompt({
+            key: 'curve_mirror_car',
+            icon: '🪞',
+            tone: 'warn',
+            en: `In the curve mirror: a car is coming from the ${both ? 'left and right' : tr.left ? 'left' : 'right'}. Wait at the line until it has passed.`,
+            ja: `カーブミラーに${both ? '左右' : tr.left ? '左' : '右'}から来る車が映っています。通過するまで停止線で待ちましょう。`,
+          });
+        }
+        curveTraffic.current = tr;
       }
     }
 
@@ -519,6 +608,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         simTime: engine.simTime,
         distanceM: v.odometer,
         damagePct: engine.damage,
+        leadGapM: engine.lead && v.vx > 20 / 3.6 && engine.lead.gap < guideGap(v.vx * 3.6, engine.environment.weather === 'clear' ? 1 : 2) * 1.6 ? engine.lead.gap : null,
+        guideGapM: guideGap(Math.max(v.vx, 0) * 3.6, engine.environment.weather === 'clear' ? 1 : 2),
         collisions: engine.collisionCount,
         sinceCollisionS: engine.simTime - engine.lastCollisionTime,
         locationLabel:
@@ -602,6 +693,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       if (engine.lesson && engine.lesson.status !== 'active' && ui.phase === 'driving' && engine.instructorQueue.length === 0) {
         if (++lessonEndTicks.current > 25) ui.setPhase('lesson_result');
       }
+      // Game over when the car is wrecked (damage 100 %).
+      if (engine.wrecked && ui.phase === 'driving' && speedOf(engine.vehicle) < 0.5) ui.setPhase('wrecked');
       // Game over when the police catch the participant.
       const ar = engine.police.arrest;
       if (ar && ar !== ui.arrest && ui.phase === 'driving') {

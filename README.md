@@ -4,6 +4,8 @@ A browser-based 3-D driving simulator for road-safety education and traffic-psyc
 research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
 and rules. It runs entirely in the browser — no install, no back end.
 
+**A Muhammad Kamran production** — designed and developed by [Muhammad Kamran](https://kamranweb.vercel.app/) ([GitHub](https://github.com/mohakamran)).
+
 **▶ Live demo: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
 
 ![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
@@ -102,6 +104,19 @@ and rules. It runs entirely in the browser — no install, no back end.
   troubleshooting.
 - **Sound** — engine, signals (カッコー / ピヨピヨ), pedestrians and siren, all synthesised,
   each with its own switch.
+- **Phones and tablets** — on-screen steering wheel, pedals and buttons appear on touch
+  screens; phones get a minimal HUD (map behind 🗺, extra buttons behind ⋯), upright or
+  sideways. The desktop layout is unchanged.
+- **Following distance (車間距離)** — live gap vs. the guideline (speed − 15 m, doubled when
+  wet); a warning when too close, and 車間距離不保持 (1 point, ¥6,000) for real tailgating.
+- **Curve mirrors (カーブミラー)** — live reflections in the roadside mirrors at blind
+  junctions, with a warning when a car is coming.
+- **Damage** — each hit fills the damage bar; at 100 % the car is out of action and the
+  drive ends with Restart / Menu / Summary.
+- **Town** — 桜川 river with three bridges, more and taller office towers, wider lanes and
+  junction mouths for realistic turns.
+- **Cameras** — chase, driver's eye (fixed realistic field of view, both door mirrors in
+  view), bonnet, bumper, far chase, cinematic orbit and overhead; mirrors redraw every frame.
 
 All 3-D models, textures and sounds are generated in code — no third-party assets.
 
@@ -115,9 +130,31 @@ All 3-D models, textures and sounds are generated in code — no third-party ass
 | **Mission complete: reward breakdown** | **Results dashboard** |
 | ![Mission complete](docs/screenshots/mission-complete.jpg) | ![Results](docs/screenshots/results.jpg) |
 
-## Quick start
+## Quick start (also: run it offline)
 
-Requires Node.js 20+ and a WebGL2 browser (current Chrome, Edge, Firefox or Safari).
+**Recommended device: a desktop PC or laptop (best) or a tablet.** On a mobile phone the
+full 3-D simulator may lag, heat up or show missing details.
+
+If the online demo lags, loads slowly or gets stuck, run MICHI on your own computer —
+once installed it needs no internet. You need **Node.js 20+** (LTS, from
+[nodejs.org](https://nodejs.org/); npm comes with it), **Git** ([git-scm.com](https://git-scm.com/),
+or use *Code → Download ZIP* on GitHub) and a WebGL2 browser (current Chrome or Edge recommended).
+
+```bash
+git clone https://github.com/mohakamran/michi-driving-simulator.git
+cd michi-driving-simulator/frontend
+npm install        # once, needs internet
+npm run dev        # http://localhost:5173
+```
+
+For the smoothest play, build once and serve the optimised build:
+
+```bash
+npm run build
+npm run preview    # http://localhost:4173
+```
+
+Still slow? Set Graphics quality to Low in ⚙ Settings and lower traffic and pedestrians.
 
 ```bash
 cd frontend
@@ -141,8 +178,10 @@ npm run dev        # http://localhost:5173
 | L / K | Headlights on / off · high beam |
 | O / 0 | Rear camera (バックモニター) on / off — shows while reversing |
 | , / . | Manual gearbox: shift down / up (R N 1–6) · in AT, , and . step through R N D |
+| ↓ / S (hold) | **Reverse, every car:** stop, keep holding ↓ / S and the car backs up · ↑ / W stops it and drives forward again |
+| Backspace | Select reverse (R) directly when stopped · press again for D / 1st |
 | Space | Handbrake |
-| C | Camera: chase → driver's eye → overhead |
+| C | Camera: chase → driver's eye → bonnet → bumper → far → cinematic → overhead |
 | Z / X / G | Look out of the left / right window / over the shoulder |
 | M | Enlarge map |
 | T / Y | Time of day / weather (clear → rain → snow → fog) |
@@ -166,3 +205,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 This is an independent, original project for education and research prototyping. The
 rules and fines are a simplified reference for training feedback, not legal advice, and
 the simulator has not been validated against real-world driving.
+
+## Author
+
+**Muhammad Kamran** — design and development.
+MICHI 道 is a Muhammad Kamran production · Website: [kamranweb.vercel.app](https://kamranweb.vercel.app/) · GitHub: [github.com/mohakamran](https://github.com/mohakamran)

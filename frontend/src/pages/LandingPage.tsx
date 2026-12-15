@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { Credit } from '../components/Credit';
 
 export function LandingPage() {
   const t = useT();
@@ -33,6 +34,7 @@ export function LandingPage() {
       <main className="mx-auto max-w-6xl px-6 pb-16">
         <section className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
+            <Credit variant="badge" className="mb-4" />
             <p className="text-xs font-semibold tracking-widest text-sky-300 uppercase">{t('Learn to drive in Japan — in your browser', 'ブラウザで学ぶ、日本の運転')}</p>
             <h1 className="mt-3 text-4xl leading-tight font-bold sm:text-5xl">
               {t('Practise like at a Japanese driving school.', '教習所のように、安全運転を練習しよう。')}
@@ -51,7 +53,7 @@ export function LandingPage() {
                 {t('How to play', '遊び方')}
               </Link>
             </div>
-            <p className="mt-4 text-xs text-slate-500">{t('Works best in desktop Chrome or Edge. Keyboard or steering wheel.', 'PC版Chrome / Edge推奨。キーボードまたはハンドルコントローラーで操作。')}</p>
+            <p className="mt-4 text-xs text-slate-500">{t('Works best on a desktop PC (Chrome or Edge) or a tablet. Phones may lag. Keyboard, touch or steering wheel.', 'PC（Chrome / Edge）またはタブレット推奨。スマホでは重くなることがあります。キーボード・タッチ・ハンドルコントローラーで操作。')}</p>
           </div>
           <div className="relative">
             <img src="/img/town-cockpit.jpg" alt={t("Driver's view in the town", '街での運転席からの眺め')} className="rounded-2xl shadow-2xl ring-1 ring-white/10" />
@@ -75,6 +77,7 @@ export function LandingPage() {
             '教育・研究のための独立したオリジナル作品です。ルールや反則金は簡略化した参考情報であり、法的助言ではありません。実車での運転との妥当性は検証されていません。',
           )}
         </p>
+        <Credit variant="footer" className="mt-6 border-white/10 text-slate-400" />
       </main>
     </div>
   );

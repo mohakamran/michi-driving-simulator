@@ -141,27 +141,35 @@ export function stepVehicle(
   // ── Gear selection ─────────────────────────────────────────────────────
   const stationary = Math.abs(s.vx) < 0.3;
   const manual = s.transmission === 'MT';
-  if (manual) {
-    s.gear = s.mtGear < 0 ? 'R' : s.mtGear === 0 ? 'N' : 'D';
-  } else if (s.gear === 'N') {
-    // Neutral on the automatic: stays until the driver selects R or D.
-  } else if (input.gearRequest) {
-    // Wheel/pedal mode: shift only when (nearly) stopped, like a real automatic.
-    if (input.gearRequest !== s.gear && Math.abs(s.vx) < 0.6) s.gear = input.gearRequest;
-  } else if (s.gear === 'D') {
-    if (stationary && input.brake > 0.1 && input.throttle < 0.05) {
+  const keyboard = !input.gearRequest;
+  if (keyboard) {
+    // Keyboard, every car (automatic and manual) — simple and the same everywhere:
+    //   ↑ / W drives forward, ↓ / S brakes; keep holding ↓ / S once stopped → reverse.
+    //   In reverse ↓ / S backs up and ↑ / W brakes; at a stop ↑ / W → forward again.
+    const inR = manual ? s.mtGear < 0 : s.gear === 'R';
+    const inN = manual ? s.mtGear === 0 : s.gear === 'N';
+    if (!inR && !inN && stationary && input.brake > 0.1 && input.throttle < 0.05) {
       s.reverseHold += dt;
       if (s.reverseHold > 0.35) {
-        s.gear = 'R';
+        if (manual) s.mtGear = -1;
+        else s.gear = 'R';
         s.reverseHold = 0;
       }
-    } else s.reverseHold = 0;
-  } else if (stationary && input.throttle > 0.1 && input.brake < 0.05) {
-    s.gear = 'D';
-    s.reverseHold = 0;
+    } else if (inR && stationary && input.throttle > 0.1 && input.brake < 0.05) {
+      if (manual) s.mtGear = 1;
+      else s.gear = 'D';
+      s.reverseHold = 0;
+    } else if (!(stationary && input.brake > 0.1)) s.reverseHold = 0;
+    if (manual) s.gear = s.mtGear < 0 ? 'R' : s.mtGear === 0 ? 'N' : 'D';
+  } else if (manual) {
+    s.gear = s.mtGear < 0 ? 'R' : s.mtGear === 0 ? 'N' : 'D';
+  } else if (s.gear !== 'N' && input.gearRequest !== s.gear && Math.abs(s.vx) < 0.6) {
+    // Wheel/pedal mode: shift only when (nearly) stopped, like a real automatic.
+    s.gear = input.gearRequest!;
   }
-  // Manual and wheel/pedal mode: the accelerator always drives and the brake always brakes.
-  const pedalMode = !!input.gearRequest || manual;
+  // Wheel / pedals: the accelerator always drives and the brake always brakes.
+  // Keyboard: in reverse the keys swap (↓ / S backs up, ↑ / W brakes).
+  const pedalMode = !keyboard;
   const neutral = s.gear === 'N';
   const drive = neutral ? 0 : pedalMode || s.gear === 'D' ? input.throttle : input.brake;
   const brake = neutral ? input.brake : pedalMode || s.gear === 'D' ? input.brake : input.throttle;

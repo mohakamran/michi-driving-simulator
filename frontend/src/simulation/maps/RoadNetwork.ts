@@ -22,6 +22,9 @@ export interface RoadGeometry {
   halfWidth: number;
   /** Half-width of lanes only (edge-line position), m. */
   laneHalfWidth: number;
+  /** Junction mouths at the start / end (m): carriageway between the kerb line and `start` / `end`. */
+  flareStart: number;
+  flareEnd: number;
 }
 
 export interface IntersectionGeometry {
@@ -29,6 +32,11 @@ export interface IntersectionGeometry {
   /** Half-extent of the intersection box along X and Z. */
   halfX: number;
   halfZ: number;
+  /** Box without the junction mouths (half-widths of the crossing roads). */
+  coreX: number;
+  coreZ: number;
+  /** Sides that have a road arm: '+x' | '-x' | '+z' | '-z'. */
+  arms: Set<string>;
   roads: RoadGeometry[];
 }
 
@@ -122,7 +130,7 @@ export class RoadNetwork {
 
     // Intersection box extents: half-width of perpendicular roads.
     for (const def of map.intersections) {
-      this.ixById.set(def.id, { def, halfX: 0, halfZ: 0, roads: [] });
+      this.ixById.set(def.id, { def, halfX: 0, halfZ: 0, coreX: 0, coreZ: 0, arms: new Set(), roads: [] });
     }
     for (const r of map.roads) {
       const a = ixDefs.get(r.from);
@@ -138,6 +146,18 @@ export class RoadNetwork {
         // A road along X widens the box in Z, and vice versa.
         if (Math.abs(d.x) > 0) ix.halfZ = Math.max(ix.halfZ, halfWidth);
         else ix.halfX = Math.max(ix.halfX, halfWidth);
+        const out = id === r.from ? d : scale(d, -1);
+        ix.arms.add(Math.abs(out.x) > 0 ? (out.x > 0 ? '+x' : '-x') : out.z > 0 ? '+z' : '-z');
+      }
+    }
+    // Junction mouths: widen the box along the arms of every real junction (2+ arms).
+    const flare = map.junctionFlare ?? 0;
+    for (const ix of this.ixById.values()) {
+      ix.coreX = ix.halfX;
+      ix.coreZ = ix.halfZ;
+      if (flare > 0 && ix.arms.size >= 2) {
+        ix.halfX += flare;
+        ix.halfZ += flare;
       }
     }
 
@@ -161,6 +181,8 @@ export class RoadNetwork {
         fullLength,
         halfWidth: r.lanesPerDirection * r.laneWidth + r.shoulderWidth,
         laneHalfWidth: r.lanesPerDirection * r.laneWidth,
+        flareStart: trimA - (alongX ? A.coreX : A.coreZ),
+        flareEnd: trimB - (alongX ? B.coreX : B.coreZ),
       };
       this.roads.push(geo);
       this.roadById.set(r.id, geo);
@@ -362,6 +384,12 @@ export class RoadNetwork {
       const dx = Math.abs(p.x - ix.def.position.x);
       const dz = Math.abs(p.z - ix.def.position.z);
       if (dx <= ix.halfX && dz <= ix.halfZ) {
+        // The mouths count as junction only along a road arm (kerb corners stay kerb).
+        const inCore = dx <= ix.coreX && dz <= ix.coreZ;
+        const sx = p.x > ix.def.position.x ? '+x' : '-x';
+        const sz = p.z > ix.def.position.z ? '+z' : '-z';
+        const inMouth = (dx > ix.coreX && dz <= ix.coreZ && ix.arms.has(sx)) || (dz > ix.coreZ && dx <= ix.coreX && ix.arms.has(sz));
+        if (!inCore && !inMouth) continue;
         return {
           kind: 'intersection',
           roadId: null,
@@ -376,10 +404,11 @@ export class RoadNetwork {
     for (const r of this.roads) {
       const rel = sub(p, r.start);
       const s = dot(rel, r.dir);
-      if (s < 0 || s > r.length) continue;
+      // Pavements run on alongside the junction mouths, to the crossing road's kerb line.
+      if (s < -r.flareStart || s > r.length + r.flareEnd) continue;
       const t = dot(rel, r.left);
       const at = Math.abs(t);
-      if (at <= r.halfWidth) {
+      if (at <= r.halfWidth && s >= 0 && s <= r.length) {
         const side = t >= 0 ? 'with' : 'against';
         const laneFromCentre = Math.floor(at / r.def.laneWidth); // 0 = nearest centre
         const lane = at <= r.laneHalfWidth ? r.def.lanesPerDirection - laneFromCentre : null;

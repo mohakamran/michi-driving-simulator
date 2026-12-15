@@ -85,6 +85,26 @@ export function buildStoneLantern(p: Prop): THREE.Group {
   return g;
 }
 
+/**
+ * Convex mirror face filling the 80 cm ring: a shallow spherical cap (rim radius 0.37 m) with
+ * planar UVs, so a live reflection rendered from the mirror can be laid on it. U runs mirrored,
+ * as a reflection does.
+ */
+const CURVE_FACE = (() => {
+  const R = 0.95;
+  const theta = Math.asin(0.37 / R);
+  const g = new THREE.SphereGeometry(R, 24, 8, 0, Math.PI * 2, 0, theta);
+  g.translate(0, -R * Math.cos(theta), 0); // rim at y = 0, pole bulging to +y
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    // After the mesh's rotation.x = π/2, local +x stays +x and local −z becomes world-up (+y).
+    uv.setXY(i, 0.5 - pos.getX(i) / 0.74, 0.5 - pos.getZ(i) / 0.74);
+  }
+  uv.needsUpdate = true;
+  return g;
+})();
+
 export function buildCurveMirror(p: Prop): THREE.Group {
   const g = base(p);
   add(g, new THREE.CylinderGeometry(0.06, 0.07, 3.2, 8), ORANGE, 0, 1.6, 0);
@@ -95,9 +115,8 @@ export function buildCurveMirror(p: Prop): THREE.Group {
     head.rotation.y = sx * 0.55; // angled to show the major road in each direction
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 8, 24), ORANGE);
     head.add(ring);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, 0.55), MIRROR);
-    face.rotation.x = Math.PI / 2;
-    face.position.z = -0.25;
+    const face = new THREE.Mesh(CURVE_FACE, MIRROR);
+    face.rotation.x = Math.PI / 2; // the cap bulges toward the road (+Z)
     face.userData.curveMirror = true;
     head.add(face);
     const back = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), ORANGE);

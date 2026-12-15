@@ -10,6 +10,7 @@ import { MAPS } from '../simulation/maps/registry';
 import { InstructorPanel, LessonResult } from '../features/simulation/Instructor';
 import { useSettings } from '../stores/settingsStore';
 import { VEHICLES_BY_ID } from '../simulation/vehicles/catalog';
+import { TouchControls, usePhoneLayout, useTouchDevice } from '../features/simulation/TouchControls';
 import { KeyboardControls, type ControlAction } from '../simulation/controls/KeyboardControls';
 import { CAMERA_MODES } from '../simulation/cameras/CameraRig';
 import { samplesToCsv } from '../simulation/telemetry/TelemetryRecorder';
@@ -22,7 +23,8 @@ import { DebugOverlay, Hud } from '../features/simulation/Hud';
 import { Minimap } from '../features/simulation/Minimap';
 import { PauseOverlay } from '../features/simulation/Overlays';
 import { GarageMenu, type DriveSetup } from '../features/simulation/GarageMenu';
-import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
+import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay,
+  WreckedOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
 import { downloadText } from '../utils/download';
 import { RulesManual } from '../features/simulation/RulesManual';
 import { useNavigate } from 'react-router-dom';
@@ -250,6 +252,9 @@ export function DrivePage() {
         case 'shift_down':
           if (driving) engine.shift(-1);
           break;
+        case 'reverse':
+          if (driving) engine.toggleReverse();
+          break;
         case 'rear_camera':
           if (driving) useSimStore.getState().toggleRearCam();
           break;
@@ -265,6 +270,10 @@ export function DrivePage() {
   );
 
   const keyboard = useMemo(() => new KeyboardControls(onAction), [onAction]);
+  const touch = useTouchDevice();
+  useEffect(() => useSimStore.getState().setTouch(touch), [touch]);
+  const phone = usePhoneLayout(touch);
+  useEffect(() => useSimStore.getState().setCompact(phone), [phone]);
   useEffect(() => {
     keyboard.attach();
     engine.setControls(keyboard.state);
@@ -384,6 +393,7 @@ export function DrivePage() {
           <Minimap engine={engine} />
           <ViolationsPanel engine={engine} />
           <HelpPanel />
+          {touch && phase === 'driving' && <TouchControls raw={keyboard.state} engine={engine} onAction={onAction} />}
         </>
       )}
       {showDebug && phase !== 'briefing' && <DebugOverlay />}
@@ -408,6 +418,7 @@ export function DrivePage() {
         />
       )}
       {showManual && <RulesManual initial={school ? 'school' : 'town'} onClose={() => useSimStore.getState().setManual(false)} />}
+      {phase === 'wrecked' && <WreckedOverlay collisions={engine.collisionCount} onRestart={() => restart(false)} onGarage={() => restart(true)} onSummary={endSession} />}
       {phase === 'arrested' && <ArrestOverlay onRestart={() => restart(false)} onGarage={() => restart(true)} />}
       {phase === 'lesson_result' && (
         <LessonResult

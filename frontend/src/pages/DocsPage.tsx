@@ -424,6 +424,12 @@ export function DocsPage() {
             <li>{t('Weather and darkness advice appears when a drive starts and when conditions change. Tips and violations show as small notices on the left, out of your view of the road.', '運転開始時と条件が変わったときに、天候や暗さに応じた注意が表示されます。注意と違反は、道路の見通しを妨げないよう画面左に小さく表示されます。')}</li>
             <li>
               {t(
+                'Pedestrians also cross Main Road east by the footbridge (歩道橋) and come down onto the far pavement: people on the bridge are above the road and do not stop traffic. Pavements are wide and clear, so on a bicycle you can ride slowly past walkers without leaving the pavement.',
+                '大通り東では、歩道橋で道路を渡り、反対側の歩道へ下りる歩行者もいます。歩道橋の上の人は車道の上にいるので、車を止めることはありません。歩道は広く障害物がないので、自転車なら歩道のまま歩行者の横を徐行で通れます。',
+              )}
+            </li>
+            <li>
+              {t(
                 'Push-button crossings (押しボタン式信号): on Main Road and Central Street, pedestrians press a button to cross. Their signal stays green for cars until then. When someone presses it ahead of you, a notice tells you the light will turn red: stop at the line and wait until they have crossed. Going through on red is 信号無視.',
                 '押しボタン式信号：大通りと中央通りの横断歩道では、歩行者がボタンを押して渡ります。押されるまで車側は青のままです。前方で押されると「まもなく赤になります」と表示されるので、停止線で止まり、歩行者が渡り終えるまで待ちましょう。赤で進むと信号無視です。',
               )}

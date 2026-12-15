@@ -32,7 +32,7 @@ const arterial = (id: string, from: string, to: string): RoadDef => ({
   lanesPerDirection: 2,
   laneWidth: 3.25,
   shoulderWidth: 0.75,
-  sidewalkWidth: 3.5,
+  sidewalkWidth: 5.0,
   speedLimitKmh: 50,
   centreLine: 'yellow-solid',
 });
@@ -46,7 +46,7 @@ const ring = (id: string, name: string, from: string, to: string): RoadDef => ({
   lanesPerDirection: 1,
   laneWidth: 3.25,
   shoulderWidth: 0.75,
-  sidewalkWidth: 2.5,
+  sidewalkWidth: 4.0,
   speedLimitKmh: 40,
   centreLine: 'white-dashed',
 });
@@ -60,7 +60,7 @@ const residential = (id: string, from: string, to: string, name = 'Hinode-chō S
   lanesPerDirection: 1,
   laneWidth: 3.0,
   shoulderWidth: 0.75,
-  sidewalkWidth: 2.0,
+  sidewalkWidth: 3.0,
   speedLimitKmh: 30,
   centreLine: 'white-dashed',
 });

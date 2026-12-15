@@ -52,7 +52,7 @@ import {
 import { luminairesFrom, roadIlluminance, type Luminaire } from '../environment/lighting';
 import { LaneGraph } from '../traffic/LaneGraph';
 import { TrafficSystem, type TrafficAgent } from '../traffic/TrafficSystem';
-import { PED_MASS, PED_RADIUS, PedestrianSystem, type VehicleState2D } from '../pedestrians/PedestrianSystem';
+import { PED_MASS, PED_RADIUS, PedestrianSystem, aboveRoad, type VehicleState2D } from '../pedestrians/PedestrianSystem';
 import { PenaltySystem, type Penalty } from '../rules/PenaltySystem';
 import { severityOf } from '../rules/japaneseRules';
 import { Navigator, type RoutePlan } from '../navigation/Navigator';
@@ -317,6 +317,7 @@ export class SimulationEngine {
       for (let e = 0; e < 2; e++) this.layout.obstacles.insert('signal_pole', { kind: 'circle', center: PedestrianSystem.signalPolePos(link, e), radius: 0.12 });
     }
     this.pedestrians.setPoles(this.layout.obstacles);
+    this.pedestrians.setFootbridges(this.layout.props.filter((p) => p.kind === 'footbridge'));
     this.penalties = new PenaltySystem(scenario.rules, params.kind ?? 'car');
     this.police = new PoliceSystem(scenario.police ?? DEFAULT_POLICE);
 
@@ -984,7 +985,7 @@ export class SimulationEngine {
         bicycle: this.params.kind === 'bicycle',
       },
       crosswalkBusy: (id) => this.pedestrians.crosswalkBusy(id),
-      walkers: this.pedestrians.peds.map((p) => p.pose),
+      walkers: this.pedestrians.peds.filter((p) => !aboveRoad(p)).map((p) => p.pose),
       hazards: this.police.unit ? [...this.pedestrianHazards(), { x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : this.pedestrianHazards(),
     });
     this.police.recordTrail(v.pos);
@@ -1144,6 +1145,7 @@ export class SimulationEngine {
     this.lead = best;
     let nearest = Infinity;
     for (const ped of this.pedestrians.peds) {
+      if (aboveRoad(ped)) continue;
       const d = Math.hypot(ped.pose.x - v.pos.x, ped.pose.z - v.pos.z);
       if (d < nearest) nearest = d;
     }
@@ -1302,6 +1304,7 @@ export class SimulationEngine {
     // Pedestrians: impulse exchange between the car (rigid body) and the pedestrian (point mass).
     const box = this.bodyBox();
     for (const ped of this.pedestrians.peds) {
+      if (aboveRoad(ped)) continue; // up on a footbridge
       const q = { x: ped.pose.x, z: ped.pose.z };
       if (Math.abs(q.x - box.center.x) > 4 || Math.abs(q.z - box.center.z) > 4) continue;
       const cp = closestPointOnOBB(q, box);

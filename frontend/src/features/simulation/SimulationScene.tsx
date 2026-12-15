@@ -559,7 +559,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     }
     sf.peds.length = 0;
     for (const p of engine.pedestrians.peds) {
-      if (Math.abs(p.pose.x - x) < 32 && Math.abs(p.pose.z - z) < 32) sf.peds.push({ x: p.pose.x, z: p.pose.z, moving: p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return' });
+      if (Math.abs(p.pose.x - x) < 32 && Math.abs(p.pose.z - z) < 32) sf.peds.push({ x: p.pose.x, z: p.pose.z, moving: p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return' || p.mode === 'bridge' });
     }
     sf.cars.length = 0;
     for (const a of engine.traffic.agents) {

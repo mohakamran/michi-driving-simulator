@@ -28,7 +28,7 @@ const course = (id: string, name: string, from: string, to: string, limit: numbe
   lanesPerDirection: 1,
   laneWidth: 3.5,
   shoulderWidth: 0.5,
-  sidewalkWidth: 1.2,
+  sidewalkWidth: 2.5,
   speedLimitKmh: limit,
   centreLine: limit >= 40 ? 'white-solid' : 'white-dashed',
 });

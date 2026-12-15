@@ -306,6 +306,12 @@ export function FeaturesPage() {
             'スマホを見ている人は少し遅く歩き、青信号での歩き出しが遅れ、車間の判断も甘くなります。近くの歩行者が赤で渡る・点滅で渡り始める・飛び出す・スマホを見ながら渡ると、年齢層・性別・あなたとの距離と速度とともに記録されます。歩行者の違いに対するドライバーの反応の研究に使えます。',
           )}
         </p>
+        <p>
+          {t(
+            'Pavements are wide (3 to 5 m in town, 2.5 m at the school) and kept clear: street lights and utility poles stand at the kerb edge, and street trees, shop boards and planters stand behind the pavement, so walkers and cyclists pass each other easily. On Main Road east some people cross by the footbridge (歩道橋): they walk round the stairs on the pavement, or climb the steps, cross the deck above the traffic and come down the other side. Bicycle parking (駐輪場) is a row of city bikes with saddles, baskets and stands.',
+            '歩道は広く（街は3〜5 m、教習所は2.5 m）、通行の邪魔になるものは置きません。街灯と電柱は車道側の端に、街路樹・店の看板・プランターは歩道の外側にあるので、歩行者と自転車が楽にすれ違えます。大通り東には歩道橋があり、階段の横を歩道で通り過ぎる人もいれば、階段を上って車の上を渡り、反対側へ下りる人もいます。駐輪場には、サドル・かご・スタンド付きの自転車が並びます。',
+          )}
+        </p>
         <p className="text-xs text-slate-500">
           {t('These are plausible simulation settings drawn from published tendencies, not measured data.', 'これらは研究で知られた傾向をもとにしたシミュレーション上の設定値であり、実測データではありません。')}
         </p>

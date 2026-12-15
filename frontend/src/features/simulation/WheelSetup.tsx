@@ -20,6 +20,7 @@ const BUTTON_ORDER: [keyof WheelConfig['buttons'], string, string][] = [
   ['camera', 'Change camera', '視点の切替'],
   ['pause', 'Pause', '一時停止'],
   ['autostart', 'Start the car (lesson start-up)', '発進準備（教習の乗車手順）'],
+  ['horn', 'Horn (bell on a bicycle)', 'クラクション（自転車はベル）'],
 ];
 const buttonName = (t: T, w: keyof WheelConfig['buttons']) => {
   const b = BUTTON_ORDER.find(([n]) => n === w);

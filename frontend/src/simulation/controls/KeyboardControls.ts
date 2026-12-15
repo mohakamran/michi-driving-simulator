@@ -1,5 +1,6 @@
 import type { RawControls } from './InputShaper';
 import { HEAD_LOOK } from './headLook';
+import { HORN } from './horn';
 
 export type ControlAction =
   | 'reset'
@@ -73,6 +74,9 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   NumpadEnter: 'autostart',
 };
 
+/** Held key that sounds the horn (bell on a bicycle). */
+const HORN_KEY = 'KeyU';
+
 /** Held keys that turn the driver's head (glance through the side windows). */
 const LOOK_KEYS: Record<string, 'left' | 'right' | 'back'> = {
   KeyZ: 'left',
@@ -109,6 +113,11 @@ export class KeyboardControls {
       e.preventDefault();
       return;
     }
+    if (e.code === HORN_KEY) {
+      HORN.key = true;
+      e.preventDefault();
+      return;
+    }
     const a = ACTION_KEYS[e.code];
     // Enter on a focused button or link keeps its normal meaning.
     if (a === 'autostart' && e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
@@ -121,6 +130,7 @@ export class KeyboardControls {
   private keyup = (e: KeyboardEvent) => {
     const lk = LOOK_KEYS[e.code];
     if (lk) HEAD_LOOK[lk] = false;
+    if (e.code === HORN_KEY) HORN.key = false;
     const k = DRIVE_KEYS[e.code];
     if (k) {
       this.state[k] = false;
@@ -148,6 +158,7 @@ export class KeyboardControls {
   }
 
   releaseAll(): void {
+    HORN.key = false;
     this.state.up = this.state.down = this.state.left = this.state.right = this.state.handbrake = false;
     HEAD_LOOK.left = HEAD_LOOK.right = HEAD_LOOK.back = false;
   }

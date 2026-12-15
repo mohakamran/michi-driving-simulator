@@ -502,8 +502,25 @@ const hash01 = (n: number) => {
   return x - Math.floor(x);
 };
 
-/** Air-conditioner outdoor unit (室外機): body + darker fan grille, vertex coloured. */
-function acUnit(out: THREE.BufferGeometry[], x: number, y: number, z: number, yaw: number) {
+/**
+ * Air-conditioner outdoor unit (室外機): body + darker fan grille, vertex coloured. `y` is the surface it
+ * stands on; a unit on the ground stands on the pavement (kerb height) on two small concrete blocks.
+ */
+function acUnit(out: THREE.BufferGeometry[], x: number, y0: number, z: number, yaw: number, onGround = false) {
+  let y = y0;
+  if (onGround) {
+    y = CURB_HEIGHT + 0.08;
+    for (const s of [-0.28, 0.28]) {
+      const blk = new THREE.BoxGeometry(0.12, 0.08, 0.3);
+      blk.translate(s, 0, 0);
+      blk.rotateY(yaw);
+      blk.translate(x, CURB_HEIGHT + 0.04, z);
+      plainUVs(blk);
+      const bk = blk.toNonIndexed();
+      colorize(bk, '#9b9a94');
+      out.push(bk);
+    }
+  }
   const body = new THREE.BoxGeometry(0.78, 0.58, 0.28);
   body.rotateY(yaw);
   body.translate(x, y + 0.29, z);
@@ -559,7 +576,8 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
       walls.shopUpper.push(upper);
       shopfronts.push({
         building: b,
-        center: new THREE.Vector3(front.x + fwd.x * 0.03, 1.35, front.z + fwd.z * 0.03),
+        // Bottom edge on the pavement (kerb height), not below it.
+        center: new THREE.Vector3(front.x + fwd.x * 0.03, CURB_HEIGHT + 1.3, front.z + fwd.z * 0.03),
         yaw,
         width: faceWidth - 0.6,
         height: 2.6,
@@ -674,7 +692,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         const sideDepth = faceWidth / 2 + 0.2;
         for (let i = 0; i < n; i++) {
           const along = (i - (n - 1) / 2) * 1.1 - faceDepth * 0.15;
-          acUnit(details, cx + side.x * sideDepth + fwd.x * along, 0, cz + side.z * sideDepth + fwd.z * along, yaw + Math.PI / 2);
+          acUnit(details, cx + side.x * sideDepth + fwd.x * along, 0, cz + side.z * sideDepth + fwd.z * along, yaw + Math.PI / 2, true);
         }
       }
       if (b.type === 'apartment' && b.floors >= 4 && hash01(b.id + 9) < 0.7) {
@@ -699,7 +717,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
           for (let j = 0; j < flats; j++) {
             if (hash01(b.id * 31 + f * 7 + j) < 0.2) continue;
             const off = -faceWidth / 2 + 0.3 + (j + 0.5) * ((faceWidth - 0.6) / flats) + 1.0;
-            acUnit(details, front.x + side.x * off + fwd.x * (f === 0 ? 0.4 : 0.35), f * 3.0 + (f === 0 ? 0 : 0.075), front.z + side.z * off + fwd.z * (f === 0 ? 0.4 : 0.35), yaw);
+            acUnit(details, front.x + side.x * off + fwd.x * (f === 0 ? 0.4 : 0.35), f * 3.0 + 0.075, front.z + side.z * off + fwd.z * (f === 0 ? 0.4 : 0.35), yaw, f === 0);
           }
         }
         for (let f = 1; f < b.floors; f++) {

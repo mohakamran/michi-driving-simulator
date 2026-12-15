@@ -120,8 +120,8 @@ function rider(
     hel.position.copy(head).add(V(0, 0.02, 0));
     g.add(hel);
     if (fullFace) {
-      const visor = new THREE.Mesh(new THREE.SphereGeometry(0.152, 14, 8, -0.9, 1.8, 1.05, 0.55), new THREE.MeshStandardMaterial({ color: '#1d2a33', metalness: 0.6, roughness: 0.1 }));
-      visor.rotation.y = 0;
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(0.152, 14, 8, Math.PI / 2 - 0.9, 1.8, 1.05, 0.55), new THREE.MeshStandardMaterial({ color: '#1d2a33', metalness: 0.6, roughness: 0.1 }));
+      // three.js measures the sphere's phi from −X; +Z (the rider's front) is at phi = π/2.
       visor.position.copy(head).add(V(0, 0.02, 0));
       g.add(visor);
     }
@@ -397,10 +397,18 @@ export function buildBikeModel(
     body.add(box(0.05, 0.035, 0.05, blinkL, 0.2, 0.8, D.zFront - 0.18), box(0.05, 0.035, 0.05, blinkR, -0.2, 0.8, D.zFront - 0.18));
     body.add(tube(V(-0.1, 0.35, -0.1), V(-0.13, 0.55, -0.7), 0.045, metal)); // exhaust
     body.add(tube(V(0, 0.55, -0.1), V(0, R, D.zRear), 0.035, dark)); // swing arm
+    // Fairing-mounted mirrors (they do not turn with the clip-ons): a stalk from the fairing's
+    // shoulder to a tapered head whose glass faces the rider.
     for (const s of [1, -1]) {
-      body.add(box(0.1, 0.06, 0.02, dark, s * 0.27, 0.98, D.zFront - 0.2));
-      barMirrors.push(V(s * 0.27, 0.98, D.zFront - 0.2));
+      const head = V(s * 0.29, 1.0, D.zFront - 0.24);
+      body.add(tube(V(s * 0.17, 0.92, D.zFront - 0.17), head.clone().add(V(-s * 0.03, -0.01, 0.02)), 0.012, dark));
+      const shell = box(0.13, 0.07, 0.045, paint, head.x, head.y, head.z + 0.012);
+      body.add(shell);
+      barMirrors.push(head);
     }
+    // Instrument behind the screen, on the fairing's inner frame.
+    body.add(box(0.2, 0.03, 0.14, dark, 0, 0.95, D.zFront - 0.33));
+    root.userData.fixedCockpit = { display: V(0, 1.0, D.zFront - 0.33), tilt: 0.75, width: 0.15, height: 0.09 };
     const steer = V(0, 0.92, D.zFront - 0.24);
     for (const s of [1, -1]) pivot.add(tube(rel(steer).add(V(s * 0.08, 0, 0)), V(s * 0.08, R, 0), 0.028, metal));
     pivot.add(box(0.14, 0.04, 0.4, paint, 0, R + 0.1, 0.02));

@@ -314,7 +314,12 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
           </button>
         </div>
       </div>
-      {!engine.lesson && (
+      {engine.testGoal && (
+        <div className="truncate rounded-md border border-fuchsia-300/40 bg-slate-950/75 px-2 py-1 text-xs text-fuchsia-100" style={{ width: size }}>
+          🎯 {t('Test goal', 'テストの目的地')}: {t(engine.testGoal.en, engine.testGoal.ja)}
+        </div>
+      )}
+      {!engine.lesson && !engine.testGoal && (
       <select
         className="rounded-md border border-white/20 bg-slate-950/75 px-2 py-1 text-xs text-white"
         style={{ width: size }}

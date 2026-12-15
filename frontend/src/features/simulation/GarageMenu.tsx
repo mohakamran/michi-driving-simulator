@@ -536,8 +536,8 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   <div className="text-lg font-semibold">🎯 {t('Test my driving', '運転技能チェック')}</div>
                   <p className="mt-1 text-sm text-slate-300">
                     {t(
-                      `Drive for 2 or 5 minutes ${school ? 'on the course' : 'in the town'} with any car, motorbike or bicycle. Every mistake costs points: you get a score out of 100, a grade from A+ to F and whether you could handle that vehicle in Japan.`,
-                      `${school ? 'コース' : '街'}を好きな車・バイク・自転車で2分または5分走ります。ミスごとに減点され、100点満点のスコア、A+〜Fの評価、日本でその乗り物を運転できるかの判定が出ます。`,
+                      `A new random route every time ${school ? 'on the course' : 'in the town'}: reach a place, or drive there and park (cars), within 2 or 5 minutes — 5 minutes means a longer trip with stops. Any car, motorbike or bicycle. Every mistake costs points: score out of 100, grade A+ to F, whether you could handle that vehicle in Japan, tips to improve and a PDF report.`,
+                      `毎回ランダムなルートで${school ? 'コース' : '街'}を走ります。目的地に到着、または到着して駐車（車）。制限時間は2分または5分（5分は経由地のある長いルート）。車・バイク・自転車どれでもOK。ミスごとに減点され、100点満点のスコア、A+〜Fの評価、日本でその乗り物を運転できるかの判定、上達のアドバイスと PDF レポートが出ます。`,
                     )}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t('Test length', 'テストの長さ')}>
@@ -960,12 +960,12 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   );
 }
 
-export function KeyGrid() {
+export function KeyGrid({ wide = false }: { wide?: boolean }) {
   const t = useT();
   return (
     <div>
       <h2 className="mb-4 text-lg font-semibold">{t('Keyboard', 'キーボード')}</h2>
-      <div className="grid grid-cols-1 gap-2">
+      <div className={`grid grid-cols-1 gap-2 ${wide ? 'md:grid-cols-2 md:gap-x-6 md:gap-y-1.5' : ''}`}>
         {controls(t).map(([k, v]) => (
           <div key={k} className="flex items-center gap-3">
             <div className="flex min-w-[118px] flex-wrap gap-1">

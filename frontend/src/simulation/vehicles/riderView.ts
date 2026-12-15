@@ -10,13 +10,23 @@ import { buildGripHand } from './driverHands';
  * display on an electric bicycle. Only shown in the rider's view.
  */
 export interface RiderView {
+  /** Parts that turn with the handlebars (hands, arms, bar mirrors, bar-mounted instrument). */
   group: THREE.Group;
+  /** Show or hide every first-person part (also the fairing-mounted mirrors and dash, if any). */
+  setVisible(v: boolean): void;
   update(speedKmh: number, batteryPct: number | null, assist: boolean): void;
 }
 
 const GRIP_R = 0.017;
 
-export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] = []): RiderView | null {
+/** Upper arm and forearm lengths (m), shoulder to elbow and elbow to wrist. */
+const UPPER = 0.3;
+const FORE = 0.27;
+
+/**
+ * @param eye The rider's eye point in the bike's body frame (+X left, +Y up from the ground, +Z forward).
+ */
+export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] = [], eye = new THREE.Vector3(0, 1.35, -0.2)): RiderView | null {
   const grips = model.root.userData.grips as [THREE.Vector3, THREE.Vector3] | undefined;
   const pivot = model.root.userData.pivot as THREE.Group | undefined;
   const kind = model.root.userData.bikeKind as BikeKind | undefined;
@@ -25,8 +35,15 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
   const group = new THREE.Group();
   group.visible = false;
   pivot.add(group);
+  // Sports bike: mirrors and instrument are mounted on the fairing and stay still while the bars turn.
+  const cockpit = model.root.userData.fixedCockpit as { display: THREE.Vector3; tilt: number; width: number; height: number } | undefined;
+  const fixed = new THREE.Group();
+  fixed.visible = false;
+  pivot.parent!.add(fixed);
   // Grips are stored in the body frame; the pivot sits at the front axle.
   const toPivot = (p: THREE.Vector3) => p.clone().sub(pivot.position);
+  const mirrorParent = cockpit ? fixed : group;
+  const mirrorPos = (p: THREE.Vector3) => (cockpit ? p.clone() : toPivot(p));
 
   const glove = motor ? new THREE.MeshStandardMaterial({ color: '#1b1c1f', roughness: 0.55, metalness: 0.05 }) : undefined;
   const sleeve = new THREE.MeshStandardMaterial({
@@ -35,6 +52,7 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     side: THREE.DoubleSide,
   });
   const up = new THREE.Vector3(0, 1, 0);
+  const arms: { side: number; shoulder: THREE.Vector3; wrist: THREE.Object3D; upperM: THREE.Mesh; foreM: THREE.Mesh; elbowM: THREE.Mesh; cuffM: THREE.Mesh }[] = [];
   for (let i = 0; i < 2; i++) {
     const left = i === 0; // grips[0] is the left grip (+x)
     const gp = toPivot(grips[i]);
@@ -48,32 +66,78 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xL, yL, zL));
     hand.position.copy(gp).add(new THREE.Vector3(left ? -0.045 : 0.045, 0, 0));
     group.add(hand);
-    group.updateMatrixWorld(true);
-    // Forearm in its sleeve: from the wrist back toward the elbow (down, out and back).
-    const wLocal = group.worldToLocal(wrist.getWorldPosition(new THREE.Vector3()));
-    const elbow = wLocal.clone().add(new THREE.Vector3(left ? 0.07 : -0.07, motor && kind !== 'cruiser' ? -0.1 : -0.16, -0.3));
-    const d = elbow.clone().sub(wLocal);
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.05 : 0.042, motor ? 0.043 : 0.036, d.length(), 14, 1, true), sleeve);
-    fore.position.copy(wLocal).addScaledVector(d, 0.5);
-    fore.quaternion.setFromUnitVectors(up, d.clone().normalize().negate());
-    group.add(fore);
+    // Two-bone arm: shoulder (fixed to the rider's body) → elbow → wrist (on the grip, turns with
+    // the bars). Solved every frame in update(), so the arms stay attached whatever the bike's
+    // riding position — upright scooter, low clip-ons, wide cruiser bars — and while steering.
+    const side = left ? 1 : -1;
+    const shoulder = eye.clone().add(new THREE.Vector3(side * 0.2, -0.3, -0.06));
+    const upperM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.062 : 0.05, motor ? 0.056 : 0.045, 1, 16, 1), sleeve);
+    const foreM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.056 : 0.045, motor ? 0.047 : 0.037, 1, 16, 1), sleeve);
+    const elbowM = new THREE.Mesh(new THREE.SphereGeometry(motor ? 0.06 : 0.048, 14, 10), sleeve);
+    // Jacket cuff overlapping the glove so there is no gap at the wrist.
+    const cuffM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.054 : 0.042, motor ? 0.058 : 0.044, 0.07, 16, 1), sleeve);
+    group.add(upperM, foreM, elbowM, cuffM);
+    arms.push({ side, shoulder, wrist, upperM, foreM, elbowM, cuffM });
   }
+  const tmpA = new THREE.Vector3();
+  const tmpW = new THREE.Vector3();
+  const tmpE = new THREE.Vector3();
+  const tmpD = new THREE.Vector3();
+  const placeBone = (m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, extend = 0) => {
+    tmpD.subVectors(b, a);
+    const len = tmpD.length();
+    m.position.copy(a).addScaledVector(tmpD, 0.5);
+    m.scale.set(1, len + extend, 1);
+    m.quaternion.setFromUnitVectors(up, tmpD.divideScalar(len || 1));
+  };
+  const body = pivot.parent!;
+  const solveArms = () => {
+    body.updateMatrixWorld(true);
+    for (const A of arms) {
+      // Everything in the group's (steering pivot's) frame.
+      group.worldToLocal(body.localToWorld(tmpA.copy(A.shoulder)));
+      group.worldToLocal(A.wrist.getWorldPosition(tmpW));
+      tmpD.subVectors(tmpW, tmpA);
+      const d = tmpD.length();
+      // Stretch a little if the grips are out of reach (long sports-bike reach), never hyperextend.
+      const k = Math.max(1, d / ((UPPER + FORE) * 0.985));
+      const a = UPPER * k;
+      const b = FORE * k;
+      const along = (a * a - b * b + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, a * a - along * along));
+      const dir = tmpD.divideScalar(d || 1);
+      // Elbows bend outward and down (relaxed riding position).
+      const pole = new THREE.Vector3(A.side * 1, -0.75, 0);
+      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      tmpE.copy(tmpA).addScaledVector(dir, along).addScaledVector(pole, h);
+      placeBone(A.upperM, tmpA, tmpE, 0.04);
+      placeBone(A.foreM, tmpE, tmpW, 0.02);
+      A.elbowM.position.copy(tmpE);
+      // Cuff: short sleeve end just behind the wrist, along the forearm.
+      tmpD.subVectors(tmpW, tmpE).normalize();
+      A.cuffM.position.copy(tmpW).addScaledVector(tmpD, -0.03);
+      A.cuffM.quaternion.setFromUnitVectors(up, tmpD);
+    }
+  };
+  solveArms();
 
   // Bar-end mirrors: the rider sees their glass, so give it a reflective face (sky and road).
   // With live textures (one rear camera per mirror) they work like real mirrors.
   const fallbackGlass = new THREE.MeshStandardMaterial({ color: '#c9d6df', metalness: 1, roughness: 0.04, envMapIntensity: 1.2 });
   ((model.root.userData.barMirrors as THREE.Vector3[] | undefined) ?? []).forEach((m, i) => {
     const tex = mirrorTextures[i];
-    const geo = new THREE.PlaneGeometry(motor ? 0.1 : 0.08, 0.06);
+    // The cruiser has round chrome mirrors (a 5 cm ball): a round glass on the rider's side of it.
+    const round = kind === 'cruiser';
+    const geo = round ? new THREE.CircleGeometry(0.046, 24) : new THREE.PlaneGeometry(motor ? 0.1 : 0.08, 0.06);
     // A mirror shows the scene left–right reversed.
     const uv = geo.attributes.uv as THREE.BufferAttribute;
     for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));
     const mat = tex ? new THREE.MeshBasicMaterial({ map: tex, color: '#dde3ea', toneMapped: false }) : fallbackGlass;
     const glassFace = new THREE.Mesh(geo, mat);
     glassFace.userData.mirrorGlass = true;
-    glassFace.position.copy(toPivot(m)).add(new THREE.Vector3(0, 0, -0.012));
+    glassFace.position.copy(mirrorPos(m)).add(new THREE.Vector3(0, 0, round ? -0.052 : -0.012));
     glassFace.rotation.y = Math.PI;
-    group.add(glassFace);
+    mirrorParent.add(glassFace);
   });
 
   // Instrument on the bars.
@@ -84,7 +148,19 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const needsDisplay = motor || kind === 'ebike';
-  if (needsDisplay) {
+  if (needsDisplay && cockpit) {
+    const w = cockpit.width;
+    const h = cockpit.height;
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.025, h + 0.025, 0.03), new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.45 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    const mount = new THREE.Group();
+    mount.position.copy(cockpit.display);
+    mount.rotation.x = cockpit.tilt;
+    face.position.set(0, 0, -0.016);
+    face.rotation.y = Math.PI;
+    mount.add(bezel, face);
+    fixed.add(mount);
+  } else if (needsDisplay) {
     const mid = toPivot(grips[0]).add(toPivot(grips[1])).multiplyScalar(0.5);
     const w = motor ? 0.17 : 0.09;
     const h = motor ? 0.106 : 0.056;
@@ -148,8 +224,14 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
 
   return {
     group,
+    setVisible(v: boolean) {
+      group.visible = v;
+      fixed.visible = v;
+    },
     update(speedKmh, batteryPct, assist) {
-      if (!needsDisplay || !group.visible) return;
+      if (!group.visible) return;
+      solveArms();
+      if (!needsDisplay) return;
       const key = Math.round(speedKmh) * 1000 + Math.round(batteryPct ?? 0) * 2 + (assist ? 1 : 0);
       if (key === lastDraw) return;
       lastDraw = key;

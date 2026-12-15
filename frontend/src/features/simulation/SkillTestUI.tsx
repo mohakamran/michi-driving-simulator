@@ -3,6 +3,8 @@ import type { SimulationEngine } from '../../simulation/engine/SimulationEngine'
 import { TEST_DURATIONS, type TestMinutes, type TestResult } from '../../simulation/skilltest/skillTest';
 import { vehicleNoun } from '../../simulation/vehicles/vehicleModel';
 import { useT } from '../../i18n';
+import { analyseTest } from '../../simulation/skilltest/testAnalysis';
+import { downloadText } from '../../utils/download';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -30,6 +32,8 @@ export function TestPanel({ engine }: { engine: SimulationEngine }) {
   const left = test.timeLeft(engine.simTime);
   const urgent = left <= 15;
   const mistakes = r.mistakes.reduce((n, m) => n + m.count, 0);
+  const leg = engine.testCurrentLeg();
+  const dist = engine.testGoalDistance();
   return (
     <div
       className="pointer-events-none absolute top-4 left-1/2 w-[300px] -translate-x-1/2 translate-y-14 rounded-xl border border-fuchsia-300/40 bg-slate-950/70 px-4 py-2 text-white shadow-lg backdrop-blur-sm"
@@ -49,6 +53,15 @@ export function TestPanel({ engine }: { engine: SimulationEngine }) {
           {t('Mistakes', 'ミス')} <b className="font-mono text-sm text-white">{mistakes}</b>
         </span>
       </div>
+      {leg && (
+        <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/10 pt-1 text-xs" data-testid="test-goal">
+          <span className="min-w-0 truncate text-fuchsia-100">
+            {leg.parking ? '🅿' : leg.index < leg.count - 1 ? `${leg.index + 1}/${leg.count - 1} ▸` : '★'} {leg.parking ? t('Park: ', '駐車：') : t('To: ', '目的地：')}
+            {t(leg.en, leg.ja)}
+          </span>
+          {dist !== null && <b className="shrink-0 font-mono text-white">{Math.round(dist)} m</b>}
+        </div>
+      )}
       <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-sky-400" style={{ width: `${(100 * left) / test.durationS}%` }} />
       </div>
@@ -97,7 +110,9 @@ export function TestResultOverlay(props: {
   const [prevBest] = useState(() =>
     r ? saveRecord({ at: new Date().toISOString(), map: e.map.id, kind, minutes: props.minutes, score: r.score, grade: r.grade }) : null,
   );
-  if (!r) return null;
+  const [analysis] = useState(() => (r ? analyseTest(r, e.telemetry.samples, kind) : null));
+  const [pdfBusy, setPdfBusy] = useState(false);
+  if (!r || !analysis) return null;
   const verdict =
     r.verdict === 'ready'
       ? {
@@ -122,11 +137,27 @@ export function TestResultOverlay(props: {
   const ended =
     r.endReason === 'wrecked'
       ? t('The test ended early: the vehicle was wrecked.', '車両が大破したため、テストは途中で終了しました。')
+      : r.endReason === 'goal'
+        ? r.goal?.kind === 'park'
+          ? t(`Parked at ${r.goal.en} in ${clock(r.goal.reachedAtS ?? 0)}.`, `${r.goal.ja}に${clock(r.goal.reachedAtS ?? 0)}で駐車しました。`)
+          : t(`Reached ${r.goal?.en} in ${clock(r.goal?.reachedAtS ?? 0)}.`, `${r.goal?.ja}に${clock(r.goal?.reachedAtS ?? 0)}で到着しました。`)
       : r.endReason === 'arrested'
         ? t('The test ended early: the police stopped you.', '警察に止められたため、テストは途中で終了しました。')
         : r.endReason === 'quit'
           ? t('You ended the test early.', 'テストを途中で終了しました。')
-          : t(`Time is up: ${props.minutes} minutes in the ${props.mapName}.`, `終了：${props.mapName}で${props.minutes}分間。`);
+          : r.goal
+            ? t(`Time is up before reaching ${r.goal.en}.`, `${r.goal.ja}に到着する前に時間切れになりました。`)
+            : t(`Time is up: ${props.minutes} minutes in the ${props.mapName}.`, `終了：${props.mapName}で${props.minutes}分間。`);
+  const downloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const { makeTestPdf } = await import('../results/testPdf');
+      const bytes = await makeTestPdf({ engine: e, result: r, analysis, vehicleName: e.params.name, placeName: props.mapName, verdict: t(verdict.en, verdict.ja), t });
+      downloadText(`michi-driving-test-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.pdf`, bytes, 'application/pdf');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm" data-testid="test-result">
       <div className="my-auto w-full max-w-2xl rounded-2xl border border-white/15 bg-slate-900 p-6 text-white shadow-2xl sm:p-8">
@@ -162,6 +193,24 @@ export function TestResultOverlay(props: {
           <Stat label={t('Collisions', '衝突')} value={String(r.collisions)} />
         </div>
 
+        <div className="mt-5" data-testid="test-skills">
+          <div className="mb-2 text-sm font-semibold text-slate-200">{t('Skills', 'スキル別の評価')}</div>
+          <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
+            {analysis.areas.map((a) => (
+              <div key={a.id} title={t(a.noteEn, a.noteJa)}>
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-300">{t(a.en, a.ja)}</span>
+                  <b className="font-mono">{a.score}</b>
+                </div>
+                <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className={`h-full rounded-full ${a.score >= 80 ? 'bg-emerald-400' : a.score >= 60 ? 'bg-amber-400' : 'bg-red-400'}`} style={{ width: `${a.score}%` }} />
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-slate-500">{t(a.noteEn, a.noteJa)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-5">
           <div className="mb-2 text-sm font-semibold text-slate-200">{t('Where you lost points', '減点の内訳')}</div>
           {r.mistakes.length === 0 ? (
@@ -181,6 +230,18 @@ export function TestResultOverlay(props: {
           )}
         </div>
 
+        {analysis.tips.length > 0 && (
+          <div className="mt-5" data-testid="test-tips">
+            <div className="mb-2 text-sm font-semibold text-slate-200">💡 {t('How to improve', '上達のためのアドバイス')}</div>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-300">
+              {analysis.tips.slice(0, 3).map((tip) => (
+                <li key={tip.en}>{t(tip.en, tip.ja)}</li>
+              ))}
+            </ol>
+            {analysis.tips.length > 3 && <p className="mt-1 text-xs text-slate-500">{t(`${analysis.tips.length - 3} more in the PDF report.`, `ほか ${analysis.tips.length - 3} 件は PDF レポートに記載。`)}</p>}
+          </div>
+        )}
+
         <p className="mt-4 text-xs leading-5 text-slate-500">
           {t(
             'Grades: A+ 95–100 · A 90 · B 80 · C 70 · D 60 · E 40 · F below 40. 80 or more is a pass. A practice tool, not an official licence test.',
@@ -190,7 +251,10 @@ export function TestResultOverlay(props: {
 
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={props.onRetry} className="rounded-lg bg-fuchsia-500 px-4 py-2 font-semibold text-white hover:bg-fuchsia-400">
-            ↻ {t('Try again', 'もう一度')}
+            ↻ {t('New random test', '新しいテスト')}
+          </button>
+          <button type="button" onClick={downloadPdf} disabled={pdfBusy} data-testid="test-pdf" className="rounded-lg bg-sky-500 px-4 py-2 font-semibold text-white hover:bg-sky-400 disabled:opacity-60">
+            ⬇ {pdfBusy ? t('Making PDF…', 'PDF を作成中…') : t('PDF report', 'PDF レポート')}
           </button>
           {TEST_DURATIONS.filter((m) => m !== props.minutes).map((m) => (
             <button key={m} type="button" onClick={() => props.onOther(m)} className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20">

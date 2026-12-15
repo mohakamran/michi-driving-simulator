@@ -1,3 +1,4 @@
+import type { ObstacleTag, SpatialHash } from '../physics/collision';
 import type { CrosswalkGeometry, RoadNetwork } from '../maps/RoadNetwork';
 import { leftOf } from '../maps/RoadNetwork';
 import type { SignalController, SignalGroup } from '../traffic-lights/SignalController';
@@ -32,6 +33,15 @@ export type PedKind = 'child' | 'teen' | 'adult' | 'elderly';
 export type PedGender = 'female' | 'male';
 
 export const PED_RADIUS = 0.28;
+const POLE_TAGS = new Set<ObstacleTag>(['pole', 'signal_pole', 'sign', 'tree']);
+/** Held up by a vehicle: wait this long, then step sideways round it (s, m/s). */
+const SIDESTEP_AFTER = 1.5;
+const SIDESTEP_SPEED = 0.7;
+/** No room to step round after this long: squeeze past (otherwise a car waiting for them and they wait for ever). */
+const SQUEEZE_AFTER = 5;
+/** Usual sideways spread on the pavement, and how far someone steps out to get round a vehicle (m). */
+const WALK_OFFSET = 0.45;
+const WALK_SIDESTEP_MAX = 1.1;
 export const PED_MASS = { adult: 70, teen: 58, child: 30, elderly: 62 } as const;
 
 /**
@@ -108,6 +118,8 @@ export interface Pedestrian {
   fallYaw: number;
   /** True when blocked by a vehicle this step (stands still). */
   blocked: boolean;
+  /** How long the pedestrian has been held up by a vehicle in their way (s): after a moment they step round it. */
+  blockedFor: number;
 }
 
 export interface VehicleState2D {
@@ -188,6 +200,7 @@ export class PedestrianSystem {
         fall: 0,
         fallYaw: 0,
         blocked: false,
+        blockedFor: 0,
       };
       this.placeOnPath(ped);
       ped.prev = { ...ped.pose };
@@ -325,6 +338,7 @@ export class PedestrianSystem {
         default:
           this.incident(p, dt);
       }
+      if (p.mode === 'walk' || p.mode === 'wait') this.clearPoles(p);
       p.fall = p.mode === 'down' ? Math.min(1, p.fall + dt * 3.5) : p.mode === 'rising' ? Math.max(0, p.fall - dt * 0.8) : Math.max(0, p.fall - dt * 3);
     }
     this.busy.clear();
@@ -341,8 +355,81 @@ export class PedestrianSystem {
 
   private boxes: { center: Vec2; halfU: number; halfV: number; yaw: number }[] = [];
 
-  /** Would a pedestrian at q overlap (or nearly touch) a vehicle? Pedestrians wait rather than walk into cars. */
-  private blockedAt(q: Vec2): boolean {
+  /**
+   * Solid street furniture (signal poles, street lights, utility poles, trees, signs) people walk round,
+   * kept in a small grid of its own (2 m cells) so the per-step check allocates nothing.
+   */
+  private poles: Map<number, { x: number; z: number; r: number }[]> | null = null;
+  private static readonly POLE_CELL = 2;
+  private static poleKey(i: number, j: number): number {
+    return (i + 4096) * 8192 + (j + 4096);
+  }
+  setPoles(hash: SpatialHash): void {
+    const grid = new Map<number, { x: number; z: number; r: number }[]>();
+    const cs = PedestrianSystem.POLE_CELL;
+    for (const o of hash.all) {
+      if (o.shape.kind !== 'circle' || !POLE_TAGS.has(o.tag)) continue;
+      // Listed in every cell it can push a walker in (pole radius + walker < one cell), so a step looks up one cell.
+      const pole = { x: o.shape.center.x, z: o.shape.center.z, r: o.shape.radius };
+      const ci = Math.floor(pole.x / cs);
+      const cj = Math.floor(pole.z / cs);
+      for (let i = ci - 1; i <= ci + 1; i++) {
+        for (let j = cj - 1; j <= cj + 1; j++) {
+          const k = PedestrianSystem.poleKey(i, j);
+          (grid.get(k) ?? grid.set(k, []).get(k)!).push(pole);
+        }
+      }
+    }
+    this.poles = grid;
+  }
+
+  /** Step out round any pole the pedestrian is about to walk into (keeps them from passing through it). */
+  private clearPoles(p: Pedestrian): void {
+    if (!this.poles) return;
+    const cs = PedestrianSystem.POLE_CELL;
+    const list = this.poles.get(PedestrianSystem.poleKey(Math.floor(p.pose.x / cs), Math.floor(p.pose.z / cs)));
+    if (list) for (const c of list) this.pushOffPole(p, c);
+  }
+
+  private pushOffPole(p: Pedestrian, c: { x: number; z: number; r: number }): void {
+    const need = c.r + PED_RADIUS + 0.05;
+    let dx = p.pose.x - c.x;
+    let dz = p.pose.z - c.z;
+    let d = Math.hypot(dx, dz);
+    if (d >= need) return;
+    if (d < 1e-3) {
+      // Dead centre: step to the walker's left.
+      dx = Math.cos(p.pose.yaw);
+      dz = -Math.sin(p.pose.yaw);
+      d = 1;
+    }
+    p.pose.x = c.x + (dx / d) * need;
+    p.pose.z = c.z + (dz / d) * need;
+  }
+
+  /**
+   * A vehicle in the pedestrian's way. They wait a moment, then step sideways round it (a stopped car
+   * waiting for them would otherwise wait for ever, and so would they); if there is no room after a
+   * few seconds they squeeze past. Returns true while they should stand still this step.
+   */
+  private heldUp(p: Pedestrian, ahead: Vec2, side: Vec2, maxOffset: number, dt: number): boolean {
+    const b = this.blockerAt(ahead);
+    if (!b) {
+      p.blockedFor = 0;
+      return false;
+    }
+    p.blockedFor += dt;
+    if (p.blockedFor > SQUEEZE_AFTER) return false;
+    if (p.blockedFor > SIDESTEP_AFTER) {
+      // Step to the side of the vehicle's centre that is further from it.
+      const away = Math.sign((p.pose.x - b.center.x) * side.x + (p.pose.z - b.center.z) * side.z) || 1;
+      p.offset = Math.max(-maxOffset, Math.min(maxOffset, p.offset + away * SIDESTEP_SPEED * dt));
+    }
+    return true;
+  }
+
+  /** The vehicle a pedestrian at q would overlap (or nearly touch), if any. */
+  private blockerAt(q: Vec2): { center: Vec2; halfU: number; halfV: number; yaw: number } | null {
     for (const b of this.boxes) {
       const dx = q.x - b.center.x;
       const dz = q.z - b.center.z;
@@ -352,9 +439,9 @@ export class PedestrianSystem {
       const u = Math.abs(dx * f.x + dz * f.z) - b.halfU;
       const v = Math.abs(dx * l.x + dz * l.z) - b.halfV;
       const d = Math.hypot(Math.max(u, 0), Math.max(v, 0));
-      if (d < PED_RADIUS + 0.25) return true;
+      if (d < PED_RADIUS + 0.25) return b;
     }
-    return false;
+    return null;
   }
 
   /**
@@ -427,8 +514,10 @@ export class PedestrianSystem {
   private walk(p: Pedestrian, dt: number): void {
     const path = this.paths[p.path];
     const ahead = { x: p.pose.x + Math.sin(p.pose.yaw) * 0.45, z: p.pose.z + Math.cos(p.pose.yaw) * 0.45 };
-    p.blocked = this.blockedAt(ahead);
+    // Sideways on the pavement is the walker's left (+offset).
+    p.blocked = this.heldUp(p, ahead, { x: Math.cos(p.pose.yaw) * p.dir, z: -Math.sin(p.pose.yaw) * p.dir }, WALK_SIDESTEP_MAX, dt);
     if (p.blocked) return;
+    if (p.blockedFor === 0 && Math.abs(p.offset) > WALK_OFFSET) p.offset -= Math.sign(p.offset) * Math.min(Math.abs(p.offset) - WALK_OFFSET, 0.3 * dt);
     const before = p.s;
     p.s += p.dir * p.speed * dt;
     p.phase += (p.speed * dt * 2 * Math.PI) / strideOf(p);
@@ -585,7 +674,7 @@ export class PedestrianSystem {
     const late = link.signal && this.signalFor(link, signals, t) !== 'walk';
     const hurry = p.rushing || late ? p.traits.hurry : 1;
     const ahead = { x: p.pose.x + Math.sin(p.pose.yaw) * 0.45, z: p.pose.z + Math.cos(p.pose.yaw) * 0.45 };
-    p.blocked = cr.t > 0 && this.blockedAt(ahead);
+    p.blocked = cr.t > 0 && this.heldUp(p, ahead, link.crosswalk.roadDir, link.crosswalk.width / 2 + 1.2, dt);
     if (p.blocked) return;
     cr.t += (p.speed * hurry * dt) / len;
     p.phase += (p.speed * hurry * dt * 2 * Math.PI) / strideOf(p);
@@ -601,6 +690,8 @@ export class PedestrianSystem {
       p.mode = 'walk';
       p.crossing = null;
       p.cooldown = 12;
+      p.offset = Math.max(-WALK_OFFSET, Math.min(WALK_OFFSET, p.offset));
+      p.blockedFor = 0;
       this.placeOnPath(p);
     }
   }

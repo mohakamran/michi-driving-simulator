@@ -181,6 +181,36 @@ function extrudeProfile(shape: THREE.Shape, width: number, bevel: number, taper?
   return g;
 }
 
+/**
+ * Where the door mirrors go (centre height and fore-aft position, vehicle frame). The usual place is
+ * just above the window sill at the foot of the windscreen, but from a right-hand driving seat the
+ * far (left) mirror is seen across the whole cabin: the sight line passes over the end of the dash
+ * and right past the inner A-pillar trim (both laid out in CarInterior). The mirror is raised and
+ * moved back along the door until that line clears both, so the driver can always see it — as in a
+ * real car, where it shows in the front corner of the side window.
+ */
+function doorMirrorPlace(spec: CarSpec | VehicleParams, W: number, P: { belt: number; roof: number; tumble: number }, wsZ: number, roofFZ: number): { y: number; z: number } {
+  const base = { y: P.belt + 0.11, z: wsZ - 0.12 };
+  if (!('driverEye' in spec) || !spec.driverEye) return base;
+  const eye = { x: -spec.driverEye.right, y: spec.cgHeight + spec.driverEye.up, z: spec.driverEye.forward };
+  const xMirror = W / 2 + 0.13;
+  // Over the dash end (top at min(eye − 0.19, max(sill + 0.14, eye − 0.25)), plus bevel and pad).
+  const dashTop = Math.min(eye.y - 0.19, Math.max(P.belt + 0.14, eye.y - 0.25)) + 0.03;
+  const xDash = W / 2 - 0.06;
+  const overDash = eye.y - (eye.y - dashTop) * ((xMirror - eye.x) / (xDash - eye.x));
+  const y = Math.max(base.y, overDash + 0.06); // the glass (≈0.1 m tall) shows above that line
+  // Behind the inner A-pillar trim: a line from (sill, windscreen base) up and back to the roof front.
+  const a = { y: P.belt + 0.02, z: wsZ - 0.06 };
+  const b = { y: P.roof - 0.03, z: roofFZ - 0.02 };
+  const xPillar = W / 2 - 0.12;
+  const f = (xPillar - eye.x) / (xMirror - eye.x); // how far along the sight line the pillar stands
+  const ySight = eye.y + f * (y - eye.y);
+  const zPillar = a.z + ((ySight - a.y) / (b.y - a.y)) * (b.z - a.z);
+  // Mirror half-width ≈ 0.1 m (seen at the mirror) and the trim's half-depth 0.045 m + margin (at the pillar).
+  const zMax = eye.z + (zPillar - 0.09 - eye.z) / f - 0.12;
+  return { y, z: Math.min(base.z, zMax) };
+}
+
 export function buildCarModel(
   spec: CarSpec | VehicleParams,
   color: string,
@@ -332,8 +362,9 @@ export function buildCarModel(
   grille.position.set(0, P.bumperTop - 0.02, xf + 0.005);
   body.add(grille);
   const mirrors: THREE.Vector3[] = [];
+  const mp = doorMirrorPlace(spec, W, P, X(P.uWs), X(P.uRoofF));
   for (const sx of [1, -1]) {
-    mirrors.push(new THREE.Vector3(sx * (W / 2 + 0.13), P.belt + 0.11, X(P.uWs) - 0.12));
+    mirrors.push(new THREE.Vector3(sx * (W / 2 + 0.13), mp.y, mp.z));
     const sill = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, L * 0.45), darkMat);
     sill.position.set(sx * (W / 2 - 0.01), P.yb + 0.08, (s.frontAxle + s.rearAxle) / 2);
     body.add(sill);

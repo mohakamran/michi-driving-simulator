@@ -171,7 +171,9 @@ export class CarInterior {
       knob.position.set(x, dashTop - 0.085, dashRear - 0.016);
       g.add(knob);
     }
-    for (const x of [-0.1, 0.1]) {
+    // Centre vents either side of the navigation screen (not behind it, where they poked through the glass).
+    const ventX = (theme.screen ? 0.135 : 0.105) + 0.085;
+    for (const x of [-ventX, ventX]) {
       const frame = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.06, 0.02, 2, 0.008), SILVER);
       frame.position.set(x, dashTop - 0.075, dashRear + 0.004);
       g.add(frame);
@@ -186,10 +188,11 @@ export class CarInterior {
     }
     // Hazard switch between the centre vents (red triangle on a dark button).
     const hazard = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.03, 0.012, 2, 0.004), TRIM);
-    hazard.position.set(0, dashTop - 0.075, dashRear - 0.006);
+    // Under the screen, above the climate panel.
+    hazard.position.set(0, dashTop - 0.185, dashRear - 0.006);
     g.add(hazard);
     const tri = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3), new THREE.MeshBasicMaterial({ color: '#d8262b' }));
-    tri.position.set(0, dashTop - 0.076, dashRear - 0.0125);
+    tri.position.set(0, dashTop - 0.186, dashRear - 0.0125);
     tri.rotation.set(0, Math.PI, Math.PI / 2);
     g.add(tri);
     // Soft cabin fill light: inside the roof the sun barely reaches the dash, so without it the
@@ -296,14 +299,16 @@ export class CarInterior {
       const fore = new THREE.Mesh(SLEEVE_GEO, SLEEVE);
       g.add(fore);
       this.forearms.push(fore);
-      // Elbows: below and behind the wheel, outboard. +X is the car's left.
-      const elbow = new THREE.Vector3(eye.x + sx * 0.25, dashTop - 0.45, eye.z + 0.05);
+      // Elbows: below and behind the wheel, outboard, on the same side as this hand. The hand's sx is
+      // in the wheel frame (+X = the driver's right) and the cabin's +X is the car's left, so the
+      // elbow goes to −sx in the cabin; using +sx joined each hand to the opposite elbow (crossed arms).
+      const elbow = new THREE.Vector3(eye.x - sx * 0.25, dashTop - 0.45, eye.z + 0.05);
       this.elbows.push(elbow);
       // Elbow and upper arm back to the shoulder (seen at the lower corners when glancing down).
       const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), SLEEVE);
       elbowBall.position.copy(elbow);
       g.add(elbowBall);
-      const shoulder = new THREE.Vector3(eye.x + sx * 0.2, eye.y - 0.26, eye.z - 0.12);
+      const shoulder = new THREE.Vector3(eye.x - sx * 0.2, eye.y - 0.26, eye.z - 0.12);
       const upperLen = shoulder.distanceTo(elbow);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, upperLen, 16, 1, true), SLEEVE);
       upper.position.copy(shoulder).add(elbow).multiplyScalar(0.5);
@@ -342,8 +347,10 @@ export class CarInterior {
       theme.screen ? new THREE.PlaneGeometry(0.24, 0.14) : new THREE.PlaneGeometry(0.18, 0.05),
       new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }),
     );
-    screenMesh.position.set(0, dashTop - 0.08, dashRear - 0.045);
-    screenMesh.lookAt(new THREE.Vector3(eye.x * 0.4, eye.y, eye.z));
+    // Square to the cabin (not turned toward the driver, which skewed it and swung its far edge into
+    // the dash), tilted back a little like a real head unit, and standing clear of the dash face.
+    screenMesh.position.set(0, dashTop - 0.08, dashRear - 0.06);
+    screenMesh.rotation.set(-0.12, Math.PI, 0);
     g.add(screenMesh);
     // Gloss-black bezel behind the screen.
     const bezel = new THREE.Mesh(

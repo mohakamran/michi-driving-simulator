@@ -81,7 +81,7 @@ describe('Test my driving: in the engine', () => {
     traffic: { ...FREE_DRIVE.traffic, density: 'none' },
     pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' },
     police: NO_POLICE,
-    skillTest: { durationS: 3 },
+    skillTest: { durationS: 3, goal: false },
   };
 
   it('ends after the set time and logs the score', () => {

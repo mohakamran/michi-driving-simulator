@@ -315,6 +315,17 @@ export class TrafficSystem {
    * Car parks at public places (hospital, university, warehouse store…): some drivers turn in and
    * park; parked cars later reverse out and drive off. A share of the bays starts occupied.
    */
+  /** Car-park bays nobody is parked in (index into the reserved-spot list). */
+  freeParkingSpots(): { index: number; bay: ParkingBay }[] {
+    return this.spots.flatMap((sp, index) => (sp.taken ? [] : [{ index, bay: sp.bay }]));
+  }
+
+  /** Keep a bay free for the participant (no AI car will park there). */
+  reserveParkingSpot(index: number): void {
+    const sp = this.spots[index];
+    if (sp) sp.taken = true;
+  }
+
   setParking(bays: ParkingBay[], maxParked = 18): void {
     this.spots = [];
     this.spotsOnEl.clear();
@@ -368,7 +379,7 @@ export class TrafficSystem {
         lateral: 0,
         lateralTarget: 0,
         lean: 0,
-        elev: 0,
+        elev: CURB_HEIGHT + 0.004, // standing on the car-park surface
         park: { phase: 'parked', spot: i, path: null, d: 0, reverse: 0, wait: this.rng.range(8, 160) },
       });
     }
@@ -476,6 +487,9 @@ export class TrafficSystem {
     pk.d = Math.min(reversing ? pk.reverse : path.length, pk.d + a.v * dt);
     samplePolyline(path, pk.d, a.pose);
     if (reversing) a.pose.yaw += Math.PI;
+    // Car parks sit at kerb height: ride up the entrance ramp (and back down) instead of sinking into the lot.
+    const ground = this.graph.network.groundHeight(a.pose) > 0 ? CURB_HEIGHT + 0.004 : 0;
+    a.elev += (ground - a.elev) * Math.min(1, dt * 5);
     if (pk.phase === 'in' && pk.d >= path.length - 0.05) {
       pk.phase = 'parked';
       pk.wait = this.rng.range(25, 150);
@@ -490,6 +504,7 @@ export class TrafficSystem {
     } else if (pk.phase === 'out' && pk.d >= path.length - 0.05) {
       // Back on the road: hand over to normal lane following.
       a.park = undefined;
+      a.elev = 0;
       a.reversing = false;
       a.parkChecked = sp.el;
       a.el = sp.el;

@@ -38,3 +38,29 @@ describe('bicycle pedalling', () => {
     }
   });
 });
+
+describe('Motorbike helmet', () => {
+  it('has its visor at the front of the face, not on the side', async () => {
+    const THREE = await import('three');
+    const { buildBikeModel } = await import('../src/simulation/vehicles/bikeModel');
+    for (const kind of ['motorcycle', 'sport'] as const) {
+      const m = buildBikeModel(kind, '#ffffff', { lights: false });
+      let visor: InstanceType<typeof THREE.Mesh> | null = null;
+      let helmet: InstanceType<typeof THREE.Mesh> | null = null;
+      m.root.traverse((o) => {
+        const mesh = o as InstanceType<typeof THREE.Mesh>;
+        const mat = mesh.material as { color?: { getHexString(): string } } | undefined;
+        if (!mesh.isMesh || !mat?.color) return;
+        if (mat.color.getHexString() === '1d2a33') visor = mesh;
+      });
+      expect(visor).toBeTruthy();
+      const v = visor as unknown as InstanceType<typeof THREE.Mesh>;
+      v.geometry.computeBoundingBox();
+      const c = v.geometry.boundingBox!.getCenter(new THREE.Vector3());
+      // Visor centre (relative to the head) points forward (+z), not sideways (±x).
+      expect(c.z).toBeGreaterThan(0.08);
+      expect(Math.abs(c.x)).toBeLessThan(0.02);
+      void helmet;
+    }
+  });
+});

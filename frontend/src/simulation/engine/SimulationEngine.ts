@@ -1,4 +1,5 @@
-import { SkillTest, scoreDrive, type TestEndReason, type TestResult } from '../skilltest/skillTest';
+import { SkillTest, scoreDrive, type GoalOutcome, type TestEndReason, type TestResult } from '../skilltest/skillTest';
+import { ParkingJudge, pickTestGoal, type BayOption, type TestGoal } from '../skilltest/testGoal';
 import { RoadNetwork, type LocationInfo } from '../maps/RoadNetwork';
 import { MAPS } from '../maps/registry';
 import type { MapDef, PlaceDef } from '../maps/types';
@@ -218,6 +219,13 @@ export class SimulationEngine {
   readonly lesson: LessonSystem | null;
   /** "Test my driving" countdown (null in other modes). */
   readonly skillTest: SkillTest | null;
+  /** The test's random goal: a place to drive to, or a bay to park in. */
+  testGoal: TestGoal | null = null;
+  private parkJudge: ParkingJudge | null = null;
+  private goalReachedAt: number | null = null;
+  private goalRemainingM = 0;
+  /** Index of the stop being driven to. */
+  testLeg = 0;
   /** 乗車前の確認 / start-up routine (lessons that begin with the engine off). */
   readonly startup: StartupRoutine | null;
   private prevRawHandbrake = false;
@@ -308,6 +316,7 @@ export class SimulationEngine {
       if (!link.signal) continue;
       for (let e = 0; e < 2; e++) this.layout.obstacles.insert('signal_pole', { kind: 'circle', center: PedestrianSystem.signalPolePos(link, e), radius: 0.12 });
     }
+    this.pedestrians.setPoles(this.layout.obstacles);
     this.penalties = new PenaltySystem(scenario.rules, params.kind ?? 'car');
     this.police = new PoliceSystem(scenario.police ?? DEFAULT_POLICE);
 
@@ -336,6 +345,7 @@ export class SimulationEngine {
     }
     this.mission = missionDef ? new MissionTracker(missionDef) : null;
     this.skillTest = scenario.skillTest ? new SkillTest(scenario.skillTest.durationS) : null;
+    if (this.skillTest && scenario.skillTest?.goal !== false) this.setupTestGoal(scenario.spawnSeed ?? scenario.seed);
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
@@ -434,6 +444,19 @@ export class SimulationEngine {
     this.paused = p;
     this.accumulator = 0;
     this.emit(p ? 'session_pause' : 'session_resume', {});
+  }
+
+  private hornSince: number | null = null;
+  private hornSpeed = 0;
+  /** Horn held or not (from the scene's input); each use is logged when it ends. */
+  setHorn(on: boolean): void {
+    if (on && this.hornSince === null) {
+      this.hornSince = this.simTime;
+      this.hornSpeed = Math.hypot(this.vehicle.vx, this.vehicle.vy) * 3.6;
+    } else if (!on && this.hornSince !== null) {
+      this.emit('horn', { duration_s: +(this.simTime - this.hornSince).toFixed(2), speed_kmh: +this.hornSpeed.toFixed(1) });
+      this.hornSince = null;
+    }
   }
 
   /** Toggle an indicator (pressing the active side again cancels it). */
@@ -705,6 +728,151 @@ export class SimulationEngine {
   }
 
   /** Run exactly one physics step with the current controls (used by tests and advance()). */
+  /** Pick a random goal whose route fits the test length; parking goals for cars only. */
+  private setupTestGoal(seed: number): void {
+    const rng = new SeededRandom(deriveSeed(seed, 'test-goal'));
+    const school = this.map.kind === 'school';
+    let bays: BayOption[] = [];
+    if (school) {
+      bays = (this.map.parkingBays ?? []).map((bay) => ({
+        bay,
+        en: bay.kind === 'parallel' ? `Parallel parking bay (${bay.name.slice(-1)})` : `Reverse into garage ${bay.name.slice(-1)}`,
+        ja: bay.nameJa,
+      }));
+    } else {
+      const free = this.traffic.freeParkingSpots();
+      const list = free.length ? free : this.layout.parkingBays.map((bay) => ({ index: -1, bay }));
+      const SITE: Record<string, [string, string]> = {
+        warehouse: ['KURA WAREHOUSE car park', '倉庫市場の駐車場'],
+        university: ['University car park', '大学の駐車場'],
+        hospital: ['Hospital car park', '病院の駐車場'],
+      };
+      bays = list.map(({ index, bay }) => {
+        const [en, ja] = SITE[bay.site] ?? ['Car park', '駐車場'];
+        return { bay: { id: `lot-${index}`, kind: 'garage' as const, name: en, nameJa: ja, center: { x: bay.x, z: bay.z }, yaw: bay.yaw, length: 5, width: 2.6 }, en, ja, spot: index >= 0 ? index : undefined };
+      });
+    }
+    const goal = pickTestGoal({
+      net: this.network,
+      navigator: this.navigator,
+      start: this.spawn,
+      durationS: this.skillTest!.durationS,
+      mapKind: school ? 'school' : 'urban',
+      rng,
+      places: this.map.places,
+      bays,
+      allowPark: (this.params.kind ?? 'car') === 'car',
+    });
+    if (!goal) return;
+    this.testGoal = goal;
+    this.goalRemainingM = goal.routeM;
+    if (goal.spot !== undefined) this.traffic.reserveParkingSpot(goal.spot);
+    if (goal.bay) this.parkJudge = new ParkingJudge(goal.bay, school && goal.bay.kind === 'garage');
+    this.destination = goal.legs[0].place;
+    this.route = this.navigator.plan(this.vehicle.pos, this.vehicle.yaw, goal.legs[0].place);
+    this.destinationSetAt = { time: this.simTime, odometer: this.vehicle.odometer };
+    this.emit('test_goal_set', {
+      kind: goal.kind,
+      goal: goal.en,
+      route_length_m: Math.round(goal.routeM),
+      stops: goal.legs.length - 1,
+      goal_x: round(goal.bay?.center.x ?? goal.legs[goal.legs.length - 1].place.position.x, 1),
+      goal_z: round(goal.bay?.center.z ?? goal.legs[goal.legs.length - 1].place.position.z, 1),
+    });
+  }
+
+  /** Where the 3D beacon stands for the test goal (the bay itself for parking goals). */
+  testGoalBeacon(): { x: number; z: number } | null {
+    const g = this.testGoal;
+    if (!g || this.skillTest?.status !== 'active') return null;
+    const final = this.testLeg === g.legs.length - 1;
+    return final && g.bay ? g.bay.center : g.legs[this.testLeg].place.position;
+  }
+
+  /** The stop being driven to now. */
+  testCurrentLeg(): { index: number; count: number; en: string; ja: string; parking: boolean } | null {
+    const g = this.testGoal;
+    if (!g) return null;
+    const i = Math.min(this.testLeg, g.legs.length - 1);
+    const leg = g.legs[i];
+    return { index: i, count: g.legs.length, en: leg.en, ja: leg.ja, parking: i === g.legs.length - 1 && g.kind === 'park' };
+  }
+
+  /** Straight-line distance to the goal (m). */
+  testGoalDistance(): number | null {
+    const b = this.testGoalBeacon();
+    return b ? Math.hypot(b.x - this.vehicle.pos.x, b.z - this.vehicle.pos.z) : null;
+  }
+
+  testGoalOutcome(): GoalOutcome | null {
+    const g = this.testGoal;
+    if (!g) return null;
+    return {
+      kind: g.kind,
+      en: g.en,
+      ja: g.ja,
+      routeM: g.routeM,
+      remainingM: this.goalReachedAt !== null ? 0 : this.goalRemainingM,
+      reached: this.goalReachedAt !== null,
+      reachedAtS: this.goalReachedAt,
+      parking: this.parkJudge ? { ...this.parkJudge.stats } : undefined,
+    };
+  }
+
+  private updateTestGoal(): void {
+    const g = this.testGoal;
+    const t = this.skillTest;
+    if (!g || !t || t.status !== 'active') return;
+    const v = this.vehicle;
+    const leg = g.legs[this.testLeg];
+    const final = this.testLeg === g.legs.length - 1;
+    if (this.step % 30 === 0) {
+      const target = final && g.bay ? g.bay.center : leg.place.position;
+      const plan = this.navigator.plan(v.pos, v.yaw, leg.place);
+      const straight = Math.hypot(target.x - v.pos.x, target.z - v.pos.z);
+      const later = g.legs.slice(this.testLeg + 1).reduce((a, l) => a + l.routeM, 0);
+      this.goalRemainingM = (final && g.bay && straight < 30 ? straight : Math.max(plan?.remainingM ?? straight, straight)) + later;
+      // Keep guiding even after the kerb point by the car park was passed.
+      const toKerb = Math.hypot(leg.place.position.x - v.pos.x, leg.place.position.z - v.pos.z);
+      if (!this.destination && straight > 30 && toKerb > 40) {
+        this.destination = leg.place;
+        this.route = plan;
+      }
+    }
+    if (!final) {
+      if (Math.hypot(leg.place.position.x - v.pos.x, leg.place.position.z - v.pos.z) < 10) {
+        this.emit('test_stop_reached', { stop: this.testLeg + 1, of: g.legs.length - 1, time_s: round(this.simTime - t.startTime, 1) });
+        this.testLeg++;
+        const next = g.legs[this.testLeg];
+        this.destination = next.place;
+        this.route = this.navigator.plan(v.pos, v.yaw, next.place);
+      }
+      return;
+    }
+    let done = false;
+    if (this.parkJudge) {
+      const corners = LessonSystem.corners(v.pos, v.yaw, this.params.length, this.params.width, this.params.bodyCentreOffset);
+      done = this.parkJudge.update(this.simTime, this.dt, { pos: v.pos, yaw: v.yaw, speed: speedOf(v), reverse: v.gear === 'R', corners });
+    } else {
+      done = Math.hypot(leg.place.position.x - v.pos.x, leg.place.position.z - v.pos.z) < 10;
+    }
+    if (!done) return;
+    this.goalReachedAt = this.simTime - t.startTime;
+    this.destination = null;
+    this.route = null;
+    const p = this.parkJudge?.stats;
+    this.emit('test_goal_reached', {
+      kind: g.kind,
+      time_s: round(this.goalReachedAt, 1),
+      park_offset_m: p?.offsetM != null ? round(p.offsetM, 2) : null,
+      park_angle_deg: p?.angleDeg != null ? round(p.angleDeg, 1) : null,
+      park_shunts: p ? p.shunts : null,
+      park_time_s: p?.timeS != null ? round(p.timeS, 1) : null,
+    });
+    t.end('goal', this.simTime);
+    this.emitTestResult();
+  }
+
   /** Score of the "Test my driving" run so far (or final once it has ended). */
   skillTestResult(): TestResult | null {
     const t = this.skillTest;
@@ -714,6 +882,8 @@ export class SimulationEngine {
       drivenS: t.drivenS(this.simTime),
       distanceM: this.vehicle.odometer,
       endReason: t.status === 'done' ? t.endReason : 'time',
+      goal: this.testGoalOutcome(),
+      live: t.status === 'active',
     });
   }
 
@@ -737,6 +907,8 @@ export class SimulationEngine {
       violations: r.violations,
       collisions: r.collisions,
       mistakes: r.mistakes.map((m) => `${m.key}×${m.count}(-${m.lost})`).join(' '),
+      goal_kind: r.goal?.kind ?? null,
+      goal_reached: r.goal ? r.goal.reached : null,
     });
   }
 
@@ -794,6 +966,7 @@ export class SimulationEngine {
     if (hy < -0.6) this.lastLook.right = this.simTime;
     this.step += 1;
     this.simTime = this.step * dt;
+    this.updateTestGoal();
     if (this.skillTest?.update(this.simTime)) this.emitTestResult();
 
     // AI traffic and pedestrians see the participant's new pose.

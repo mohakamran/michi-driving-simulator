@@ -293,7 +293,10 @@ const COLORS_GENERAL = [
   { name: 'Crimson', hex: '#9b1b22' },
 ];
 
-/** ママチャリ city bicycle with its rider (~20 kg bike + 70 kg rider), pedalled at ~150–200 W. */
+/**
+ * ママチャリ city bicycle with its rider (~20 kg bike + 70 kg rider), pedalled at an everyday ~100 W:
+ * tops out near 20 km/h on the flat (cruising 12–18 km/h), clearly slower than the e-bike.
+ */
 const BICYCLE: VehicleParams = {
   ...COMPACT_RHD,
   name: 'City bicycle (mamachari)',
@@ -316,8 +319,8 @@ const BICYCLE: VehicleParams = {
   corneringStiffnessRear: 5000,
   tyreFriction: 0.8,
   driveLayout: 'RWD',
-  maxDriveForce: 170,
-  maxPower: 190,
+  maxDriveForce: 125,
+  maxPower: 100,
   maxReverseSpeed: 1.1,
   engineBrakeForce: 0,
   maxBrakeForce: 560,
@@ -397,6 +400,10 @@ const EBIKE: VehicleParams = {
   bikeModel: 'ebike',
   mass: 103,
   inertiaZ: 25,
+  // Assisted riders pedal a little harder (it feels easy): ~24–25 km/h on the flat, where the assist
+  // has faded out by law — faster than a city bike, far slower than a 原付 scooter.
+  maxDriveForce: 140,
+  maxPower: 125,
   // Scaled-down battery so a charge lasts a few minutes of riding in the game (a real one: ~500 Wh, 50+ km).
   batteryWh: 15,
 };
@@ -448,7 +455,7 @@ const CRUISER: VehicleParams = {
   engineBrakeForce: 400,
   maxBrakeForce: 3300,
   dragArea: 0.75,
-  driverEye: { right: 0, up: 0.66, forward: -0.25 },
+  driverEye: { right: 0, up: 0.92, forward: -0.3 },
 };
 
 export const VEHICLE_MODELS: VehicleModel[] = [

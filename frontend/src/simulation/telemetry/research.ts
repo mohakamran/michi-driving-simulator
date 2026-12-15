@@ -247,7 +247,11 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   lesson_deduction: 'Instructor deducted points in a lesson',
   lesson_complete: 'Lesson finished with score and pass / fail',
   mission_complete: 'Mission reached the destination in time',
-  skill_test_complete: 'Test my driving finished; data: score (0–100), grade, verdict, end_reason, mistakes, distance_m',
+  skill_test_complete: 'Test my driving finished; data: score (0–100), grade, verdict, end_reason, mistakes, distance_m, goal_kind, goal_reached',
+  test_goal_set: 'Test my driving goal chosen at random; data: kind (point / park), goal, route_length_m, stops, goal_x, goal_z',
+  test_stop_reached: 'Test my driving: a stop on the way to the goal reached; data: stop, of, time_s',
+  horn: 'Horn sounded (bell on a bicycle), logged when released; data: duration_s, speed_kmh',
+  test_goal_reached: 'Test goal reached or car parked; data: kind, time_s, park_offset_m, park_angle_deg, park_shunts (direction changes), park_time_s',
   mission_failed: 'Mission ran out of time or failed',
   environment_change: 'Time of day, weather or lighting changed during the drive',
 };

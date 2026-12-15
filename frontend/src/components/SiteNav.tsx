@@ -4,13 +4,14 @@ import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useTheme } from '../app/theme';
 import { ThemeToggle } from './ThemeToggle';
 
-/** Site menu shared by every page except the simulator: Home, Guide, Features, Download, Install, Developers, About, Contact. */
+/** Site menu shared by every page except the simulator: Home, Guide, Controls, Features, Download, Install, Developers, About, Contact. */
 export function SiteNav() {
   const t = useT();
   const dark = useTheme() === 'dark';
   const items: [string, string][] = [
     ['/', t('Home', 'ホーム')],
     ['/docs', t('Guide', 'ガイド')],
+    ['/controls', t('Controls', '操作方法')],
     ['/features', t('Features', '機能')],
     ['/downloads', t('Download', 'ダウンロード')],
     ['/install', t('Install', 'インストール')],

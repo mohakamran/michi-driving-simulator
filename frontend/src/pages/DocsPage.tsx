@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
 import { Credit } from '../components/Credit';
-import { SiteHeader } from '../components/SiteNav';
+import { SiteTopBar } from './site/SiteLayout';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -69,12 +69,13 @@ export function DocsPage() {
     ['bikes', t('Riding a bicycle or a motorbike', '自転車・バイクに乗る')],
     ['people', t('Pedestrians, cyclists and motorbikes around you', '周りの歩行者・自転車・バイク')],
     ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
+    ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
+    ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
+    ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
   ];
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <div className="border-b border-slate-200 bg-slate-50">
-        <SiteHeader dark={false} />
-      </div>
+    <div className="site site-bg min-h-screen">
+      <SiteTopBar />
       <div className="mx-auto max-w-3xl px-6 py-10">
         <h1 className="mt-4 text-3xl font-semibold">{t('How to play', '遊び方')}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
@@ -307,8 +308,8 @@ export function DocsPage() {
           </p>
           <p>
             {t(
-              'Hitting a pedestrian, ¥100,000 or more in fines, or 10 incidents bring a police pursuit. If the police catch you, the drive stops and a panel in Japanese and English explains why you were arrested. Choose “Restart” to try again from the beginning, or “Garage” to change your setup.',
-              '歩行者との事故、反則金の累計10万円以上、または違反・事故10件でパトカーが追跡します。捕まると運転が止まり、逮捕の理由が日本語と英語で表示されます。「やり直す」で最初から、「ガレージ」で設定を変えられます。',
+              'Only serious conduct brings a police pursuit: striking a pedestrian at 40 km/h or more (likely fatal), or ¥300,000 or more in fines. Anything less is fined and shown, without a chase. On a bicycle or motorbike, riding across a zebra crossing while its pedestrian light is red is also a violation. If the police catch you, the drive stops and a panel in Japanese and English explains why you were arrested. Choose “Restart” to try again from the beginning, or “Garage” to change your setup.',
+              'パトカーが追跡するのは重大な場合だけ：40 km/h以上で歩行者をはねた（死亡のおそれ）、または反則金の累計30万円以上。それ未満は反則金が表示されるだけです。自転車・バイクで、歩行者信号が赤の横断歩道を走って渡るのも違反です。捕まると運転が止まり、逮捕の理由が日本語と英語で表示されます。「やり直す」で最初から、「ガレージ」で設定を変えられます。',
             )}
           </p>
         </Section>
@@ -502,6 +503,13 @@ export function DocsPage() {
             <li>{t('250 cc motorcycle, 1000 cc sports bike and 1300 cc cruiser: the same limits and points as a car, with slightly lower fines. The big bikes (大型二輪) are much faster and heavier — brake early.', '250ccバイク・1000ccスポーツ・1300ccクルーザー：制限速度と点数は車と同じ。反則金は少し安くなります。大型二輪はずっと速く重いので、早めにブレーキを。')}</li>
             <li>{t('Electric-assist bicycle (電動アシスト自転車): the same rules as a bicycle. The motor doubles your effort up to 10 km/h and fades out by 24 km/h. Watch the 🔋 gauge under the speed: it turns amber at 20 %. When it is empty you can recharge, pedal on without assist, or end the ride. Stop and press J (or tap the gauge) at any time to swap the battery in about 4 s.', '電動アシスト自転車：ルールは自転車と同じ。10 km/hまでは力を2倍に、24 km/hでゼロに。速度の下の🔋表示に注意（20%で黄色）。空になったら充電・アシストなし・終了を選べます。いつでも止まって J（または表示をタップ）で約4秒でバッテリー交換。')}</li>
           </ul>
+          <p>
+            {t(
+              "Press C until you reach the rider's view: you see your hands on the grips, the dash or the e-bike assist display, and on motorbikes the two bar mirrors showing the traffic behind you live. Two-wheelers steer by leaning, so the faster you go the less the bars turn — turn in early and smoothly.",
+              'C を押してライダー視点に切り替えると、グリップを握る手、メーターまたは電動アシストの表示、バイクでは後ろの交通がリアルタイムに映る左右のミラーが見えます。二輪車は車体を傾けて曲がるので、速いほどハンドルの切れ角が小さくなります。早めになめらかに曲がりましょう。',
+            )}
+          </p>
+          <Shot src="../features/motorbike-rider-view.jpg" alt={t("Rider's view", 'ライダー視点')} caption={t("The rider's view on the 1000 cc sports bike: the mirrors show the car behind.", '1000ccスポーツバイクのライダー視点：ミラーに後続車が映ります。')} />
           <Shot src="../features/heavy-bikes.jpg" alt={t('Big motorbikes', '大型バイク')} caption={t('The Motorbikes tab with the 1000 cc sports bike selected; the 1300 cruiser is next to it.', '1000ccスポーツを選んだバイクのタブ。隣は1300ccクルーザー。')} />
           <Shot src="../features/ebike-ride.jpg" alt={t('E-bike battery gauge', '電動アシストのバッテリー表示')} caption={t('The e-bike battery gauge (bottom right) at 16 %, with the assist working.', '電動アシストのバッテリー表示（右下）：残り16%、補助中。')} />
           <Shot src="../features/bicycle-ride.jpg" alt={t('Riding the bicycle', '自転車で走行')} caption={t('Riding the city bicycle. The rider leans into turns and pedals; first person (C) shows the handlebars and basket.', 'ママチャリで走行。カーブでは車体を傾け、ペダルをこぎます。一人称視点（C）ではハンドルとかごが見えます。')} />
@@ -537,6 +545,46 @@ export function DocsPage() {
           <p>
             <Link to="/install" className="font-semibold text-blue-800 underline">
               {t('Step-by-step install guide →', 'インストール手順を見る →')}
+            </Link>
+          </p>
+        </Section>
+        <Section id="signals" title={t('19. Signals, right-turn arrows and push buttons', '19. 信号・右折矢印・押しボタン')}>
+          <p>
+            {t(
+              'At the main junctions the signal has a green arrow unit under the lamps. After yellow, the main light turns red and the right arrow (→) lights for a few seconds: if you are waiting to turn right you may go now — but only right. Going straight while the main light is red is still running a red light.',
+              '主要な交差点では信号の下に青矢印の灯器があります。黄色のあと赤になり、右矢印（→）が数秒点灯します。右折待ちならこのとき進めます（右折のみ）。主信号が赤のまま直進するのは信号無視です。',
+            )}
+          </p>
+          <Shot src="../features/signal-arrow.jpg" alt={t('Right-turn arrow', '右折矢印')} caption={t('Red main light with the green right-turn arrow lit.', '赤の主信号と点灯した右折の青矢印。')} />
+          <p>
+            {t(
+              'Pedestrian signals show a red standing figure (wait) and a green walking figure (go). Crossings marked 押ボタン式 only turn green after someone presses the yellow button on the pole, so pedestrians may wait there for a while.',
+              '歩行者用信号は赤の立ち姿（待て）と青の歩く姿（進め）。「押ボタン式」の横断歩道は、柱の黄色いボタンが押されたときだけ青になるため、歩行者がしばらく待っていることがあります。',
+            )}
+          </p>
+          <Shot src="../features/ped-signal-pushbutton.jpg" alt={t('Push-button pedestrian signal', '押しボタン式の歩行者用信号')} caption={t('Pedestrian signal with the 押ボタン式 plate and the yellow button box.', '「押ボタン式」の表示板と黄色い押しボタン箱。')} />
+        </Section>
+
+        <Section id="town-sites" title={t('20. Car parks and destinations', '20. 駐車場と目的地')}>
+          <p>
+            {t(
+              'The town has a hospital, a university and the KURA WAREHOUSE store, each with a car park. AI cars indicate and slow down to turn in, and later reverse out of their bay and rejoin the road — expect slow cars and indicators near the gates, and leave them room. You can pick any of the three as a destination on the map.',
+              '街には病院・大学・KURA WAREHOUSE 倉庫市場があり、それぞれ駐車場があります。AIの車は合図して減速しながら入り、しばらくすると区画からバックで出て道路に戻ります。入口付近では遅い車や合図に注意し、余裕を持って。3つとも地図で目的地に選べます。',
+            )}
+          </p>
+          <Shot src="../features/hospital-parking.jpg" alt={t('Hospital car park', '病院の駐車場')} caption={t('Sakuragaoka General Hospital and its car park.', '桜ヶ丘総合病院と駐車場。')} />
+        </Section>
+
+        <Section id="download" title={t('21. Download and play without the internet', '21. ダウンロードしてインターネットなしで遊ぶ')}>
+          <p>
+            {t(
+              'No programming needed: download one zip file, unzip it and double-click “Play MICHI”. The download always has the newest version. The Downloads page shows each step with pictures for Windows and Mac.',
+              'プログラミングは不要：zipファイルを1つダウンロードして展開し、「Play MICHI」をダブルクリックするだけ。ダウンロードは常に最新版です。手順はダウンロードページにWindows・Mac別に図で説明しています。',
+            )}
+          </p>
+          <p>
+            <Link to="/downloads" className="font-semibold text-blue-800 underline">
+              {t('Go to Downloads →', 'ダウンロードページへ →')}
             </Link>
           </p>
         </Section>

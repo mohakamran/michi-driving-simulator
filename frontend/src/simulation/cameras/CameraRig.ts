@@ -150,7 +150,9 @@ export class CameraRig {
         .applyQuaternion(this.tmpQuat);
       cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
       // Look straight ahead with a slight downward tilt.
-      this.tmpEuler.set(t.pitch - 0.11 + this.lookPitch, t.yaw + Math.PI + this.lookYaw + this.viewBias, -t.roll, 'YXZ');
+      // On a bicycle the rider sits upright over low bars and looks a little further down.
+      const tilt = this.params.kind === 'bicycle' ? 0.3 : 0.11;
+      this.tmpEuler.set(t.pitch - tilt + this.lookPitch, t.yaw + Math.PI + this.lookYaw + this.viewBias, -t.roll, 'YXZ');
       cam.quaternion.setFromEuler(this.tmpEuler);
       cam.up.set(0, 1, 0);
       // Same horizontal view on every screen shape (within sensible vertical limits).

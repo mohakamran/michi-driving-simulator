@@ -10,6 +10,8 @@ import { placeName } from '../../i18n/placeNames';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
+import { speak } from './Instructor';
+import { buildRiderView } from '../../simulation/vehicles/riderView';
 import { pedal } from '../../simulation/vehicles/bikeModel';
 import { CarInterior } from '../../simulation/vehicles/interior';
 import { VEHICLES_BY_ID } from '../../simulation/vehicles/catalog';
@@ -160,6 +162,31 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   }, [engine, car, mirror]);
   // Two-wheelers have no cabin: the rider sits in the open.
   const bike = (engine.params.kind ?? 'car') !== 'car';
+  // Motorbike bar mirrors: one rear-facing camera each, drawn live in the rider's view.
+  const barMirrors = useMemo(() => {
+    if (!bike) return [];
+    const res = quality === 'low' ? 0.5 : 1;
+    return ((car.root.userData.barMirrors as THREE.Vector3[] | undefined) ?? []).map((m) => {
+      const rt = new THREE.WebGLRenderTarget(Math.round(200 * res), Math.round(120 * res), { samples: 0 });
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      const cam = new THREE.PerspectiveCamera(28, 1.67, 0.3, 300);
+      cam.position.set(m.x, m.y, m.z - 0.05);
+      // Aimed back and a little outward, past the rider's shoulder.
+      cam.lookAt(new THREE.Vector3(m.x + Math.sign(m.x) * 2.2, m.y - 0.7, m.z - 25));
+      return { rt, cam };
+    });
+  }, [bike, car, quality]);
+  useEffect(() => {
+    for (const m of barMirrors) car.body.add(m.cam);
+    return () => {
+      for (const m of barMirrors) {
+        car.body.remove(m.cam);
+        m.rt.dispose();
+      }
+    };
+  }, [car, barMirrors]);
+  // The rider's own arms, gloves, bar instrument and live mirrors for the first-person view on a bike.
+  const riderView = useMemo(() => (bike ? buildRiderView(car, barMirrors.map((m) => m.rt.texture)) : null), [bike, car, barMirrors]);
   useEffect(() => {
     if (bike) return;
     car.body.add(interior.group);
@@ -241,12 +268,40 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     sun.shadow.map = null;
   }, [profile.shadowMapSize]);
 
+  const lastSorry = useRef(-Infinity);
+  const cursorHidden = useRef(false);
+  useEffect(() => {
+    const unsub = useSimStore.subscribe((st) => {
+      if (st.phase !== 'driving' && cursorHidden.current) {
+        cursorHidden.current = false;
+        document.body.classList.remove('michi-hide-cursor');
+      }
+    });
+    return () => {
+      unsub();
+      document.body.classList.remove('michi-hide-cursor');
+    };
+  }, []);
   useEffect(() => {
     return engine.events.subscribe((e) => {
       const ui = useSimStore.getState();
       ui.pushEvent(e);
       // Electric bicycle out of charge: stop and offer to swap the battery.
       if (e.type === 'battery_empty' && ui.phase === 'driving') ui.setPhase('battery_empty');
+      // On a bike you are face to face with whoever you bump into: the rider apologises (すみません).
+      if (e.type === 'collision' && engine.params.kind && engine.params.kind !== 'car' && engine.simTime - lastSorry.current > 4) {
+        lastSorry.current = engine.simTime;
+        const ped = e.data.obstacle_type === 'pedestrian';
+        ui.pushPrompt({
+          key: 'sorry',
+          icon: '🙇',
+          tone: 'warn',
+          en: ped ? '“Sumimasen!” — sorry! Stop and check the person is all right.' : '“Sumimasen!” — sorry! Stop and check for damage.',
+          ja: ped ? '「すみません！」相手のけががないか、止まって確認しましょう。' : '「すみません！」止まって損傷を確認しましょう。',
+          durationMs: 5000,
+        });
+        if (useSettings.getState().sound.enabled) speak('すみません！', 'ja');
+      }
       const pr = promptForEvent(e);
       // Bicycles have no indicators and no following-distance rule (hand signals are not simulated).
       const carOnly = engine.params.kind === 'bicycle' && pr && (pr.key === 'signal' || pr.key === 'following');
@@ -454,6 +509,18 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     if (bike) car.body.traverse((o) => {
       if (o.userData.rider) o.visible = !inCar;
     });
+    if (riderView) {
+      riderView.group.visible = inCar;
+      const b = engine.battery;
+      riderView.update(speedOf(v) * MS_TO_KMH, b ? (100 * b.wh) / b.capWh : null, !!b && b.wh > 0 && speedOf(v) * MS_TO_KMH < 24);
+    }
+    // Hide the mouse pointer while the vehicle is moving (it distracts from the road); it comes
+    // back as soon as you stop, pause or leave the drive.
+    const hideCursor = useSimStore.getState().phase === 'driving' && speedOf(v) * MS_TO_KMH > 1;
+    if (hideCursor !== cursorHidden.current) {
+      cursorHidden.current = hideCursor;
+      document.body.classList.toggle('michi-hide-cursor', hideCursor);
+    }
     if (inCar && !bike) {
       const route = engine.route;
       const m = ui.mission;
@@ -517,6 +584,18 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     // Live mirrors, redrawn every frame so they move smoothly with the car (on Low quality, every
     // other frame). The door-mirror glass is visible from outside too, so they update in every
     // camera view; the rear-view mirror only matters from the driver's seat.
+    if (bike && inCar && riderView && barMirrors.length && (quality !== 'low' || mirrorFrame.current++ % 2 === 0)) {
+      // Hide the rider's own arms and mirror glass while the mirror cameras draw (no feedback loop).
+      riderView.group.visible = false;
+      car.root.updateMatrixWorld(true);
+      const prevTarget = gl.getRenderTarget();
+      for (const mm of barMirrors) {
+        gl.setRenderTarget(mm.rt);
+        gl.render(scene, mm.cam);
+      }
+      gl.setRenderTarget(prevTarget);
+      riderView.group.visible = true;
+    }
     if (!bike && (quality !== 'low' || mirrorFrame.current++ % 2 === 0)) {
       const list = inCar ? mirror.all : mirror.sides;
       // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.

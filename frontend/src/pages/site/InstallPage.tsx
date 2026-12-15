@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { REPO_URL } from '../../components/Credit';
 import { useT } from '../../i18n';
 import { SiteLayout } from './SiteLayout';
@@ -8,6 +9,13 @@ export function InstallPage() {
   return (
     <SiteLayout title={t('Install and play offline', 'インストールしてオフラインで遊ぶ')}>
       <div className="mt-6 space-y-3 text-sm leading-6 text-slate-600">
+      <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
+        ⬇ <b>{t('Not a programmer?', 'プログラマーではない方へ')}</b>{' '}
+        {t('You do not need anything on this page. Get the ready-to-play version: download one file, unzip, double-click.', 'このページの作業は不要です。すぐ遊べる版をどうぞ：ファイルを1つダウンロードして展開し、ダブルクリックするだけ。')}{' '}
+        <Link to="/downloads" className="font-semibold underline">
+          {t('Go to Download →', 'ダウンロードへ →')}
+        </Link>
+      </p>
       <p>
         {t(
           'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag or stop on a page. You can run exactly the same simulator from the source code on your own computer instead. Once it is installed it needs no internet at all.',

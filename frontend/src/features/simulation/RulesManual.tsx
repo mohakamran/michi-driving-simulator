@@ -138,9 +138,11 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
               <H>{t('Serious conduct → police pursuit', '重大な違反 → パトカーが追跡')} 🚨</H>
               <List
                 items={[
-                  ['人身事故', 'You hit a pedestrian — the police are called immediately.', '歩行者をはねた — すぐに警察が呼ばれます。', 'Injury accident'],
-                  [`反則金 ${yen}以上`, `Your total fines reach ${yen}.`, `反則金の合計が${yen}に達した。`, `Fines ${yen}+`],
-                  [`違反・事故 ${p.incidentThreshold}件以上`, `${p.incidentThreshold} or more incidents in one drive (violations plus collisions above walking pace).`, `1回の運転で違反と事故（歩く速さ以上の衝突）が${p.incidentThreshold}件以上。`, `${p.incidentThreshold}+ incidents`],
+                  ['重大な人身事故', `You strike a pedestrian at ${p.fatalImpactKmh} km/h or more (likely fatal) — the police are called immediately. A slower contact is recorded and penalised, without a chase.`, `${p.fatalImpactKmh} km/h 以上で歩行者をはねた（死亡のおそれ）— すぐに警察が呼ばれます。それより遅い接触は記録・処分されますが、追跡はありません。`, 'Fatal accident'],
+                  [`反則金 ${yen}以上`, `Your total fines reach ${yen}. Below that, fines are only shown and added up.`, `反則金の合計が${yen}に達した。それ未満は反則金が表示・加算されるだけです。`, `Fines ${yen}+`],
+                  ...(p.incidentThreshold !== null
+                    ? [[`違反・事故 ${p.incidentThreshold}件以上`, `${p.incidentThreshold} or more incidents in one drive.`, `1回の運転で違反と事故が${p.incidentThreshold}件以上。`, `${p.incidentThreshold}+ incidents`] as [string, string, string, string]]
+                    : []),
                 ]}
               />
               <H>{t('During the chase', '追跡中')}</H>

@@ -156,14 +156,15 @@ describe('simulation engine', () => {
   });
 
   it('detects a red-light violation and does not flag a green pass', () => {
-    // Eastbound on main_w toward C. Group A (main road) is green 0–24 s, red from 29 s.
+    // Eastbound on main_w toward C. Group A (main road) is green 0–30 s, then yellow, the
+    // right-turn arrow (33–39 s, straight on is still red) and all-red; group B is green 41–59 s.
     const make = (offset: number) =>
       new SimulationEngine({
         ...QUIET,
         spawn: { position: { x: -60, z: -4.875 }, yaw: Math.PI / 2 },
         signalTimingOverrides: { C: { offset } },
       });
-    const red = make(30); // starts during group-B green → main road red
+    const red = make(45); // starts during group-B green → main road red
     steps(red, 7, W);
     expect(red.events.count('red_light_violation')).toBe(1);
     expect(red.events.count('stop_line_crossed')).toBe(1);
@@ -172,6 +173,22 @@ describe('simulation engine', () => {
     steps(green, 7, W);
     expect(green.events.count('stop_line_crossed')).toBe(1);
     expect(green.events.count('red_light_violation')).toBe(0);
+  });
+
+  it('flags going straight on while only the right-turn arrow is lit', () => {
+    // Offset 30: the main road is yellow, then red with the right arrow lit (33–39 s) as the car arrives.
+    const e = new SimulationEngine({
+      ...QUIET,
+      spawn: { position: { x: -60, z: -4.875 }, yaw: Math.PI / 2 },
+      signalTimingOverrides: { C: { offset: 30 } },
+    });
+    steps(e, 7, W);
+    expect(e.events.count('stop_line_crossed')).toBe(1);
+    // Not straight away (the driver may still be turning right on the arrow)…
+    expect(e.events.count('red_light_violation')).toBe(0);
+    steps(e, 8, W);
+    // …but driving straight on is a red-light violation once it is clear they did not turn.
+    expect(e.events.count('red_light_violation')).toBe(1);
   });
 
   it('records stopping at a red light and the wait time', () => {

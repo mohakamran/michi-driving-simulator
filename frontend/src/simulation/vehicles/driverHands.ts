@@ -45,8 +45,13 @@ function joint(p: THREE.Vector3, r: number, mat: THREE.Material): THREE.Mesh {
   return m;
 }
 
-export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts: { watch?: boolean } = {}): { group: THREE.Group; wrist: THREE.Object3D } {
+export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts: { watch?: boolean; glove?: THREE.Material; cuff?: THREE.Material } = {}): { group: THREE.Group; wrist: THREE.Object3D } {
   const g = new THREE.Group();
+  // Gloved hands (motorcyclists) use one material for skin, knuckles and nails.
+  const SKIN = opts.glove ?? SKIN_MAT;
+  const KNUCKLE = opts.glove ?? KNUCKLE_MAT;
+  const NAIL = opts.glove ?? NAIL_MAT;
+  const CUFF = opts.cuff ?? CUFF_MAT;
   // Point at angle φ round the rim tube (φ = 0 outward, +90° toward the driver), height y along the rim.
   const at = (phi: number, r: number, y: number) =>
     new THREE.Vector3(sx * (rimRadius + r * Math.cos(phi)), y, r * Math.sin(phi));
@@ -67,13 +72,13 @@ export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts:
     let phi = start;
     let prev = at(phi, rr + 0.004, f.y);
     knuckles.push(prev);
-    g.add(joint(prev, f.r * 1.15, KNUCKLE_MAT));
+    g.add(joint(prev, f.r * 1.15, KNUCKLE));
     spans.forEach((sp, i) => {
       const next = at(phi - sp, rr, f.y - i * 0.0015);
       const rA = f.r * (1 - i * 0.1);
       const rB = f.r * (0.92 - i * 0.1);
-      g.add(limb(prev, next, rA, rB, SKIN_MAT));
-      g.add(joint(next, rB * 1.02, i === 2 ? SKIN_MAT : KNUCKLE_MAT));
+      g.add(limb(prev, next, rA, rB, SKIN));
+      g.add(joint(next, rB * 1.02, i === 2 ? SKIN : KNUCKLE));
       phi -= sp;
       prev = next;
     });
@@ -99,7 +104,7 @@ export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts:
     }
     palmGeo.computeVertexNormals();
   }
-  const palm = new THREE.Mesh(palmGeo, SKIN_MAT);
+  const palm = new THREE.Mesh(palmGeo, SKIN);
   palm.position.copy(kMid).lerp(wristPos, 0.5);
   // Orient: local Y along knuckles→wrist, local Z across the fingers (rim tangent = world Y).
   const yAxis = wristPos.clone().sub(kMid).normalize();
@@ -112,25 +117,25 @@ export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts:
     const end = k.clone().lerp(wristPos, 0.75);
     end.y = THREE.MathUtils.lerp(k.y, wristPos.y, 0.85);
     const lift = xAxis.clone().multiplyScalar(-sx * 0.0);
-    g.add(limb(k.clone().add(lift), end.add(lift), 0.0042, 0.0032, SKIN_MAT));
+    g.add(limb(k.clone().add(lift), end.add(lift), 0.0042, 0.0032, SKIN));
   }
 
   // ── Thumb: from the base of the palm, lying along the front of the rim, pointing up the rim.
   const tBase = at(1.35, tube + 0.022, -0.008).lerp(wristPos, 0.3);
   const t1 = at(1.45, tube + 0.011, 0.02);
   const t2 = at(1.35, tube + 0.009, 0.046);
-  g.add(limb(tBase, t1, 0.0125, 0.0105, SKIN_MAT));
-  g.add(joint(t1, 0.0105, KNUCKLE_MAT));
-  g.add(limb(t1, t2, 0.0102, 0.0088, SKIN_MAT));
-  g.add(joint(t2, 0.0088, SKIN_MAT));
-  const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), NAIL_MAT);
+  g.add(limb(tBase, t1, 0.0125, 0.0105, SKIN));
+  g.add(joint(t1, 0.0105, KNUCKLE));
+  g.add(limb(t1, t2, 0.0102, 0.0088, SKIN));
+  g.add(joint(t2, 0.0088, SKIN));
+  const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), NAIL);
   nail.scale.set(0.0062, 0.0014, 0.0085);
   nail.position.copy(at(1.37, tube + 0.0176, 0.041));
   nail.lookAt(nail.position.clone().add(new THREE.Vector3(sx * Math.cos(1.37), 0, Math.sin(1.37))));
   nail.rotateX(Math.PI / 2);
   g.add(nail);
   // Thenar muscle joining thumb to the palm.
-  const thenar = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), SKIN_MAT);
+  const thenar = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), SKIN);
   thenar.scale.set(0.017, 0.026, 0.016);
   thenar.position.copy(tBase).lerp(wristPos, 0.35);
   g.add(thenar);
@@ -139,9 +144,9 @@ export function buildGripHand(sx: 1 | -1, rimRadius: number, tube: number, opts:
   const wrist = new THREE.Object3D();
   wrist.position.copy(wristPos).add(new THREE.Vector3(sx * 0.01, -0.018, 0.05));
   g.add(wrist);
-  g.add(limb(wristPos, wrist.position, 0.022, 0.024, SKIN_MAT));
+  g.add(limb(wristPos, wrist.position, 0.022, 0.024, SKIN));
   const cuffDir = wrist.position.clone().sub(wristPos).normalize();
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.05, 16, 1, true), CUFF_MAT);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.05, 16, 1, true), CUFF);
   cuff.material.side = THREE.DoubleSide;
   cuff.position.copy(wrist.position).addScaledVector(cuffDir, 0.012);
   cuff.quaternion.setFromUnitVectors(UP, cuffDir);

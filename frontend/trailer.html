@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MICHI trailer recorder (dev only)</title>
+    <!--
+      Records the ~1-minute release trailer straight from the simulator.
+      Run `npm run dev`, open http://localhost:5173/trailer.html and press "Record".
+      The game runs in the hidden frame; every shot is scripted (map, vehicle, weather, camera, route),
+      the recorder pauses while a shot loads, and title cards and music are drawn/synthesised here.
+      The result is saved to public/video/ by the dev server (see vite.config.ts, saveTrailer).
+    -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+      #game { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; z-index: 0; }
+      #out { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; z-index: 1; background: #000; }
+      #ui { position: fixed; left: 12px; bottom: 12px; z-index: 2; color: #fff; font-size: 12px; background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 8px; }
+      button { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <iframe id="game" title="game"></iframe>
+    <canvas id="out" width="1280" height="720"></canvas>
+    <div id="ui"><button id="go">● Record trailer</button> <span id="status">ready</span></div>
+    <script type="module">
+      const W = 1280, H = 720, FPS = 30;
+      const out = document.getElementById('out');
+      const g = out.getContext('2d');
+      const frame = document.getElementById('game');
+      const statusEl = document.getElementById('status');
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const status = (s) => { statusEl.textContent = s; window.__trailerStatus = s; };
+
+      // ── Shot list (≈ 62 s) ──────────────────────────────────────────────
+      const base = { mapId: 'jp-urban-01', mode: 'free', vehicleId: 'compact-rhd', color: '', traffic: 'low', pedestrians: 'medium', environment: { timeOfDay: 'day', weather: 'clear' }, penaltyFeedback: false };
+      const SHOTS = [
+        { card: 'intro', dur: 4 },
+        { setup: {}, cam: 'Chase', at: [-96, -4.875, Math.PI / 2], speed: 11, dur: 4.5, cap: ['A Japanese town. In your browser.', '日本の街を、ブラウザで。'] },
+        { setup: {}, cam: 'Driver', at: [-62, -4.875, Math.PI / 2], speed: 10, dur: 4.5, cap: ['Right-hand drive · live mirrors', '右ハンドル・リアルタイムのミラー'] },
+        { card: 'Three ways to ride', sub: '車・バイク・自転車', dur: 2.2 },
+        { setup: { vehicleId: 'sport-1000' }, cam: 'Driver', at: [-98.5, 24, 0], speed: 13, dur: 4, cap: ['Motorbikes · 50 cc to 1300 cc', 'バイク・50cc〜1300cc'] },
+        { setup: { vehicleId: 'ebike' }, cam: 'Driver', at: [1.5, 20, 0], speed: 5.5, kerb: 0.9, dur: 4, cap: ['Bicycles & e-bikes', '自転車・電動アシスト'] },
+        { setup: { vehicleId: 'scooter' }, cam: 'Chase', at: [14, -4.875, Math.PI / 2], speed: 8, kerb: 0.8, dur: 3, cap: ['50 cc scooter (原付)', '50cc原付'] },
+        { card: 'Train like a real driving school', sub: '本物の教習所のように', dur: 2.4 },
+        { setup: { mapId: 'jp-school-01' }, cam: 'Chase', spawn: true, speed: 7, dur: 4.5, cap: ['Driving-school course · scored out of 100', '教習所コース・100点満点で採点'] },
+        { setup: { mapId: 'jp-school-01', vehicleId: 'kei-wagon' }, cam: 'Driver', spawn: true, skip: 60, speed: 6, dur: 3.5, cap: ['Crank, S-curve, hill start, level crossing', 'クランク・S字・坂道発進・踏切'] },
+        { card: 'Day. Night. Rain.', sub: '昼・夜・雨', dur: 2.2 },
+        { setup: { environment: { timeOfDay: 'night', weather: 'clear' } }, cam: 'Driver', at: [-62, -4.875, Math.PI / 2], speed: 10, lights: true, dur: 4.5, cap: ['Night driving · headlights & street lights', '夜間走行・ヘッドライトと街灯'] },
+        { setup: { environment: { timeOfDay: 'day', weather: 'rain' }, vehicleId: 'sedan-fr' }, cam: 'Chase', at: [60.5, 70, Math.PI], speed: 9, dur: 4.5, cap: ['Rain changes grip and visibility', '雨でグリップと視界が変化'] },
+        { setup: {}, cam: 'Chase', at: [-34, -4.875, Math.PI / 2], speed: 6, dur: 4.5, cap: ['Japanese signals · arrows · push-button crossings', '日本の信号・矢印信号・押しボタン式'] },
+        { setup: { pedestrians: 'high', traffic: 'medium', vehicleId: 'kei-wagon' }, cam: 'Chase', at: [-1.5, -24, Math.PI], speed: 6, dur: 4.5, cap: ['A living town: people, cyclists, AI traffic', '生きている街：歩行者・自転車・AI交通'] },
+        { card: 'outro1', dur: 3.2 },
+        { card: 'outro2', dur: 4.5 },
+      ];
+
+      // ── Music (synthesised, advances only while recording) ──────────────
+      let actx, dest, master, musicOn = false, nextBeat = 0, beat = 0;
+      const BPM = 112, SPB = 60 / BPM / 2; // eighth notes
+      const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+      const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      function tone(type, f, t, d, vol, cut = 4000) {
+        const o = actx.createOscillator(), v = actx.createGain(), fl = actx.createBiquadFilter();
+        o.type = type; o.frequency.value = f; fl.frequency.value = cut;
+        v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.01); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(fl).connect(v).connect(master); o.start(t); o.stop(t + d + 0.05);
+      }
+      function noise(t, d, vol, hp) {
+        const b = actx.createBuffer(1, actx.sampleRate * d, actx.sampleRate), ch = b.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+        const s = actx.createBufferSource(), v = actx.createGain(), f = actx.createBiquadFilter();
+        s.buffer = b; f.type = 'highpass'; f.frequency.value = hp;
+        v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        s.connect(f).connect(v).connect(master); s.start(t);
+      }
+      function kick(t) {
+        const o = actx.createOscillator(), v = actx.createGain();
+        o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+        v.gain.setValueAtTime(0.9, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+        o.connect(v).connect(master); o.start(t); o.stop(t + 0.32);
+      }
+      function scheduleMusic() {
+        if (!musicOn) return;
+        while (nextBeat < actx.currentTime + 0.2) {
+          const t = nextBeat, bar = Math.floor(beat / 8), step = beat % 8, ch = chords[bar % 4];
+          const intro = beat < 32, full = beat >= 64;
+          if (step === 0) for (const m of ch) tone('sawtooth', hz(m), t, SPB * 8, 0.035, 1400); // pad
+          if (!intro && step % 4 === 0) kick(t);
+          if (full && step % 4 === 2) noise(t, 0.18, 0.25, 1500); // snare-ish
+          if (!intro) noise(t, 0.04, step % 2 ? 0.05 : 0.09, 7000); // hats
+          tone('triangle', hz(ch[0] - 24), t, SPB * 0.9, intro ? 0.12 : 0.22, 900); // bass
+          tone('square', hz(ch[(step * 2) % 3] + 12 + (step > 5 ? 12 : 0)), t, SPB * 0.8, intro ? 0.03 : 0.045, 2600); // arp
+          nextBeat += SPB; beat++;
+        }
+      }
+      setInterval(scheduleMusic, 50);
+
+      // ── Drawing ─────────────────────────────────────────────────────────
+      const gradText = (txt, y, size, weight = 800) => {
+        g.font = `${weight} ${size}px system-ui, "Hiragino Sans", sans-serif`;
+        const w = g.measureText(txt).width;
+        const gr = g.createLinearGradient(W / 2 - w / 2, 0, W / 2 + w / 2, 0);
+        gr.addColorStop(0, '#7dd3fc'); gr.addColorStop(0.5, '#a5b4fc'); gr.addColorStop(1, '#f0abfc');
+        g.fillStyle = gr; g.textAlign = 'center'; g.fillText(txt, W / 2, y);
+      };
+      const text = (txt, x, y, size, color = '#fff', weight = 600, align = 'center') => {
+        g.font = `${weight} ${size}px system-ui, "Hiragino Sans", sans-serif`; g.fillStyle = color; g.textAlign = align; g.fillText(txt, x, y);
+      };
+      const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+      function drawCard(shot, t) {
+        const bg = g.createRadialGradient(W * 0.3, -100, 50, W / 2, H / 2, W);
+        bg.addColorStop(0, '#16233d'); bg.addColorStop(1, '#05070d');
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        // Moving road lines.
+        g.save(); g.globalAlpha = 0.12; g.strokeStyle = '#7dd3fc'; g.lineWidth = 3;
+        for (let i = 0; i < 14; i++) { const x = ((i * 120 + t * 260) % (W + 240)) - 120; g.beginPath(); g.moveTo(x, H - 60); g.lineTo(x + 70, H - 60); g.stroke(); }
+        g.restore();
+        const a = ease(t / 0.6);
+        g.save(); g.globalAlpha = a; g.translate(0, (1 - a) * 30);
+        if (shot.card === 'intro') {
+          text('道', W / 2, 300, 150, 'rgba(125,211,252,0.18)', 900);
+          gradText('MICHI 道', 380, 120);
+          text('Japanese Driving Simulator', W / 2, 440, 30, '#cbd5e1', 500);
+          if (t > 1.6) { g.globalAlpha = a * ease((t - 1.6) / 0.6); text('✦ A Muhammad Kamran production', W / 2, 520, 22, '#fcd34d', 600); }
+        } else if (shot.card === 'outro1') {
+          gradText('Free. No install. Play now.', 340, 64);
+          text('Car · Motorbike · Bicycle  —  Town & Driving School', W / 2, 410, 26, '#cbd5e1', 500);
+          text('車・バイク・自転車 ― 街と教習所', W / 2, 455, 24, '#94a3b8', 500);
+        } else if (shot.card === 'outro2') {
+          gradText('MICHI 道', 300, 110);
+          text('michi-driving-sim.vercel.app', W / 2, 380, 36, '#fff', 700);
+          text('Play online  ·  Download offline  ·  Open source', W / 2, 440, 24, '#cbd5e1', 500);
+          text('✦ A Muhammad Kamran production', W / 2, 520, 20, '#fcd34d', 600);
+        } else {
+          gradText(shot.card, 360, 72);
+          if (shot.sub) text(shot.sub, W / 2, 430, 30, '#cbd5e1', 500);
+        }
+        g.restore();
+        fade(t, shot.dur);
+      }
+      function fade(t, dur) {
+        const f = Math.max(0, 1 - t / 0.18, 1 - (dur - t) / 0.18);
+        if (f > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, f)})`; g.fillRect(0, 0, W, H); }
+      }
+      function drawShot(shot, t, src) {
+        g.drawImage(src, 0, 0, W, H);
+        // Cinematic bars.
+        g.fillStyle = '#000'; g.fillRect(0, 0, W, 44); g.fillRect(0, H - 44, W, 44);
+        if (shot.cap) {
+          const a = ease((t - 0.3) / 0.5);
+          g.save(); g.globalAlpha = a;
+          const x = 70 - (1 - a) * 40;
+          g.fillStyle = 'rgba(5,8,15,0.55)'; g.fillRect(x - 20, H - 170, 760, 96);
+          const gr = g.createLinearGradient(x - 20, 0, x - 14, 0); gr.addColorStop(0, '#38bdf8'); gr.addColorStop(1, '#818cf8');
+          g.fillStyle = gr; g.fillRect(x - 20, H - 170, 6, 96);
+          text(shot.cap[0], x, H - 125, 34, '#fff', 700, 'left');
+          text(shot.cap[1], x, H - 88, 22, '#cbd5e1', 500, 'left');
+          g.restore();
+        }
+        text('MICHI 道', W - 70, 32, 18, 'rgba(255,255,255,0.75)', 800, 'right');
+        fade(t, shot.dur);
+      }
+
+      // ── Driving the game in the frame ───────────────────────────────────
+      const win = () => frame.contentWindow;
+      async function loadShot(shot) {
+        const setup = { ...base, ...shot.setup, environment: { ...base.environment, ...(shot.setup.environment ?? {}) } };
+        localStorage.setItem('michi.setup', JSON.stringify(setup));
+        sessionStorage.removeItem('michi.inDrive');
+        frame.src = '/drive?touch=0&capture=1&t=' + Date.now();
+        await new Promise((r) => (frame.onload = r));
+        const w = win();
+        for (let i = 0; i < 60 && !w.document.querySelector('button'); i++) await sleep(100);
+        await sleep(600);
+        for (let i = 0; i < 5; i++) {
+          const b = [...w.document.querySelectorAll('button')].find((b) => /^Next/.test(b.textContent.trim()));
+          if (b) { b.click(); await sleep(350); }
+        }
+        [...w.document.querySelectorAll('button')].find((b) => /Start driving/.test(b.textContent))?.click();
+        for (let i = 0; i < 100 && !w.__michi?.vehicle; i++) await sleep(100);
+        await sleep(800);
+        const key = (c, down = true) => w.dispatchEvent(new w.KeyboardEvent(down ? 'keydown' : 'keyup', { code: c, key: c }));
+        for (let i = 0; i < 6; i++) {
+          const m = w.document.body.innerText.match(/(\S+(?: \S+)?) · C camera/);
+          if (m && new RegExp(shot.cam).test(m[1])) break;
+          key('KeyC'); key('KeyC', false); await sleep(500);
+        }
+        if (shot.lights) { key('KeyL'); key('KeyL', false); }
+        const e = w.__michi;
+        // Route: start on the lane nearest the requested pose (or the spawn), then follow the lane graph.
+        const g0 = e.laneGraph;
+        const [x0, z0, yaw0] = shot.spawn ? [e.spawn.position.x, e.spawn.position.z, e.spawn.yaw] : shot.at;
+        let best = null;
+        for (const l of g0.lanes) {
+          for (let i = 1; i < l.points.length; i++) {
+            const a = l.points[i - 1], b = l.points[i];
+            const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+            const k = Math.max(0, Math.min(1, ((x0 - a.x) * dx + (z0 - a.z) * dz) / L2));
+            const px = a.x + dx * k, pz = a.z + dz * k, d = Math.hypot(px - x0, pz - z0);
+            const dir = Math.atan2(dx, dz), dy = Math.abs(Math.atan2(Math.sin(dir - yaw0), Math.cos(dir - yaw0)));
+            if (dy < 0.8 && (!best || d < best.d)) best = { d, el: l.id, s: l.cum[i - 1] + Math.sqrt(L2) * k };
+          }
+        }
+        const route = { el: best.el, s: best.s + (shot.skip ?? 0) };
+        const sample = (el, s) => {
+          const p = g0.el(el), pts = p.points, cum = p.cum;
+          let i = 1; while (i < pts.length - 1 && cum[i] < s) i++;
+          const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1] || 1, k = Math.max(0, Math.min(1, (s - cum[i - 1]) / seg));
+          return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+        };
+        let last = performance.now(), yawS = null;
+        const tick = () => {
+          if (shot.stopped) return;
+          const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+          route.s += shot.speed * dt;
+          let el = g0.el(route.el);
+          while (route.s > el.length) { route.s -= el.length; route.el = el.next[0]; el = g0.el(route.el); }
+          const p = sample(route.el, route.s), ahead = sample(route.el, Math.min(el.length, route.s + 4));
+          let yaw = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+          if (yawS === null) yawS = yaw;
+          yawS += Math.atan2(Math.sin(yaw - yawS), Math.cos(yaw - yawS)) * Math.min(1, dt * 5);
+          const kerb = shot.kerb ?? 0;
+          e.vehicle.pos.x = p.x + Math.cos(yawS) * kerb; e.vehicle.pos.z = p.z - Math.sin(yawS) * kerb;
+          e.vehicle.yaw = yawS; e.vehicle.vx = shot.speed; e.vehicle.vy = 0; e.vehicle.yawRate = 0;
+          e.damage = 0; e.wrecked = false;
+          w.requestAnimationFrame(tick);
+        };
+        w.requestAnimationFrame(tick);
+        await sleep(1500); // settle: camera smoothing, traffic around
+        return w.document.querySelector('canvas');
+      }
+
+      // ── Recording ───────────────────────────────────────────────────────
+      async function record() {
+        actx = new AudioContext(); master = actx.createGain(); master.gain.value = 0.7;
+        dest = actx.createMediaStreamDestination(); master.connect(dest); master.connect(actx.destination);
+        const stream = new MediaStream([...out.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+        const mp4 = 'video/mp4;codecs=avc1.640028,mp4a.40.2';
+        const mime = MediaRecorder.isTypeSupported(mp4) ? mp4 : MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 128_000 });
+        const chunks = [];
+        rec.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+        let started = false;
+        const run = async (shot, src) => {
+          if (!started) { rec.start(1000); started = true; } else rec.resume();
+          await actx.resume(); musicOn = true; if (!nextBeat || nextBeat < actx.currentTime) nextBeat = actx.currentTime + 0.05;
+          const t0 = performance.now();
+          await new Promise((done) => {
+            const step = () => {
+              const t = (performance.now() - t0) / 1000;
+              if (src) drawShot(shot, t, src); else drawCard(shot, t);
+              if (t >= shot.dur) return done();
+              requestAnimationFrame(step);
+            };
+            step();
+          });
+          musicOn = false; await actx.suspend(); rec.pause();
+        };
+        let total = 0;
+        for (let i = 0; i < SHOTS.length; i++) {
+          const shot = SHOTS[i];
+          status(`shot ${i + 1}/${SHOTS.length}`);
+          let src = null;
+          if (!shot.card) src = await loadShot(shot);
+          await run(shot, src);
+          shot.stopped = true;
+          total += shot.dur;
+        }
+        // Final chord ring-out on the end card.
+        rec.resume(); await actx.resume();
+        const t = actx.currentTime; for (const m of [57, 60, 64, 69]) tone('sawtooth', hz(m), t, 2.2, 0.05, 1800); kick(t);
+        const t0 = performance.now();
+        await new Promise((done) => { const step = () => { const k = (performance.now() - t0) / 1000; drawCard({ card: 'outro2', dur: 99 }, 4 + k); g.fillStyle = `rgba(0,0,0,${Math.min(1, k / 1.8)})`; g.fillRect(0, 0, W, H); if (k > 2) return done(); requestAnimationFrame(step); }; step(); });
+        rec.stop();
+        await new Promise((r) => (rec.onstop = r));
+        const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        status(`saving ${(blob.size / 1048576).toFixed(1)} MB (${(total + 2).toFixed(0)} s, ${ext})`);
+        const r = await fetch(`/__save-trailer?name=michi-release.${ext}`, { method: 'POST', body: blob });
+        status(`done: public/video/michi-release.${ext} ${(blob.size / 1048576).toFixed(1)} MB · ${await r.text()}`);
+      }
+      document.getElementById('go').onclick = () => { document.getElementById('go').disabled = true; record().catch((e) => status('error: ' + e.message)); };
+      window.__recordTrailer = () => document.getElementById('go').click();
+    </script>
+  </body>
+</html>

@@ -292,6 +292,7 @@ export class SimulationEngine {
       deriveSeed(scenario.seed, 'traffic'),
       [spawn.position],
     );
+    if (TRAFFIC_COUNTS[scenario.traffic.density] > 0) this.traffic.setParking(this.layout.parkingBays);
     this.traffic.setWeather(this.environment.weather, envIntensity(this.environment));
     this.pedestrians = new PedestrianSystem(
       this.network,
@@ -661,6 +662,44 @@ export class SimulationEngine {
     return p;
   }
 
+  /** Crosswalks the participant is riding across now, and when each was last flagged. */
+  private onCrosswalk = new Set<string>();
+  private crosswalkFlagged = new Map<string, number>();
+  /**
+   * Riding (or driving) across a signalised zebra crossing while its pedestrian light shows red is
+   * signal disregard (信号無視) — cyclists coming off the pavement often do it. Checked on entry.
+   */
+  private checkCrosswalkRide(): void {
+    const v = this.vehicle;
+    const speed = speedOf(v);
+    const f = forwardFromYaw(v.yaw);
+    for (const link of this.pedestrians.links) {
+      const c = link.crosswalk;
+      const rel = sub(v.pos, c.center);
+      const along = Math.abs(dot(rel, c.roadDir));
+      const across = Math.abs(rel.x * c.roadDir.z - rel.z * c.roadDir.x);
+      const inside = along < c.width / 2 + 0.3 && across < c.halfSpan + 0.5;
+      if (!inside) {
+        this.onCrosswalk.delete(c.id);
+        continue;
+      }
+      if (this.onCrosswalk.has(c.id)) continue;
+      this.onCrosswalk.add(c.id);
+      // Travelling across the road along the zebra (not along the road over it).
+      if (!link.signal || speed < 1 || Math.abs(dot(f, c.roadDir)) > 0.6) continue;
+      if (this.simTime - (this.crosswalkFlagged.get(c.id) ?? -Infinity) < 10) continue;
+      if (this.pedestrians.signalFor(link, this.signals, this.simTime) !== 'dont_walk') continue;
+      this.crosswalkFlagged.set(c.id, this.simTime);
+      this.emit('red_light_violation', {
+        speed_kmh: round(speed * MS_TO_KMH, 1),
+        approach_id: `crosswalk:${c.id}`,
+        intersection_id: link.signal.intersectionId,
+        time_to_green_s: -1,
+        on_crosswalk: true,
+      });
+    }
+  }
+
   /** Run exactly one physics step with the current controls (used by tests and advance()). */
   fixedStep(): void {
     const v = this.vehicle;
@@ -779,6 +818,7 @@ export class SimulationEngine {
     for (const m of this.monitors) m.update(frame, emit);
     this.pedMonitor.update(frame, this.bodyBox(), this.signals, emit);
     this.courseMonitor.update(frame, emit);
+    this.checkCrosswalkRide();
 
     if (this.destination && this.step % 30 === 0) this.updateRoute();
     if (this.mission) {
@@ -981,7 +1021,7 @@ export class SimulationEngine {
       }
       this.collisionCount += 1;
       this.lastCollisionTime = this.simTime;
-      const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type));
+      const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type), impactSpeed * MS_TO_KMH);
       this.emit('collision', {
         ...data,
         impact_speed_mps: round(impactSpeed, 3),

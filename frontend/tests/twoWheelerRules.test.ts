@@ -56,3 +56,39 @@ describe('electric-assist bicycle', () => {
     expect(SimulationEngine.assistRatio(30)).toBe(0);
   });
 });
+
+describe('riding across a zebra crossing', () => {
+  it('is a red-light violation when the pedestrian light is red, not when it is green', async () => {
+    const { SimulationEngine } = await import('../src/simulation/engine/SimulationEngine');
+    const { FREE_DRIVE } = await import('../src/simulation/scenarios/types');
+    const e = new SimulationEngine({ ...FREE_DRIVE, vehicleId: 'bicycle', traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { density: 'none', crossingProbability: 0 } });
+    const link = e.pedestrians.links.find((l) => l.signal)!;
+    const c = link.crosswalk;
+    const across = { x: -c.roadDir.z, z: c.roadDir.x };
+    const ride = () => {
+      // Start on the kerb side and ride straight across the zebra.
+      e.vehicle.yaw = Math.atan2(across.x, across.z);
+      e.vehicle.pos.x = c.center.x - across.x * (c.halfSpan + 2);
+      e.vehicle.pos.z = c.center.z - across.z * (c.halfSpan + 2);
+      e.vehicle.vx = 3;
+      for (let i = 0; i < 120 * 4; i++) {
+        e.vehicle.vx = 3;
+        e.fixedStep();
+      }
+    };
+    // Wait until the pedestrian light for this crossing is red, then ride across.
+    let n = 0;
+    while (e.pedestrians.signalFor(link, e.signals, e.simTime) !== 'dont_walk' && n++ < 120 * 120) e.fixedStep();
+    const before = e.events.count('red_light_violation');
+    ride();
+    const red = e.events.events.filter((x) => x.type === 'red_light_violation' && x.data.on_crosswalk);
+    expect(e.events.count('red_light_violation')).toBeGreaterThan(before);
+    expect(red.length).toBe(1);
+    // Now on walk.
+    n = 0;
+    while (e.pedestrians.signalFor(link, e.signals, e.simTime) !== 'walk' && n++ < 120 * 120) e.fixedStep();
+    const after = red.length;
+    ride();
+    expect(e.events.events.filter((x) => x.type === 'red_light_violation' && x.data.on_crosswalk).length).toBe(after);
+  });
+});

@@ -41,7 +41,9 @@ export class PenaltySystem {
     switch (e.type) {
       case 'red_light_violation':
         code = 'signal_disregard';
-        detail = tr(`${e.data.speed_kmh} km/h at the stop line`, `停止線を ${e.data.speed_kmh} km/h で通過`);
+        detail = e.data.on_crosswalk
+          ? tr(`Crossed on the zebra crossing on red at ${e.data.speed_kmh} km/h`, `赤信号の横断歩道を ${e.data.speed_kmh} km/h で横断`)
+          : tr(`${e.data.speed_kmh} km/h at the stop line`, `停止線を ${e.data.speed_kmh} km/h で通過`);
         break;
       case 'stop_sign_violation':
         code = 'stop_sign';

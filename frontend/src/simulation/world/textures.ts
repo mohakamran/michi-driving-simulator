@@ -763,42 +763,97 @@ export const glowTexture = () =>
   });
 
 /** Japanese pedestrian signal lamp faces: red standing figure / blue-green walking figure. */
+/**
+ * Japanese pedestrian lamp face: a lit figure made of LED dots on a black face (red standing
+ * figure on top, green walking figure below). Used as the emissive map, so only the figure glows.
+ */
 export const pedLampTexture = (kind: 'stop' | 'walk') =>
-  cached(`pedlamp_${kind}`, () => {
+  cached(`pedlamp2_${kind}`, () => {
     const [c, g] = canvas(128, 128);
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 128, 128);
     g.fillStyle = '#000000';
-    g.beginPath();
-    g.arc(64, 26, 11, 0, Math.PI * 2);
-    g.fill();
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#ffffff';
+    g.strokeStyle = '#ffffff';
     g.lineCap = 'round';
-    g.strokeStyle = '#000';
-    g.lineWidth = 13;
+    g.lineJoin = 'round';
     g.beginPath();
+    g.arc(kind === 'stop' ? 64 : 68, 22, 11, 0, Math.PI * 2);
+    g.fill();
     if (kind === 'stop') {
-      g.moveTo(64, 44);
-      g.lineTo(64, 80);
-      g.moveTo(56, 80);
-      g.lineTo(56, 112);
-      g.moveTo(72, 80);
-      g.lineTo(72, 112);
-      g.moveTo(50, 48);
-      g.lineTo(46, 78);
-      g.moveTo(78, 48);
-      g.lineTo(82, 78);
+      // Standing figure: solid body, arms at the sides, legs together.
+      g.beginPath();
+      g.moveTo(46, 38);
+      g.lineTo(82, 38);
+      g.lineTo(86, 76);
+      g.lineTo(76, 76);
+      g.lineTo(75, 116);
+      g.lineTo(53, 116);
+      g.lineTo(52, 76);
+      g.lineTo(42, 76);
+      g.closePath();
+      g.fill();
     } else {
-      g.moveTo(66, 44);
-      g.lineTo(60, 78);
-      g.lineTo(44, 110);
-      g.moveTo(60, 78);
-      g.lineTo(80, 108);
-      g.moveTo(64, 52);
-      g.lineTo(86, 70);
-      g.moveTo(64, 52);
-      g.lineTo(44, 66);
+      // Walking figure: body leaning forward, arms and legs in stride.
+      g.lineWidth = 16;
+      g.beginPath();
+      g.moveTo(66, 40);
+      g.lineTo(60, 76);
+      g.stroke();
+      g.lineWidth = 12;
+      g.beginPath();
+      g.moveTo(60, 74);
+      g.lineTo(50, 94);
+      g.lineTo(38, 114);
+      g.moveTo(60, 74);
+      g.lineTo(74, 94);
+      g.lineTo(86, 112);
+      g.moveTo(66, 46);
+      g.lineTo(84, 64);
+      g.moveTo(64, 46);
+      g.lineTo(46, 62);
+      g.stroke();
     }
-    g.stroke();
+    // LED dot matrix: dark gaps between the lit dots.
+    g.fillStyle = '#000000';
+    for (let y = 0; y < 128; y += 6) for (let x = 0; x < 128; x += 6) g.fillRect(x + 4, y, 2, 6), g.fillRect(x, y + 4, 6, 2);
+    return finish(c);
+  });
+
+/** Arrow lamp face (矢印信号): white arrow on black (emissive map), pointing right or up. */
+export const arrowLampTexture = (dir: 'right' | 'up') =>
+  cached(`arrowlamp_${dir}`, () => {
+    const [c, g] = canvas(128, 128);
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, 128, 128);
+    g.save();
+    g.translate(64, 64);
+    if (dir === 'up') g.rotate(-Math.PI / 2);
+    g.fillStyle = '#ffffff';
+    g.fillRect(-40, -11, 50, 22);
+    g.beginPath();
+    g.moveTo(44, 0);
+    g.lineTo(6, -34);
+    g.lineTo(6, 34);
+    g.closePath();
+    g.fill();
+    g.restore();
+    return finish(c);
+  });
+
+/** Vertical 押ボタン式 plate hung beside push-button pedestrian signals. */
+export const pushButtonSignTexture = () =>
+  cached('pushbtn_sign', () => {
+    const [c, g] = canvas(64, 256);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 64, 256);
+    g.strokeStyle = '#2a5ab3';
+    g.lineWidth = 5;
+    g.strokeRect(4, 4, 56, 248);
+    g.fillStyle = '#2a5ab3';
+    g.font = 'bold 40px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    ['押', 'ボ', 'タ', 'ン', '式'].forEach((ch, k) => g.fillText(ch, 32, 30 + k * 48));
     return finish(c);
   });
 

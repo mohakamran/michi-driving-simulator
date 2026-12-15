@@ -1,3 +1,5 @@
+import { vehicleNoun } from '../../simulation/vehicles/vehicleModel';
+import type { VehicleKind } from '../../simulation/vehicles/params';
 import { useEffect, useRef, useState } from 'react';
 import { REWARD } from '../../simulation/missions/missions';
 import { saveMissionReward, type MissionRecords } from './missionRecords';
@@ -247,7 +249,7 @@ export function PoliceBanner() {
 }
 
 /** Game over: the police caught the participant. Shown in Japanese and English together, whatever the UI language. */
-/** Damage reached 100 %: the car cannot be driven any more. */
+/** Damage reached 100 %: the vehicle (car, motorbike or bicycle) cannot be used any more. */
 /** Electric bicycle battery ran out: swap it, ride on without assist, or end the ride. */
 export function BatteryEmptyOverlay({ onRecharge, onContinue, onSummary }: { onRecharge: () => void; onContinue: () => void; onSummary: () => void }) {
   return (
@@ -286,20 +288,21 @@ export function BatteryEmptyOverlay({ onRecharge, onContinue, onSummary }: { onR
   );
 }
 
-export function WreckedOverlay({ onRestart, onGarage, onSummary, collisions }: { onRestart: () => void; onGarage: () => void; onSummary: () => void; collisions: number }) {
+export function WreckedOverlay({ onRestart, onGarage, onSummary, collisions, kind }: { onRestart: () => void; onGarage: () => void; onSummary: () => void; collisions: number; kind?: VehicleKind }) {
+  const n = vehicleNoun(kind);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-sm">
       <div className="w-full max-w-md overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-amber-600" role="alertdialog" aria-labelledby="wreck-title">
         <div className="bg-gradient-to-r from-amber-600 to-red-700 px-6 py-4 text-white">
           <div className="text-xs tracking-[0.3em]">GAME OVER · ゲームオーバー</div>
-          <div id="wreck-title" className="text-2xl font-bold">車が大破しました</div>
-          <div className="text-lg font-semibold text-white/90">Your car is too damaged to drive</div>
+          <div id="wreck-title" className="text-2xl font-bold">{n.ja}が大破しました</div>
+          <div className="text-lg font-semibold text-white/90">Your {n.en} is too damaged to {kind && kind !== 'car' ? 'ride' : 'drive'}</div>
         </div>
         <div className="space-y-2 px-6 py-4 text-sm">
           <p>
-            損傷が 100% に達しました（衝突 {collisions} 回）。この車ではもう運転できません。
+            損傷が 100% に達しました（衝突 {collisions} 回）。この{n.ja}ではもう{kind && kind !== 'car' ? '走れません' : '運転できません'}。
             <br />
-            <span className="text-slate-500">Damage reached 100% after {collisions} collision{collisions === 1 ? '' : 's'}. You can't drive this car any further.</span>
+            <span className="text-slate-500">Damage reached 100% after {collisions} collision{collisions === 1 ? '' : 's'}. You can't {kind && kind !== 'car' ? 'ride' : 'drive'} this {n.en} any further.</span>
           </p>
           <p className="text-slate-600">
             速度を落とし、車間距離を保ち、障害物に注意しましょう。

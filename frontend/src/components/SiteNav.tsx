@@ -1,14 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import { useT } from '../i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { useTheme } from '../app/theme';
+import { ThemeToggle } from './ThemeToggle';
 
-/** Site menu shared by every page except the simulator: Home, Guide, Features, Install, About, Contact. */
-export function SiteNav({ dark = true }: { dark?: boolean }) {
+/** Site menu shared by every page except the simulator: Home, Guide, Features, Download, Install, Developers, About, Contact. */
+export function SiteNav() {
   const t = useT();
+  const dark = useTheme() === 'dark';
   const items: [string, string][] = [
     ['/', t('Home', 'ホーム')],
     ['/docs', t('Guide', 'ガイド')],
     ['/features', t('Features', '機能')],
+    ['/downloads', t('Download', 'ダウンロード')],
     ['/install', t('Install', 'インストール')],
     ['/developers', t('Developers', '開発者')],
     ['/about', t('About', 'プロフィール')],
@@ -27,13 +31,15 @@ export function SiteNav({ dark = true }: { dark?: boolean }) {
         ))}
       </div>
       <LanguageSwitch dark={dark} className="shrink-0" />
+      <ThemeToggle />
     </nav>
   );
 }
 
 /** Logo + menu bar. */
-export function SiteHeader({ dark = true }: { dark?: boolean }) {
+export function SiteHeader(_props: { dark?: boolean } = {}) {
   const t = useT();
+  const dark = useTheme() === 'dark';
   return (
     <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5">
       <NavLink to="/" className="flex items-center gap-3">
@@ -43,7 +49,7 @@ export function SiteHeader({ dark = true }: { dark?: boolean }) {
           <div className={`text-xs ${dark ? 'text-slate-400' : 'text-slate-500'}`}>{t('Japanese driving simulator', '日本の運転シミュレーター')}</div>
         </div>
       </NavLink>
-      <SiteNav dark={dark} />
+      <SiteNav />
     </header>
   );
 }

@@ -63,7 +63,8 @@ describe('AI traffic', () => {
   it('spawns the configured number of vehicles deterministically', () => {
     const a = new SimulationEngine(scenario());
     const b = new SimulationEngine(scenario());
-    expect(a.traffic.agents.length).toBe(26);
+    // 26 cars on the road, plus some parked at the hospital / university / warehouse car parks.
+    expect(a.traffic.agents.filter((x) => !x.park).length).toBe(26);
     for (let i = 0; i < 1200; i++) {
       a.fixedStep();
       b.fixedStep();
@@ -83,6 +84,10 @@ describe('AI traffic', () => {
     for (let i = 0; i < steps; i++) {
       e.fixedStep();
       for (const a of e.traffic.agents) {
+        if (a.park) {
+          prevFront.delete(a.id);
+          continue;
+        }
         const el = g.el(a.el);
         const front = a.s + a.length / 2;
         const prev = prevFront.get(a.id);
@@ -94,7 +99,8 @@ describe('AI traffic', () => {
         prevFront.set(a.id, { el: a.el, s: front });
       }
       if (i % 12 === 0) {
-        const ag = e.traffic.agents;
+        // Cars in car parks (parked or manoeuvring) are not part of the flow on the road.
+        const ag = e.traffic.agents.filter((x) => !x.park);
         for (let x = 0; x < ag.length; x++) {
           speedSum += ag[x].v;
           n++;
@@ -152,5 +158,17 @@ describe('AI traffic', () => {
     }
     expect(e.collisionCount).toBe(0);
     if (Number.isFinite(minGap)) expect(minGap).toBeGreaterThan(0.3);
+  });
+});
+
+describe('traffic mix', () => {
+  it('is a mix of cars and two-wheelers on the driving-school course too, whatever the player rides', async () => {
+    const { isTwoWheel } = await import('../src/simulation/traffic/TrafficSystem');
+    const e = new SimulationEngine({ ...FREE_DRIVE, mapId: 'jp-school-01', vehicleId: 'bicycle', traffic: { ...FREE_DRIVE.traffic, density: 'high' } });
+    const styles = e.traffic.agents.map((a) => a.style);
+    const two = styles.filter(isTwoWheel).length;
+    expect(styles.length).toBeGreaterThan(4);
+    expect(two).toBeGreaterThan(0);
+    expect(styles.length - two).toBeGreaterThan(styles.length * 0.5);
   });
 });

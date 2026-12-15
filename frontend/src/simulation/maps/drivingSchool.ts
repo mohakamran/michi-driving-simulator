@@ -5,7 +5,8 @@ import type { Vec2 } from '../../utils/math';
  * Map 2 — driving-school course (場内コース) laid out like a standard Japanese
  * 指定自動車教習所: an outer loop (外周), a signalised crossroads and a
  * stop-controlled crossroads, a level crossing (踏切), and the skill elements
- * S字, クランク, 坂道 (hill start), 縦列駐車 and 方向変換. The town around the
+ * S字, 大曲線 (wide curve), クランク, 坂道 (hill start), 縦列駐車 and 方向変換, and a canal crossed
+ * on bridges. The town around the
  * fenced campus is generic Japanese housing.
  *
  * Layout (north = −Z):
@@ -63,11 +64,12 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   id: 'jp-school-01',
   kind: 'school',
   name: 'Driving-school course (場内コース)',
-  schoolName: { ja: 'アイルモータースクール門司', en: "I'LL MOTOR SCHOOL MOJI" },
+  // A canal crosses the course: the outer loop and the centre road cross it on bridges (橋).
+  river: { x: -38, width: 9, name: 'Course canal', nameJa: '教習所の水路' },
   bounds: { min: { x: -175, z: -135 }, max: { x: 175, z: 135 } },
   campus: { min: { x: -137, z: -97 }, max: { x: 137, z: 97 } },
   intersections: [
-    { id: 'X', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['cw', 'ce'], signalTiming: { greenA: 20, greenB: 16, yellow: 3, allRed: 2, offset: 0 }, crosswalks: true },
+    { id: 'X', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['cw', 'ce'], signalTiming: { greenA: 22, greenB: 16, yellow: 3, allRed: 2, offset: 0, rightArrow: 5 }, crosswalks: true },
     { id: 'Y', position: { x: -60, z: 0 }, control: 'signal', signalGroupA: ['cww', 'cw'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 10 }, crosswalks: true },
     { id: 'N0', position: { x: 0, z: -90 }, control: 'stop', stopRoads: ['xn'] },
     { id: 'S0', position: { x: 0, z: 90 }, control: 'stop', stopRoads: ['xs'] },
@@ -102,10 +104,12 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     course('xn', '北通り North road', 'N0', 'X', 30),
     course('xs', '南通り South road', 'X', 'S0', 30),
   ],
-  midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 30, width: 4 }],
+  midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 32, width: 4 }],
   railCrossings: [{ id: 'rail1', roadId: 'yn', s: 45, width: 6 }],
   coursePieces: [
     { id: 'scurve', kind: 'scurve', name: 'S-curve', nameJa: 'S字', points: sCurve(40, -4.0, -86.0, 7.5), width: 4.2, speedLimitKmh: 15 },
+    // 大曲線: a long, wide double bend between the centre road and the north loop (smooth steering at speed).
+    { id: 'curve', kind: 'scurve', name: 'Wide curve', nameJa: '大曲線', points: sCurve(-14, -4.0, -86.0, 5.5), width: 4.6, speedLimitKmh: 20 },
     { id: 'crank', kind: 'crank', name: 'Crank', nameJa: 'クランク', points: crank(92, -4.0, -86.0, 11), width: 4.0, speedLimitKmh: 10 },
     {
       id: 'hill',
@@ -140,6 +144,8 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     { id: 'scurve_entry', name: 'S-curve entry', nameJa: 'S字入口', position: { x: 36, z: -1.75 }, roadId: 'ce' },
     { id: 'crank_entry', name: 'Crank entry', nameJa: 'クランク入口', position: { x: 88, z: -1.75 }, roadId: 'ce' },
     { id: 'rail', name: 'Level crossing', nameJa: '踏切', position: { x: -58.25, z: -30 }, roadId: 'yn' },
+    { id: 'curve_entry', name: 'Wide curve entry', nameJa: '大曲線入口', position: { x: -18, z: -1.75 }, roadId: 'cw' },
+    { id: 'bridge', name: 'Canal bridge', nameJa: '水路の橋', position: { x: -38, z: 1.75 }, roadId: 'cw' },
   ],
   spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },
   dressingSeed: 20261202,

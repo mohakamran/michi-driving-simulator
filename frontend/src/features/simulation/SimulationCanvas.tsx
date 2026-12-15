@@ -39,7 +39,12 @@ export function SimulationCanvas({ engine, onAction }: { engine: SimulationEngin
       key={quality /* recreate the GL context when antialias/shadow settings change */}
       shadows={profile.shadows ? { type: THREE.PCFShadowMap } : false}
       dpr={[1, profile.maxDpr]}
-      gl={{ antialias: profile.antialias, powerPreference: 'high-performance' }}
+      gl={{
+        antialias: profile.antialias,
+        powerPreference: 'high-performance',
+        // Dev only: lets trailer.html copy frames for the release video (?capture).
+        preserveDrawingBuffer: import.meta.env.DEV && location.search.includes('capture'),
+      }}
       camera={{ fov: 62, near: 0.1, far: 1500, position: [0, 5, -10] }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;

@@ -74,7 +74,83 @@ export function buildAsphalt(net: RoadNetwork, layout: WorldLayout): THREE.Buffe
 }
 
 /** Kerbed block slabs. Returns paving (sidewalk ring) top, lot interior top, and kerb sides. */
+/** Parts of `r` outside the band x0..x1. */
+export function clipX(r: Rect, x0: number, x1: number): Rect[] {
+  const out: Rect[] = [];
+  if (r.minX < x0) out.push({ ...r, maxX: Math.min(r.maxX, x0) });
+  if (r.maxX > x1) out.push({ ...r, minX: Math.max(r.minX, x1) });
+  return out.filter((q) => q.maxX - q.minX > 0.01);
+}
+
+/** River band (x0..x1) of a map, if it has one. */
+export function riverBand(net: RoadNetwork): { x0: number; x1: number } | null {
+  const r = net.map.river;
+  return r ? { x0: r.x - r.width / 2, x1: r.x + r.width / 2 } : null;
+}
+
+/**
+ * River (川): water surface, stone embankment walls and bridge decks under the roads that
+ * cross it. Everything sits below road level, so the banks drop away like a real urban canal.
+ */
+export function buildRiver(net: RoadNetwork): { water: THREE.BufferGeometry; banks: THREE.BufferGeometry; decks: THREE.BufferGeometry } | null {
+  const band = riverBand(net);
+  if (!band) return null;
+  const WATER_Y = -1.6;
+  const BED_Y = -2.6;
+  const water = new THREE.PlaneGeometry(band.x1 - band.x0, 1600, 1, 40);
+  water.rotateX(-Math.PI / 2);
+  water.translate((band.x0 + band.x1) / 2, WATER_Y, 0);
+  // Road crossings (bridges): the embankment top drops below the carriageway there.
+  const crossings: { z0: number; z1: number; road: number; walk: number }[] = [];
+  for (const r of net.roads) {
+    if (Math.abs(r.dir.x) < 0.5) continue;
+    const xa = Math.min(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+    const xb = Math.max(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
+    if (xa > band.x0 || xb < band.x1) continue;
+    const z = r.fullStart.z;
+    crossings.push({ z0: z - r.halfWidth, z1: z + r.halfWidth, road: r.halfWidth, walk: r.def.sidewalkWidth });
+  }
+  const banks: THREE.BufferGeometry[] = [];
+  const { min, max } = net.map.bounds;
+  const wall = (x: number, z0: number, z1: number, top: number) => {
+    if (z1 - z0 < 0.01) return;
+    if (top > 0 && (z0 < min.z || z1 > max.z)) {
+      // Kerb height inside the town, ground level beyond it.
+      if (z0 < min.z) wall(x, z0, Math.min(z1, min.z), -0.02);
+      if (z1 > max.z) wall(x, Math.max(z0, max.z), z1, -0.02);
+      wall(x, Math.max(z0, min.z), Math.min(z1, max.z), top);
+      return;
+    }
+    const g = new THREE.BoxGeometry(0.5, top - BED_Y, z1 - z0);
+    g.translate(x, (top + BED_Y) / 2, (z0 + z1) / 2);
+    g.deleteAttribute('uv');
+    banks.push(g.toNonIndexed());
+  };
+  for (const [x, inward] of [[band.x0, 0.25], [band.x1, -0.25]] as const) {
+    const sorted = [...crossings].sort((a, b) => a.z0 - b.z0);
+    let z = -800;
+    for (const c of sorted) {
+      wall(x + inward, z, c.z0, CURB_HEIGHT);
+      wall(x + inward, c.z0, c.z1, -0.05);
+      z = c.z1;
+    }
+    wall(x + inward, z, 800, CURB_HEIGHT);
+  }
+  // Bridge decks: a concrete slab with a fascia beam under each crossing.
+  const decks: THREE.BufferGeometry[] = [];
+  for (const c of crossings) {
+    const zc = (c.z0 + c.z1) / 2;
+    const half = c.road + c.walk + 0.3;
+    const slab = new THREE.BoxGeometry(band.x1 - band.x0 + 1.2, 0.9, half * 2);
+    slab.translate((band.x0 + band.x1) / 2, -0.47, zc);
+    slab.deleteAttribute('uv');
+    decks.push(slab.toNonIndexed());
+  }
+  return { water, banks: mergeGeometries(banks)!, decks: mergeGeometries(decks)! };
+}
+
 export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; lots: THREE.BufferGeometry; kerbs: THREE.BufferGeometry } {
+  const river = riverBand(net);
   const paving = new QuadBatch();
   const lots = new QuadBatch();
   const kerbGeoms: THREE.BufferGeometry[] = [];
@@ -90,12 +166,25 @@ export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; l
     if (s.maxZ) paving.rect({ minX: b.min.x, maxX: b.max.x, minZ: inner.maxZ, maxZ: b.max.z }, h, 2);
     if (s.minX) paving.rect({ minX: b.min.x, maxX: inner.minX, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
     if (s.maxX) paving.rect({ minX: inner.maxX, maxX: b.max.x, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
+    const kerb = (r: Rect) => {
+      const box = new THREE.BoxGeometry(r.maxX - r.minX, h, r.maxZ - r.minZ);
+      box.translate((r.minX + r.maxX) / 2, h / 2 - 0.002, (r.minZ + r.maxZ) / 2);
+      box.deleteAttribute('uv');
+      kerbGeoms.push(box.toNonIndexed());
+    };
+    const blockRect: Rect = { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
+    if (river && river.x0 < b.max.x && river.x1 > b.min.x) {
+      // The river cuts through: lots on either bank; the pavements cross on the bridges.
+      for (const r of clipX(inner, river.x0, river.x1)) lots.rect(r, h, 6);
+      for (const r of clipX(blockRect, river.x0, river.x1)) kerb(r);
+      const span = { minX: Math.max(b.min.x, river.x0), maxX: Math.min(b.max.x, river.x1) };
+      if (s.minZ) kerb({ ...span, minZ: b.min.z, maxZ: inner.minZ });
+      if (s.maxZ) kerb({ ...span, minZ: inner.maxZ, maxZ: b.max.z });
+      continue;
+    }
     lots.rect(inner, h, 6);
     // Kerb box (side faces only matter visually).
-    const box = new THREE.BoxGeometry(w, h, d);
-    box.translate((b.min.x + b.max.x) / 2, h / 2 - 0.002, (b.min.z + b.max.z) / 2);
-    box.deleteAttribute('uv');
-    kerbGeoms.push(box.toNonIndexed());
+    kerb(blockRect);
   }
   return { paving: paving.build(), lots: lots.build(), kerbs: mergeGeometries(kerbGeoms)! };
 }

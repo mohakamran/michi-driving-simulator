@@ -19,6 +19,7 @@ import { LESSONS, type LessonDef } from '../../simulation/lessons/lessons';
 import { RANK_COLOUR, loadChallengeRecords } from './challengeRecords';
 import { DRIVING_SCHOOL_MAP } from '../../simulation/maps/drivingSchool';
 import { SoundPanel } from './SoundPanel';
+import { Credit } from '../../components/Credit';
 
 export interface DriveSetup {
   mapId: string;
@@ -323,8 +324,16 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: DriveSetup; onSetup: (s: DriveSetup) => void; onStart: () => void; onManual: () => void }) {
-  // Returning players land on the summary, first-timers walk through the steps.
-  const [step, setStep] = useState<Step>(() => (localStorage.getItem(SEEN_KEY) ? 'ready' : 'map'));
+  // Everyone walks through the steps in order: place → what to do → car → conditions → start.
+  // The tracker can jump back to a step already visited, never ahead past the next one.
+  const [step, setStepRaw] = useState<Step>('map');
+  const [furthest, setFurthest] = useState(0);
+  const setStep = (k: Step) => {
+    const i = STEPS.indexOf(k);
+    if (i > furthest + 1) return;
+    setFurthest((f) => Math.max(f, i));
+    setStepRaw(k);
+  };
   const [settings, setSettings] = useState(false);
   const fs = useFullscreen();
   const model = VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0];
@@ -386,14 +395,16 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           {STEPS.map((k, i) => {
             const on = k === step;
             const done = i < idx;
+            const locked = i > furthest + 1 || (i > idx + 1);
             return (
               <div key={k} className="flex items-center gap-1">
                 {i > 0 && <span className={`h-px w-4 sm:w-8 ${done || on ? 'bg-sky-400' : 'bg-white/15'}`} />}
                 <button
                   type="button"
                   onClick={() => setStep(k)}
+                  disabled={locked}
                   aria-current={on ? 'step' : undefined}
-                  className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm transition ${on ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+                  className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? 'bg-white text-slate-900' : 'text-slate-300 enabled:hover:bg-white/10 enabled:hover:text-white'}`}
                 >
                   <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${on ? 'bg-sky-500 text-white' : done ? 'bg-sky-500/30 text-sky-100' : 'bg-white/10'}`}>
                     {done ? '✓' : i + 1}
@@ -784,6 +795,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                       ['Q / E', t('Indicators left / right', 'ウインカー 左 / 右')],
                       ['L / K', t('Headlights / high beam', 'ライト / ハイビーム')],
                       [', / .', t('Gear down / up (N = neutral)', 'シフトダウン / アップ（N＝ニュートラル）')],
+                      ['↓ / S', t('Reverse: stop, then keep holding ↓ / S', '後退：停止後 ↓ / S を押し続ける')],
                       ['O', t('Rear camera on / off (shows in reverse)', 'バックモニター オン / オフ（後退時に表示）')],
                       ['C', t('Camera', '視点')],
                       ['Esc', t('Pause / end', '一時停止 / 終了')],
@@ -831,26 +843,26 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           ← {t('Back', '戻る')}
         </button>
         <div className="hidden min-w-0 flex-1 truncate text-center text-xs text-slate-400 md:block">
+          <Credit className="mr-2 text-amber-200/80" />·{' '}
           {school ? '🏫' : '🏙'} {activity} · {nameOf(model)} · {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
         </div>
+
         <div className="flex items-center gap-2">
           {step !== 'ready' && (
             <button type="button" onClick={() => setStep(STEPS[idx + 1])} className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-200">
               {t('Next', '次へ')}: {stepName[STEPS[idx + 1]]} →
             </button>
           )}
-          <button
-            type="button"
-            autoFocus={step === 'ready'}
-            onClick={start}
-            className={
-              step === 'ready'
-                ? 'rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3 text-base font-semibold shadow-lg shadow-sky-900/40 transition hover:brightness-110'
-                : 'rounded-xl px-4 py-2.5 text-sm font-semibold text-sky-200 ring-1 ring-sky-400/50 hover:bg-sky-400/10'
-            }
-          >
-            {startLabel}
-          </button>
+          {step === 'ready' && (
+            <button
+              type="button"
+              autoFocus
+              onClick={start}
+              className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3 text-base font-semibold shadow-lg shadow-sky-900/40 transition hover:brightness-110"
+            >
+              {startLabel}
+            </button>
+          )}
         </div>
       </footer>
       {settings && <SettingsDialog onClose={() => setSettings(false)} />}

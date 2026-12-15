@@ -1,0 +1,39 @@
+import { useT } from '../i18n';
+
+export const AUTHOR = 'Muhammad Kamran';
+export const AUTHOR_JA = 'ムハンマド・カムラン';
+export const REPO_URL = 'https://github.com/mohakamran/michi-driving-simulator';
+export const GITHUB_URL = 'https://github.com/mohakamran';
+export const WEBSITE_URL = 'https://kamranweb.vercel.app/';
+
+/** "A Muhammad Kamran production" credit, used on the landing page, menu, guide and in game. */
+export function Credit({ variant = 'line', className = '' }: { variant?: 'line' | 'badge' | 'footer'; className?: string }) {
+  const t = useT();
+  if (variant === 'badge') {
+    return (
+      <span className={`inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-xs font-medium tracking-wide text-amber-200 ${className}`}>
+        ✦ {t(`A ${AUTHOR} production`, `${AUTHOR_JA} 制作`)}
+      </span>
+    );
+  }
+  if (variant === 'footer') {
+    return (
+      <div className={`flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs ${className}`}>
+        <span>
+          <span className="font-semibold">MICHI 道</span> · {t(`A ${AUTHOR} production`, `${AUTHOR_JA} 制作`)}
+        </span>
+        <span>
+          {t('Designed & developed by', '企画・開発：')} <span className="font-semibold">{t(AUTHOR, `${AUTHOR_JA}（${AUTHOR}）`)}</span> ·{' '}
+          <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="underline hover:no-underline">
+            {t('Website', 'ウェブサイト')}
+          </a>{' '}
+          ·{' '}
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="underline hover:no-underline">
+            GitHub
+          </a>
+        </span>
+      </div>
+    );
+  }
+  return <span className={className}>{t(`A ${AUTHOR} production`, `${AUTHOR_JA} 制作`)}</span>;
+}

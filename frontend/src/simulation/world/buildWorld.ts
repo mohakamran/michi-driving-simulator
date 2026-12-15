@@ -11,6 +11,8 @@ import {
   buildBuildings,
   buildLinearProps,
   buildMarkings,
+  buildRiver,
+  riverBand,
 } from './geometryBuilders';
 import {
   asphaltTexture,
@@ -104,7 +106,8 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     snowMats.push([m, m.map, m.color.clone()]);
     return m;
   };
-  const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(1600, 1600)), snowy(track(std({ map: groundTex, color: '#8c9a72' }))));
+  const band = riverBand(net);
+  const ground = new THREE.Mesh(track(band ? groundWithGap(band.x0, band.x1) : new THREE.PlaneGeometry(1600, 1600)), snowy(track(std({ map: groundTex, color: '#8c9a72' }))));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.03;
   ground.receiveShadow = opts.shadows;
@@ -138,6 +141,14 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     mesh(blocks.paving, snowy(track(std({ map: pavingTexture() }))));
     mesh(blocks.lots, snowy(track(std({ map: lotTexture(), color: '#b5ad9a' }))));
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
+    // 川: the river, its stone embankments and the bridge decks.
+    const river = buildRiver(net);
+    if (river) {
+      const water = mesh(river.water, track(std({ color: '#3f6266', roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 })));
+      water.receiveShadow = false;
+      mesh(river.banks, track(std({ color: '#8f8a7e', roughness: 0.95 })));
+      mesh(river.decks, track(std({ color: '#b3afa5', roughness: 0.85 })), true, opts.shadows);
+    }
   }
   const grass = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
@@ -1316,4 +1327,17 @@ function tobidashiTexture(): THREE.Texture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** 1600 × 1600 ground plane with a north–south gap for a river (UVs as for the full plane). */
+function groundWithGap(x0: number, x1: number): THREE.BufferGeometry {
+  const part = (a: number, b: number) => {
+    const g = new THREE.PlaneGeometry(b - a, 1600);
+    g.translate((a + b) / 2, 0, 0);
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 800) / 1600, (pos.getY(i) + 800) / 1600);
+    return g;
+  };
+  return mergeGeometries([part(-800, x0), part(x1, 800)])!;
 }

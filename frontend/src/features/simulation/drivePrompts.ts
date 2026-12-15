@@ -10,6 +10,14 @@ type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
 /** A prompt for a driving event (null = nothing to show). Shown in free drives, missions and lessons alike. */
 export function promptForEvent(e: BehaviourEvent): PromptIn | null {
   switch (e.type) {
+    case 'following_close':
+      return {
+        key: 'following',
+        icon: '↔',
+        tone: 'warn',
+        en: `Too close! ${e.data.gap_m} m to the car ahead — keep at least ${e.data.guide_m} m (車間距離). Ease off the accelerator.`,
+        ja: `車間距離が短すぎます：前の車まで ${e.data.gap_m} m。${e.data.guide_m} m 以上あけましょう（アクセルを緩めて）。`,
+      };
     case 'signal_reminder': {
       const left = e.data.turn === 'left';
       return {

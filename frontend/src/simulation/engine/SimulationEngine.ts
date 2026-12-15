@@ -59,6 +59,7 @@ import { LessonSystem } from '../lessons/LessonSystem';
 import { LESSONS_BY_ID } from '../lessons/lessons';
 import { StartupRoutine, type StartupAction } from '../lessons/StartupRoutine';
 import { headTarget } from '../controls/headLook';
+import { TOUCH_STEER } from '../controls/touchInput';
 import type { Say } from '../lessons/lessons';
 import { SeededRandom, deriveSeed } from '../../utils/rng';
 import {
@@ -311,7 +312,7 @@ export class SimulationEngine {
       new SpeedLimitMonitor(scenario.thresholds),
       new LaneMonitor(this.network),
       new TurnMonitor(),
-      new FollowingMonitor(),
+      new FollowingMonitor(() => (this.environment.weather === 'clear' ? 1 : 2)),
     ];
     this.pedMonitor = new PedestrianMonitor(this.pedestrians);
     this.courseMonitor = new CourseMonitor(this.course, this.network, params);
@@ -509,6 +510,24 @@ export class SimulationEngine {
    * Move the selector (automatic: P←R←N←D) or change gear (manual: R←N←1…6). +1 = up, −1 = down.
    * R needs the car (nearly) stopped; a manual downshift that would over-rev the engine is refused.
    */
+  /** Backspace: straight into reverse when (nearly) stopped; pressed again, back to D / 1st. */
+  toggleReverse(): void {
+    const v = this.vehicle;
+    if (this.startup && !this.startup.complete) return;
+    const inR = v.transmission === 'MT' ? v.mtGear < 0 : v.gear === 'R';
+    if (!inR && Math.abs(v.vx) >= 0.8) return void this.emit('gear_refused', { gear: 'R', reason: 'moving' });
+    if (inR && v.vx < -0.5) return void this.emit('gear_refused', { gear: v.transmission === 'MT' ? '1' : 'D', reason: 'moving' });
+    const from = this.gearShown;
+    if (v.transmission === 'MT') {
+      v.mtGear = inR ? 1 : -1;
+      v.gear = inR ? 'D' : 'R';
+    } else {
+      v.gear = inR ? 'D' : 'R';
+      v.reverseHold = 0;
+    }
+    this.emit('gear_change', { from, to: this.gearShown, transmission: v.transmission, speed_kmh: round(Math.abs(v.vx) * 3.6, 1) });
+  }
+
   shift(dir: 1 | -1): void {
     const v = this.vehicle;
     if (this.startup && !this.startup.complete) return;
@@ -593,6 +612,10 @@ export class SimulationEngine {
     this.prevPose.yaw = v.yaw;
 
     let input = this.analog ?? this.shaper.step(this.raw, dt);
+    // A wrecked car cannot be driven: it rolls to a stop.
+    if (this.wrecked) input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    // On-screen wheel (touch): analog steering, pedals stay on the shaped digital input.
+    if (!this.analog && TOUCH_STEER.steer !== null) input = { ...input, steer: TOUCH_STEER.steer };
     const su = this.startup;
     if (su && !su.complete) {
       const hb = this.raw.handbrake || input.handbrake;
@@ -852,12 +875,19 @@ export class SimulationEngine {
     return add(this.vehicle.pos, scale(f, this.params.bodyCentreOffset + this.params.length / 2));
   }
 
+  /** Damage reached 100 %: the drive is over. */
+  wrecked = false;
+
   private registerImpact(key: string, impactSpeed: number, speedBefore: number, point: Vec2, data: Record<string, EventValue>): void {
     const last = this.recentContacts.get(key) ?? -Infinity;
     if (impactSpeed > 0.3 && this.simTime - last > 0.75) {
-      // Cosmetic damage indicator only: 4 % per m/s of closing speed above 1 m/s.
+      // Damage: 4 % per m/s of closing speed above 1 m/s. At 100 % the car is out of action.
       const dmg = Math.min(100 - this.damage, Math.max(0, impactSpeed - 1) * 4);
       this.damage += dmg;
+      if (this.damage >= 100 && !this.wrecked) {
+        this.wrecked = true;
+        this.emit('vehicle_wrecked', { collisions: this.collisionCount + 1, damage_pct: 100 });
+      }
       this.collisionCount += 1;
       this.lastCollisionTime = this.simTime;
       const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type));

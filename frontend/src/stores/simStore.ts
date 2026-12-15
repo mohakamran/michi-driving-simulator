@@ -33,6 +33,9 @@ export interface HudSnapshot {
   simTime: number;
   distanceM: number;
   damagePct: number;
+  /** Gap to the car ahead (m) and the guideline distance (m); null when nobody is close ahead. */
+  leadGapM?: number | null;
+  guideGapM?: number;
   collisions: number;
   sinceCollisionS: number;
   locationLabel: string;
@@ -71,7 +74,7 @@ export interface HudSnapshot {
   lights: 'off' | 'low' | 'high';
 }
 
-export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'ended';
+export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'arrested' | 'wrecked' | 'ended';
 
 export interface MissionHud {
   title: string;
@@ -144,6 +147,12 @@ interface SimUiState {
   resetSession: () => void;
   /** Rear camera (バックモニター) switched on: it shows while reversing. */
   rearCam: boolean;
+  /** Phone / tablet layout with on-screen driving controls. */
+  touch: boolean;
+  setTouch: (on: boolean) => void;
+  /** Phone-sized touch screen: minimal HUD. */
+  compact: boolean;
+  setCompact: (on: boolean) => void;
   setRearCam: (on: boolean) => void;
   toggleRearCam: () => void;
 }
@@ -221,6 +230,10 @@ export const useSimStore = create<SimUiState>((set) => ({
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),
   rearCam: false,
+  touch: false,
+  setTouch: (on) => set({ touch: on }),
+  compact: false,
+  setCompact: (on) => set({ compact: on }),
   setRearCam: (on) => set({ rearCam: on }),
   toggleRearCam: () => set((s) => ({ rearCam: !s.rearCam })),
   resetSession: () =>

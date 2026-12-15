@@ -62,7 +62,10 @@ export class PenaltySystem {
         break;
       case 'tailgating_start':
         code = 'following_distance';
-        detail = tr(`headway ${e.data.time_headway_s} s`, `車間 ${e.data.time_headway_s} 秒`);
+        detail = tr(
+          `${e.data.gap_m} m behind the car ahead at ${Math.round(Number(e.data.speed_kmh))} km/h — keep at least ${e.data.guide_m} m`,
+          `${Math.round(Number(e.data.speed_kmh))} km/h で前の車まで ${e.data.gap_m} m — ${e.data.guide_m} m 以上あけましょう`,
+        );
         break;
       case 'turn_without_signal':
       case 'lane_change_without_signal':

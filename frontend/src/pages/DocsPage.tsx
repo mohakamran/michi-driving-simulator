@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { Credit, REPO_URL } from '../components/Credit';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -65,6 +66,7 @@ export function DocsPage() {
     ['lights', t('Lights, indicators and checks', 'ライト・合図・安全確認')],
     ['wheel', t('Steering wheels and pedals', 'ハンドルとペダル')],
     ['research', t('Collecting research data', '研究データの収集')],
+    ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
   ];
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -82,6 +84,11 @@ export function DocsPage() {
             'MICHIの遊び方を順番に説明します。運転の準備、教官の指示、ミッション、結果の見かたまで。右上の 日本語 / EN でいつでも言語を切り替えられます。',
           )}
         </p>
+
+        <a href="#offline" className="mt-5 block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+          🐢 {t('Laggy, slow to load or stuck on a page? You can download MICHI and run it on your own computer — even offline.', '重い・読み込みが遅い・画面が止まる場合は、MICHI をダウンロードして自分のPCで動かせます（オフラインでも可）。')}{' '}
+          <span className="font-semibold underline">{t('How →', '手順 →')}</span>
+        </a>
 
         <nav aria-label={t('Contents', '目次')} className="mt-6 rounded-lg border border-slate-200 bg-slate-50 px-5 py-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Contents', '目次')}</div>
@@ -340,6 +347,11 @@ export function DocsPage() {
             <li>{t('Watch the speed-limit sign at the bottom right. Many streets in town are 30 km/h zones.', '右下の制限速度標識を確認しましょう。街には30 km/h区域が多くあります。')}</li>
             <li>{t('Give way to pedestrians at crossings: stop and wait until they have crossed.', '横断歩道では歩行者優先。渡り終えるまで止まって待ちます。')}</li>
             <li>{t('If you get stuck, press R to reset the car onto the road.', '動けなくなったら R で車を道路に戻せます。')}</li>
+            <li>{t('Keep your distance (車間距離): at least your speed − 15 m (40 km/h → 25 m), twice that in rain or snow. The chip under the speedometer turns amber when you are too close; staying under half the distance for 3 s is a violation (1 point, ¥6,000).', '車間距離を保ちましょう：速度 −15 m 以上（40 km/h なら 25 m）、雨や雪の日はその2倍。近すぎるとスピードメーター下の表示が黄色に。目安の半分未満が3秒続くと違反（1点・6,000円）。')}</li>
+            <li>{t('To reverse (every car, automatic or manual): stop with ↓ / S and keep holding it — after a moment the car backs up. Press ↑ / W to stop and drive forward again. (Backspace also selects R directly.)', '後退（AT・MT 共通）：↓ / S で停止し、そのまま押し続けると少しして後退します。↑ / W で止まり、再び前進。（Backspace でも直接 R に入ります）')}</li>
+            <li>{t('The damage bar fills with every hit. At 100% the car is out of action and the drive ends — you can restart or go back to the menu.', '損傷バーは衝突のたびに増えます。100% になると車は動かなくなり運転終了。やり直すかメニューに戻れます。')}</li>
+            <li>{t('Look out for curve mirrors (カーブミラー) at blind junctions: the mirror shows the cross street, and you get a warning when a car is coming.', '見通しの悪い交差点ではカーブミラーを確認。鏡に交差道路が映り、車が来ると警告が出ます。')}</li>
+            <li>{t('On a phone or tablet, the on-screen wheel, pedals and buttons appear automatically. Phones get a minimal screen; tap 🗺 for the map and ⋯ for more buttons. Upright and sideways both work.', 'スマホ・タブレットでは画面上にハンドル・ペダル・ボタンが自動で表示されます。スマホは表示を最小限に。🗺 で地図、⋯ でその他のボタン。縦向き・横向きどちらでも使えます。')}</li>
           </ul>
         </Section>
 
@@ -477,6 +489,74 @@ export function DocsPage() {
             )}
           </p>
         </Section>
+        <Section id="offline" title={t('16. Slow or stuck? Run MICHI on your own computer', '16. 重い・止まる場合：自分のPCで動かす')}>
+          <p>
+            {t(
+              'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag or stop on a page. You can run exactly the same simulator from the source code on your own computer instead. Once it is installed it needs no internet at all.',
+              'オンライン版は3Dの街をまるごとブラウザに読み込むため、回線が遅い場合や古いPCでは重くなったり、画面が止まったりすることがあります。その場合は、同じシミュレーターをソースコードから自分のPCで動かせます。インストール後はインターネット不要です。',
+            )}
+          </p>
+          <p className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900">
+            💻 {t(
+              'Recommended: a desktop PC or laptop (best), or a tablet. MICHI is a full 3-D simulator — on a mobile phone it may lag, heat up or show missing details, so use a phone only for a short try.',
+              '推奨：デスクトップPC・ノートPC（最適）またはタブレット。MICHI は本格的な3Dシミュレーターのため、スマートフォンでは動作が重くなる・発熱する・一部が表示されないことがあります。スマホはお試し程度にご利用ください。',
+            )}
+          </p>
+          <p>
+            <span className="font-semibold">{t('Source code:', 'ソースコード：')}</span>{' '}
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+              {REPO_URL}
+            </a>
+          </p>
+          <div className="font-semibold text-slate-800">{t('What you need (free)', '必要なもの（無料）')}</div>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <b>Node.js</b> {t('— version 20 or newer (the “LTS” download). npm comes with it:', '— バージョン 20 以上（「LTS」版）。npm も一緒に入ります：')}{' '}
+              <a href="https://nodejs.org/" target="_blank" rel="noreferrer" className="text-blue-800 underline">nodejs.org</a>
+            </li>
+            <li>
+              <b>Git</b> {t('— to download the code (or use “Code → Download ZIP” on GitHub instead):', '— コードの取得に使います（GitHub の「Code → Download ZIP」でも可）：')}{' '}
+              <a href="https://git-scm.com/" target="_blank" rel="noreferrer" className="text-blue-800 underline">git-scm.com</a>
+            </li>
+            <li>{t('A desktop browser: Chrome or Edge recommended. About 500 MB of disk space.', 'PC 用ブラウザ（Chrome または Edge 推奨）。空き容量 約500 MB。')}</li>
+          </ul>
+          <div className="font-semibold text-slate-800">{t('Install and run (Terminal on Mac / Linux, PowerShell on Windows)', 'インストールと起動（Mac/Linux はターミナル、Windows は PowerShell）')}</div>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>
+              {t('Download the code:', 'コードを取得：')}
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">git clone {REPO_URL}.git</pre>
+            </li>
+            <li>
+              {t('Go into the app folder and install its libraries (once; needs internet):', 'アプリのフォルダーに移動し、ライブラリをインストール（初回のみ・要インターネット）：')}
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">{'cd michi-driving-simulator/frontend\nnpm install'}</pre>
+            </li>
+            <li>
+              {t('Start it:', '起動：')}
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">npm run dev</pre>
+              {t('then open', '表示されたら')}{' '}
+              <code className="rounded bg-slate-100 px-1">http://localhost:5173</code>{' '}
+              {t('in your browser.', 'をブラウザで開きます。')}
+            </li>
+            <li>
+              {t('For the smoothest version, build it once and run the optimised build:', 'さらに軽く動かすには、一度ビルドして最適化版を起動します：')}
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-900 px-3 py-2 text-xs text-slate-100">{'npm run build\nnpm run preview'}</pre>
+              {t('and open the address it shows (usually http://localhost:4173).', '表示されたアドレス（通常 http://localhost:4173）を開きます。')}
+            </li>
+          </ol>
+          <p>
+            {t(
+              'Next time, just run “npm run dev” (or “npm run preview”) in the frontend folder — no internet needed. To get updates later, run “git pull” and then “npm install” again.',
+              '次回からは frontend フォルダーで「npm run dev」（または「npm run preview」）を実行するだけです（インターネット不要）。更新するときは「git pull」のあと「npm install」をもう一度実行します。',
+            )}
+          </p>
+          <p className="rounded-md bg-slate-50 px-3 py-2">
+            {t(
+              'Still slow? In ⚙ Settings set Graphics quality to Low, use the chase camera, and set traffic and pedestrians to Low. Close other browser tabs and plug in a laptop charger.',
+              'それでも重い場合：⚙ 設定で画質を「低」にし、追従カメラを使い、交通量・歩行者を「少ない」にします。他のタブを閉じ、ノートPCは電源につなぎましょう。',
+            )}
+          </p>
+        </Section>
+        <Credit variant="footer" className="mt-10 border-slate-200 text-slate-500" />
       </div>
     </div>
   );

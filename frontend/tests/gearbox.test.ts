@@ -65,9 +65,24 @@ describe('manual gearbox (MT)', () => {
     expect(Math.abs(kmh(e))).toBeLessThan(0.5);
     e.shift(-1);
     expect(e.gearShown).toBe('R');
-    run(e, 1.5, { ...IDLE, up: true });
+    // Keyboard: in reverse, ↓ / S backs up.
+    run(e, 1.5, { ...IDLE, down: true });
     expect(kmh(e)).toBeLessThan(-3);
   });
+});
+
+describe('reverse with the arrow keys / WASD, every car', () => {
+  for (const tr of ['AT', 'MT'] as const) {
+    it(`${tr}: hold ↓ at a stop to reverse, ↑ to drive forward again`, () => {
+      const e = new SimulationEngine(cfg(tr));
+      run(e, 2.5, { ...IDLE, down: true });
+      expect(e.gearShown).toBe('R');
+      expect(kmh(e)).toBeLessThan(-3);
+      run(e, 3, { ...IDLE, up: true }); // brakes the reverse, then engages forward
+      expect(e.gearShown).toBe(tr === 'MT' ? '1' : 'D');
+      expect(kmh(e)).toBeGreaterThan(3);
+    });
+  }
 });
 
 describe('automatic selector (AT)', () => {

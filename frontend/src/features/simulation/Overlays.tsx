@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { isDaylight, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type TimeOfDay, type Weather } from '../../simulation/scenarios/types';
 import { SoundPanel } from './SoundPanel';
+import { Credit } from '../../components/Credit';
 import { useT, type T } from '../../i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../utils/fullscreen';
@@ -25,6 +26,8 @@ export const controls = (t: T): [string, string][] => [
   ['L', t('Headlights on / off (tail lights too) — required at night', 'ライト（前照灯・尾灯）のオン / オフ — 夜間は必須')],
   ['K', t('High beam on / off — dip it for oncoming cars', 'ハイビーム切替 — 対向車がいるときは下向きに')],
   [', / .', t('Shift down / up — automatic: P R N D selector; manual: R N 1–6', 'シフトダウン / アップ — AT：P R N D、MT：R N 1〜6')],
+  ['↓ / S (hold)', t('Reverse — every car: stop, keep holding ↓ / S and the car backs up. ↑ / W stops it and drives forward again', '後退（全車共通）：停止後も ↓ / S を押し続けると後退。↑ / W で止まり、再び前進')],
+  ['Backspace', t('Reverse gear (R) straight away when stopped (then ↓ / S backs up); press again for D / 1st', '停止中にすぐ R へ（その後 ↓ / S で後退）。もう一度押すと D / 1速')],
   ['O', t('Rear camera (バックモニター) on / off — it shows while reversing', 'バックモニター オン / オフ — 後退時に表示')],
   ['R', t('Reset vehicle to nearest lane', '車を近くの車線に戻す')],
   ['M', t('Enlarge / shrink the map', '地図の拡大 / 縮小')],
@@ -80,19 +83,6 @@ function QualityPicker() {
         </button>
       ))}
     </div>
-  );
-}
-
-function FovPicker() {
-  const fov = useSettings((s) => s.driverFov);
-  const setFov = useSettings((s) => s.setDriverFov);
-  const t = useT();
-  return (
-    <label className="flex items-center gap-3 text-sm">
-      <span className="text-slate-600">{t('Driver view width', '運転席の視野')}</span>
-      <input type="range" min={55} max={95} step={1} value={fov} onChange={(e) => setFov(Number(e.target.value))} className="w-40" />
-      <span className="font-mono text-xs text-slate-500">{fov}°</span>
-    </label>
   );
 }
 
@@ -254,6 +244,7 @@ export function PauseOverlay(props: {
       <div className="mt-5">
         <SoundPanel />
       </div>
+      <Credit variant="footer" className="mt-4 border-slate-200 text-[11px] text-slate-400" />
       {props.onEnvironment && (
         <div className="mt-5">
           <EnvironmentPicker value={props.environment} onChange={props.onEnvironment} />
@@ -261,9 +252,6 @@ export function PauseOverlay(props: {
       )}
       <div className="mt-3">
         <QualityPicker />
-      </div>
-      <div className="mt-3">
-        <FovPicker />
       </div>
       <div className="mt-5">
         <ControlsTable />

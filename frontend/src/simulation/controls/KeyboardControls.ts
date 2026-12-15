@@ -24,7 +24,8 @@ export type ControlAction =
   | 'high_beam'
   | 'rear_camera'
   | 'shift_up'
-  | 'shift_down';
+  | 'shift_down'
+  | 'reverse';
 
 const DRIVE_KEYS: Record<string, keyof RawControls> = {
   KeyW: 'up',
@@ -49,6 +50,7 @@ const ACTION_KEYS: Record<string, ControlAction> = {
   KeyO: 'rear_camera',
   Period: 'shift_up',
   Comma: 'shift_down',
+  Backspace: 'reverse',
   Digit0: 'rear_camera',
   Numpad0: 'rear_camera',
   F3: 'debug',

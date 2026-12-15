@@ -247,6 +247,44 @@ export function PoliceBanner() {
 }
 
 /** Game over: the police caught the participant. Shown in Japanese and English together, whatever the UI language. */
+/** Damage reached 100 %: the car cannot be driven any more. */
+export function WreckedOverlay({ onRestart, onGarage, onSummary, collisions }: { onRestart: () => void; onGarage: () => void; onSummary: () => void; collisions: number }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-amber-600" role="alertdialog" aria-labelledby="wreck-title">
+        <div className="bg-gradient-to-r from-amber-600 to-red-700 px-6 py-4 text-white">
+          <div className="text-xs tracking-[0.3em]">GAME OVER · ゲームオーバー</div>
+          <div id="wreck-title" className="text-2xl font-bold">車が大破しました</div>
+          <div className="text-lg font-semibold text-white/90">Your car is too damaged to drive</div>
+        </div>
+        <div className="space-y-2 px-6 py-4 text-sm">
+          <p>
+            損傷が 100% に達しました（衝突 {collisions} 回）。この車ではもう運転できません。
+            <br />
+            <span className="text-slate-500">Damage reached 100% after {collisions} collision{collisions === 1 ? '' : 's'}. You can't drive this car any further.</span>
+          </p>
+          <p className="text-slate-600">
+            速度を落とし、車間距離を保ち、障害物に注意しましょう。
+            <br />
+            <span className="text-slate-500">Next time: slow down, keep your distance and watch for obstacles.</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3">
+          <button type="button" onClick={onSummary} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
+            結果 · Summary
+          </button>
+          <button type="button" onClick={onGarage} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
+            メニュー · Menu
+          </button>
+          <button type="button" autoFocus onClick={onRestart} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+            もう一度 · Restart ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ArrestOverlay({ onRestart, onGarage }: { onRestart: () => void; onGarage: () => void }) {
   const a = useSimStore((s) => s.arrest);
   if (!a) return null;

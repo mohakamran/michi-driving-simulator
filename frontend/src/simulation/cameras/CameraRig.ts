@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import type { VehicleParams } from '../vehicles/params';
 import { wrapAngle } from '../../utils/math';
 
-export type CameraMode = 'chase' | 'driver' | 'overhead';
-export const CAMERA_MODES: CameraMode[] = ['chase', 'driver', 'overhead'];
+export type CameraMode = 'chase' | 'far' | 'driver' | 'hood' | 'bumper' | 'cinematic' | 'overhead';
+/** Order the C key steps through. */
+export const CAMERA_MODES: CameraMode[] = ['chase', 'driver', 'hood', 'bumper', 'far', 'cinematic', 'overhead'];
 export const CAMERA_LABEL: Record<CameraMode, string> = {
   chase: 'Chase (3rd person)',
+  far: 'Far chase',
   driver: "Driver's eye (RHD)",
+  hood: 'Bonnet',
+  bumper: 'Bumper',
+  cinematic: 'Cinematic',
   overhead: 'Overhead (debug)',
 };
 
@@ -42,14 +47,31 @@ export class CameraRig {
   /** Smoothed head offset in the vehicle frame (inertia under acceleration / cornering). */
   private head = new THREE.Vector3();
   private time = 0;
-  /** Driver-view field of view (deg). */
-  driverFov = 70;
+  /**
+   * Fixed driver view, worked out per car (see setDriverFrame): the horizontal field of view a
+   * driver takes in with eyes and peripheral vision, and a slight turn toward the lane centre
+   * (left of a right-hand-drive seat), so the road, the rear-view mirror and both door mirrors
+   * are on screen together.
+   */
+  private driverHfov = (100 * Math.PI) / 180;
+  private viewBias = 0;
   /** Smoothed head turn (rad, + = left) and tilt. */
   private lookYaw = 0;
   private lookPitch = 0;
   lookTarget = { yaw: 0, pitch: 0 };
 
   constructor(private readonly params: VehicleParams) {}
+
+  /** Fit the driver view to this car: `eye` and door `mirrors` in the body frame (+X left, +Z forward). */
+  setDriverFrame(eye: THREE.Vector3, mirrors: THREE.Vector3[]): void {
+    if (!mirrors.length) return;
+    const ang = mirrors.map((m) => Math.atan2(m.x - eye.x, m.z - eye.z));
+    const lo = Math.min(...ang);
+    const hi = Math.max(...ang);
+    this.viewBias = Math.max(-0.26, Math.min(0.26, (lo + hi) / 2));
+    const half = Math.max(hi - this.viewBias, this.viewBias - lo) + 0.13; // + half a mirror and a margin
+    this.driverHfov = Math.max((96 * Math.PI) / 180, Math.min((118 * Math.PI) / 180, 2 * half));
+  }
 
   snap(): void {
     this.initialised = false;
@@ -66,15 +88,41 @@ export class CameraRig {
     this.smoothYaw += wrapAngle(t.yaw - this.smoothYaw) * k;
     this.smoothHeight += (t.y - this.smoothHeight) * (1 - Math.exp(-dt * 8));
 
-    if (this.mode === 'chase') {
-      const dist = 6.4 + Math.min(t.speed, 30) * 0.035;
+    if (this.mode === 'chase' || this.mode === 'far') {
+      const far = this.mode === 'far';
+      const dist = (far ? 11.5 : 6.4) + Math.min(t.speed, 30) * (far ? 0.06 : 0.035);
       const fx = Math.sin(this.smoothYaw);
       const fz = Math.cos(this.smoothYaw);
-      cam.position.set(t.x - fx * dist, this.smoothHeight + 2.5, t.z - fz * dist);
+      cam.position.set(t.x - fx * dist, this.smoothHeight + (far ? 4.6 : 2.5), t.z - fz * dist);
       this.look.set(t.x + fx * 3.5, this.smoothHeight + 1.0, t.z + fz * 3.5);
       cam.up.set(0, 1, 0);
       cam.lookAt(this.look);
       this.setFov(cam, 62 + Math.min(t.speed, 30) * 0.12);
+      cam.near = 0.1;
+    } else if (this.mode === 'hood' || this.mode === 'bumper') {
+      // Fixed to the body: on the bonnet just ahead of the windscreen, or low on the front bumper.
+      const p = this.params;
+      const hood = this.mode === 'hood';
+      const front = p.length / 2 + (p.bodyCentreOffset ?? 0);
+      this.tmpEuler.set(-t.pitch, t.yaw, t.roll, 'YXZ');
+      this.tmpQuat.setFromEuler(this.tmpEuler);
+      this.tmpVec.set(0, hood ? p.cgHeight + p.driverEye.up + 0.12 : 0.55, hood ? p.driverEye.forward + 0.55 : front + 0.05).applyQuaternion(this.tmpQuat);
+      cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
+      this.tmpEuler.set(t.pitch - (hood ? 0.06 : 0.02), t.yaw + Math.PI, -t.roll, 'YXZ');
+      cam.quaternion.setFromEuler(this.tmpEuler);
+      cam.up.set(0, 1, 0);
+      this.setFov(cam, hood ? 68 : 74);
+      cam.near = 0.05;
+    } else if (this.mode === 'cinematic') {
+      // Slow orbit around the car at a low height, like a replay camera.
+      this.time += dt;
+      const a = this.smoothYaw + Math.PI * 0.75 + this.time * 0.12;
+      const r = 7.5;
+      cam.position.set(t.x + Math.sin(a) * r, this.smoothHeight + 1.4, t.z + Math.cos(a) * r);
+      this.look.set(t.x, this.smoothHeight + 0.7, t.z);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.look);
+      this.setFov(cam, 50);
       cam.near = 0.1;
     } else if (this.mode === 'driver') {
       const e = this.params.driverEye;
@@ -102,10 +150,12 @@ export class CameraRig {
         .applyQuaternion(this.tmpQuat);
       cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
       // Look straight ahead with a slight downward tilt.
-      this.tmpEuler.set(t.pitch - 0.11 + this.lookPitch, t.yaw + Math.PI + this.lookYaw, -t.roll, 'YXZ');
+      this.tmpEuler.set(t.pitch - 0.11 + this.lookPitch, t.yaw + Math.PI + this.lookYaw + this.viewBias, -t.roll, 'YXZ');
       cam.quaternion.setFromEuler(this.tmpEuler);
       cam.up.set(0, 1, 0);
-      this.setFov(cam, this.driverFov);
+      // Same horizontal view on every screen shape (within sensible vertical limits).
+      const vfov = (2 * Math.atan(Math.tan(this.driverHfov / 2) / Math.max(cam.aspect, 0.5)) * 180) / Math.PI;
+      this.setFov(cam, Math.max(50, Math.min(82, vfov)));
       cam.near = 0.05;
     } else {
       cam.position.set(t.x, 85, t.z + 0.001);

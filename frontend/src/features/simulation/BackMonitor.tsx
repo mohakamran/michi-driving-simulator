@@ -153,7 +153,7 @@ export function BackMonitorPanel() {
   }, [active]);
   if (!active) return null;
   return (
-    <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 overflow-hidden rounded-xl border-4 border-slate-900 bg-black shadow-2xl ring-1 ring-white/20">
+    <div className="pointer-events-none absolute bottom-24 left-3 lg:left-1/2 lg:-translate-x-1/2 overflow-hidden rounded-xl border-4 border-slate-900 bg-black shadow-2xl ring-1 ring-white/20">
       <canvas ref={canvas} width={BACK_W} height={BACK_H} className="block h-[180px] w-[288px] sm:h-[200px] sm:w-[320px]" />
       <div className="absolute top-1 left-2 rounded bg-black/55 px-1.5 text-[10px] font-semibold text-white">📷 {t('Rear camera', 'バックモニター')}</div>
       <div className="absolute right-0 bottom-0 left-0 bg-black/60 px-2 py-0.5 text-center text-[10px] text-amber-200">

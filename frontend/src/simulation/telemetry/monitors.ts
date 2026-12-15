@@ -348,21 +348,52 @@ export class TurnMonitor implements Monitor {
   }
 }
 
-/** Following too closely: time headway below threshold at speed for a sustained period. */
+/**
+ * Japanese guideline following distance (車間距離の目安), metres: speed − 15 m up to 60 km/h,
+ * the speed in metres above (60 km/h → 45 m, 80 km/h → 80 m); doubled on wet / snowy roads.
+ * The law (道路交通法 第26条) sets no figure — enough to stop if the car ahead brakes suddenly.
+ */
+export function guideGap(kmh: number, wetFactor = 1): number {
+  return Math.max(5, kmh <= 60 ? kmh - 15 : kmh) * wetFactor;
+}
+
+/**
+ * Following too closely (車間距離不保持). A warning when the gap stays under the guideline,
+ * the violation when it stays under half of it (and under 1.5 s) for a sustained period.
+ */
 export class FollowingMonitor implements Monitor {
   private t = 0;
+  private warnT = 0;
+  private warned = false;
+  private lastWarn = -Infinity;
   private active = false;
   private start = 0;
   private minHeadway = Infinity;
 
   constructor(
-    private readonly headwayThreshold = 1.0,
-    private readonly minSpeed = 30 / 3.6,
+    private readonly wetFactor: () => number = () => 1,
+    private readonly minSpeed = 20 / 3.6,
     private readonly minDuration = 3,
   ) {}
 
   update(f: MonitorFrame, emit: Emit): void {
-    const close = f.lead !== null && f.speed >= this.minSpeed && f.lead.headway < this.headwayThreshold;
+    const kmh = f.speed * MS_TO_KMH;
+    const wet = this.wetFactor();
+    const guide = guideGap(kmh, wet);
+    const moving = f.lead !== null && f.speed >= this.minSpeed;
+    // Warning: under the guideline for 1.5 s (at most every 20 s).
+    if (moving && f.lead!.gap < guide) {
+      this.warnT += f.dt;
+      if (!this.warned && this.warnT >= 1.5 && f.simTime - this.lastWarn > 20) {
+        this.warned = true;
+        this.lastWarn = f.simTime;
+        emit('following_close', { gap_m: round(f.lead!.gap, 1), guide_m: round(guide, 0), speed_kmh: round(kmh, 1) });
+      }
+    } else if (!moving || f.lead!.gap > guide * 1.1) {
+      this.warnT = 0;
+      this.warned = false;
+    }
+    const close = moving && f.lead!.gap < guide * 0.5 && f.lead!.headway < 1.5 * wet;
     if (close) {
       this.t += f.dt;
       this.minHeadway = Math.min(this.minHeadway, f.lead!.headway);
@@ -370,13 +401,14 @@ export class FollowingMonitor implements Monitor {
         this.active = true;
         this.start = f.simTime;
         emit('tailgating_start', {
-          time_headway_s: round(f.lead!.headway, 3),
-          gap_m: round(f.lead!.gap, 2),
-          speed_kmh: round(f.speed * MS_TO_KMH, 2),
+          time_headway_s: round(f.lead!.headway, 2),
+          gap_m: round(f.lead!.gap, 1),
+          guide_m: round(guide, 0),
+          speed_kmh: round(kmh, 1),
         });
       }
     } else {
-      const released = f.lead === null || f.lead.headway > this.headwayThreshold * 1.3 || f.speed < this.minSpeed * 0.7;
+      const released = !moving || f.lead!.gap > guide * 0.7 || f.speed < this.minSpeed * 0.7;
       if (released) {
         if (this.active) emit('tailgating_end', { duration_s: round(f.simTime - this.start, 3), min_headway_s: round(this.minHeadway, 3) });
         this.active = false;

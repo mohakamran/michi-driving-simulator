@@ -106,6 +106,8 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const expanded = useSimStore((s) => s.mapExpanded);
   const cockpit = useSimStore((s) => s.cameraMode === 'driver');
+  const touch = useSimStore((s) => s.touch);
+  const compact = useSimStore((s) => s.compact);
   const toggleMap = useSimStore((s) => s.toggleMap);
   const nav = useSimStore((s) => s.hud.nav);
   const destinationId = useSimStore((s) => s.destinationId);
@@ -113,7 +115,7 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
   const t = useT();
   const MANOEUVRE_TEXT = manoeuvreText(t);
   const [zoom, setZoom] = useState(1);
-  const size = expanded ? 400 : 190;
+  const size = expanded ? (compact ? 230 : touch ? 260 : 400) : touch ? 120 : 190;
 
   useEffect(() => {
     const base = renderBase(engine);
@@ -261,8 +263,24 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
     return () => cancelAnimationFrame(raf);
   }, [engine, size, expanded, headingUp, zoom]);
 
+  // Phones: the map folds away to a small button (tap to open), with just the next turn shown.
+  if (compact && !expanded) {
+    return (
+      <div className="pointer-events-auto absolute top-12 right-2 flex flex-col items-end gap-1 select-none">
+        <button type="button" onClick={toggleMap} className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/70 text-lg shadow" aria-label={t('Open map', '地図を開く')}>
+          🗺
+        </button>
+        {nav && !engine.lesson && (
+          <div className="flex items-center gap-1 rounded-md bg-blue-950/80 px-2 py-1 text-[11px] text-white">
+            <span className="text-base leading-none">{MANOEUVRE_GLYPH[nav.manoeuvre]}</span>
+            {Math.round(nav.distanceM)} m
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
-    <div className={`pointer-events-auto absolute right-4 flex flex-col items-end gap-2 select-none ${cockpit ? 'top-14' : 'bottom-28'}`}>
+    <div className={`pointer-events-auto absolute flex flex-col items-end gap-2 select-none ${compact ? 'top-12 right-2' : `right-4 ${cockpit || touch ? 'top-14' : 'bottom-28'}`}`}>
       {nav && !engine.lesson && (
         <div className="flex items-center gap-3 rounded-md bg-blue-950/80 px-3 py-2 text-white backdrop-blur-sm" style={{ width: size }}>
           <span className="text-3xl leading-none">{MANOEUVRE_GLYPH[nav.manoeuvre]}</span>

@@ -136,6 +136,14 @@ export interface MapDef {
   name: string;
   /** World bounds (inclusive) of the drivable/visible area. */
   bounds: { min: Vec2; max: Vec2 };
+  /**
+   * Junction mouth (m): lanes, stop lines and crosswalks start this far back from the crossing
+   * road's kerb line, so turns have a realistic radius (≈ 4 m for a 2 m flare) instead of
+   * pivoting inside a box no wider than the roads.
+   */
+  junctionFlare?: number;
+  /** A north–south river (canal with stone embankments) crossing the town; roads cross it on bridges. */
+  river?: { x: number; width: number; name: string; nameJa: string };
   intersections: IntersectionDef[];
   roads: RoadDef[];
   midblockCrosswalks: MidblockCrosswalkDef[];

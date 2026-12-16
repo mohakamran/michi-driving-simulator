@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { Figure, SiteLayout } from './SiteLayout';
+import { ModelCreditsTable } from '../../components/ModelCredits';
 
 function Feature({ id, icon, title, children, img, alt, caption }: { id: string; icon: string; title: string; children: ReactNode; img?: string; alt?: string; caption?: string }) {
   return (
@@ -28,6 +29,7 @@ export function FeaturesPage() {
     ['trailer', t('Release trailer', 'リリース映像')],
     ['skilltest', t('Test my driving', '運転技能チェック')],
     ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
+    ['realvehicles', t('Real Japanese vehicles', '実在の日本の乗り物')],
     ['riderview', t("Rider's view and mirrors", 'ライダー視点とミラー')],
     ['ebike', t('Electric-assist bicycle', '電動アシスト自転車')],
     ['bigbikes', t('Big motorbikes', '大型バイク')],
@@ -124,6 +126,22 @@ export function FeaturesPage() {
       </Feature>
       <Figure src="/img/features/bicycle-ride.jpg" alt={t('Riding the city bicycle', '自転車で走行')} caption={t('Riding the bicycle on the left of the road. The rules reminder appears at the start of each ride.', '車道の左側を自転車で走行。走り始めにルールの案内が出ます。')} />
       <Figure src="/img/features/motorbikes.jpg" alt={t('Motorbikes', 'バイク')} caption={t('The Motorbikes tab: 50 cc scooter (原付) and 250 cc motorcycle, with a turntable preview.', 'バイクのタブ：50cc原付と250ccバイク。ターンテーブルでプレビュー。')} />
+
+      <Feature id="realvehicles" icon="🚙" title={t('Real Japanese vehicles, for you and the traffic', '実在の日本の乗り物（自分もAIも）')}>
+        <p>
+          {t(
+            'Drive a Toyota Prius, a Crown Comfort taxi, a Suzuki Wagon R, a Carry kei truck, a HiAce van or an Alphard minivan; ride a Yamaha Vino, a Kawasaki Ninja or a Suzuki Hayabusa. The same models fill the AI traffic and the parked cars, with their own wheels turning and working lamps and indicators. The original bicycles stay, and two more join them: the Momo Step-through and the Share E-Bike.',
+            'トヨタ プリウス、クラウン コンフォート（タクシー）、スズキ ワゴンR、キャリイ、ハイエース、アルファードを運転し、ヤマハ ビーノ、カワサキ ニンジャ、スズキ ハヤブサに乗れます。同じモデルがAIの交通や路上駐車の車にも使われ、ホイールが回り、ランプやウインカーも動きます。従来の自転車に加え、「もも シティサイクル」と「シェアサイクル 電動アシスト」も登場。',
+          )}
+        </p>
+        <p>
+          {t(
+            'Inside, the navigation screen stands on top of the dash or sits flush in it, the side windows have frames and tinted glass, and your arms are shaped like real arms — jacket sleeves in a car, a riding jacket and gloves on a motorbike, bare forearms on a bicycle.',
+            '車内では、ナビ画面がダッシュボードの上に立つか、はめ込まれています。側面の窓には枠と色付きガラスがあり、腕も本物らしい形に（車ではジャケット、バイクではライディングジャケットとグローブ、自転車では半袖の腕）。',
+          )}
+        </p>
+        <ModelCreditsTable />
+      </Feature>
 
       <Feature id="riderview" icon="🪞" title={t("Rider's view with real hands and live mirrors", 'ライダー視点：手とリアルタイムのミラー')} img="/img/features/motorbike-rider-view.jpg" caption={t('Rider’s view on the 1000 cc sports bike: gloved hands on the grips, the dash, and the bar mirrors showing the car behind.', '1000ccスポーツバイクのライダー視点：グリップを握るグローブの手、メーター、後続車が映るミラー。')}>
         <p>
@@ -308,8 +326,8 @@ export function FeaturesPage() {
         </p>
         <p>
           {t(
-            'Pavements are wide (3 to 5 m in town, 2.5 m at the school) and kept clear: street lights and utility poles stand at the kerb edge, and street trees, shop boards and planters stand behind the pavement, so walkers and cyclists pass each other easily. On Main Road east some people cross by the footbridge (歩道橋): they walk round the stairs on the pavement, or climb the steps, cross the deck above the traffic and come down the other side. Bicycle parking (駐輪場) is a row of city bikes with saddles, baskets and stands.',
-            '歩道は広く（街は3〜5 m、教習所は2.5 m）、通行の邪魔になるものは置きません。街灯と電柱は車道側の端に、街路樹・店の看板・プランターは歩道の外側にあるので、歩行者と自転車が楽にすれ違えます。大通り東には歩道橋があり、階段の横を歩道で通り過ぎる人もいれば、階段を上って車の上を渡り、反対側へ下りる人もいます。駐輪場には、サドル・かご・スタンド付きの自転車が並びます。',
+            'Pavements are wide (3 to 5 m in town, 2.5 m at the school) and kept clear: street lights and utility poles stand at the kerb edge, and street trees, shop boards and planters stand behind the pavement, so walkers and cyclists pass each other easily. On Main Road east some people cross by the footbridge (歩道橋): they walk round the stairs on the pavement, or climb the steps, cross the deck above the traffic and come down the other side. Bicycle parking (駐輪場) is a row of realistic 3-D city bikes and bike-share e-bikes in mixed colours, and the longer racks end in a motorbike bay with a scooter and a motorcycle. Every car park (the konbini, coin parking, the driving school’s student car park, the warehouse store, university and hospital) also has motorbikes, scooters and bicycles parked in some bays and in the narrow strips at the row ends.',
+            '歩道は広く（街は3〜5 m、教習所は2.5 m）、通行の邪魔になるものは置きません。街灯と電柱は車道側の端に、街路樹・店の看板・プランターは歩道の外側にあるので、歩行者と自転車が楽にすれ違えます。大通り東には歩道橋があり、階段の横を歩道で通り過ぎる人もいれば、階段を上って車の上を渡り、反対側へ下りる人もいます。駐輪場には、色とりどりのリアルな3Dシティサイクルとシェアサイクルの電動自転車が並び、長い駐輪場の端にはスクーターとバイクの駐車スペースがあります。コンビニ・コインパーキング・教習所の生徒用駐車場・倉庫店・大学・病院の駐車場にも、区画や列の端にバイク・スクーター・自転車が停まっています。',
           )}
         </p>
         <p className="text-xs text-slate-500">
@@ -378,8 +396,8 @@ export function FeaturesPage() {
         </p>
         <p className="mt-2">
           {t(
-            'Both door mirrors are in view from the driver’s seat in every car; on a narrow screen they also appear as panels at the screen edges. Hold U for the horn: a two-tone horn on a car, a lighter one on a motorbike, and a ringing bell (チリンチリン) on a bicycle. Each use is logged in the research data.',
-            'どの車でも運転席から左右のドアミラーが見えます。画面が狭いときは画面の端にもミラーを表示。U 長押しでクラクション：車は2音のホーン、バイクは軽めのホーン、自転車はベル（チリンチリン）。使用はすべて研究データに記録されます。',
+            'Both door mirrors are in view from the driver’s seat in every car; on a narrow screen they also appear as panels at the screen edges. Each door mirror can be adjusted in the pause menu (Esc): left / right and up / down sliders, like a car’s electric mirror switch, saved for next time. Hold U for the horn: a two-tone horn on a car, a lighter one on a motorbike, and a ringing bell (チリンチリン) on a bicycle. Each use is logged in the research data.',
+            'どの車でも運転席から左右のドアミラーが見えます。画面が狭いときは画面の端にもミラーを表示。各ドアミラーは一時停止メニュー（Esc）の左右・上下スライダーで調整でき（実車の電動ミラースイッチと同じ）、設定は保存されます。U 長押しでクラクション：車は2音のホーン、バイクは軽めのホーン、自転車はベル（チリンチリン）。使用はすべて研究データに記録されます。',
           )}
         </p>
       </Feature>
@@ -405,8 +423,8 @@ export function FeaturesPage() {
       <Feature id="devices" icon="📱" title={t('PC, tablet, phone and steering wheels', 'PC・タブレット・スマホ・ハンコン')}>
         <p>
           {t(
-            'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons). Keyboard, touch, game pads and steering wheels with pedals are supported. If it is slow, ',
-            'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になります。キーボード・タッチ・ゲームパッド・ハンドル＆ペダルに対応。重い場合は',
+            'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons); on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and steering wheels with pedals are supported. If it is slow, ',
+            'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になり、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・ハンドル＆ペダルに対応。重い場合は',
           )}
           <Link to="/install" className="text-blue-800 underline">
             {t('install it on your computer', '自分のPCにインストール')}

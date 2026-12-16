@@ -46,7 +46,8 @@ import {
   schoolZoneSignTexture,
 } from './textures';
 import { aiSpec } from '../vehicles/carModel';
-import { carParts, LIGHT_COLORS } from '../vehicles/carInstancing';
+import { carParts, LIGHT_COLORS, parkedBikeParts } from '../vehicles/carInstancing';
+import { realVehiclesReady, type RealId } from '../vehicles/realVehicles';
 import { CAR_STYLE_DIMS, type CarStyle, type TwoWheelStyle } from '../traffic/TrafficSystem';
 import { envDarkness, envIntensity, envStreetLights, isDaylight, type EnvironmentConfig } from '../scenarios/types';
 import { treeGeometry, treeMaterials, type TreeKind } from './trees';
@@ -418,6 +419,9 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         break;
       case 'bicycle_rack':
         for (const p of props) root.add(buildBicycleRack(p, templates));
+        break;
+      case 'parked_bike':
+        root.add(buildParkedBikes(props, variant));
         break;
       case 'bus_stop':
         for (const p of props) root.add(buildBusStop(p, templates));
@@ -938,34 +942,6 @@ function createTemplates() {
     { geometry: new THREE.BoxGeometry(0.06, 0.45, 0.4), material: darkMetal, local: at(0, 0.22, -0.75) },
   ];
 
-  // Bicycle: merged wheels + frame.
-  const bikeParts: THREE.BufferGeometry[] = [];
-  for (const z of [-0.52, 0.52]) {
-    const w = new THREE.TorusGeometry(0.33, 0.025, 6, 18);
-    w.rotateY(Math.PI / 2);
-    w.translate(0, 0.35, z);
-    bikeParts.push(w.toNonIndexed());
-  }
-  for (const [len, x, y, z, rx] of [
-    [0.75, 0, 0.62, 0.05, Math.PI / 2 - 0.2],
-    [0.62, 0, 0.5, -0.26, 0.7],
-    [0.5, 0, 0.5, 0.36, -0.5],
-    [0.32, 0, 0.82, -0.3, 0],
-  ] as number[][]) {
-    const b = new THREE.BoxGeometry(0.04, len, 0.04);
-    b.rotateX(rx);
-    b.translate(x, y, z);
-    bikeParts.push(b.toNonIndexed());
-  }
-  const handle = new THREE.BoxGeometry(0.5, 0.035, 0.035);
-  handle.translate(0, 0.98, 0.42);
-  bikeParts.push(handle.toNonIndexed());
-  const basket = new THREE.BoxGeometry(0.35, 0.22, 0.3);
-  basket.translate(0, 0.9, 0.7);
-  bikeParts.push(basket.toNonIndexed());
-  for (const g of bikeParts) g.deleteAttribute('uv');
-  const bicycleGeo = mergeGeometries(bikeParts)!;
-  const bicycleMat = std({ color: '#ffffff', metalness: 0.3, roughness: 0.5 });
 
   return {
     utilityPole,
@@ -983,8 +959,6 @@ function createTemplates() {
     planter,
     aSign,
     tobidashi,
-    bicycleGeo,
-    bicycleMat,
     lampMat,
     vendingFronts,
     pedPoleGeo: new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8),
@@ -996,158 +970,37 @@ function createTemplates() {
   };
 }
 
+/** Bicycle parking (駐輪場): a front-wheel rack with city bikes parked side by side in a neat row. */
 /**
- * A parked Japanese city bicycle (ママチャリ), ground at y = 0, front +Z: black tyres, silver rims,
- * spokes and hubs, a painted step-through frame, saddle on a seat post, swept-back bars with grips,
- * a wire front basket, mudguards, chain guard, crank and pedals, rear carrier and kickstand.
- * Returned as one merged geometry per material; the paint is tinted per bike.
+ * Two-wheelers parked in car parks, all of one kind (variant 0 city bike, 1 e-bike, 2 scooter,
+ * 3 motorcycle), on their stands: instanced copies of the same models the riders use, tinted per bike.
  */
-let parkedBikeCache: { paint: THREE.BufferGeometry; metal: THREE.BufferGeometry; rubber: THREE.BufferGeometry; dark: THREE.BufferGeometry } | null = null;
-function parkedBicycleGeometry() {
-  if (parkedBikeCache) return parkedBikeCache;
-  const paint: THREE.BufferGeometry[] = [];
-  const metal: THREE.BufferGeometry[] = [];
-  const rubber: THREE.BufferGeometry[] = [];
-  const dark: THREE.BufferGeometry[] = [];
-  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const up = V(0, 1, 0);
-  /** A round tube from a to b. */
-  const tube = (out: THREE.BufferGeometry[], a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 8) => {
-    const d = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()));
-    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    out.push(g);
-  };
-  const R = 0.33;
-  const zF = 0.54;
-  const zR = -0.54;
-  const yA = R + 0.01;
-  for (const z of [zF, zR]) {
-    const tyre = new THREE.TorusGeometry(R, 0.028, 8, 32);
-    tyre.rotateY(Math.PI / 2);
-    tyre.translate(0, yA, z);
-    rubber.push(tyre);
-    const rim = new THREE.TorusGeometry(R - 0.03, 0.01, 4, 32);
-    rim.rotateY(Math.PI / 2);
-    rim.translate(0, yA, z);
-    metal.push(rim);
-    // 18 spokes and the hub.
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2;
-      tube(metal, V(0, yA, z), V(0, yA + Math.sin(a) * (R - 0.035), z + Math.cos(a) * (R - 0.035)), 0.0035, 3);
-    }
-    const hub = new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10);
-    hub.rotateZ(Math.PI / 2);
-    hub.translate(0, yA, z);
-    metal.push(hub);
-    // Mudguard over the top of the wheel.
-    const guard = new THREE.TorusGeometry(R + 0.045, 0.022, 4, 20, Math.PI * 0.85);
-    guard.rotateY(Math.PI / 2);
-    guard.rotateX(z > 0 ? -0.15 : 0.15 - Math.PI * 0.85 + Math.PI);
-    guard.translate(0, yA, z);
-    metal.push(guard);
+function buildParkedBikes(props: Prop[], variant: number): THREE.Group {
+  const g = new THREE.Group();
+  const kinds = [
+    ['bicycle', 'citybike'],
+    ['ebike', 'ebike'],
+    ['scooter', undefined],
+    ['motorcycle', undefined],
+  ] as const;
+  const [kind, real] = kinds[Math.max(0, Math.min(3, variant))];
+  // Motorbikes lean on the side stand; bicycles stand nearly upright on the kickstand.
+  const lean = variant >= 2 ? 0.12 : 0.03;
+  const parts = parkedBikeParts(kind, realVehiclesReady() ? real : undefined);
+  for (const part of parts) {
+    const im = new THREE.InstancedMesh(part.geometry, part.material, props.length);
+    props.forEach((p, i) => {
+      im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.pos.x, CURB_HEIGHT, p.pos.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw, lean, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+      if (part.role !== 'static')
+        im.setColorAt(i, part.role === 'paint' ? new THREE.Color(p.color ?? '#c8282d') : part.role === 'head' ? LIGHT_COLORS.headDay : part.role === 'tail' ? LIGHT_COLORS.tailOff : LIGHT_COLORS.blinkOff);
+    });
+    im.castShadow = true;
+    im.receiveShadow = true;
+    g.add(im);
   }
-  // Step-through frame.
-  const rear = V(0, yA, zR);
-  const bb = V(0, 0.3, -0.03);
-  const seatC = V(0, 0.8, -0.24);
-  const headTop = V(0, 0.86, 0.36);
-  const headBot = V(0, 0.66, 0.41);
-  const lowMid = V(0, 0.38, 0.14);
-  tube(paint, headBot, lowMid, 0.022);
-  tube(paint, lowMid, bb, 0.022);
-  tube(paint, bb, seatC, 0.02);
-  tube(paint, bb, rear, 0.014);
-  tube(paint, seatC, rear, 0.012);
-  tube(paint, headBot, headTop, 0.024);
-  // Fork (silver) down to the front axle.
-  tube(metal, headBot, V(0.05, yA, zF), 0.012);
-  tube(metal, headBot, V(-0.05, yA, zF), 0.012);
-  // Seat post and saddle.
-  const postTop = V(0, 0.93, -0.28);
-  tube(metal, seatC, postTop, 0.013);
-  const saddle = new THREE.SphereGeometry(1, 14, 8);
-  saddle.scale(0.1, 0.04, 0.15);
-  saddle.translate(0, 0.965, -0.3);
-  rubber.push(saddle);
-  const nose = new THREE.SphereGeometry(1, 10, 6);
-  nose.scale(0.04, 0.03, 0.08);
-  nose.translate(0, 0.965, -0.17);
-  rubber.push(nose);
-  // Stem and swept-back handlebar with grips.
-  const stemTop = V(0, 0.99, 0.33);
-  tube(metal, headTop, stemTop, 0.014);
-  for (const sx of [-1, 1]) {
-    const mid = V(sx * 0.15, 0.99, 0.33);
-    const end = V(sx * 0.27, 0.97, 0.18);
-    tube(metal, stemTop, mid, 0.011);
-    tube(metal, mid, end, 0.011);
-    tube(rubber, end, V(sx * 0.3, 0.965, 0.08), 0.017);
-    // Brake lever.
-    tube(dark, V(sx * 0.2, 0.985, 0.27), V(sx * 0.27, 0.96, 0.3), 0.006, 4);
-  }
-  // Wire front basket (frame + sides), on a bracket above the front wheel.
-  const bw = 0.36;
-  const bh = 0.24;
-  const bd = 0.3;
-  const bz = 0.66;
-  const by = 0.86;
-  for (const [w, h, d, x, y, z] of [
-    [bw, 0.012, bd, 0, by - bh / 2, bz],
-    [bw, bh, 0.008, 0, by, bz - bd / 2],
-    [bw, bh, 0.008, 0, by, bz + bd / 2],
-    [0.008, bh, bd, -bw / 2, by, bz],
-    [0.008, bh, bd, bw / 2, by, bz],
-  ] as number[][]) {
-    const g = new THREE.BoxGeometry(w, h, d);
-    g.translate(x, y, z);
-    metal.push(g);
-  }
-  tube(metal, V(0, by + bh / 2, bz + bd / 2), V(0, by + bh / 2, bz - bd / 2), 0.006, 4);
-  tube(metal, V(0, by - bh / 2, bz - bd / 2), headBot, 0.01);
-  // Chain guard (painted), crank and pedals.
-  const cg = new THREE.BoxGeometry(0.02, 0.1, 0.62);
-  cg.translate(0.075, 0.34, -0.29);
-  paint.push(cg);
-  const ring = new THREE.CylinderGeometry(0.09, 0.09, 0.012, 16);
-  ring.rotateZ(Math.PI / 2);
-  ring.translate(0.06, 0.3, -0.03);
-  dark.push(ring);
-  for (const sx of [-1, 1]) {
-    const pedalEnd = V(sx * 0.1, 0.3 - sx * 0.14, -0.03 + sx * 0.05);
-    tube(dark, V(sx * 0.06, 0.3, -0.03), pedalEnd, 0.01, 4);
-    const pedal = new THREE.BoxGeometry(0.09, 0.02, 0.06);
-    pedal.translate(pedalEnd.x + sx * 0.04, pedalEnd.y, pedalEnd.z);
-    dark.push(pedal);
-  }
-  // Rear carrier.
-  const carrier = new THREE.BoxGeometry(0.15, 0.015, 0.36);
-  carrier.translate(0, 0.78, -0.52);
-  metal.push(carrier);
-  for (const sx of [-1, 1]) tube(metal, V(sx * 0.07, 0.78, -0.62), V(sx * 0.05, yA, zR), 0.007, 4);
-  // Centre kickstand (両立スタンド) down to the pavement.
-  for (const sx of [-1, 1]) tube(metal, V(sx * 0.05, yA - 0.02, zR + 0.02), V(sx * 0.13, 0.01, zR - 0.1), 0.01, 4);
-  // Front lamp on the fork crown.
-  const lamp = new THREE.CylinderGeometry(0.03, 0.035, 0.06, 10);
-  lamp.rotateX(Math.PI / 2);
-  lamp.translate(0, 0.62, 0.47);
-  metal.push(lamp);
-  const merge = (list: THREE.BufferGeometry[]) => {
-    const m = mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute('uv'), g)))!;
-    m.computeVertexNormals();
-    return m;
-  };
-  parkedBikeCache = { paint: merge(paint), metal: merge(metal), rubber: merge(rubber), dark: merge(dark) };
-  return parkedBikeCache;
+  return g;
 }
 
-const BIKE_PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.35, roughness: 0.35 });
-const BIKE_METAL = new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: 0.85, roughness: 0.3 });
-const BIKE_RUBBER = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.85 });
-const BIKE_DARK = new THREE.MeshStandardMaterial({ color: '#3a3c40', metalness: 0.5, roughness: 0.5 });
-
-/** Bicycle parking (駐輪場): a front-wheel rack with city bikes parked side by side in a neat row. */
 function buildBicycleRack(p: Prop, t: ReturnType<typeof createTemplates>): THREE.Group {
   const g = new THREE.Group();
   g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
@@ -1165,7 +1018,8 @@ function buildBicycleRack(p: Prop, t: ReturnType<typeof createTemplates>): THREE
   g.add(rail2);
   const hoopGeo = new THREE.TorusGeometry(0.2, 0.012, 4, 12, Math.PI);
   const hoops: THREE.Matrix4[] = [];
-  for (let i = 0; i < n; i++) {
+  const hoopSlots = realVehiclesReady() && n >= 5 ? n - 2 : n;
+  for (let i = 0; i < hoopSlots; i++) {
     for (const dx of [-0.07, 0.07]) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x0 + i * gap + dx, 0.12, 0.5), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(1, 1, 1));
       hoops.push(m);
@@ -1174,35 +1028,56 @@ function buildBicycleRack(p: Prop, t: ReturnType<typeof createTemplates>): THREE
   const hoopMesh = new THREE.InstancedMesh(hoopGeo, t.metal, hoops.length);
   hoops.forEach((m, i) => hoopMesh.setMatrixAt(i, m));
   g.add(hoopMesh);
-  // The bicycles, all facing the rack, with a little natural variety (lean on the stand, bars turned).
-  const geo = parkedBicycleGeometry();
+  // The bicycles, all facing the rack, with a little natural variety (lean on the stand, bars turned):
+  // the realistic city bike and bike-share e-bike, and on longer racks a motorbike bay at the end
+  // (a 50 cc scooter and a motorcycle), as at a real 駐輪場. The game's own city bike fills in until
+  // the models have loaded.
   const colors = ['#c0392b', '#f2f2ee', '#2c3e50', '#8a8f94', '#16a085', '#e3c341', '#7d4a9e', '#d97a9a', '#3d6fb6'];
-  const mats: [THREE.BufferGeometry, THREE.Material, boolean][] = [
-    [geo.paint, BIKE_PAINT, true],
-    [geo.metal, BIKE_METAL, false],
-    [geo.rubber, BIKE_RUBBER, false],
-    [geo.dark, BIKE_DARK, false],
-  ];
   const seed = Math.round(p.pos.x * 7 + p.pos.z * 13);
   const rand = (k: number) => {
     const v = Math.sin((seed + k) * 12.9898) * 43758.5453;
     return v - Math.floor(v);
   };
-  const mtx: THREE.Matrix4[] = [];
-  for (let i = 0; i < n; i++) {
+  const motorBay = realVehiclesReady() && n >= 5 ? 2 : 0;
+  type Slot = { kind: 'bicycle' | 'ebike' | 'scooter' | 'motorcycle'; real?: RealId; m: THREE.Matrix4; color: string };
+  const slots: Slot[] = [];
+  for (let i = 0; i < n - motorBay; i++) {
     const lean = (rand(i) - 0.5) * 0.06;
     const yaw = (rand(i + 50) - 0.5) * 0.05;
-    mtx.push(new THREE.Matrix4().compose(new THREE.Vector3(x0 + i * gap, 0, -0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, lean)), new THREE.Vector3(1, 1, 1)));
+    const ebike = rand(i + 200) < 0.3;
+    slots.push({
+      kind: ebike ? 'ebike' : 'bicycle',
+      real: realVehiclesReady() ? (ebike ? 'ebike' : 'citybike') : undefined,
+      m: new THREE.Matrix4().compose(new THREE.Vector3(x0 + i * gap, 0, -0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, lean)), new THREE.Vector3(1, 1, 1)),
+      color: colors[Math.floor(rand(i + 100) * colors.length)],
+    });
   }
-  for (const [geom, mat, tint] of mats) {
-    const im = new THREE.InstancedMesh(geom, mat, n);
-    for (let i = 0; i < n; i++) {
-      im.setMatrixAt(i, mtx[i]);
-      if (tint) im.setColorAt(i, new THREE.Color(colors[Math.floor(rand(i + 100) * colors.length)]));
+  // Motorbike bay: two bikes on their side stands, backed in with a little more room each.
+  for (let j = 0; j < motorBay; j++) {
+    const x = x0 + (n - motorBay) * gap + 0.25 + j * ((motorBay * gap - 0.25) / motorBay) + 0.3;
+    slots.push({
+      kind: j === 0 ? 'scooter' : 'motorcycle',
+      m: new THREE.Matrix4().compose(new THREE.Vector3(x, 0, -0.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (rand(j + 300) - 0.5) * 0.1, 0.12)), new THREE.Vector3(1, 1, 1)),
+      color: ['#c8282d', '#1f2a44', '#eeeeea', '#2e7d4f'][Math.floor(rand(j + 400) * 4)],
+    });
+  }
+  const groups = new Map<string, Slot[]>();
+  for (const sl of slots) (groups.get(sl.kind + (sl.real ?? '')) ?? groups.set(sl.kind + (sl.real ?? ''), []).get(sl.kind + (sl.real ?? ''))!).push(sl);
+  for (const list of groups.values()) {
+    for (const part of parkedBikeParts(list[0].kind, list[0].real)) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      list.forEach((sl, i) => {
+        im.setMatrixAt(i, sl.m);
+        if (part.role !== 'static')
+          im.setColorAt(
+            i,
+            part.role === 'paint' ? new THREE.Color(sl.color) : part.role === 'head' ? LIGHT_COLORS.headDay : part.role === 'tail' ? LIGHT_COLORS.tailOff : LIGHT_COLORS.blinkOff,
+          );
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      g.add(im);
     }
-    im.castShadow = true;
-    im.receiveShadow = true;
-    g.add(im);
   }
   return g;
 }

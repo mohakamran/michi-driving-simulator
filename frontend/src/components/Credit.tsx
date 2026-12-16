@@ -8,9 +8,17 @@ export const WEBSITE_URL = 'https://kamranweb.vercel.app/';
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/mokamran/';
 export const CONTACT_EMAIL = 'kamran.ecomgladiators@gmail.com';
 
+/**
+ * Show the "A Muhammad Kamran production" credit? Switched off for now (the author's request); set to
+ * true to bring it back on the landing page, site footer, garage menu, guide and pause screen.
+ * The Contact and About pages are separate and unaffected.
+ */
+export const SHOW_CREDIT = false;
+
 /** "A Muhammad Kamran production" credit, used on the landing page, menu, guide and in game. */
 export function Credit({ variant = 'line', className = '' }: { variant?: 'line' | 'badge' | 'footer'; className?: string }) {
   const t = useT();
+  if (!SHOW_CREDIT) return null;
   if (variant === 'badge') {
     return (
       <span className={`inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-300/15 px-3 py-1 text-xs font-medium tracking-wide text-amber-700 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-200 ${className}`}>

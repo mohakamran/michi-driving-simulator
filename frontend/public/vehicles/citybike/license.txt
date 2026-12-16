@@ -1,0 +1,7 @@
+Model Information:
+* title:	Bicycle
+* source:	https://poly.pizza/m/5pBoRkAPQk6
+* author:	Poly by Google
+
+Model License:
+* license type:	CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)

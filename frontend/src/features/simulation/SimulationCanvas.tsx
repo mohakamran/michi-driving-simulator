@@ -6,6 +6,7 @@ import { SimulationScene } from './SimulationScene';
 import type { WheelAction } from '../../simulation/controls/GamepadControls';
 import { HEAD_LOOK } from '../../simulation/controls/headLook';
 import { useSimStore } from '../../stores/simStore';
+import { useRealVehicles } from '../../simulation/vehicles/realVehicles';
 
 /** Mouse drag = look around (driver view). */
 const dragHandlers = (() => {
@@ -33,6 +34,14 @@ const dragHandlers = (() => {
 export function SimulationCanvas({ engine, onAction }: { engine: SimulationEngine; onAction?: (a: WheelAction) => void }) {
   const quality = useSettings((s) => s.quality);
   const profile = QUALITY_PROFILES[quality];
+  // The realistic vehicle models load first (a second or two), so every car is built with them.
+  const vehiclesReady = useRealVehicles();
+  if (!vehiclesReady)
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-slate-950 text-sm text-slate-300" role="status">
+        Loading vehicles… / 車両を読み込み中…
+      </div>
+    );
   return (
     <div className="absolute inset-0" style={{ touchAction: 'none' }} {...dragHandlers} onPointerCancel={dragHandlers.onPointerUp}>
     <Canvas

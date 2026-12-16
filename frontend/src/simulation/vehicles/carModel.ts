@@ -2,6 +2,19 @@ import * as THREE from 'three';
 import { buildDoorMirrorHousing } from './mirrors';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { VehicleParams } from './params';
+import { MESH_FOR_STYLE, addLamps, buildMeshShell, type MeshCarId } from './meshCars';
+import { fitReal, realVehicle, type RealId } from './realVehicles';
+
+/** Which realistic downloaded model a style uses (when loaded); others keep the Quaternius or procedural body. */
+export const REAL_FOR_STYLE: Partial<Record<CarBodyStyle, RealId>> = {
+  liftback: 'prius',
+  sedan: 'crown',
+  taxi: 'crown',
+  kei: 'wagonr',
+  kei_truck: 'carry',
+  kei_van: 'hiace',
+  minivan: 'alphard',
+};
 import { licensePlateTexture } from '../world/textures';
 
 /**
@@ -44,6 +57,20 @@ export interface CarModel {
   /** Silhouette numbers the interior builder needs. */
   profile: Profile & { length: number; width: number; zc: number };
   style: CarBodyStyle;
+  /**
+   * Outside body from a downloaded model (meshCars.ts), when this style has one. `procedural` are the
+   * hand-built body parts, kept for the driver's-seat view (an open shell around the interior):
+   * call showExterior(model, inside) to switch.
+   */
+  exterior?: { shell: THREE.Group; procedural: THREE.Object3D[]; top: number; halfWidth: number };
+}
+
+/** Show the downloaded outside body, or (from the driver's seat) the procedural open shell. */
+export function showExterior(model: CarModel, inside: boolean): void {
+  const ex = model.exterior;
+  if (!ex) return;
+  ex.shell.visible = !inside;
+  for (const o of ex.procedural) o.visible = inside;
 }
 
 /** Side-profile control values. u = fraction of length from centre (+ = front). */
@@ -214,7 +241,16 @@ function doorMirrorPlace(spec: CarSpec | VehicleParams, W: number, P: { belt: nu
 export function buildCarModel(
   spec: CarSpec | VehicleParams,
   color: string,
-  opts: { lights: boolean; style?: CarBodyStyle; lod?: 'high' | 'low'; /** Second colour for doors, pillars and roof (patrol-car livery). */ twoTone?: string },
+  opts: {
+    lights: boolean;
+    style?: CarBodyStyle;
+    lod?: 'high' | 'low';
+    /** Second colour for doors, pillars and roof (patrol-car livery). */ twoTone?: string;
+    /** Outside body: a downloaded model (default: the one for the style, if any), or false for the procedural body only. */
+    mesh?: MeshCarId | false;
+    /** Realistic model (default: the one for the style, if loaded), or false to skip. */
+    real?: RealId | false;
+  },
 ): CarModel {
   const s: CarSpec = 'style' in spec ? spec : specFromParams(spec, opts.style ?? 'hatch');
   const P = PROFILES[s.style];
@@ -553,7 +589,34 @@ export function buildCarModel(
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material !== glass) o.castShadow = true;
   });
+  let exterior: CarModel['exterior'];
+  const realId = opts.real === false || opts.mesh ? undefined : (opts.real ?? REAL_FOR_STYLE[s.style]);
+  const real = realId ? realVehicle(realId) : undefined;
+  const meshId = real || opts.mesh === false ? undefined : (opts.mesh ?? MESH_FOR_STYLE[s.style]);
+  if (real) {
+    const procedural = [...body.children];
+    const fit = fitReal(real, s.frontAxle, s.rearAxle, { paint, glass, head: headMat, tail: tailMat }, low);
+    body.add(fit.group);
+    addLamps(fit.group, fit.box, fit.scale * real.radius, { blinkL, blinkR, reverse: revMat, plate: plateMat, glass }, false);
+    for (const o of procedural) o.visible = false;
+    // The model's own wheels replace the procedural ones, turning about their own hubs.
+    wheels.forEach((w, i) => {
+      const fw = fit.wheels[i];
+      if (!fw) return;
+      w.mesh.parent!.position.copy(fw.hub);
+      for (const c of w.mesh.children) c.visible = false;
+      w.mesh.add(fw.group);
+    });
+    exterior = { shell: fit.group, procedural, top: fit.box.max.y, halfWidth: (fit.box.max.x - fit.box.min.x) / 2 };
+  } else if (meshId) {
+    const procedural = [...body.children];
+    const sh = buildMeshShell(meshId, s, { paint, paint2, glass, head: headMat, tail: tailMat, reverse: revMat, blinkL, blinkR, plate: plateMat });
+    body.add(sh.group);
+    exterior = { shell: sh.group, procedural, top: sh.top, halfWidth: sh.halfWidth };
+    for (const o of procedural) o.visible = false;
+  }
   return {
+    exterior,
     root,
     body,
     wheels,

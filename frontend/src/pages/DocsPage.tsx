@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
 import { Credit } from '../components/Credit';
+import { ModelCreditsTable } from '../components/ModelCredits';
 import { SiteTopBar } from './site/SiteLayout';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -73,6 +74,7 @@ export function DocsPage() {
     ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
     ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
     ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
+    ['models', t('Vehicles you can drive and their credits', '乗り物の種類とクレジット')],
   ];
   return (
     <div className="site site-bg min-h-screen">
@@ -359,6 +361,8 @@ export function DocsPage() {
             <li>{t('The damage bar fills with every hit. At 100% the car is out of action and the drive ends — you can restart or go back to the menu.', '損傷バーは衝突のたびに増えます。100% になると車は動かなくなり運転終了。やり直すかメニューに戻れます。')}</li>
             <li>{t('Look out for curve mirrors (カーブミラー) at blind junctions: the mirror shows the cross street, and you get a warning when a car is coming.', '見通しの悪い交差点ではカーブミラーを確認。鏡に交差道路が映り、車が来ると警告が出ます。')}</li>
             <li>{t('On a phone or tablet, the on-screen wheel, pedals and buttons appear automatically. Phones get a minimal screen; tap 🗺 for the map and ⋯ for more buttons. Upright and sideways both work.', 'スマホ・タブレットでは画面上にハンドル・ペダル・ボタンが自動で表示されます。スマホは表示を最小限に。🗺 で地図、⋯ でその他のボタン。縦向き・横向きどちらでも使えます。')}</li>
+            <li>{t('Door mirrors: open the pause menu (Esc) and use the left / right and up / down sliders for each mirror, as with the electric mirror switch in a real car. The setting is saved; Reset puts them back.', 'ドアミラー：一時停止メニュー（Esc）で左右・上下のスライダーを使って各ミラーを調整できます（実車の電動ミラースイッチと同じ）。設定は保存され、リセットで元に戻ります。')}</li>
+            <li>{t('On a motorbike or bicycle the touch screen has no steering wheel or car pedals: hold ↶ or ↷ to lean left or right (the lean builds up gently and straightens when you let go), and use Throttle (motorbike) or Pedal (bicycle) and the Brake button on the right. Gear, parking brake and rear camera buttons are hidden.', 'バイク・自転車のタッチ操作にはハンドルや車のペダルはありません。↶ / ↷ を長押しで左右に車体を傾け（ゆっくり傾き、離すと起き上がります）、右側のスロットル（バイク）またはこぐ（自転車）とブレーキで操作します。ギア・サイドブレーキ・バックモニターのボタンは表示されません。')}</li>
           </ul>
         </Section>
 
@@ -624,6 +628,27 @@ export function DocsPage() {
               {t('Go to Downloads →', 'ダウンロードページへ →')}
             </Link>
           </p>
+        </Section>
+        <Section id="models" title={t('23. Vehicles you can drive and their credits', '23. 乗り物の種類とクレジット')}>
+          <p>
+            {t(
+              'Most cars, motorbikes and two of the bicycles are realistic 3D models of real Japanese vehicles — a Prius, a Crown taxi, a Wagon R, a Carry kei truck, an Alphard, a Vino scooter, a Ninja and a Hayabusa — used by you and by the AI traffic, and parked along the streets. The original ママチャリ and e-bike are still there: the Bicycles tab has both the originals and the new Momo Step-through and Share E-Bike, and the AI cyclists ride a mix of all of them.',
+              '車・バイクの多くと自転車2台は、実在する日本の乗り物の3Dモデルです（プリウス、クラウン タクシー、ワゴンR、キャリイ、アルファード、ビーノ、ニンジャ、ハヤブサ）。自分の車にも、AIの交通や路上駐車の車にも使われています。従来のママチャリと電動アシスト自転車もそのまま選べ、自転車のタブには新しい「もも シティサイクル」と「シェアサイクル 電動アシスト」も加わりました。AIの自転車はこれらを混ぜて走ります。',
+            )}
+          </p>
+          <p>
+            {t(
+              'From the driver’s seat every car has its own dashboard with the navigation screen on top of the dash or set into it, framed side windows with tinted glass, and your arms in a jacket reaching to the wheel. On a motorbike you see your gloved hands and riding-jacket sleeves; on a bicycle, bare forearms in a short-sleeved top.',
+              '運転席からは、ダッシュボード上またははめ込みのナビ画面、枠と色付きガラスのある側面の窓、ハンドルに伸びるジャケットの腕が見えます。バイクではグローブとライディングジャケットの袖、自転車では半袖から出た腕が見えます。',
+            )}
+          </p>
+          <p>
+            {t(
+              'The 3D models were made by these artists and are used under their licences (Creative Commons). Thank you!',
+              '3Dモデルは以下の作者によるもので、それぞれのライセンス（クリエイティブ・コモンズ）に従って使用しています。ありがとうございます。',
+            )}
+          </p>
+          <ModelCreditsTable />
         </Section>
         <Credit variant="footer" className="mt-10 border-slate-200 text-slate-500" />
       </div>

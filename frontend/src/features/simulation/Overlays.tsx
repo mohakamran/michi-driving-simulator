@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { isDaylight, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type TimeOfDay, type Weather } from '../../simulation/scenarios/types';
 import { SoundPanel } from './SoundPanel';
+import { MirrorPanel } from './MirrorPanel';
 import { Credit } from '../../components/Credit';
 import { useT, type T } from '../../i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
@@ -243,6 +244,9 @@ export function PauseOverlay(props: {
             ⌂ {t('Exit to home page', 'ホームに戻る')}
           </button>
         </div>
+      </div>
+      <div className="mt-5">
+        <MirrorPanel />
       </div>
       <div className="mt-5">
         <SoundPanel />

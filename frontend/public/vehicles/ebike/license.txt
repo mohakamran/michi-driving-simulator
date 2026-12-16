@@ -1,0 +1,11 @@
+Model Information:
+* title:	Electric Bike
+* source:	https://sketchfab.com/3d-models/electric-bike-043de147beed442ca55f6eb9d566d33d
+* author:	Bee.Lucas (https://sketchfab.com/Bee.Lucas)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Electric Bike" (https://sketchfab.com/3d-models/electric-bike-043de147beed442ca55f6eb9d566d33d) by Bee.Lucas (https://sketchfab.com/Bee.Lucas) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

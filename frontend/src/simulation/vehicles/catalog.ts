@@ -1,3 +1,4 @@
+import type { RealId } from './realVehicles';
 import { COMPACT_RHD, type VehicleParams } from './params';
 import type { CarBodyStyle } from './carModel';
 
@@ -20,6 +21,8 @@ export interface VehicleModel {
   params: VehicleParams;
   colors: { name: string; hex: string }[];
   specs: { engine: string; power: string; drive: string; mass: string; size: string };
+  /** Realistic downloaded body to use instead of the default one for this kind. */
+  real?: RealId;
 }
 
 const KEI: VehicleParams = {
@@ -666,6 +669,34 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     params: EBIKE,
     colors: [{ name: 'Matte khaki', hex: '#8a8a6a' }, { name: 'Ivory', hex: '#ece4cf' }, { name: 'Navy', hex: '#24324f' }, { name: 'Black', hex: '#1d1e21' }, { name: 'Terracotta', hex: '#b5603e' }],
     specs: { engine: 'Pedals + 250 W motor', power: '~0.2 kW + assist', drive: 'Rear wheel, hub motor', mass: '28 kg', size: '1.80 × 0.60 m' },
+  },
+  {
+    id: 'bicycle-classic',
+    name: 'Momo Step-through',
+    nameJa: 'もも シティサイクル',
+    category: 'Bicycle (自転車)',
+    description: 'A light step-through city bike with swept-back bars, in classic pink and mint. Same rules as every bicycle: keep left on the road; on the pavement only slowly, pedestrians first.',
+    categoryJa: '自転車',
+    descriptionJa: 'またぎやすい軽いシティサイクル。車道の左側を走り、歩道では徐行・歩行者優先。',
+    body: 'hatch',
+    params: BICYCLE,
+    real: 'citybike',
+    colors: [{ name: 'Pink', hex: '#e48a8f' }, { name: 'Cream', hex: '#efe6cf' }, { name: 'Sky blue', hex: '#7fb2d9' }, { name: 'Mint', hex: '#8fd6b4' }, { name: 'Black', hex: '#1d1e21' }],
+    specs: { engine: 'Pedals', power: '~0.2 kW (rider)', drive: 'Rear wheel, single speed', mass: '17 kg', size: '1.62 × 0.58 m' },
+  },
+  {
+    id: 'ebike-share',
+    name: 'Share E-Bike',
+    nameJa: 'シェアサイクル 電動アシスト',
+    category: 'Electric-assist bicycle (電動アシスト自転車)',
+    description: 'A city bike-share e-bike with a dock display and front rack. The motor doubles your effort up to 10 km/h and fades out by 24 km/h. Watch the battery — stop and press J to swap it.',
+    categoryJa: '電動アシスト自転車',
+    descriptionJa: 'シェアサイクルの電動アシスト自転車。10 km/h までは力を最大2倍、24 km/h で補助ゼロ。バッテリーは止まって J で交換。',
+    body: 'hatch',
+    params: EBIKE,
+    real: 'ebike',
+    colors: [{ name: 'Share blue', hex: '#2f6db5' }],
+    specs: { engine: 'Pedals + 250 W motor', power: '~0.2 kW + assist', drive: 'Rear wheel, hub motor', mass: '25 kg', size: '1.50 × 0.62 m' },
   },
   {
     id: 'sport-1000',

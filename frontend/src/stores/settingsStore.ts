@@ -39,10 +39,35 @@ interface SettingsState {
   setVoice: (v: 'auto' | 'ja' | 'en' | 'off') => void;
   sound: SoundSettings;
   setSound: (patch: Partial<SoundSettings>) => void;
+  /** Door-mirror adjustment (degrees from the default aim): yaw + outward, pitch + up. */
+  mirrors: MirrorAdjust;
+  setMirror: (side: 'left' | 'right', patch: Partial<{ yaw: number; pitch: number }>) => void;
+  resetMirrors: () => void;
   /** Driver-view field of view (degrees). */
   driverFov: number;
   setDriverFov: (f: number) => void;
 }
+
+export interface MirrorAdjust {
+  left: { yaw: number; pitch: number };
+  right: { yaw: number; pitch: number };
+}
+export const MIRROR_YAW_MAX = 15;
+export const MIRROR_PITCH_MAX = 10;
+const DEFAULT_MIRRORS: MirrorAdjust = { left: { yaw: 0, pitch: 0 }, right: { yaw: 0, pitch: 0 } };
+const clampMirror = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
+const loadMirrors = (): MirrorAdjust => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('michi.mirrors') ?? 'null') as Partial<MirrorAdjust> | null;
+    const side = (o: unknown) => {
+      const x = (o ?? {}) as { yaw?: unknown; pitch?: unknown };
+      return { yaw: clampMirror(x.yaw, MIRROR_YAW_MAX), pitch: clampMirror(x.pitch, MIRROR_PITCH_MAX) };
+    };
+    return raw ? { left: side(raw.left), right: side(raw.right) } : DEFAULT_MIRRORS;
+  } catch {
+    return DEFAULT_MIRRORS;
+  }
+};
 
 const clampFov = (f: number): number => (Number.isFinite(f) ? Math.min(95, Math.max(55, f)) : 70);
 
@@ -81,6 +106,21 @@ export const useSettings = create<SettingsState>((set, get) => ({
     const sound = { ...get().sound, ...patch };
     save('michi.sound', sound);
     set({ sound });
+  },
+  mirrors: loadMirrors(),
+  setMirror: (side, patch) => {
+    const cur = get().mirrors[side];
+    const next = {
+      yaw: clampMirror(patch.yaw ?? cur.yaw, MIRROR_YAW_MAX),
+      pitch: clampMirror(patch.pitch ?? cur.pitch, MIRROR_PITCH_MAX),
+    };
+    const mirrors = { ...get().mirrors, [side]: next };
+    save('michi.mirrors', mirrors);
+    set({ mirrors });
+  },
+  resetMirrors: () => {
+    save('michi.mirrors', DEFAULT_MIRRORS);
+    set({ mirrors: DEFAULT_MIRRORS });
   },
   // Clamped: an out-of-range saved value (e.g. 22°) zooms the view past the dashboard and mirrors.
   driverFov: clampFov(load('michi.view', { fov: 70 }).fov),

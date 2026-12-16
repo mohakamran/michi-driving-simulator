@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
 import type { VehicleModel } from '../../simulation/vehicles/catalog';
+import { useRealVehicles } from '../../simulation/vehicles/realVehicles';
 
 /**
  * Studio "photos" of the cars for the garage cards, rendered from the same 3D
@@ -121,7 +122,9 @@ function pump() {
 
 /** Data URL of a studio render of this car in this colour ('' while rendering or if WebGL is unavailable). */
 export function useCarThumbnail(model: VehicleModel, color: string): string {
-  const key = `${model.id}|${color}`;
+  // Rendered once the realistic models have loaded, so the cards show the cars you will drive.
+  const realReady = useRealVehicles();
+  const key = `${model.id}|${color}|${realReady}`;
   const [url, setUrl] = useState(() => cache.get(key) ?? '');
   useEffect(() => {
     const hit = cache.get(key);
@@ -129,12 +132,13 @@ export function useCarThumbnail(model: VehicleModel, color: string): string {
       setUrl(hit);
       return;
     }
+    if (!realReady) return;
     let live = true;
     queue.push({ key, model, color, done: (u) => live && setUrl(u) });
     pump();
     return () => {
       live = false;
     };
-  }, [key, model, color]);
+  }, [key, model, color, realReady]);
   return url;
 }

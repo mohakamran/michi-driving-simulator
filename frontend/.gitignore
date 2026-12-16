@@ -4,3 +4,6 @@ dist
 .DS_Store
 *.tsbuildinfo
 dist-offline
+
+# Raw Mixamo downloads (not to be shared as files; only the converted game assets are used)
+assets-src/

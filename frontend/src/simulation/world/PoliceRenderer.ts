@@ -32,11 +32,11 @@ export class PoliceRenderer {
 
   constructor(private readonly police: PoliceSystem) {
     const spec = aiSpec('sedan', police.length, police.width);
-    const car = buildCarModel(spec, '#141518', { lights: true, style: 'sedan', twoTone: '#f4f4f2' });
+    const car = buildCarModel(spec, '#141518', { lights: true, style: 'sedan', twoTone: '#f4f4f2', mesh: 'Cop' });
     car.headLights.emissiveIntensity = 2.5;
     this.root.add(car.root);
-    const roofY = car.profile.roof;
-    const roofZ = (car.profile.uRoofF + car.profile.uRoofR) / 2 * car.profile.length;
+    const roofY = car.exterior ? car.exterior.top - 0.02 : car.profile.roof;
+    const roofZ = car.exterior ? -0.15 : (car.profile.uRoofF + car.profile.uRoofR) / 2 * car.profile.length;
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.32), new THREE.MeshStandardMaterial({ color: '#222' }));
     base.position.set(0, roofY + 0.07, roofZ);
     this.root.add(base);
@@ -50,7 +50,7 @@ export class PoliceRenderer {
     const tex = doorTexture();
     for (const sx of [1, -1]) {
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-      plate.position.set(sx * (police.width / 2 + 0.012), car.profile.belt - 0.22, 0.1);
+      plate.position.set(sx * ((car.exterior?.halfWidth ?? police.width / 2) + 0.012), car.profile.belt - 0.22, 0.1);
       plate.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
       this.root.add(plate);
     }

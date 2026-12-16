@@ -10,6 +10,7 @@ import { placeName } from '../../i18n/placeNames';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
+import { showExterior } from '../../simulation/vehicles/carModel';
 import { speak } from './Instructor';
 import { buildRiderView } from '../../simulation/vehicles/riderView';
 import { pedal } from '../../simulation/vehicles/bikeModel';
@@ -99,10 +100,22 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       s.cam.position.set(m.x, m.y, m.z - 0.08);
       // Aimed back and a little outward, like a correctly adjusted door mirror (own flank just visible).
       s.cam.lookAt(new THREE.Vector3(m.x + Math.sign(m.x) * 3.2, m.y - 0.55, m.z - 25));
-      return s;
+      return { ...s, base: s.cam.quaternion.clone(), left: m.x > 0 };
     });
     return { rear, sides, all: [rear, ...sides] };
   }, [car, quality]);
+  // Door-mirror adjustment from the menu: turn each mirror's camera from its default aim, like the
+  // electric mirror switch in a real car (outward / inward, up / down).
+  const mirrorAdjust = useSettings((st) => st.mirrors);
+  useEffect(() => {
+    for (const m of mirror.sides) {
+      const a = m.left ? mirrorAdjust.left : mirrorAdjust.right;
+      // The camera looks back, so its local +X is the car's left: outward on the left mirror is −yaw.
+      const out = THREE.MathUtils.degToRad(a.yaw) * (m.left ? -1 : 1);
+      const up = THREE.MathUtils.degToRad(a.pitch);
+      m.cam.quaternion.copy(m.base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(up, out, 0, 'YXZ')));
+    }
+  }, [mirror, mirrorAdjust]);
   useEffect(() => {
     for (const m of mirror.all) car.body.add(m.cam);
     return () => {
@@ -595,6 +608,14 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     // Cockpit: glass nearly clear from inside, instruments live.
     const inCar = rig.mode === 'driver';
     car.glass.opacity = inCar ? 0.06 : 0.88;
+    // Outside: the downloaded body (cabin hidden, it would poke through the lower roof); from the
+    // driver's seat: the open shell built round the interior.
+    const cabinShown = inCar || !car.exterior;
+    if (car.root.userData.shellInside !== inCar) {
+      car.root.userData.shellInside = inCar;
+      showExterior(car, inCar);
+      interior.group.visible = cabinShown;
+    }
     if (car.root.userData.inCar !== inCar) {
       // From inside, the car body must not darken the cabin with its own shadow.
       car.root.userData.inCar = inCar;
@@ -668,7 +689,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       gl.render(scene, back.cam);
       gl.readRenderTargetPixels(back.rt, 0, 0, BACK_W, BACK_H, backMonitor.pixels);
       gl.setRenderTarget(prev);
-      interior.group.visible = true;
+      interior.group.visible = cabinShown;
       backMonitor.guides = computeGuides({
         cam: back.cam,
         body: car.body,
@@ -710,7 +731,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         gl.render(scene, mm.cam);
       }
       gl.setRenderTarget(prevTarget);
-      interior.group.visible = true;
+      interior.group.visible = cabinShown;
       mirrorPanels.group.visible = panelsShown;
     }
 

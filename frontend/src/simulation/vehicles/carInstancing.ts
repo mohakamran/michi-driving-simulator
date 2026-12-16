@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildCarModel, type CarModel, type CarSpec } from './carModel';
 import { buildBikeModel, type BikeKind } from './bikeModel';
+import { realVehiclesReady, type RealId } from './realVehicles';
 
 export type PartRole = 'paint' | 'head' | 'tail' | 'blinkL' | 'blinkR' | 'static';
 
@@ -20,14 +21,20 @@ const cache = new Map<string, CarPart[]>();
  * colour reads as emitted light).
  */
 export function carParts(spec: CarSpec): CarPart[] {
-  const key = `${spec.style}:${spec.length}:${spec.width}:${spec.bodyCentre}`;
+  const key = `${spec.style}:${spec.length}:${spec.width}:${spec.bodyCentre}:${realVehiclesReady()}`;
   return cache.get(key) ?? bake(key, buildCarModel(spec, '#ffffff', { lights: true, lod: 'low' }));
 }
 
 /** Instanced parts of an AI two-wheeler with its rider. */
-export function bikeParts(kind: BikeKind): CarPart[] {
-  const key = `bike:${kind}`;
-  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: true }));
+export function bikeParts(kind: BikeKind, real?: RealId): CarPart[] {
+  const key = `bike:${kind}:${real ?? ''}:${realVehiclesReady()}`;
+  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: true, real }));
+}
+
+/** A parked two-wheeler (no rider), lights off: for bicycle racks and motorbike parking. */
+export function parkedBikeParts(kind: BikeKind, real?: RealId): CarPart[] {
+  const key = `parked:${kind}:${real ?? ''}:${realVehiclesReady()}`;
+  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: false, real, rider: false }));
 }
 
 function bake(key: string, car: CarModel): CarPart[] {
@@ -36,9 +43,13 @@ function bake(key: string, car: CarModel): CarPart[] {
   car.root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || Array.isArray(m.material)) return;
+    for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return; // hidden (e.g. procedural body behind a mesh shell)
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     const ni = g.index ? g.toNonIndexed() : g;
-    for (const name of Object.keys(ni.attributes)) if (name !== 'position' && name !== 'normal') ni.deleteAttribute(name);
+    // Texture coordinates only where the material has a texture (downloaded models); the rest share a layout.
+    const textured = !!(m.material as THREE.MeshStandardMaterial).map;
+    for (const name of Object.keys(ni.attributes)) if (name !== 'position' && name !== 'normal' && !(textured && name === 'uv')) ni.deleteAttribute(name);
+    if (textured && !ni.attributes.uv) ni.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(ni.attributes.position.count * 2), 2));
     (byMat.get(m.material) ?? byMat.set(m.material, []).get(m.material)!).push(ni);
   });
   const lightRoles: Record<string, PartRole> = { head: 'head', tail: 'tail', blinkL: 'blinkL', blinkR: 'blinkR' };

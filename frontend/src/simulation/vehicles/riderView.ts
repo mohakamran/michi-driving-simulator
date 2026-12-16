@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { CarModel } from './carModel';
 import type { BikeKind } from './bikeModel';
-import { buildGripHand } from './driverHands';
+import { buildGripHand, SKIN_MAT } from './driverHands';
+import { Arm, fabricWeave, solveElbow } from './arm';
 
 /**
  * First-person view on a two-wheeler: the rider's own forearms and hands on the grips (turning
@@ -50,16 +51,19 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     color: kind === 'cruiser' ? '#3b2a20' : motor ? '#24262b' : kind === 'ebike' ? '#5d6b7a' : '#6c7f95',
     roughness: motor ? 0.45 : 0.85,
     side: THREE.DoubleSide,
+    // Woven jersey on a bicycle; a motorcycle jacket is smoother (textile with a faint grain).
+    bumpMap: fabricWeave(),
+    bumpScale: motor ? 0.25 : 0.6,
   });
-  const up = new THREE.Vector3(0, 1, 0);
-  const arms: { side: number; shoulder: THREE.Vector3; wrist: THREE.Object3D; upperM: THREE.Mesh; foreM: THREE.Mesh; elbowM: THREE.Mesh; cuffM: THREE.Mesh }[] = [];
+  // Cyclists ride in a short-sleeved top (bare forearms); motorcyclists in a padded riding jacket.
+  const arms: { side: 1 | -1; shoulder: THREE.Vector3; wrist: THREE.Object3D; arm: Arm }[] = [];
   for (let i = 0; i < 2; i++) {
     const left = i === 0; // grips[0] is the left grip (+x)
     const gp = toPivot(grips[i]);
     // Hand frame (see buildGripHand): local X = "outward" from the rim, Y = along the rim (thumb),
     // Z = toward the driver. On a handlebar: outward = up, along = toward the stem, Z = back.
     const sx: 1 | -1 = left ? -1 : 1;
-    const { group: hand, wrist } = buildGripHand(sx, 0, GRIP_R, { glove, cuff: sleeve });
+    const { group: hand, wrist } = buildGripHand(sx, 0, GRIP_R, { glove, cuff: motor ? sleeve : SKIN_MAT });
     const xL = left ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 1, 0);
     const yL = left ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(1, 0, 0);
     const zL = new THREE.Vector3(0, 0, -1);
@@ -69,27 +73,16 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     // Two-bone arm: shoulder (fixed to the rider's body) → elbow → wrist (on the grip, turns with
     // the bars). Solved every frame in update(), so the arms stay attached whatever the bike's
     // riding position — upright scooter, low clip-ons, wide cruiser bars — and while steering.
-    const side = left ? 1 : -1;
+    const side: 1 | -1 = left ? 1 : -1;
     const shoulder = eye.clone().add(new THREE.Vector3(side * 0.2, -0.3, -0.06));
-    const upperM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.062 : 0.05, motor ? 0.056 : 0.045, 1, 16, 1), sleeve);
-    const foreM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.056 : 0.045, motor ? 0.047 : 0.037, 1, 16, 1), sleeve);
-    const elbowM = new THREE.Mesh(new THREE.SphereGeometry(motor ? 0.06 : 0.048, 14, 10), sleeve);
-    // Jacket cuff overlapping the glove so there is no gap at the wrist.
-    const cuffM = new THREE.Mesh(new THREE.CylinderGeometry(motor ? 0.054 : 0.042, motor ? 0.058 : 0.044, 0.07, 16, 1), sleeve);
-    group.add(upperM, foreM, elbowM, cuffM);
-    arms.push({ side, shoulder, wrist, upperM, foreM, elbowM, cuffM });
+    const arm = new Arm(motor ? { sleeve, cloth: 0.017 } : { sleeve, skin: SKIN_MAT, sleeveEnd: 0.4, cloth: 0.005 }, side);
+    group.add(arm.group);
+    arms.push({ side, shoulder, wrist, arm });
   }
   const tmpA = new THREE.Vector3();
   const tmpW = new THREE.Vector3();
   const tmpE = new THREE.Vector3();
-  const tmpD = new THREE.Vector3();
-  const placeBone = (m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, extend = 0) => {
-    tmpD.subVectors(b, a);
-    const len = tmpD.length();
-    m.position.copy(a).addScaledVector(tmpD, 0.5);
-    m.scale.set(1, len + extend, 1);
-    m.quaternion.setFromUnitVectors(up, tmpD.divideScalar(len || 1));
-  };
+
   const body = pivot.parent!;
   const solveArms = () => {
     body.updateMatrixWorld(true);
@@ -97,26 +90,9 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
       // Everything in the group's (steering pivot's) frame.
       group.worldToLocal(body.localToWorld(tmpA.copy(A.shoulder)));
       group.worldToLocal(A.wrist.getWorldPosition(tmpW));
-      tmpD.subVectors(tmpW, tmpA);
-      const d = tmpD.length();
-      // Stretch a little if the grips are out of reach (long sports-bike reach), never hyperextend.
-      const k = Math.max(1, d / ((UPPER + FORE) * 0.985));
-      const a = UPPER * k;
-      const b = FORE * k;
-      const along = (a * a - b * b + d * d) / (2 * d);
-      const h = Math.sqrt(Math.max(0, a * a - along * along));
-      const dir = tmpD.divideScalar(d || 1);
       // Elbows bend outward and down (relaxed riding position).
-      const pole = new THREE.Vector3(A.side * 1, -0.75, 0);
-      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-      tmpE.copy(tmpA).addScaledVector(dir, along).addScaledVector(pole, h);
-      placeBone(A.upperM, tmpA, tmpE, 0.04);
-      placeBone(A.foreM, tmpE, tmpW, 0.02);
-      A.elbowM.position.copy(tmpE);
-      // Cuff: short sleeve end just behind the wrist, along the forearm.
-      tmpD.subVectors(tmpW, tmpE).normalize();
-      A.cuffM.position.copy(tmpW).addScaledVector(tmpD, -0.03);
-      A.cuffM.quaternion.setFromUnitVectors(up, tmpD);
+      solveElbow(tmpA, tmpW, UPPER, FORE, new THREE.Vector3(A.side, -0.75, 0), tmpE);
+      A.arm.update(tmpA, tmpE, tmpW);
     }
   };
   solveArms();

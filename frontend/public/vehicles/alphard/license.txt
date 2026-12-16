@@ -1,0 +1,11 @@
+Model Information:
+* title:	2003 Toyota Alphard G MZ
+* source:	https://sketchfab.com/3d-models/2003-toyota-alphard-g-mz-e3bfc932fb7144f59b0838facab31365
+* author:	OUTPISTON (https://sketchfab.com/outpiston)
+
+Model License:
+* license type:	CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+* requirements:	Author must be credited. No commercial use. Modified versions must have the same license.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "2003 Toyota Alphard G MZ" (https://sketchfab.com/3d-models/2003-toyota-alphard-g-mz-e3bfc932fb7144f59b0838facab31365) by OUTPISTON (https://sketchfab.com/outpiston) licensed under CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)

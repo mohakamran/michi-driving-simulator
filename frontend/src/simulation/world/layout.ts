@@ -49,6 +49,8 @@ export type PropKind =
   | 'bench'
   | 'bicycle_rack'
   | 'parked_car'
+  /** A parked two-wheeler. variant: 0 city bike, 1 e-bike, 2 scooter, 3 motorcycle. */
+  | 'parked_bike'
   | 'traffic_signal'
   | 'recycle_bin'
   | 'parking_sign'
@@ -340,6 +342,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       case 'parked_car':
         addBox('parked_vehicle', p.pos, 2.0, 0.85, p.yaw);
+        break;
+      case 'parked_bike':
+        addBox('parked_vehicle', p.pos, 0.95, 0.3, p.yaw);
         break;
       case 'bench':
         addBox('street_furniture', p.pos, 0.9, 0.3, p.yaw);
@@ -953,11 +958,26 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     ] as [number, string][]) {
       addProp({ kind: 'parked_car', pos: { x: bayCentre(i), z: 27.3 }, yaw: 0, color });
     }
+    // Two-wheelers in a couple of the bays: a scooter and a motorbike, and a delivery scooter.
+    parkBikes(bayCentre(7), 27.6, 0, [2, 3], 1.0);
+    parkBikes(bayCentre(11), 27.6, 0, [2]);
     addProp({ kind: 'vending_machine', pos: { x: 49.5, z: 33.5 }, yaw: Math.PI, variant: 0 });
     addProp({ kind: 'vending_machine', pos: { x: 50.6, z: 33.5 }, yaw: Math.PI, variant: 1 });
     addProp({ kind: 'recycle_bin', pos: { x: 51.7, z: 33.6 }, yaw: Math.PI });
     addProp({ kind: 'bicycle_rack', pos: { x: 21.5, z: 37.5 }, yaw: 0, length: 5 });
     addProp({ kind: 'konbini_pole_sign', pos: { x: 15.5, z: 12.2 }, yaw: Math.PI });
+  }
+
+  /**
+   * Parked two-wheelers side by side along x (each one pointing along `yaw`), e.g. in a bay or the strip
+   * at the end of a row. kinds: 0 city bike, 1 e-bike, 2 scooter, 3 motorcycle.
+   */
+  function parkBikes(x: number, z: number, yaw: number, kinds: number[], gap = 0.8): void {
+    const cols = ['#c8282d', '#1f2a44', '#eeeeea', '#2e7d4f', '#e3c341', '#8a8f94', '#3d6fb6', '#d97a9a'];
+    kinds.forEach((k, i) => {
+      const px = x + (i - (kinds.length - 1) / 2) * gap;
+      addProp({ kind: 'parked_bike', pos: { x: px, z }, yaw: yaw + (((px * 7 + z * 3) % 1) - 0.5) * 0.08, variant: k, color: cols[Math.abs(Math.round(px * 3 + z * 5 + k)) % cols.length] });
+    });
   }
 
   function buildCoinParking(): void {
@@ -977,6 +997,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       [9, 30.5, 0, CAR_COLORS[4]],
     ];
     for (const [i, z, yaw, color] of cars) addProp({ kind: 'parked_car', pos: { x: -60 + i * 2.5 + 1.25, z }, yaw, color });
+    // Motorbikes and bicycles in some of the free bays.
+    parkBikes(-60 + 4 * 2.5 + 1.25, 18.5, Math.PI, [3, 2], 1.0);
+    parkBikes(-60 + 9 * 2.5 + 1.25, 18.5, Math.PI, [0, 1, 0]);
+    parkBikes(-60 + 0 * 2.5 + 1.25, 30.5, 0, [3]);
+    parkBikes(-60 + 5 * 2.5 + 1.25, 30.5, 0, [2, 0], 1.0);
     addProp({ kind: 'parking_sign', pos: { x: -31, z: 12 }, yaw: Math.PI });
     // Low wall around the back and sides.
     addProp({ kind: 'wall', pos: { x: -46, z: 34.2 }, yaw: Math.PI / 2, length: 32, variant: 1 });
@@ -1356,6 +1381,10 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     }
     const cols = ['#f4f4f2', '#1d1f22', '#9aa1a8', '#27466e', '#8b1e24', '#d9d4c5'];
     for (let i = 0; i < 14; i += 2) addProp({ kind: 'parked_car', pos: { x: -121 + i * 3.4 + 1.7, z: 41 }, yaw: 0, color: cols[i % cols.length] });
+    // Students' scooters and motorbikes, and bicycles, in some of the empty bays.
+    parkBikes(-121 + 3 * 3.4 + 1.7, 41, 0, [2, 3, 2], 0.95);
+    parkBikes(-121 + 7 * 3.4 + 1.7, 41, 0, [0, 1, 0, 0]);
+    parkBikes(-121 + 11 * 3.4 + 1.7, 41, 0, [3, 2], 1.1);
     addProp({ kind: 'school_sign_board', pos: { x: -72, z: 50 }, yaw: Math.PI });
     // Entrance plaza: vending machines, benches and the students' bicycle rack.
     addProp({ kind: 'vending_machine', pos: { x: -86.5, z: 50.8 }, yaw: Math.PI, variant: 0 });
@@ -1601,6 +1630,15 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         const gate = gates.reduce((best, g) => (Math.abs(g - cx) < Math.abs(best - cx) ? g : best), gates[0]);
         parkingBays.push({ x: cx, z: zc, yaw, gate: { x: gate, z: zRoadEdge }, aisle: (rowNear + rowFar) / 2, site });
       }
+    }
+    // Two-wheeler parking in the narrow strips at both ends of each row (too narrow for a car).
+    const lastLine = x0 + 2 + n * 2.6;
+    for (const [zc, yaw] of [
+      [rowNear, dirZ > 0 ? Math.PI : 0],
+      [rowFar, dirZ > 0 ? 0 : Math.PI],
+    ] as [number, number][]) {
+      parkBikes(x0 + 1.05, zc, yaw, zc === rowNear ? [3, 2] : [0, 1]);
+      if (x1 - lastLine >= 1.8) parkBikes((lastLine + x1) / 2, zc, yaw, zc === rowNear ? [0, 0] : [2, 3]);
     }
     for (const g of gates) addProp({ kind: 'parking_sign', pos: { x: g + 4.2, z: zRoadEdge + dirZ * 1.2 }, yaw: dirZ > 0 ? Math.PI : 0 });
   }

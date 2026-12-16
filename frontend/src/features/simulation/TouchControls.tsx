@@ -71,6 +71,8 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
   const [needsStart, setNeedsStart] = useState(() => !!engine.startup && !engine.startup.complete);
   const [lights, setLights] = useState(() => engine.headlightsOn);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
+  const kind = engine.params.kind ?? 'car';
+  const twoWheel = kind !== 'car';
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -139,18 +141,42 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         </button>
       )}
 
-      <SteeringWheel size={compact ? (portrait ? 'h-32 w-32' : 'h-28 w-28') : 'h-36 w-36 sm:h-44 sm:w-44'} />
+      {twoWheel ? (
+        <>
+          {/* Motorbike / bicycle: no steering wheel or car pedals. Hold to lean left or right, and a
+              throttle (motorbike) or pedal (bicycle) with a brake lever on the right. */}
+          <LeanButtons compact={compact} />
+          <div className={`pointer-events-auto absolute right-3 bottom-3 flex items-end ${compact ? 'gap-2' : 'gap-3'}`}>
+            <Pedal
+              label={t('Brake', 'ブレーキ')}
+              sub={compact ? undefined : t('front + rear lever', '前後ブレーキ')}
+              className={compact ? 'h-20 w-20 rounded-full' : 'h-24 w-24 rounded-full sm:h-28 sm:w-28'}
+              {...hold('down')}
+            />
+            <Pedal
+              label={kind === 'bicycle' ? t('Pedal', 'こぐ') : t('Throttle', 'アクセル')}
+              sub={compact ? undefined : kind === 'bicycle' ? t('hold to pedal', '長押しでこぐ') : t('twist grip', 'スロットル')}
+              className={compact ? 'h-24 w-20 rounded-full' : 'h-28 w-24 rounded-full sm:h-32 sm:w-28'}
+              {...hold('up')}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <SteeringWheel size={compact ? (portrait ? 'h-32 w-32' : 'h-28 w-28') : 'h-36 w-36 sm:h-44 sm:w-44'} />
 
-      {/* Pedals: brake (wide) and accelerator (tall), like a real car's right foot. */}
-      <div className={`pointer-events-auto absolute right-3 bottom-3 flex items-end ${compact ? 'gap-2' : 'gap-3'}`}>
-        <Pedal
-          label={t('Brake', 'ブレーキ')}
-          sub={compact ? undefined : t('hold at a stop: reverse', '停止中に長押し：後退')}
-          className={compact ? 'h-20 w-20' : 'h-24 w-24 sm:h-28 sm:w-28'}
-          {...hold('down')}
-        />
-        <Pedal label={t('Accel', 'アクセル')} className={compact ? 'h-28 w-14' : 'h-32 w-16 sm:h-40 sm:w-20'} {...hold('up')} />
-      </div>
+          {/* Pedals: brake (wide) and accelerator (tall), like a real car's right foot. */}
+          <div className={`pointer-events-auto absolute right-3 bottom-3 flex items-end ${compact ? 'gap-2' : 'gap-3'}`}>
+            <Pedal
+              label={t('Brake', 'ブレーキ')}
+              sub={compact ? undefined : t('hold at a stop: reverse', '停止中に長押し：後退')}
+              className={compact ? 'h-20 w-20' : 'h-24 w-24 sm:h-28 sm:w-28'}
+              {...hold('down')}
+            />
+            <Pedal label={t('Accel', 'アクセル')} className={compact ? 'h-28 w-14' : 'h-32 w-16 sm:h-40 sm:w-20'} {...hold('up')} />
+          </div>
+        </>
+      )}
 
       {/* Button strip: bottom centre; on an upright phone, a row above the wheel and pedals. */}
       <div
@@ -160,13 +186,17 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
       >
         <Btn on={hud.indicator === 'left'} onClick={() => onAction('indicator_left')} title={t('Left indicator', '左ウインカー')}>◀</Btn>
         <Btn on={hud.indicator === 'right'} onClick={() => onAction('indicator_right')} title={t('Right indicator', '右ウインカー')}>▶</Btn>
-        <Btn onClick={() => onAction('shift_down')} title={t('Gear down / reverse', 'シフトダウン / R')}>
-          {hud.manual ? '▼' : 'R'}
-        </Btn>
-        <span className="flex h-11 min-w-11 items-center justify-center rounded-lg bg-slate-950/70 px-2 font-mono text-lg font-bold text-white">{hud.gear}</span>
-        <Btn onClick={() => onAction('shift_up')} title={t('Gear up / drive', 'シフトアップ / D')}>
-          {hud.manual ? '▲' : 'D'}
-        </Btn>
+        {!twoWheel && (
+          <>
+            <Btn onClick={() => onAction('shift_down')} title={t('Gear down / reverse', 'シフトダウン / R')}>
+              {hud.manual ? '▼' : 'R'}
+            </Btn>
+            <span className="flex h-11 min-w-11 items-center justify-center rounded-lg bg-slate-950/70 px-2 font-mono text-lg font-bold text-white">{hud.gear}</span>
+            <Btn onClick={() => onAction('shift_up')} title={t('Gear up / drive', 'シフトアップ / D')}>
+              {hud.manual ? '▲' : 'D'}
+            </Btn>
+          </>
+        )}
         <HoldBtn title={t('Horn (hold) — bell on a bicycle', 'クラクション（長押し）— 自転車はベル')} {...horn}>
           📯
         </HoldBtn>
@@ -177,9 +207,11 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         )}
         {(!compact || more) && (
           <>
-        <HoldBtn title={t('Parking brake (hold)', 'サイドブレーキ（長押し）')} {...hold('handbrake')}>
-          P
-        </HoldBtn>
+        {!twoWheel && (
+          <HoldBtn title={t('Parking brake (hold)', 'サイドブレーキ（長押し）')} {...hold('handbrake')}>
+            P
+          </HoldBtn>
+        )}
         <HoldBtn title={t('Look left (hold)', '左を見る（長押し）')} {...look('left')}>
           👀◀
         </HoldBtn>
@@ -194,7 +226,7 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         </HoldBtn>
         <Btn onClick={() => onAction('camera')} title={t('Camera view', '視点切替')}>🎥</Btn>
         <Btn on={lights} onClick={() => onAction('headlights')} title={t('Headlights', 'ライト')}>💡</Btn>
-        <Btn on={rearCam} onClick={() => onAction('rear_camera')} title={t('Rear camera', 'バックモニター')}>📷</Btn>
+        {!twoWheel && <Btn on={rearCam} onClick={() => onAction('rear_camera')} title={t('Rear camera', 'バックモニター')}>📷</Btn>}
           </>
         )}
       </div>
@@ -208,6 +240,65 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
           🔑 {t('Get ready & start the engine', '発進準備・エンジン始動')}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Two-wheeler steering: two large hold buttons. Holding one leans the bike that way, building up over
+ * about half a second like a real rider's lean; letting go brings it upright again.
+ */
+function LeanButtons({ compact }: { compact: boolean }) {
+  const t = useT();
+  const held = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const [shown, setShown] = useState<'left' | 'right' | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let lean = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const target = (held.current.left ? 1 : 0) - (held.current.right ? 1 : 0); // left = positive steer
+      const rate = target === 0 ? 4 : 2.2;
+      lean += Math.sign(target - lean) * Math.min(Math.abs(target - lean), rate * dt);
+      TOUCH_STEER.steer = target === 0 && Math.abs(lean) < 0.01 ? null : lean;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      TOUCH_STEER.steer = null;
+    };
+  }, []);
+  const press = (side: 'left' | 'right') => ({
+    onPointerDown: (e: RPointerEvent) => {
+      capture(e);
+      held.current[side] = true;
+      setShown(side);
+    },
+    onPointerUp: () => {
+      held.current[side] = false;
+      setShown(null);
+    },
+    onPointerCancel: () => {
+      held.current[side] = false;
+      setShown(null);
+    },
+  });
+  const size = compact ? 'h-20 w-20 text-2xl' : 'h-24 w-24 text-3xl sm:h-28 sm:w-28';
+  const cls = (side: 'left' | 'right') =>
+    `flex items-center justify-center rounded-full border-2 font-bold text-white shadow-lg transition ${size} ${
+      shown === side ? 'scale-95 border-sky-300 bg-slate-700/90' : 'border-white/25 bg-slate-900/70'
+    }`;
+  return (
+    <div className={`pointer-events-auto absolute bottom-3 left-3 flex items-end ${compact ? 'gap-2' : 'gap-3'}`} style={{ touchAction: 'none' }}>
+      <div role="button" aria-label={t('Lean left (hold)', '左に傾ける（長押し）')} className={cls('left')} {...press('left')}>
+        ↶
+      </div>
+      <div role="button" aria-label={t('Lean right (hold)', '右に傾ける（長押し）')} className={cls('right')} {...press('right')}>
+        ↷
+      </div>
     </div>
   );
 }

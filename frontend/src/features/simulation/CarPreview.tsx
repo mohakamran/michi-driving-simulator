@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
 import { pedal } from '../../simulation/vehicles/bikeModel';
 import type { VehicleModel } from '../../simulation/vehicles/catalog';
+import { useRealVehicles } from '../../simulation/vehicles/realVehicles';
 
 function Turntable({ model, color }: { model: VehicleModel; color: string }) {
   const group = useRef<THREE.Group>(null);
   const crank = useRef(0.6);
-  const car = useMemo(() => buildVehicleModel(model, color, { lights: true }), [model, color]);
+  const realReady = useRealVehicles();
+  const car = useMemo(() => buildVehicleModel(model, color, { lights: true }), [model, color, realReady]);
   useEffect(() => {
     car.headLights.emissiveIntensity = 1.6;
     car.root.position.z = -car.profile.zc; // centre the body on the turntable

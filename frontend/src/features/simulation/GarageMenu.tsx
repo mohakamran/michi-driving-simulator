@@ -28,7 +28,7 @@ import { LESSONS, type LessonDef } from '../../simulation/lessons/lessons';
 import { RANK_COLOUR, loadChallengeRecords } from './challengeRecords';
 import { DRIVING_SCHOOL_MAP } from '../../simulation/maps/drivingSchool';
 import { SoundPanel } from './SoundPanel';
-import { Credit } from '../../components/Credit';
+import { Credit, SHOW_CREDIT } from '../../components/Credit';
 
 export interface DriveSetup {
   mapId: string;
@@ -933,7 +933,11 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
           ← {t('Back', '戻る')}
         </button>
         <div className="hidden min-w-0 flex-1 truncate text-center text-xs text-slate-400 md:block">
-          <Credit className="mr-2 text-amber-200/80" />·{' '}
+          {SHOW_CREDIT && (
+            <>
+              <Credit className="mr-2 text-amber-200/80" />·{' '}
+            </>
+          )}
           {school ? '🏫' : '🏙'} {activity} · {nameOf(model)} · {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
         </div>
 

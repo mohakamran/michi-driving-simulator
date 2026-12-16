@@ -1,3 +1,4 @@
+import type { RealId } from '../vehicles/realVehicles';
 import * as THREE from 'three';
 import { isTwoWheel, type TrafficSystem, type TrafficAgent, type CarStyle } from '../traffic/TrafficSystem';
 import { aiSpec, type CarBodyStyle } from '../vehicles/carModel';
@@ -48,10 +49,19 @@ export class TrafficRenderer {
   private c = new THREE.Color();
 
   constructor(traffic: TrafficSystem, shadows: boolean) {
-    const byStyle = new Map<CarStyle, TrafficAgent[]>();
-    for (const a of traffic.agents) (byStyle.get(a.style) ?? byStyle.set(a.style, []).get(a.style)!).push(a);
-    for (const [style, agents] of byStyle) {
-      const parts = (isTwoWheel(style) ? bikeParts(style) : carParts(aiSpec(style as CarBodyStyle, agents[0].length, agents[0].width))).map((part) => {
+    // One batch per style; cyclists alternate between the game's own bicycles and the downloaded ones.
+    const REAL_CYCLE: Partial<Record<string, RealId>> = { bicycle: 'citybike', ebike: 'ebike' };
+    const byStyle = new Map<string, { style: CarStyle; real?: RealId; agents: TrafficAgent[] }>();
+    const seen = new Map<CarStyle, number>();
+    for (const a of traffic.agents) {
+      const n = seen.get(a.style) ?? 0;
+      seen.set(a.style, n + 1);
+      const real = n % 2 === 1 ? REAL_CYCLE[a.style] : undefined;
+      const key = `${a.style}|${real ?? ''}`;
+      (byStyle.get(key) ?? byStyle.set(key, { style: a.style, real, agents: [] }).get(key)!).agents.push(a);
+    }
+    for (const { style, real, agents } of byStyle.values()) {
+      const parts = (isTwoWheel(style) ? bikeParts(style, real) : carParts(aiSpec(style as CarBodyStyle, agents[0].length, agents[0].width))).map((part) => {
         const mesh = new THREE.InstancedMesh(part.geometry, part.material, agents.length);
         mesh.castShadow = shadows && (part.role === 'paint' || part.role === 'static');
         mesh.receiveShadow = shadows && part.role === 'paint';

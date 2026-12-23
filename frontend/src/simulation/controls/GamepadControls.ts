@@ -1,10 +1,12 @@
 import type { DriverInput, Gear } from '../physics/vehicleDynamics';
 import { HORN } from './horn';
+import { DEFAULT_WHEEL } from './wheelDefaults';
+import { connectedPads, type Pad } from './pads';
 
 /**
  * Steering wheel / pedal support via the browser Gamepad API (works with
  * USB wheels such as Logitech G29/G923 or Thrustmaster T-series in Chrome,
- * Edge and Firefox). Axis numbering differs between devices and operating
+ * Edge and Firefox; the Mac app reads them from USB itself, see pads.ts). Axis numbering differs between devices and operating
  * systems, so every axis and button is mapped through a calibration that is
  * stored in localStorage. Force feedback is not available to web pages.
  */
@@ -21,6 +23,10 @@ export interface WheelConfig {
   enabled: boolean;
   /** Gamepad id string (to find the device again). */
   deviceId: string;
+  /** Pedals with their own USB cable ('' / missing = connected to the wheel). */
+  pedalsId?: string;
+  /** The player has shown every axis in the set-up steps. */
+  calibrated?: boolean;
   /** Built-in profile applied to this device ('' = calibrated by hand). */
   profileId?: string;
   steerAxis: number;
@@ -42,31 +48,19 @@ export interface WheelConfig {
     autostart: number;
     /** Horn (held); −1 = not assigned. */
     horn: number;
+    /** Manual gearbox: next gear up / down. In a manual car these win over an indicator on the same paddle. */
+    gearUp?: number;
+    gearDown?: number;
+    /** Indicators to use instead while the paddles change gear. */
+    indicatorLeft2?: number;
+    indicatorRight2?: number;
+    /** H-pattern shifter: buttons of gears 1–6 and reverse. */
+    gears?: number[];
+    gearR?: number;
   };
 }
 
-export const DEFAULT_WHEEL: WheelConfig = {
-  enabled: false,
-  deviceId: '',
-  steerAxis: 0,
-  steerInvert: false,
-  steerRange: 1,
-  deadzone: 0.02,
-  throttle: { axis: 2, rest: 1, full: -1 },
-  brake: { axis: 5, rest: 1, full: -1 },
-  // Typical G29 layout in Chrome: paddles 4/5, X=0, square=1, circle=2, triangle=3, options=9.
-  buttons: {
-    indicatorLeft: 5,
-    indicatorRight: 4,
-    handbrake: 1,
-    drive: 3,
-    reverse: 0,
-    camera: 2,
-    pause: 9,
-    autostart: 8,
-    horn: -1, // assign in Settings → Controls
-  },
-};
+export { DEFAULT_WHEEL } from './wheelDefaults';
 
 const KEY = 'michi.wheel';
 
@@ -88,14 +82,12 @@ export function saveWheelConfig(c: WheelConfig): void {
   }
 }
 
-export function findPad(c: WheelConfig): Gamepad | null {
-  if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
-  const pads = navigator.getGamepads().filter((p): p is Gamepad => !!p);
-  return pads.find((p) => p.id === c.deviceId) ?? pads[0] ?? null;
+export function findPad(c: WheelConfig, pads: Pad[] = connectedPads()): Pad | null {
+  return pads.find((p) => p.id === c.deviceId) ?? (c.deviceId ? null : (pads[0] ?? null));
 }
 
 /** Raw value of a pedal from its axis, or from an analog button (gamepad triggers). */
-export function read(pad: Gamepad, a: PedalAxis): number {
+export function read(pad: Pad, a: PedalAxis): number {
   return a.source === 'button' ? (pad.buttons[a.axis]?.value ?? 0) : (pad.axes[a.axis] ?? 0);
 }
 
@@ -106,20 +98,38 @@ export function pedal(raw: number, a: PedalAxis): number {
   return Math.min(1, Math.max(0, (raw - a.rest) / span));
 }
 
-export type WheelAction = 'indicator_left' | 'indicator_right' | 'camera' | 'pause' | 'shift' | 'autostart';
+export type WheelAction = 'indicator_left' | 'indicator_right' | 'camera' | 'pause' | 'shift' | 'autostart' | 'shift_up' | 'shift_down';
 
 /** Reads the wheel each frame; tracks gear and button edges. */
 export class WheelInput {
   gear: Gear = 'D';
   private prevButtons: boolean[] = [];
+  private shifted = false;
 
   constructor(public config: WheelConfig) {}
 
-  read(onAction: (a: WheelAction) => void): DriverInput | null {
+  /**
+   * Browsers report 0 for an axis until it first moves, which would read as a pedal pressed half-way. A pedal
+   * counts only from the moment it has been seen at rest.
+   */
+  private awake = { throttle: false, brake: false };
+  private foot(pad: Pad | null, which: 'throttle' | 'brake'): number {
+    if (!pad) return 0;
+    const a = this.config[which];
+    const raw = read(pad, a);
+    if (a.source === 'button') return pedal(raw, a);
+    if (raw !== 0 && pedal(raw, a) < 0.15) this.awake[which] = true;
+    const v = this.awake[which] ? pedal(raw, a) : 0;
+    return v < 0.02 ? 0 : v;
+  }
+
+  read(onAction: (a: WheelAction) => void, car: { manual: boolean; gear: number } = { manual: false, gear: 1 }): DriverInput | null {
     const c = this.config;
     if (!c.enabled) return null;
-    const pad = findPad(c);
+    const pads = connectedPads();
+    const pad = findPad(c, pads);
     if (!pad) return null;
+    const pedals = c.pedalsId ? (pads.find((p) => p.id === c.pedalsId) ?? null) : pad;
     const ax = (i: number) => pad.axes[i] ?? 0;
     let steer = ax(c.steerAxis) / Math.max(0.05, c.steerRange);
     if (Math.abs(steer) < c.deadzone) steer = 0;
@@ -134,16 +144,28 @@ export class WheelInput {
     }
     if (c.buttons.autostart >= 0 && edge(c.buttons.autostart)) onAction('autostart');
     if (edge(c.buttons.reverse)) this.gear = 'R';
-    if (edge(c.buttons.indicatorLeft)) onAction('indicator_left');
-    if (edge(c.buttons.indicatorRight)) onAction('indicator_right');
+    const b = c.buttons;
+    const paddles = car.manual ? [b.gearUp, b.gearDown] : [];
+    if (car.manual) {
+      if (edge(b.gearUp ?? -1)) onAction('shift_up');
+      if (edge(b.gearDown ?? -1)) onAction('shift_down');
+      // H-pattern: one step per frame until the car is in the gear of the lever.
+      const lever = b.gears ? b.gears.findIndex(btn) + 1 : 0;
+      const want = lever || (btn(b.gearR ?? -1) ? -1 : 0);
+      if (want && want !== car.gear && !this.shifted) onAction(want > car.gear ? 'shift_up' : 'shift_down');
+      this.shifted = !!want && want !== car.gear && !this.shifted;
+    }
+    const signal = (main: number, spare?: number) => edge(paddles.includes(main) ? (spare ?? -1) : main) || (spare !== undefined && edge(spare));
+    if (signal(b.indicatorLeft, b.indicatorLeft2)) onAction('indicator_left');
+    if (signal(b.indicatorRight, b.indicatorRight2)) onAction('indicator_right');
     if (edge(c.buttons.camera)) onAction('camera');
     if (edge(c.buttons.pause)) onAction('pause');
     HORN.wheel = c.buttons.horn >= 0 && btn(c.buttons.horn);
     this.prevButtons = pad.buttons.map((b) => b.pressed);
     return {
       steer,
-      throttle: pedal(read(pad, c.throttle), c.throttle),
-      brake: pedal(read(pad, c.brake), c.brake),
+      throttle: this.foot(pedals, 'throttle'),
+      brake: this.foot(pedals, 'brake'),
       handbrake: btn(c.buttons.handbrake),
       gearRequest: this.gear,
     };

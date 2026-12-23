@@ -62,6 +62,8 @@ export interface ScenarioConfig {
   /** "Test my driving": a timed drive scored out of 100 (see skilltest/skillTest.ts). */
   /** Timed test. `goal: false` turns off the random destination / parking goal (unit tests). */
   skillTest?: { durationS: number; goal?: boolean };
+  /** Reaction test: sudden hazards during an ordinary drive (see skilltest/hazardTest.ts). */
+  hazardTest?: boolean;
   /** Whether the participant may change time of day / weather during the drive (practice only). */
   allowEnvironmentChange: boolean;
 }
@@ -110,6 +112,8 @@ export interface TrafficConfig {
   profileMix: Record<DriverProfileName, number>;
   /** 'school' = white training cars (教習車) with roof signs; set by the engine from the map. */
   fleet?: 'town' | 'school';
+  /** Share of the motor traffic that is buses, minibuses and trucks (0–1, default 0.12); set from the map. */
+  heavyShare?: number;
 }
 
 export interface PedestrianConfig {

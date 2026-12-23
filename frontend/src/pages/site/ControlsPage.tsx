@@ -113,6 +113,14 @@ export function ControlsPage() {
     ['Enter', t('Do the whole start-up for me', '発進準備をまとめて自動で')],
   ];
 
+  const foot: Row[] = [
+    ['F', t('Stop first, then get out. On foot the same key does what the blue button says: go into a shop, take something, pay, leave, get back in', '停止してから車を降りる。徒歩中は青いボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
+    ['W · S', t('Walk forward / back', '前へ・後ろへ歩く')],
+    ['A · D', t('Turn left / right', '左・右を向く')],
+    ['Space', t('Run (outside the shop)', '走る（店の外）')],
+    ['C', t('See through your own eyes, or from behind', '自分の目線 / 後ろからの視点')],
+  ];
+
   const tips: Record<Vehicle, [string, string][]> = {
     car: [
       [t('Pulling away', '発進'), t('Indicator right (E), check the mirror and over your shoulder (G), then W. In a manual: 1st gear first (.)', '右ウインカー（E）、ミラーと目視（G）で確認してから W。MTはまず1速（.）')],
@@ -174,6 +182,11 @@ export function ControlsPage() {
         <Table rows={look} />
       </Box>
 
+      <Box title={t('Getting out, shopping and getting back in', '車を降りる・買い物・乗り直す')}>
+        <p className="mt-2 text-sm leading-6 text-slate-600">{t('In free drives and missions only: with the instructor and in tests you stay in the car. When you get back in, the start-up checklist (seatbelt, brake, engine, gear, parking brake, checks) appears again.', '自由走行とミッションでのみ使えます。教官との教習やテスト中は車を降りられません。乗り直すと、発進手順（シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認）がもう一度表示されます。')}</p>
+        <Table rows={foot} />
+      </Box>
+
       <Box title={t('Touch screen (tablet and phone)', 'タッチ操作（タブレット・スマホ）')}>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
           <li>{t('Steering wheel (bottom left): put a finger on it and turn; it springs back to centre when you let go.', 'ハンドル（左下）：指で回します。離すと中央に戻ります。')}</li>
@@ -186,8 +199,8 @@ export function ControlsPage() {
       <Box title={t('Steering wheel or game controller', 'ハンドルコントローラー・ゲームパッド')}>
         <p className="mt-2 text-sm leading-6 text-slate-600">
           {t(
-            'Plug in a USB wheel (e.g. a G29) or a game controller, press any button, then open Settings → Controls in the drive menu to calibrate the wheel, pedals and buttons. Defaults for a G29: paddles = indicators, X = reverse, triangle = drive, circle = camera, square = parking brake, Options = pause. The horn has no button by default: give it one in the same screen.',
-            'USBハンドル（G29など）やゲームパッドを接続してボタンを押し、運転メニューの 設定 → 操作 でハンドル・ペダル・ボタンを調整します。G29の初期設定：パドル＝ウインカー、×＝後退、△＝ドライブ、○＝視点、□＝サイドブレーキ、Options＝一時停止。クラクションは初期設定ではボタンなし（同じ画面で割り当てられます）。',
+            'Works with USB wheels and pedal sets such as Fanatec, Logitech G29 / G920 / G923 and Thrustmaster. Install the maker’s driver (Fanatec App, Logitech G HUB, …), set a console wheel to its PC mode, plug it in and press any button. A known wheel is ready at once and the game says so; if the driver is missing, a message tells you which one to install. For any other wheel, or to change a pedal or button, open Settings → Controls and follow “Set up wheel & pedals”: you turn the wheel, press each pedal and choose the buttons. Force feedback is not supported.',
+            'Fanatec、Logitech G29 / G920 / G923、Thrustmaster などのUSBハンドルとペダルに対応しています。メーカーのドライバー（Fanatec App、Logitech G HUB など）を入れ、家庭用ゲーム機対応のハンドルはPCモードにして接続し、どれかボタンを押してください。対応機種はすぐに使え、画面に表示されます。ドライバーがない場合は、必要なものを画面でお知らせします。その他の機種やボタンの変更は 設定 → 操作 の「ハンドルとペダルを設定」で、画面の案内どおりにハンドルを回し、ペダルを踏み、ボタンを選びます。フォースフィードバックには対応していません。',
           )}
         </p>
       </Box>
@@ -197,7 +210,7 @@ export function ControlsPage() {
       </Box>
 
       {v === 'car' && (
-        <Box title={t('Lessons that start parked (start-up routine)', '駐車状態から始まる教習（発進手順）')}>
+        <Box title={t('Starting the car (lessons that begin parked, and after getting back in)', '発進手順（駐車状態から始まる教習・乗り直したとき）')}>
           <Table rows={lesson} />
         </Box>
       )}

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { RoadNetwork } from '../maps/RoadNetwork';
-import { CURB_HEIGHT, leftOf } from '../maps/RoadNetwork';
+import { CURB_HEIGHT, cornerArc, junctionBox, leftOf } from '../maps/RoadNetwork';
+import { mouthGaps } from '../course/CourseGeometry';
 import type { Building, LineMark, Rect, WorldLayout } from './layout';
 import { FACADE_TILE, PLAIN_UV, type FacadeKind } from './textures';
 import { type Vec2, add, scale, sub } from '../../utils/math';
@@ -45,6 +46,18 @@ export class QuadBatch {
     }
   }
 
+  /** A polygon, as a fan from its first point (which must see all the others). */
+  fan(p: Vec2[], y: number, uvScale: number): void {
+    for (let i = 1; i + 1 < p.length; i++) {
+      const cross = (p[i].x - p[0].x) * (p[i + 1].z - p[0].z) - (p[i].z - p[0].z) * (p[i + 1].x - p[0].x);
+      if (Math.abs(cross) < 1e-9) continue;
+      for (const q of cross > 0 ? [p[0], p[i + 1], p[i]] : [p[0], p[i], p[i + 1]]) {
+        this.pos.push(q.x, y, q.z);
+        this.uv.push(q.x / uvScale, q.z / uvScale);
+      }
+    }
+  }
+
   get empty(): boolean {
     return this.pos.length === 0;
   }
@@ -65,10 +78,9 @@ export class QuadBatch {
 export function buildAsphalt(net: RoadNetwork, layout: WorldLayout): THREE.BufferGeometry {
   const q = new QuadBatch();
   for (const r of net.roads) q.strip(r.start, r.end, r.halfWidth * 2, 0, 8);
-  for (const ix of net.intersections) {
-    const p = ix.def.position;
-    q.rect({ minX: p.x - ix.halfX, maxX: p.x + ix.halfX, minZ: p.z - ix.halfZ, maxZ: p.z + ix.halfZ }, 0, 8);
-  }
+  for (const ix of net.intersections) q.rect(junctionBox(ix), 0, 8);
+  // The road reaches into every rounded corner.
+  for (const c of net.corners) q.fan([{ x: c.centre.x - c.sx * c.r, z: c.centre.z - c.sz * c.r }, ...cornerArc(c, c.r)], 0, 8);
   for (const a of layout.groundAreas) if (a.kind === 'asphalt_lot') q.rect(a, CURB_HEIGHT + 0.004, 8);
   return q.build();
 }
@@ -80,6 +92,36 @@ export function clipX(r: Rect, x0: number, x1: number): Rect[] {
   if (r.minX < x0) out.push({ ...r, maxX: Math.min(r.maxX, x0) });
   if (r.maxX > x1) out.push({ ...r, minX: Math.max(r.minX, x1) });
   return out.filter((q) => q.maxX - q.minX > 0.01);
+}
+
+/** The part of a convex polygon inside a rectangle. */
+function clipPoly(poly: Vec2[], r: Rect): Vec2[] {
+  const cut = (pts: Vec2[], axis: 'x' | 'z', at: number, keepAbove: boolean): Vec2[] => {
+    const out: Vec2[] = [];
+    const inside = (p: Vec2) => (keepAbove ? p[axis] >= at - 1e-9 : p[axis] <= at + 1e-9);
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length];
+      if (inside(a)) out.push(a);
+      if (inside(a) !== inside(b)) {
+        const t = (at - a[axis]) / (b[axis] - a[axis]);
+        out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+      }
+    });
+    return out;
+  };
+  return cut(cut(cut(cut(poly, 'x', r.minX, true), 'x', r.maxX, false), 'z', r.minZ, true), 'z', r.maxZ, false);
+}
+
+/** Vertical kerb face along a line of points, `out` away from the pavement. */
+function kerbFace(pts: Vec2[], h: number, flip: boolean): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [a, b] = flip ? [pts[i + 1], pts[i]] : [pts[i], pts[i + 1]];
+    pos.push(a.x, 0, a.z, b.x, 0, b.z, b.x, h, b.z, a.x, 0, a.z, b.x, h, b.z, a.x, h, a.z);
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** River band (x0..x1) of a map, if it has one. */
@@ -161,16 +203,50 @@ export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; l
     if (w <= 0 || d <= 0) continue;
     const s = b.sidewalk;
     const inner: Rect = { minX: b.min.x + s.minX, maxX: b.max.x - s.maxX, minZ: b.min.z + s.minZ, maxZ: b.max.z - s.maxZ };
+    // The block's outline: a rectangle whose corners are rounded where two roads meet there.
+    const outline: Vec2[] = [];
+    for (const [x, z, xFirst] of [[b.min.x, b.min.z, false], [b.max.x, b.min.z, true], [b.max.x, b.max.z, false], [b.min.x, b.max.z, true]] as const) {
+      const c = net.corners.find((k) => Math.abs(k.centre.x - k.sx * k.r - x) < 0.01 && Math.abs(k.centre.z - k.sz * k.r - z) < 0.01);
+      const arc = c ? cornerArc(c, c.r) : [{ x, z }];
+      outline.push(...(xFirst ? arc : arc.reverse()));
+    }
+    // Where a course element (S字, クランク…) opens onto the road, the pavement gives way to its ramp.
+    const mouths = net.map.coursePieces?.flatMap((p) => mouthGaps(p)) ?? [];
+    const pave = (r: Rect) => {
+      let rects = [r];
+      for (const m of mouths) rects = rects.flatMap((q) => (m.maxZ <= q.minZ || m.minZ >= q.maxZ ? [q] : clipX(q, m.minX, m.maxX)));
+      for (const q of rects) paving.fan(clipPoly(outline, q), h, 2);
+    };
     // Sidewalk strips (paving) along road-facing edges.
-    if (s.minZ) paving.rect({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: inner.minZ }, h, 2);
-    if (s.maxZ) paving.rect({ minX: b.min.x, maxX: b.max.x, minZ: inner.maxZ, maxZ: b.max.z }, h, 2);
-    if (s.minX) paving.rect({ minX: b.min.x, maxX: inner.minX, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
-    if (s.maxX) paving.rect({ minX: inner.maxX, maxX: b.max.x, minZ: inner.minZ, maxZ: inner.maxZ }, h, 2);
+    if (s.minZ) pave({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: inner.minZ });
+    if (s.maxZ) pave({ minX: b.min.x, maxX: b.max.x, minZ: inner.maxZ, maxZ: b.max.z });
+    if (s.minX) pave({ minX: b.min.x, maxX: inner.minX, minZ: inner.minZ, maxZ: inner.maxZ });
+    if (s.maxX) pave({ minX: inner.maxX, maxX: b.max.x, minZ: inner.minZ, maxZ: inner.maxZ });
     const kerb = (r: Rect) => {
-      const box = new THREE.BoxGeometry(r.maxX - r.minX, h, r.maxZ - r.minZ);
-      box.translate((r.minX + r.maxX) / 2, h / 2 - 0.002, (r.minZ + r.maxZ) / 2);
-      box.deleteAttribute('uv');
-      kerbGeoms.push(box.toNonIndexed());
+      const p = clipPoly(outline, r);
+      let run: Vec2[] = [];
+      const flush = () => {
+        if (run.length > 1) kerbGeoms.push(kerbFace(run, h, true));
+        run = [];
+      };
+      p.forEach((a, i) => {
+        const e = p[(i + 1) % p.length];
+        // Kerbs stop at the course mouths, which have rounded kerbs of their own.
+        if (!run.length) run.push(a);
+        const dir = Math.sign(e.x - a.x);
+        const at = (x: number) => ({ x, z: a.z + ((e.z - a.z) * (x - a.x)) / (e.x - a.x) });
+        const inMouth = Math.abs(e.x - a.x) < 1e-6 ? [] : mouths
+          .filter((m) => Math.min(a.z, e.z) >= m.minZ - 0.01 && Math.max(a.z, e.z) <= m.maxZ + 0.01)
+          .map((m) => [Math.max(m.minX, Math.min(a.x, e.x)), Math.min(m.maxX, Math.max(a.x, e.x))] as const)
+          .filter(([x0, x1]) => x1 > x0 + 1e-6);
+        for (const [x0, x1] of inMouth.sort((q, w) => dir * (q[0] - w[0]))) {
+          run.push(at(dir > 0 ? x0 : x1));
+          flush();
+          run.push(at(dir > 0 ? x1 : x0));
+        }
+        run.push(e);
+      });
+      flush();
     };
     const blockRect: Rect = { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
     if (river && river.x0 < b.max.x && river.x1 > b.min.x) {
@@ -185,6 +261,22 @@ export function buildBlocks(net: RoadNetwork): { paving: THREE.BufferGeometry; l
     lots.rect(inner, h, 6);
     // Kerb box (side faces only matter visually).
     kerb(blockRect);
+  }
+  // Outside of plain bends: the pavement and verge fill the corner beyond the outer kerb.
+  for (const c of net.corners) {
+    if (!c.outer) continue;
+    const corner = { x: c.centre.x - c.sx * c.outer.x, z: c.centre.z - c.sz * c.outer.z };
+    const kerb = cornerArc(c, c.outer.x, c.outer.z, 24);
+    const back = cornerArc(c, c.outer.x + c.walk, c.outer.z + c.walk, 24);
+    lots.fan([corner, ...kerb], h - 0.004, 6);
+    for (let i = 0; i < 24; i++) {
+      const q = clipPoly([kerb[i], kerb[i + 1], back[i + 1], back[i]], { minX: Math.min(corner.x, c.centre.x), maxX: Math.max(corner.x, c.centre.x), minZ: Math.min(corner.z, c.centre.z), maxZ: Math.max(corner.z, c.centre.z) });
+      if (q.length > 2) paving.fan(q, h, 2);
+    }
+    // The face looks at the road, towards the bend's centre.
+    const [a, e] = [kerb[11], kerb[12]];
+    const looksAway = -(e.z - a.z) * (c.centre.x - a.x) + (e.x - a.x) * (c.centre.z - a.z) < 0;
+    kerbGeoms.push(kerbFace(kerb, h, looksAway));
   }
   return { paving: paving.build(), lots: lots.build(), kerbs: mergeGeometries(kerbGeoms)! };
 }
@@ -266,6 +358,7 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
       const len = s1 - s0;
       // Centre line.
       if (r.def.centreLine === 'yellow-solid') yellow.strip(a, add(a, scale(dir, len)), 0.15, MARK_Y);
+      else if (r.def.centreLine === 'none') void 0; // 生活道路 without a centre line
       else if (r.def.centreLine === 'white-solid') white.strip(a, add(a, scale(dir, len)), 0.15, MARK_Y);
       else dashed(white, a, dir, len, 0.12);
       // Edge lines.
@@ -281,6 +374,21 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
         }
       }
     }
+  }
+
+  // Lines carried round the bends.
+  for (const c of net.corners) {
+    if (!c.outer) continue;
+    const road = c.ix.roads[0];
+    const shoulder = road.halfWidth - road.laneHalfWidth;
+    const line = (batch: QuadBatch, k: number, width: number, dash: boolean) => {
+      const p = cornerArc(c, c.r + (c.outer!.x - c.r) * k, c.r + (c.outer!.z - c.r) * k, 36);
+      for (let i = 0; i < 36; i++) if (!dash || i % 8 < 4) batch.strip(p[i], p[i + 1], width, MARK_Y);
+    };
+    const full = road.halfWidth * 2;
+    line(white, shoulder / full, 0.15, false);
+    line(white, 1 - shoulder / full, 0.15, false);
+    if (road.def.centreLine !== 'none') line(road.def.centreLine === 'yellow-solid' ? yellow : white, 0.5, 0.15, road.def.centreLine === 'white-dashed');
   }
 
   // Stop lines and associated road-surface markings.
@@ -541,8 +649,8 @@ function acUnit(out: THREE.BufferGeometry[], x: number, y0: number, z: number, y
 
 const facingYaw = (f: Building['facing']): number => (f === '+z' ? 0 : f === '-z' ? Math.PI : f === '+x' ? Math.PI / 2 : -Math.PI / 2);
 
-export function buildBuildings(buildings: Building[]): BuildingGeometries {
-  const walls: Record<FacadeKind, THREE.BufferGeometry[]> = { house: [], apartment: [], office: [], shopUpper: [] };
+export function buildBuildings(buildings: Building[], done: ReadonlySet<number> = new Set()): BuildingGeometries {
+  const walls: Record<FacadeKind, THREE.BufferGeometry[]> = { house: [], apartment: [], office: [], shopUpper: [], glass: [] };
   const roofs: THREE.BufferGeometry[] = [];
   const details: THREE.BufferGeometry[] = [];
   const shopfronts: BuildingGeometries['shopfronts'] = [];
@@ -552,7 +660,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
   const noren: BuildingGeometries['noren'] = [];
 
   for (const b of buildings) {
-    if (b.type === 'konbini') continue; // bespoke model
+    if (b.type === 'konbini' || done.has(b.id)) continue; // a model of its own
     const w = b.maxX - b.minX;
     const d = b.maxZ - b.minZ;
     const cx = (b.minX + b.maxX) / 2;
@@ -628,10 +736,24 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         noren.push({ word: nw[1], color: nw[2], center: new THREE.Vector3(front.x + side.x * off + fwd.x * 0.12, 2.15, front.z + side.z * off + fwd.z * 0.12), yaw, width: 1.5, height: 0.75 });
       }
     } else {
-      const kind: FacadeKind = b.type === 'house' || b.type === 'koban' ? 'house' : b.type === 'office' ? 'office' : 'apartment';
-      const bodyH = b.roof === 'gable' ? b.height : b.height;
-      const g = facadeBox(w, bodyH, d, FACADE_TILE[kind], 0);
-      g.translate(cx, bodyH / 2, cz);
+      const kind: FacadeKind = b.type === 'house' || b.type === 'koban' ? 'house' : b.glass ? 'glass' : b.type === 'office' ? 'office' : 'apartment';
+      // Skyscrapers: a podium on the full plot, then a slimmer shaft, sometimes with a set-back top.
+      const tall = b.type === 'office' && b.floors >= 18;
+      const parts: THREE.BufferGeometry[] = [];
+      const block = (bw: number, bd: number, y0: number, y1: number) => {
+        const p = facadeBox(bw, y1 - y0, bd, FACADE_TILE[kind], y0);
+        p.translate(cx, (y0 + y1) / 2, cz);
+        parts.push(p);
+      };
+      if (tall) {
+        const pod = 9 + hash01(b.id + 5) * 9;
+        const inset = 0.8 + hash01(b.id + 6) * 0.12;
+        const top = hash01(b.id + 7) < 0.55 ? b.height * (0.72 + hash01(b.id + 8) * 0.15) : b.height;
+        block(w, d, 0, pod);
+        block(w * inset, d * inset, pod, top);
+        if (top < b.height) block(w * inset * 0.74, d * inset * 0.74, top, b.height);
+      } else block(w, d, 0, b.height);
+      const g = parts.length > 1 ? mergeGeometries(parts)! : parts[0];
       colorize(g, b.wallColor);
       if (b.roof === 'flat') {
         // Top face takes the roof colour.
@@ -644,7 +766,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
       if ((b.type === 'office' || b.type === 'school' || b.type === 'koban') && b.signText) {
         signs.push({
           building: b,
-          center: new THREE.Vector3(front.x + fwd.x * 0.06, b.type === 'koban' ? 3.4 : b.height - 1.6, front.z + fwd.z * 0.06),
+          center: new THREE.Vector3(front.x + fwd.x * 0.06, b.type === 'koban' ? 3.4 : b.glass ? 7.2 : b.height - 1.6, front.z + fwd.z * 0.06),
           yaw,
           width: b.type === 'koban' ? faceWidth - 1 : Math.min(faceWidth - 2, 12),
           height: b.type === 'koban' ? 0.9 : 1.7,
@@ -656,6 +778,20 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
         colorize(gables, b.wallColor);
         roofs.push(roof);
         walls[kind].push(gables);
+      } else if (tall) {
+        // Plant room and lightning rod on the roof.
+        const c = new THREE.BoxGeometry(w * 0.36, 4, d * 0.36);
+        c.translate(cx, b.height + 2, cz);
+        plainUVs(c);
+        const cn = c.toNonIndexed();
+        colorize(cn, '#59626b');
+        details.push(cn);
+        const mast = new THREE.CylinderGeometry(0.14, 0.2, 12, 6);
+        mast.translate(cx, b.height + 10, cz);
+        plainUVs(mast);
+        const ms = mast.toNonIndexed();
+        colorize(ms, '#c9302c');
+        details.push(ms);
       } else if (b.type === 'office' && b.floors >= 10) {
         // Tower crown: a set-back plant floor and a darker parapet band, like a Japanese office tower.
         const crown = new THREE.BoxGeometry(w * 0.7, 3.2, d * 0.7);
@@ -752,6 +888,7 @@ export function buildBuildings(buildings: Building[]): BuildingGeometries {
       apartment: merge(walls.apartment),
       office: merge(walls.office),
       shopUpper: merge(walls.shopUpper),
+      glass: merge(walls.glass),
     },
     roofs: merge(roofs),
     details: merge(details),

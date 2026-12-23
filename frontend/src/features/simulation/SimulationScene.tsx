@@ -8,17 +8,23 @@ import * as THREE from 'three';
 import { tr } from '../../i18n';
 import { placeName } from '../../i18n/placeNames';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
+import { addMissingCabin, driverEyeOf, windowBounds } from '../../simulation/vehicles/lightCabin';
+import { driverSpec, instructorSpec, motoristSpec, RiderRenderer, type RiderPose } from '../../simulation/world/RiderRenderer';
+import { TREE_WIND } from '../../simulation/world/trees';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
 import { showExterior } from '../../simulation/vehicles/carModel';
-import { speak } from './Instructor';
+import { speak } from './voice';
 import { buildRiderView } from '../../simulation/vehicles/riderView';
-import { pedal } from '../../simulation/vehicles/bikeModel';
+import { pedal, type BikeKind } from '../../simulation/vehicles/bikeModel';
+import { drawNavMap } from './Minimap';
 import { CarInterior } from '../../simulation/vehicles/interior';
 import { VEHICLES_BY_ID } from '../../simulation/vehicles/catalog';
 import { TrafficRenderer } from '../../simulation/world/TrafficRenderer';
-import { PedestrianRenderer } from '../../simulation/world/PedestrianRenderer';
+import { FootRenderer } from '../../simulation/world/FootRenderer';
+import { CrowdRenderer, loadOwnBody } from '../../simulation/world/PeopleRenderer';
 import { PoliceRenderer } from '../../simulation/world/PoliceRenderer';
+import { ENGINE_OF, engineOfStyle } from './engineVoice';
 import { SoundSystem, type SoundFrame } from './sound';
 import { WheelInput, type WheelAction } from '../../simulation/controls/GamepadControls';
 import { CameraRig } from '../../simulation/cameras/CameraRig';
@@ -40,22 +46,48 @@ import { envIntensity } from '../../simulation/scenarios/types';
  * updates the car, traffic, pedestrians, signals, camera and lights. React
  * state is touched only at ~10 Hz for the HUD.
  */
+/** How far other vehicles are drawn (m); people half as far. */
+const VIEW_RANGE = { low: 160, medium: 240, high: 320 };
+const viewDir = new THREE.Vector3();
+/** An extra view (mirror, reversing camera): the shadow map of the main view is reused, not drawn again. */
+function renderExtra(gl: THREE.WebGLRenderer, scene: THREE.Object3D, cam: THREE.Camera): void {
+  gl.shadowMap.autoUpdate = false;
+  gl.render(scene, cam);
+  gl.shadowMap.autoUpdate = true;
+}
 const NAV_GLYPH: Record<string, string> = { left: '↰', right: '↱', straight: '↑', arrive: '◎', u_turn: '⤺' };
 const formatSimClock = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/**
+ * Hide or show the mouse pointer. Browsers look at the pointer's style only when the mouse moves or the
+ * element under it changes, so a sheet is laid over the page for a moment to make them look at once; the
+ * Mac app hides the pointer itself.
+ */
+function hidePointer(hide: boolean): void {
+  document.documentElement.classList.toggle('michi-hide-cursor', hide);
+  (window as unknown as { webkit?: { messageHandlers?: { cursor?: { postMessage(v: boolean): void } } } }).webkit?.messageHandlers?.cursor?.postMessage(hide);
+  if (!hide) return;
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
+  document.documentElement.append(sheet);
+  setTimeout(() => sheet.remove(), 150);
+}
 
 export function SimulationScene({ engine, onAction }: { engine: SimulationEngine; onAction?: (a: WheelAction) => void }) {
   const quality = useSettings((s) => s.quality);
   const profile = QUALITY_PROFILES[quality];
   const environment = useSimStore((s) => s.environment);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const root = useThree((s) => s.scene);
   const preset = useMemo(() => lightingFor(environment, profile.drawDistance), [environment, profile.drawDistance]);
 
-  const world = useMemo(() => buildWorld(engine, { shadows: profile.shadows }), [engine, profile.shadows]);
+  const world = useMemo(() => buildWorld(engine, { shadows: profile.shadows, grass: profile.grass }), [engine, profile.shadows, profile.grass]);
   useEffect(() => () => world.dispose(), [world]);
   useEffect(() => world.setEnvironment(environment), [world, environment]);
 
   const traffic = useMemo(() => new TrafficRenderer(engine.traffic, profile.shadows), [engine, profile.shadows]);
-  const peds = useMemo(() => new PedestrianRenderer(engine.pedestrians, profile.shadows), [engine, profile.shadows]);
+  const peds = useMemo(() => new CrowdRenderer(engine.pedestrians, profile.shadows), [engine, profile.shadows]);
+  const foot = useMemo(() => new FootRenderer(profile.shadows), [profile.shadows]);
   const police = useMemo(() => new PoliceRenderer(engine.police), [engine]);
   const sound = useMemo(() => new SoundSystem(), []);
   useEffect(() => () => sound.dispose(), [sound]);
@@ -75,6 +107,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     [engine],
   );
   const eventIdx = useRef(0);
+  const lastSpeeds = useRef(new Map<number, { v: number; accel: number }>());
   const crankAngle = useRef(0.6);
 
   const model = VEHICLES_BY_ID[engine.scenario.vehicleId];
@@ -92,11 +125,11 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       return rt;
     };
     const pr = car.profile;
-    const rear = { rt: mk(448, 128), cam: new THREE.PerspectiveCamera(30, 3.5, 0.3, 500) };
+    const rear = { rt: mk(448, 128), cam: new THREE.PerspectiveCamera(30, 3.5, 0.3, 220) };
     rear.cam.position.set(0, pr.roof - 0.1, pr.zc - pr.length / 2 - 0.15);
     rear.cam.lookAt(new THREE.Vector3(0, pr.roof - 0.55, pr.zc - pr.length / 2 - 30));
     const sides = car.mirrors.map((m) => {
-      const s = { rt: mk(256, 160), cam: new THREE.PerspectiveCamera(24, 1.6, 0.2, 400) };
+      const s = { rt: mk(256, 160), cam: new THREE.PerspectiveCamera(24, 1.6, 0.2, 200) };
       s.cam.position.set(m.x, m.y, m.z - 0.08);
       // Aimed back and a little outward, like a correctly adjusted door mirror (own flank just visible).
       s.cam.lookAt(new THREE.Vector3(m.x + Math.sign(m.x) * 3.2, m.y - 0.55, m.z - 25));
@@ -170,9 +203,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     curve.mats.forEach((m) => m.dispose());
   }, [curve]);
   const interior = useMemo(() => {
-    const it = new CarInterior(engine.params, car, { rear: mirror.rear.rt.texture, side: mirror.sides.map((m) => m.rt.texture) });
-    if (engine.lesson) it.addInstructor();
-    return it;
+    return new CarInterior(engine.params, car, { rear: mirror.rear.rt.texture, side: mirror.sides.map((m) => m.rt.texture) });
   }, [engine, car, mirror]);
   const sceneRef = useThree((s) => s.scene);
   // Door-mirror panels at the screen edges: when the screen is too narrow for a door mirror to be seen
@@ -230,12 +261,60 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       }
     };
   }, [car, barMirrors]);
-  // The rider's own arms, gloves, bar instrument and live mirrors for the first-person view on a bike.
+  // The people on board: on a bike the rider seen from outside, in a driving-school lesson the instructor in
+  // the left seat, and in every vehicle your own arms, hands and legs as you see them from your eyes.
+  const ownRider = useRef<RiderRenderer | null>(null);
+  const ownView = useRef<RiderRenderer | null>(null);
+  const instructor = useRef<RiderRenderer | null>(null);
+  const instructorOutside = useRef<RiderRenderer | null>(null);
+  const teacherLook = useRef(0);
+  const withInstructor = !bike && !!engine.lesson;
+  useEffect(() => {
+    let off = false;
+    const made: RiderRenderer[] = [];
+    void loadOwnBody()
+      .then((a) => {
+        if (off) return;
+        const make = (ref: { current: RiderRenderer | null }, spec: ConstructorParameters<typeof RiderRenderer>[0][number], shadows: boolean) => {
+          const r = new RiderRenderer([spec], shadows, a);
+          r.root.visible = false;
+          root.add(r.root);
+          made.push(r);
+          ref.current = r;
+        };
+        if (bike) {
+          const kind = car.root.userData.bikeKind as BikeKind;
+          const pose = car.root.userData.riderPose as RiderPose;
+          const e = engine.params;
+          make(ownRider, { kind, pose, look: 1 }, profile.shadows);
+          make(ownView, { kind, pose, look: 0, person: 'Driver', gloves: kind !== 'bicycle' && kind !== 'ebike', eye: new THREE.Vector3(-e.driverEye.right, e.cgHeight + e.driverEye.up, e.driverEye.forward) }, false);
+        } else {
+          make(ownView, driverSpec(interior), false);
+          // Seen from outside, people sit where the windows of the downloaded body are.
+          const { cgToFront, cgToRear } = engine.params;
+          const windows = windowBounds(car);
+          const eye = driverEyeOf(car.style, cgToFront, -cgToRear, windows);
+          addMissingCabin(car, eye, windows);
+          const seat = motoristSpec(eye, 0);
+          make(ownRider, { ...seat, person: 'Male_Adult_02' }, false);
+          if (withInstructor) {
+            make(instructor, instructorSpec(interior), false);
+            make(instructorOutside, instructorSpec({ eye, feet: seat.pose.feet }), false);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+      ownRider.current = ownView.current = instructor.current = instructorOutside.current = null;
+      for (const r of made) root.remove(r.root);
+    };
+  }, [bike, car, engine, interior, withInstructor, profile.shadows, root]);
+  // The bike's bar instrument and live mirrors for the first-person view on a bike.
   const riderView = useMemo(() => {
     if (!bike) return null;
-    const p = engine.params;
-    return buildRiderView(car, barMirrors.map((m) => m.rt.texture), new THREE.Vector3(-p.driverEye.right, p.cgHeight + p.driverEye.up, p.driverEye.forward));
-  }, [bike, car, barMirrors, engine]);
+    return buildRiderView(car, barMirrors.map((m) => m.rt.texture));
+  }, [bike, car, barMirrors]);
   useEffect(() => {
     if (bike) return;
     car.body.add(interior.group);
@@ -245,6 +324,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     };
   }, [car, interior]);
   const mirrorFrame = useRef(0);
+  const mirrorTurn = useRef(0);
   const curveFrame = useRef(0);
   const curveTraffic = useRef({ left: false, right: false });
   // Destination beacon: a soft light column and ground ring at the target.
@@ -261,10 +341,21 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     g.visible = false;
     return { g, colMat, ring };
   }, []);
+  // The ball a child runs after (reaction test).
+  const ball = useMemo(() => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshStandardMaterial({ color: '#e23b2e', roughness: 0.5 }));
+    m.castShadow = true;
+    m.visible = false;
+    return m;
+  }, []);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera3 = useThree((s) => s.camera);
-  if (import.meta.env.DEV) Object.assign(window as unknown as object, { __scene: scene, __camera: camera3 });
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    Object.assign(window as unknown as object, { __scene: scene, __camera: camera3 });
+    void import('../../dev/contactSheet').then((m) => m.exposeContactSheet(gl, scene));
+  }, [gl, scene, camera3]);
   // Headlight beam (a real spot light, only at night / in poor weather).
   const headlight = useMemo(() => {
     const l = new THREE.SpotLight('#fff3d6', 0, 80, 0.5, 0.55, 1.4);
@@ -328,18 +419,24 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     sun.shadow.map = null;
   }, [profile.shadowMapSize]);
 
+  const wasOnFoot = useRef(false);
+  const shopSky = useRef<{ light: THREE.HemisphereLight; intensity: number; sky: THREE.Color; ground: THREE.Color } | null>(null);
   const lastSorry = useRef(-Infinity);
   const cursorHidden = useRef(false);
+  const mouseMoved = useRef(0);
   useEffect(() => {
+    const onMove = () => (mouseMoved.current = performance.now());
+    window.addEventListener('pointermove', onMove);
     const unsub = useSimStore.subscribe((st) => {
       if (st.phase !== 'driving' && cursorHidden.current) {
         cursorHidden.current = false;
-        document.body.classList.remove('michi-hide-cursor');
+        hidePointer(false);
       }
     });
     return () => {
       unsub();
-      document.body.classList.remove('michi-hide-cursor');
+      window.removeEventListener('pointermove', onMove);
+      hidePointer(false);
     };
   }, []);
   useEffect(() => {
@@ -366,6 +463,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           window.speechSynthesis?.cancel();
           speak('すみません！', 'ja', {
             voice: woman || kind === 'child' ? 'female' : 'male',
+            who: Math.round(engine.simTime),
             pitch: kind === 'child' ? 1.7 : kind === 'teen' ? 1.25 : kind === 'elderly' ? 0.8 : woman ? 1.15 : 0.85,
             rate: kind === 'elderly' ? 0.85 : 1.15,
           });
@@ -464,7 +562,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   useFrame((_, delta) => {
     const ui = useSimStore.getState();
     engine.setPaused(ui.phase !== 'driving');
-    engine.setAnalog(wheel.read((a) => onActionRef.current?.(a)));
+    engine.setAnalog(wheel.read((a) => onActionRef.current?.(a), { manual: engine.vehicle.transmission === 'MT', gear: engine.vehicle.mtGear }));
     const alpha = engine.advance(delta);
     const v = engine.vehicle;
     const pp = engine.prevPose;
@@ -506,6 +604,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     headlight.target.position.set(0, high ? 0.9 : 0, high ? 70 : 30);
 
     world.update(engine.simTime);
+    TREE_WIND.value = engine.simTime;
+    world.follow(camera.position.x, camera.position.z);
     if (lampLights.length && ++lampTick.current % 15 === 0) {
       const cx = camera.position.x;
       const cz = camera.position.z;
@@ -532,18 +632,33 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     }
     const lessonTarget = engine.lesson?.status === 'active' ? engine.lesson.target() : null;
     const testTarget = engine.testGoalBeacon();
-    const dest = lessonTarget ? { position: lessonTarget } : testTarget ? { position: testTarget } : engine.skillTest ? null : engine.destination;
+    const walkTo = engine.footTarget();
+    const dest = walkTo ? { position: walkTo } : engine.walker ? null : lessonTarget ? { position: lessonTarget } : testTarget ? { position: testTarget } : engine.skillTest ? null : engine.destination;
     beacon.g.visible = !!dest;
+    beacon.g.scale.setScalar(walkTo ? 0.4 : 1);
     if (dest) {
       beacon.g.position.set(dest.position.x, engine.groundHeight(dest.position), dest.position.z);
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
       beacon.colMat.opacity = 0.16 + pulse * 0.16;
       beacon.ring.scale.setScalar(1 + pulse * 0.15);
     }
+    const bp = engine.hazardTest?.ball;
+    ball.visible = !!bp;
+    if (bp) {
+      const y = engine.groundHeight(bp) + 0.13;
+      if (!ball.userData.on) ball.position.set(bp.x, y, bp.z);
+      const k = 1 - Math.exp(-delta * 3);
+      ball.position.set(ball.position.x + (bp.x - ball.position.x) * k, y, ball.position.z + (bp.z - ball.position.z) * k);
+      ball.rotation.x += delta * 5;
+    }
+    ball.userData.on = !!bp;
     skids.update(engine);
-    traffic.update(alpha, engine.simTime, preset.night);
+    camera.getWorldDirection(viewDir);
+    const flat = Math.hypot(viewDir.x, viewDir.z) || 1;
+    const view = { x: camera.position.x, z: camera.position.z, dx: viewDir.x / flat, dz: viewDir.z / flat, range: VIEW_RANGE[quality] };
+    traffic.update(alpha, engine.simTime, preset.night, view);
     peds.rain = ui.environment.weather === 'rain' || ui.environment.weather === 'snow';
-    peds.update(alpha, delta);
+    peds.update(alpha, delta, { ...view, range: view.range / 2 });
     police.update(alpha, engine.simTime, preset.night);
     const pu = engine.police.unit;
     const sirenVol = pu && engine.police.sirenOn ? Math.max(0, 1 - Math.hypot(pu.pose.x - x, pu.pose.z - z) / 160) : 0;
@@ -551,11 +666,12 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     // Sound.
     const sf = soundFrame;
     sf.active = ui.phase === 'driving';
-    sf.inCar = rig.mode === 'driver';
+    sf.inCar = rig.inside && !engine.walker;
     sf.engineOn = engine.engineOn && engine.params.kind !== 'bicycle';
-    sf.engineScale = engine.params.kind === 'scooter' ? 2.2 : engine.params.kind === 'motorcycle' ? 1.5 : 1;
+    sf.engine = ENGINE_OF[engine.scenario.vehicleId];
     sf.listener.x = x;
     sf.listener.z = z;
+    sf.listener.yaw = v.yaw;
     sf.speed = speedOf(v);
     sf.throttle = engine.lastInput.throttle;
     sf.reverse = v.gear === 'R';
@@ -576,7 +692,12 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     }
     sf.cars.length = 0;
     for (const a of engine.traffic.agents) {
-      if (a.style !== 'bicycle' && Math.abs(a.pose.x - x) < 46 && Math.abs(a.pose.z - z) < 46) sf.cars.push({ x: a.pose.x, z: a.pose.z, v: a.v });
+      if (a.style !== 'bicycle' && Math.abs(a.pose.x - x) < 46 && Math.abs(a.pose.z - z) < 46) {
+        const was = lastSpeeds.current.get(a.id) ?? { v: a.v, accel: 0 };
+        const accel = was.accel + ((a.v - was.v) / Math.max(delta, 0.008) - was.accel) * Math.min(1, delta * 4);
+        sf.cars.push({ id: a.id, x: a.pose.x, z: a.pose.z, v: a.v, vx: Math.sin(a.pose.yaw) * a.v, vz: Math.cos(a.pose.yaw) * a.v, accel, engine: engineOfStyle(a.style) });
+        lastSpeeds.current.set(a.id, { v: a.v, accel });
+      }
     }
     sf.impacts.length = 0;
     const evs = engine.events.events;
@@ -599,15 +720,40 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       HEAD_LOOK.mousePitch *= decay;
     }
     rig.lookTarget = headTarget();
+    const onFoot = engine.walker;
+    if (wasOnFoot.current && !onFoot) rig.snap();
+    wasOnFoot.current = !!onFoot;
     if (rig.mode !== ui.cameraMode) {
       rig.mode = ui.cameraMode;
       rig.snap();
     }
-    rig.update(camera, { x, y: v.height, z, yaw, pitch: v.pitch, roll: v.roll, speed: speedOf(v), direction: v.gear === 'D' ? 1 : -1, axLong: v.axLong, ayLat: v.ayLat }, delta);
+    if (!onFoot) rig.update(camera, { x, y: v.height, z, yaw, pitch: v.pitch, roll: v.roll, speed: speedOf(v), direction: v.gear === 'D' ? 1 : -1, axLong: v.axLong, ayLat: v.ayLat }, delta);
+    const shopLight = foot.update(engine, camera, rig.inside, alpha, delta, rig.lookTarget);
+    if (shopLight)
+      lampLights.slice(0, 2).forEach((l, i) => {
+        l.position.set(shopLight.x, shopLight.y, shopLight.z + (i ? 2.4 : -2.4));
+        l.intensity = 14;
+        l.color.set('#ffffff');
+      });
+    // Low quality has no lamps to borrow: brighten the general light while inside instead.
+    if (!lampLights.length && !!shopLight !== !!shopSky.current) {
+      const sky = shopSky.current?.light ?? (scene.getObjectByProperty('isHemisphereLight', true) as THREE.HemisphereLight | undefined);
+      if (shopSky.current) {
+        shopSky.current.light.intensity = shopSky.current.intensity;
+        shopSky.current.light.color.copy(shopSky.current.sky);
+        shopSky.current.light.groundColor.copy(shopSky.current.ground);
+        shopSky.current = null;
+      } else if (sky) {
+        shopSky.current = { light: sky, intensity: sky.intensity, sky: sky.color.clone(), ground: sky.groundColor.clone() };
+        sky.intensity = 2.6;
+        sky.color.set('#ffffff');
+        sky.groundColor.set('#c9c6c0');
+      }
+    }
 
     // Cockpit: glass nearly clear from inside, instruments live.
-    const inCar = rig.mode === 'driver';
-    car.glass.opacity = inCar ? 0.06 : 0.88;
+    const inCar = rig.inside && !onFoot;
+    car.glass.opacity = inCar ? 0.06 : 0.45;
     // Outside: the downloaded body (cabin hidden, it would poke through the lower roof); from the
     // driver's seat: the open shell built round the interior.
     const cabinShown = inCar || !car.exterior;
@@ -625,20 +771,29 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     }
     // First person on a bike: hide the rider's body, keep the handlebars in view.
     if (bike) car.body.traverse((o) => {
-      if (o.userData.rider) o.visible = !inCar;
+      if (o.userData.rider) o.visible = !inCar && !ownRider.current;
     });
+    const own = ownRider.current;
+    if (own) {
+      own.root.visible = !inCar && !onFoot;
+      own.begin();
+      car.root.updateMatrixWorld(true);
+      const steering = engine.lastInput.steer;
+      own.draw(0, { matrix: car.body.matrixWorld, speed: speedOf(v), crank: crankAngle.current, steer: bike ? v.steerAngle : 0, look: steering * 0.5 }, delta);
+      own.end();
+    }
     if (riderView) {
       riderView.setVisible(inCar);
       const b = engine.battery;
       riderView.update(speedOf(v) * MS_TO_KMH, b ? (100 * b.wh) / b.capWh : null, !!b && b.wh > 0 && speedOf(v) * MS_TO_KMH < 24);
     }
-    updateMirrorPanels(!bike && inCar && Math.abs(rig.lookTarget.yaw) < 0.05);
+    updateMirrorPanels(!bike && !onFoot && rig.mode === 'driver' && Math.abs(rig.lookTarget.yaw) < 0.05);
     // Hide the mouse pointer while the vehicle is moving (it distracts from the road); it comes
-    // back as soon as you stop, pause or leave the drive.
-    const hideCursor = useSimStore.getState().phase === 'driving' && speedOf(v) * MS_TO_KMH > 1;
+    // back when you pause or leave the drive, and at a stop as soon as the mouse is moved.
+    const hideCursor = useSimStore.getState().phase === 'driving' && (speedOf(v) * MS_TO_KMH > 1 || performance.now() - mouseMoved.current > 1500);
     if (hideCursor !== cursorHidden.current) {
       cursorHidden.current = hideCursor;
-      document.body.classList.toggle('michi-hide-cursor', hideCursor);
+      hidePointer(hideCursor);
     }
     if (inCar && !bike) {
       const route = engine.route;
@@ -673,7 +828,34 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           missionLine: engine.lesson ? `${tr('Score', '得点')} ${engine.lesson.score} / 100` : m ? `${tr(m.title, m.titleJa)} · ${m.timeLeft}` : '',
         },
         performance.now(),
+        (g, w, h) => drawNavMap(engine, g, w, h),
       );
+    }
+    // Your own body, and the instructor beside you (seen through the glass from outside as well).
+    const mine = ownView.current;
+    const teacher = inCar ? instructor.current : instructorOutside.current;
+    const absent = inCar ? instructorOutside.current : instructor.current;
+    if (absent) absent.root.visible = false;
+    if (mine) mine.root.visible = rig.mode === 'driver' && !onFoot;
+    if (teacher) teacher.root.visible = true;
+    if (mine?.root.visible || teacher) {
+      car.root.updateMatrixWorld(true);
+      const sp = speedOf(v);
+      const turn = engine.lastInput.steer;
+      if (mine?.root.visible) {
+        mine.begin();
+        mine.draw(0, { matrix: car.body.matrixWorld, speed: sp, crank: crankAngle.current, steer: bike ? v.steerAngle : 0, hands: bike ? undefined : interior.hands() }, delta);
+        mine.end();
+      }
+      if (teacher) {
+        // Eyes on the road, on the junction being turned into, and now and then on the student (to their right).
+        const t = engine.simTime % 11;
+        const glance = turn ? turn * 0.6 : t > 9 ? -0.9 : t > 5 && t < 6 ? 0.5 : 0;
+        teacherLook.current += (glance - teacherLook.current) * Math.min(1, delta * 4);
+        teacher.begin();
+        teacher.draw(0, { matrix: car.body.matrixWorld, speed: sp, crank: 0, look: teacherLook.current }, delta);
+        teacher.end();
+      }
     }
     // Back monitor: in reverse, or slow in a parking challenge; ~15 Hz.
     // Only when the driver has switched it on (O), and then while reversing; parking challenges switch it
@@ -686,7 +868,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       const prev = gl.getRenderTarget();
       gl.setRenderTarget(back.rt);
       gl.clear(); // the post-processing turns autoClear off: without this the old depth freezes the picture
-      gl.render(scene, back.cam);
+      renderExtra(gl, scene, back.cam);
       gl.readRenderTargetPixels(back.rt, 0, 0, BACK_W, BACK_H, backMonitor.pixels);
       gl.setRenderTarget(prev);
       interior.group.visible = cabinShown;
@@ -707,20 +889,30 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     if (bike && inCar && riderView && barMirrors.length && (quality !== 'low' || mirrorFrame.current++ % 2 === 0)) {
       // Hide the rider's own arms and mirror glass while the mirror cameras draw (no feedback loop).
       riderView.setVisible(false);
+      const mineShown = !!mine?.root.visible;
+      if (mine) mine.root.visible = false;
       car.root.updateMatrixWorld(true);
       const prevTarget = gl.getRenderTarget();
-      for (const mm of barMirrors) {
+      for (const [i, mm] of barMirrors.entries()) {
+        if (i !== mirrorTurn.current % barMirrors.length) continue; // one mirror per frame, in turn
         gl.setRenderTarget(mm.rt);
         gl.clear(); // autoClear is off (post-processing): clear colour and depth or the mirror image freezes
-        gl.render(scene, mm.cam);
+        renderExtra(gl, scene, mm.cam);
       }
+      mirrorTurn.current++;
       gl.setRenderTarget(prevTarget);
       riderView.setVisible(true);
+      if (mine) mine.root.visible = mineShown;
     }
-    if (!bike && (quality !== 'low' || mirrorFrame.current++ % 2 === 0)) {
-      const list = inCar ? mirror.all : mirror.sides;
+    // From outside the mirror glass is tiny, so there it is redrawn only every sixth frame.
+    if (!bike && (inCar ? quality !== 'low' || mirrorFrame.current++ % 2 === 0 : mirrorFrame.current++ % 6 === 0)) {
+      const every = inCar ? mirror.all : mirror.sides;
+      const list = [every[mirrorTurn.current++ % every.length]];
       // Hide the cabin (and the mirror glass itself, to avoid a texture feedback loop); door mirrors still see the car's flank.
       interior.group.visible = false;
+      const mineShown = !!mine?.root.visible;
+      if (mine) mine.root.visible = false;
+      if (teacher) teacher.root.visible = false;
       const panelsShown = mirrorPanels.group.visible;
       mirrorPanels.group.visible = false;
       car.root.updateMatrixWorld(true); // this frame's pose, not last frame's
@@ -728,11 +920,13 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       for (const mm of list) {
         gl.setRenderTarget(mm.rt);
         gl.clear(); // autoClear is off (post-processing): clear colour and depth or the mirror image freezes
-        gl.render(scene, mm.cam);
+        renderExtra(gl, scene, mm.cam);
       }
       gl.setRenderTarget(prevTarget);
       interior.group.visible = cabinShown;
       mirrorPanels.group.visible = panelsShown;
+      if (mine) mine.root.visible = mineShown;
+      if (teacher) teacher.root.visible = true;
     }
 
     // Curve mirror: the nearest one ahead (within 60 m) reflects the live scene on its faces.
@@ -780,7 +974,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           const prev = gl.getRenderTarget();
           gl.setRenderTarget(curve.faceRts[k]);
           gl.clear();
-          gl.render(scene, curve.faceCam);
+          renderExtra(gl, scene, curve.faceCam);
           gl.setRenderTarget(prev);
           heads.forEach((h) => h && (h.visible = true));
         }
@@ -855,6 +1049,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       const latest = engine.telemetry.latest;
       const route = engine.route;
       ui.setHud({
+        onFoot: !!engine.walker,
         speedKmh: speedOf(v) * MS_TO_KMH,
         limitKmh: loc.speedLimitKmh,
         gear: engine.gearShown,
@@ -934,7 +1129,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           timeLeft: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`,
           timeLeftS: left,
           destination: (() => {
-            const p = engine.map.places.find((x) => x.id === m.def.destinationId);
+            const p = engine.map.places.find((x) => x.id === (m.stage === 'return' ? m.def.errand!.returnTo : m.def.destinationId));
             return p ? tr(p.name, p.nameJa) : '';
           })(),
           rules,
@@ -956,8 +1151,12 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         if (engine.wrecked && speedOf(engine.vehicle) < 0.5) engine.endSkillTest('wrecked');
         if (engine.skillTest.status === 'done') ui.setPhase('test_result');
       }
+      if (engine.hazardTest && ui.phase === 'driving') {
+        if (engine.wrecked && speedOf(engine.vehicle) < 0.5) engine.hazardTest.end();
+        if (engine.hazardTest.status === 'done') ui.setPhase('hazard_result');
+      }
       // Game over when the car is wrecked (damage 100 %).
-      if (engine.wrecked && ui.phase === 'driving' && speedOf(engine.vehicle) < 0.5) ui.setPhase('wrecked');
+      if (engine.wrecked && !engine.hazardTest && ui.phase === 'driving' && speedOf(engine.vehicle) < 0.5) ui.setPhase('wrecked');
       // Game over when the police catch the participant.
       const ar = engine.police.arrest;
       if (ar && ar !== ui.arrest && ui.phase === 'driving') {
@@ -970,10 +1169,12 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
 
   return (
     <>
-      <EnvironmentRig preset={preset} weather={environment.weather} intensity={envIntensity(environment)} shadows={profile.shadows} sunRef={sunRef} />
+      <EnvironmentRig preset={preset} weather={environment.weather} intensity={envIntensity(environment)} shadows={profile.shadows} flatLamps={!lightCount} sunRef={sunRef} />
       <primitive object={world.root} />
+      <primitive object={ball} />
       <primitive object={traffic.root} />
       <primitive object={peds.root} />
+      <primitive object={foot.root} />
       <primitive object={police.root} />
       <primitive object={car.root} />
       <primitive object={beacon.g} />

@@ -11,7 +11,7 @@ export function InstallPage() {
       <div className="mt-6 space-y-3 text-sm leading-6 text-slate-600">
       <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
         ⬇ <b>{t('Not a programmer?', 'プログラマーではない方へ')}</b>{' '}
-        {t('You do not need anything on this page. Get the ready-to-play version: download one file, unzip, double-click.', 'このページの作業は不要です。すぐ遊べる版をどうぞ：ファイルを1つダウンロードして展開し、ダブルクリックするだけ。')}{' '}
+        {t('You do not need anything on this page. Get the ready-to-play app for Windows or Mac and install it like any other game.', 'このページの作業は不要です。Windows・Mac 用のアプリを、普通のゲームと同じようにインストールできます。')}{' '}
         <Link to="/downloads" className="font-semibold underline">
           {t('Go to Download →', 'ダウンロードへ →')}
         </Link>

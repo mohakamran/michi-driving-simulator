@@ -1,9 +1,13 @@
+import { autoRpm } from '../../simulation/physics/transmission';
+import { ENGINES, EngineNode, soundRpm, type EngineId } from './engineVoice';
+
 /**
  * Procedural sound (Web Audio). Every sound is synthesised at run time — no
  * recorded samples are shipped. Categories can be switched on and off
  * independently (see SoundSettings):
  *
- *  - engine:       own engine (RPM from a simple automatic gearbox model), tyre/wind noise, nearby AI cars
+ *  - engine:       own engine and those of the nearest vehicles, cylinder by cylinder (engineVoice.ts),
+ *                  tyre and wind noise
  *  - signals:      accessible pedestrian-signal tones (誘導音) at crossings while the walk light is on:
  *                  a two-note "cuckoo" for one crossing direction and a "piyo" chirp for the other
  *  - pedestrians:  footsteps and a murmur of voices near people on the sidewalk
@@ -32,14 +36,14 @@ export interface SoundFrame {
   /** Engine running (off before the start-up routine's ignition step). */
   engineOn: boolean;
   inCar: boolean;
-  listener: { x: number; z: number };
+  listener: { x: number; z: number; yaw?: number };
   speed: number; // m/s
   throttle: number; // 0..1
   reverse: boolean;
   /** Engine speed from the gearbox model (rpm), when known. */
   rpm?: number;
-  /** Pitch multiplier for small engines (scooter / motorcycle buzz higher than a car). */
-  engineScale?: number;
+  /** Which engine is fitted. */
+  engine?: EngineId;
   /** Brake pedal 0..1 (for the brake / tyre sound). */
   brake?: number;
   /** Share of tyre grip in use 0..1 (≈1 = sliding: tyre screech). */
@@ -50,8 +54,8 @@ export interface SoundFrame {
   walk: { x: number; z: number; tone: WalkTone }[];
   /** Pedestrians (position, moving or not). */
   peds: { x: number; z: number; moving: boolean }[];
-  /** Other cars (position, speed). */
-  cars: { x: number; z: number; v: number }[];
+  /** Other vehicles (position, speed, acceleration, engine). */
+  cars: { id: number; x: number; z: number; v: number; vx: number; vz: number; accel: number; engine: EngineId }[];
   /** Siren loudness 0..1 (distance-based), 0 = off. */
   siren: number;
   /** Impact speeds (m/s) of collisions since the last frame. */
@@ -72,15 +76,14 @@ export class SoundSystem {
   private bus: Record<'engine' | 'signals' | 'pedestrians' | 'effects' | 'siren', GainNode> = {} as never;
   private noise!: AudioBuffer;
   // Continuous voices.
-  private engA!: OscillatorNode;
-  private engB!: OscillatorNode;
-  private engFilter!: BiquadFilterNode;
-  private engGain!: GainNode;
-  private engShaper!: WaveShaperNode;
-  private exhaustGain!: GainNode;
-  private exhaustFilter!: BiquadFilterNode;
-  private intakeGain!: GainNode;
-  private intakeFilter!: BiquadFilterNode;
+  private own!: EngineNode;
+  private ownTone!: BiquadFilterNode;
+  private motor!: OscillatorNode;
+  private motorGain!: GainNode;
+  /** Hybrid: whether the petrol engine is running at the moment. */
+  private petrol = true;
+  /** The engines of the nearest vehicles, each heard from its own direction. */
+  private near: { node: EngineNode; pan: StereoPannerNode; id: number }[] = [];
   private scrubGain!: GainNode;
   private screechGain!: GainNode;
   private squealOsc!: OscillatorNode;
@@ -132,41 +135,26 @@ export class SoundSystem {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-      // Engine: a four-cylinder voice. The main oscillator plays a firing-pulse waveform (strong low
-      // harmonics, like an exhaust note) at the firing frequency (rpm / 30); a second one at half that
-      // (crank order) adds the uneven rumble. A soft-clipping shaper roughens the sound under load.
-      const pulse = new Float32Array(24);
-      const zero = new Float32Array(24);
-      for (let h = 1; h < 24; h++) pulse[h] = (1 / h ** 1.1) * (h % 2 ? 1 : 0.65) * (h === 2 ? 1.2 : 1);
-      const wave = ctx.createPeriodicWave(pulse, zero);
-      this.engFilter = ctx.createBiquadFilter();
-      this.engFilter.type = 'lowpass';
-      this.engFilter.Q.value = 0.9;
-      this.engShaper = ctx.createWaveShaper();
-      const curve = new Float32Array(1024);
-      for (let i = 0; i < curve.length; i++) {
-        const x = (i / (curve.length - 1)) * 2 - 1;
-        curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2);
-      }
-      this.engShaper.curve = curve;
-      this.engGain = ctx.createGain();
-      this.engGain.gain.value = 0;
-      this.engA = ctx.createOscillator();
-      this.engA.setPeriodicWave(wave);
-      this.engB = ctx.createOscillator();
-      this.engB.type = 'triangle';
-      const bG = ctx.createGain();
-      bG.gain.value = 0.35;
-      this.engA.connect(this.engShaper);
-      this.engB.connect(bG).connect(this.engShaper);
-      this.engShaper.connect(this.engFilter).connect(this.engGain).connect(this.bus.engine);
-      this.engA.start();
-      this.engB.start();
-      // Exhaust rumble (combustion noise around the firing frequency) and intake roar under throttle.
-      this.exhaustFilter = ctx.createBiquadFilter();
-      this.exhaustGain = this.loopNoise('bandpass', 120, 1.4, this.bus.engine, this.exhaustFilter);
-      this.intakeFilter = ctx.createBiquadFilter();
-      this.intakeGain = this.loopNoise('bandpass', 1400, 0.8, this.bus.engine, this.intakeFilter);
+      // Engines. From inside the cabin the firewall takes the brightness off one's own.
+      const ready = EngineNode.load(ctx);
+      this.own = new EngineNode(ctx, ready, ENGINES.small);
+      this.ownTone = ctx.createBiquadFilter();
+      this.ownTone.type = 'lowpass';
+      this.ownTone.Q.value = 0.4;
+      this.own.out.connect(this.ownTone).connect(this.bus.engine);
+      this.near = Array.from({ length: 3 }, () => {
+        const node = new EngineNode(ctx, ready, ENGINES.small);
+        const pan = ctx.createStereoPanner();
+        node.out.connect(pan).connect(this.exterior);
+        return { node, pan, id: -1 };
+      });
+      // The hum of a hybrid's electric motor.
+      this.motor = ctx.createOscillator();
+      this.motor.type = 'sine';
+      this.motorGain = ctx.createGain();
+      this.motorGain.gain.value = 0;
+      this.motor.connect(this.motorGain).connect(this.bus.engine);
+      this.motor.start();
       // Tyres: scrub under braking, screech when sliding; a faint squeal from the brakes near a stop.
       this.scrubGain = this.loopNoise('bandpass', 850, 1.2, this.bus.engine);
       this.screechGain = this.loopNoise('bandpass', 1500, 7, this.bus.effects);
@@ -348,18 +336,18 @@ export class SoundSystem {
       this.set(this.starterOsc.frequency, 150 + since * 40, 0.05);
     } else this.set(this.starterGain.gain, 0, 0.03);
     if (f.engineOn && since >= 0.8 && since < 2.2) rpm = Math.max(rpm, 800 + 700 * Math.exp(-(since - 0.8) * 2.5) * Math.min(1, (since - 0.8) * 8));
-    rpm += Math.sin(now * 7.3) * 12 + Math.sin(now * 3.1) * 8; // idle unevenness
-    const fire = (rpm / 30) * (f.engineScale ?? 1); // four-cylinder firing frequency (small bikes: higher)
+    const profile = ENGINES[f.engine ?? 'small'];
+    const hybrid = 'hybrid' in profile ? profile.hybrid : 0;
+    this.own.setProfile(profile);
     const load = clamp01(f.throttle);
-    this.set(this.engA.frequency, fire, 0.03);
-    this.set(this.engB.frequency, fire * 0.5, 0.03);
-    this.set(this.engFilter.frequency, 380 + load * 1500 + rpm * 0.22, 0.05);
-    const engLevel = cranking ? 0 : 0.06 + load * 0.09 + (rpm / 7000) * 0.05;
-    this.set(this.engGain.gain, engLevel, 0.06);
-    this.set(this.exhaustFilter.frequency, fire * 1.5, 0.04);
-    this.set(this.exhaustGain.gain, cranking ? 0 : 0.05 + load * 0.16, 0.06);
-    this.set(this.intakeFilter.frequency, 900 + rpm * 0.35, 0.05);
-    this.set(this.intakeGain.gain, cranking ? 0 : load * (rpm / 7000) * 0.12, 0.05);
+    // A hybrid pulls away on its motor; the petrol engine joins in when it is needed.
+    if (hybrid) this.petrol = since < 3 || load > 0.55 || kmh > hybrid || (this.petrol && (load > 0.35 || kmh > hybrid - 8));
+    else this.petrol = true;
+    const turning = cranking ? 220 : soundRpm(profile, rpm, load, kmh);
+    this.set(this.ownTone.frequency, f.inCar ? 1500 + load * 2200 : 9000, 0.1);
+    this.own.set(turning, load, f.engineOn && !cranking && this.petrol ? 1 : 0, (f.inCar ? 0.42 : 0.6) * (0.75 + load * 0.35));
+    this.set(this.motor.frequency, 180 + kmh * 24, 0.05);
+    this.set(this.motorGain.gain, hybrid && f.engineOn && kmh > 1 ? 0.006 + load * 0.012 : 0, 0.15);
     this.set(this.roadGain.gain, clamp01(kmh / 110) * 0.35, 0.2);
     // Tyres and brakes.
     const brake = clamp01(f.brake ?? 0);
@@ -371,7 +359,8 @@ export class SoundSystem {
       const d = dist(c);
       if (d < 45) traffic += (0.25 + c.v / 15) * (1 - d / 45) ** 2;
     }
-    this.set(this.trafficGain.gain, Math.min(0.5, traffic * 0.35), 0.3);
+    this.set(this.trafficGain.gain, Math.min(0.35, traffic * 0.2), 0.3);
+    this.updateNear(f, s.engine);
 
     // --- Effects.
     this.set(this.rainGain.gain, f.rain ? (f.inCar ? 0.16 : 0.09) : 0, 0.5);
@@ -432,6 +421,36 @@ export class SoundSystem {
     // --- Siren.
     this.set(this.sirenGain.gain, clamp01(f.siren) * 0.12, 0.1);
     this.updateHorn(f.horn ?? null, now);
+  }
+
+  /** The three nearest engines: louder close by, from their side, and higher as they approach (Doppler). */
+  private updateNear(f: SoundFrame, on: boolean): void {
+    const L = f.listener;
+    const list = on ? f.cars.map((c) => ({ c, d: Math.hypot(c.x - L.x, c.z - L.z) })).filter((q) => q.d < 45).sort((a, b) => a.d - b.d).slice(0, this.near.length) : [];
+    // A voice stays with its vehicle while that is among the nearest.
+    const free = this.near.filter((v) => !list.some((q) => q.c.id === v.id));
+    for (const v of free) {
+      v.id = -1;
+      v.node.set(700, 0, 0, 0, 0.08);
+    }
+    for (const { c, d } of list) {
+      let v = this.near.find((q) => q.id === c.id);
+      if (!v) {
+        v = free.pop()!;
+        v.id = c.id;
+        v.node.setProfile(ENGINES[c.engine]);
+      }
+      const p = ENGINES[c.engine];
+      const kmh = c.v * 3.6;
+      const load = clamp01(0.15 + c.accel / 2.5);
+      const towards = d > 1 ? -((c.x - L.x) * c.vx + (c.z - L.z) * c.vz) / d : 0;
+      const electric = 'hybrid' in p && kmh < p.hybrid && load < 0.6;
+      const yaw = L.yaw ?? 0;
+      // +X is to the left when facing +Z.
+      const right = d > 0.5 ? -((c.x - L.x) * Math.cos(yaw) - (c.z - L.z) * Math.sin(yaw)) / d : 0;
+      this.set(v.pan.pan, Math.max(-0.85, Math.min(0.85, right)), 0.1);
+      v.node.set(soundRpm(p, autoRpm(kmh, load, false), load, kmh) * (1 + towards / 343), load, electric ? 0 : 1, (0.5 * (1 - d / 45) ** 1.5) / (1 + d / 7), 0.1);
+    }
   }
 
   private updateHorn(kind: HornKind | null, now: number): void {

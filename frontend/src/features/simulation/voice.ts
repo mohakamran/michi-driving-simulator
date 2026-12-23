@@ -1,0 +1,116 @@
+/**
+ * Spoken instructions. Browsers offer very different voices: basic robotic ones and natural, neural
+ * ones on the same computer. This picks the most natural voice installed, or the one chosen in
+ * Settings → Sound, and speaks sentence by sentence with short pauses, like a person.
+ */
+export type SpeechLang = 'ja' | 'en';
+const KEY = (l: SpeechLang) => `michi.voiceName.${l}`;
+
+const GOOD: [RegExp, number][] = [
+  [/natural|neural|premium/i, 100],
+  [/enhanced|siri/i, 80],
+  [/google/i, 60],
+  [/online|wavenet/i, 50],
+  // Better standard voices (macOS / Windows / Android).
+  [/samantha|daniel|serena|kate|ava|allison|karen|moira|sonia|ryan|jenny|aria|guy/i, 30],
+  [/kyoko|o-ren|otoya|hattori|nanami|keita|sayaka/i, 30],
+];
+/** Novelty and old formant voices: understandable, but the "robot" people complain about. */
+const BAD = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|espeak|compact/i;
+
+export const voiceScore = (v: { name: string; lang: string; localService?: boolean }, lang: SpeechLang): number => {
+  let s = 0;
+  for (const [re, p] of GOOD) if (re.test(v.name)) s = Math.max(s, p);
+  if (BAD.test(v.name)) s -= 100;
+  if (lang === 'en' && /en[-_](GB|US)/i.test(v.lang)) s += 5;
+  return s;
+};
+
+const hasSpeech = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/** Voices for a language, most natural first. */
+export function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
+  if (!hasSpeech()) return [];
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith(lang))
+    .sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang));
+}
+export const chosenVoice = (lang: SpeechLang): string => {
+  try {
+    return localStorage.getItem(KEY(lang)) ?? '';
+  } catch {
+    return '';
+  }
+};
+export const chooseVoice = (lang: SpeechLang, name: string): void => {
+  try {
+    if (name) localStorage.setItem(KEY(lang), name);
+    else localStorage.removeItem(KEY(lang));
+  } catch {
+    /* ignore */
+  }
+};
+/** Is the best voice for this language a natural one? (Settings suggests a better browser or voice if not.) */
+export const hasNaturalVoice = (lang: SpeechLang): boolean => {
+  const v = voicesFor(lang)[0];
+  return !!v && voiceScore(v, lang) >= 60;
+};
+export const onVoicesChanged = (f: () => void): (() => void) => {
+  if (!hasSpeech()) return () => undefined;
+  window.speechSynthesis.addEventListener?.('voiceschanged', f);
+  return () => window.speechSynthesis.removeEventListener?.('voiceschanged', f);
+};
+
+/** Symbols read badly aloud: say them as words. */
+export function speakable(text: string, lang: SpeechLang): string {
+  const kmh = lang === 'ja' ? 'キロ' : ' kilometres per hour';
+  let t = text
+    .replace(/(\d)\s*km\/h/g, `$1${kmh}`)
+    .replace(/(\d)\s*m\b/g, lang === 'ja' ? '$1メートル' : '$1 metres')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[▶◀★☆✓•]/g, '');
+  t = lang === 'ja' ? t.replace(/\s*[—–]\s*/g, '、') : t.replace(/\s*[—–]\s*/g, ', ').replace(/[\u3000-\u9fff]+/g, '');
+  return t.replace(/\s{2,}/g, ' ').trim();
+}
+
+export interface Speaker {
+  voice: 'female' | 'male';
+  /** Any number: different people get different voices when the device has several. */
+  who: number;
+}
+const FEMALE = /kyoko|o-ren|\bfemale|nanami|haruka|ayumi|sayaka|mizuki|aoi|mayu|shiori|google 日本語|samantha|serena|kate|ava|allison|karen|moira|sonia|jenny|aria|flo|sandy|shelley|grandma/i;
+const MALE = /otoya|hattori|\bmale|keita|ichiro|takumi|kenji|daichi|naoki|daniel|ryan|guy|eddy|reed|rocko|grandpa/i;
+/**
+ * A device voice for a person of that sex. Many devices have a single Japanese voice, a woman's: a man then
+ * gets it lowered (`shift` multiplies the pitch), and never the other way round when a woman's voice exists.
+ */
+export function voiceForPerson<V extends { name: string; lang: string }>(voices: V[], sex: Speaker['voice'], who: number): { voice: V | undefined; shift: number } {
+  const right = sex === 'female' ? FEMALE : MALE;
+  const wrong = sex === 'female' ? MALE : FEMALE;
+  const fits = voices.filter((v) => right.test(v.name) && !BAD.test(v.name));
+  const pool = fits.length ? fits : voices.filter((v) => right.test(v.name));
+  if (pool.length) return { voice: pool[Math.abs(who) % pool.length], shift: 1 };
+  const other = voices.find((v) => !wrong.test(v.name)) ?? voices[0];
+  return { voice: other, shift: other && wrong.test(other.name) ? (sex === 'female' ? 1.5 : 0.6) : 1 };
+}
+
+export function speak(text: string, lang: SpeechLang, opts: { pitch?: number; rate?: number } & Partial<Speaker> = {}): void {
+  if (!hasSpeech()) return;
+  const voices = voicesFor(lang);
+  const picked = voices.find((v) => v.name === chosenVoice(lang)) ?? voices[0];
+  // Somebody else speaking (a pedestrian): a voice of their own sex, or the nearest there is, shifted.
+  const own = opts.voice ? voiceForPerson(voices, opts.voice, opts.who ?? 0) : null;
+  const v = own?.voice ?? picked;
+  const pitch = opts.pitch && own ? Math.min(2, Math.max(0.1, opts.pitch * own.shift)) : opts.pitch;
+  const natural = !!v && voiceScore(v, lang) >= 60;
+  // One utterance per sentence: natural pauses, and long texts are not cut off.
+  for (const part of speakable(text, lang).split(/(?<=[。！？])|(?<=[.!?])\s+/).filter((x) => x.trim())) {
+    const u = new SpeechSynthesisUtterance(part);
+    u.lang = v?.lang ?? (lang === 'ja' ? 'ja-JP' : 'en-GB');
+    if (v) u.voice = v;
+    u.rate = opts.rate ?? (natural ? 1 : 0.95);
+    if (pitch) u.pitch = pitch;
+    window.speechSynthesis.speak(u);
+  }
+}

@@ -18,9 +18,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Pointer hidden while driving (moving); shown again when stopped or paused. */
-body.michi-hide-cursor,
-body.michi-hide-cursor * {
+/* Pointer hidden while driving; back in the pause menu, or at a stop as soon as the mouse is moved. */
+html.michi-hide-cursor,
+html.michi-hide-cursor * {
   cursor: none !important;
 }
 

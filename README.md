@@ -4,10 +4,8 @@ A browser-based 3-D driving simulator for road-safety education and traffic-psyc
 research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
 and rules. It runs entirely in the browser — no install, no back end.
 
-**A Muhammad Kamran production** — designed and developed by [Muhammad Kamran](https://kamranweb.vercel.app/) ([GitHub](https://github.com/mohakamran)).
-
 **▶ Live demo: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
-**⬇ No-install download: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — unzip and double-click *Play MICHI*; rebuilt automatically on every push.
+**⬇ Windows and Mac apps: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
 **🎬 Release trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (recorded in the simulator with `frontend/trailer.html`).
 
 ![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
@@ -15,27 +13,22 @@ and rules. It runs entirely in the browser — no install, no back end.
 ## Highlights
 
 - **New in this release** —
-  - **Test my driving** — choose the school or the town, 2 or 5 minutes and any vehicle; every
-    mistake costs points from 100 and you get a grade (A+ to F) and a verdict on whether you could
-    drive that vehicle in Japan, with the list of where you lost points.
-  - All website screenshots re-taken in HD (1920 × 1080); the cyclist now pedals forwards.
-  - **Rider's view** for every motorbike and bicycle: gloved (or bare) hands on the grips,
-    a speedometer or e-bike assist display, and **live bar mirrors** on motorbikes.
-  - **Japanese signals as they really are**: lamps with hoods, **right-turn arrow phase (右折矢印)**
-    at main junctions, pedestrian heads hung from the vehicle-signal pole with a lit LED figure,
-    a **押ボタン式** plate and a yellow push-button box on the pole.
-  - **Town sites**: KURA WAREHOUSE (a fictional warehouse store), Sakuragaoka University and
-    Sakuragaoka General Hospital, each with a car park where **AI drivers turn in, park, then
-    reverse out and drive off**.
-  - **Police**: fines alone never start a chase below ¥300,000; a pursuit starts at ¥300,000 in
-    fines or after striking a pedestrian at 40 km/h or more. Riding across a zebra crossing
-    on red is a violation for cyclists and motorcyclists; riders apologise (「すみません！」).
-  - **Driving school**: canal with bridges, a wide curve, ~270 trees and flower beds; mixed AI
-    traffic (training cars, motorbikes, scooters, cyclists) whatever you ride.
-  - Lean-limited two-wheeler steering (no more slipping), damage messages that name your
-    vehicle, and the mouse pointer hides while you are moving.
-  - **Website**: redesigned pages with one shared background, a light/dark theme switch and a
-    **Downloads** page with a step-by-step guide for non-technical players.
+  - **Real vehicles and people**: 3-D models of Japanese-market cars, motorbikes and bicycles for you
+    and for the traffic, drivers in the AI cars, and pedestrians of every age.
+  - **Four maps**: driving school, town, a mega city of skyscrapers and a quiet countryside.
+  - **A full driving course**: 22 lessons in two stages, from getting in to the graduation test. The
+    instructor judges how you drove; a lesson opens when the one before it is passed, and a fault that
+    keeps coming back means taking the lesson again.
+  - **Get out, go shopping, drive on**: stop at a shop, press **F**, walk in, take things off the shelf,
+    pay and get back in (seatbelt and start-up steps included). Three timed errand missions. Not
+    possible in lessons and tests: there you stay with your instructor.
+  - **Steering wheels**: Fanatec, Logitech, Thrustmaster and other USB wheels and pedals are recognised
+    when plugged in; a message names the driver to install if one is missing, and a guided set-up covers
+    any other wheel. (No force feedback.)
+  - **Progress report (PDF)** for a driving school: lessons passed, tries, recurring faults and whether
+    they are getting fewer.
+  - **S-curve challenges**: four bends in a row, a narrow S, a tour of all of them and an S in the rain at night.
+  - **Police** come only when you hit a pedestrian at 40 km/h or more. Fines and points follow the published Japanese schedule.
 - **Car, motorbike or bicycle** — choose from right-hand-drive cars, a 50 cc 原付 scooter, a
   250 cc motorcycle or a ママチャリ city bicycle (three tabs in the menu). Each follows its own
   Japanese rules: bicycles may use the pavement slowly (blue-ticket fines, no points, since
@@ -57,7 +50,7 @@ and rules. It runs entirely in the browser — no install, no back end.
   children running out). Risky pedestrian behaviour near the driver is logged for research.
 - **Refresh-safe** — reloading the page during a drive puts you straight back into the drive.
 
-- **Two maps**
+- **Four maps**
   - **教習所 Driving school** — an original course modelled on a Japanese designated
     driving school: outer loop, signalised crossroads, 止まれ junctions, 踏切 level crossing,
     S字, クランク, 坂道 hill start, 縦列駐車 and 方向変換 bays, numbered course boards and
@@ -66,12 +59,13 @@ and rules. It runs entirely in the browser — no install, no back end.
     vending machines (自販機) on every street, 公衆電話 phone booths, 〒 post boxes, a 交番,
     ramen and soba shops with noren and lanterns, vertical shop signs, AC units and
     rooftop water tanks, a shrine, a school zone, AI traffic and pedestrians.
+  - **Mega city** — wide avenues between skyscrapers, with dense traffic.
+  - **Countryside** — narrow roads, fields, hamlets and a 道の駅 roadside station.
 - **Lessons with an instructor** — spoken instructions (Japanese or English) and
   deduction scoring from 100 points (pass ≥ 70), like a 技能検定. The first lesson and the
   skill test start parked with the engine off: 乗車前の確認 — look round, seatbelt (F), brake,
   engine (I, brake held), P → D (Shift), parking brake (Space), signal and shoulder check.
-- **Timed missions on both maps** — eight missions (five in town, three on the school
-  course), each with a destination, an in-game deadline and a live countdown. Arriving on
+- **Timed missions on every map** — fifteen missions, each with a destination, an in-game deadline and a live countdown. Arriving on
   time earns reward points: a time bonus for time left and a clean-run bonus for no
   violations and no collisions; every violation and collision costs points. Personal bests
   and a running total are kept in the browser.
@@ -87,7 +81,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 - **Realistic cockpit** — RHD dashboard with live gauges and navigation, driver's hands on
   the wheel, live rear-view, door and curve mirrors, look-around.
 - **Japanese rules & penalties** — demerit points (違反点数) and fines (反則金); serious
-  offences in town bring a police pursuit that ends in arrest.
+  offences are named with their fine, and hitting a pedestrian hard brings the police.
 - **Living world** — AI traffic (car-following, signals, gap acceptance), pedestrians who
   use crossings, signals at every junction on the town's main roads, bus stops and vending
   machines on both maps.
@@ -119,7 +113,7 @@ and rules. It runs entirely in the browser — no install, no back end.
   shifted with **.** (up) and **,** (down), a rev counter and up / down shift hints. The clutch is
   automatic, so the car never stalls; a downshift that would over-rev the engine is refused.
 - **Engine sound** — synthesised in the browser from the engine speed: starter motor, idle,
-  exhaust and intake, tyre scrub and squeal under hard braking (no recorded samples).
+  exhaust and intake, tyre scrub and squeal under hard braking.
 - **City landmarks** — glass office towers on the main roads, a general hospital, bank branches
   with ATM corners and public phone booths (公衆電話) in town; the driving school keeps its low
   scenery, with one phone booth by the school building and a short level-crossing track with
@@ -163,7 +157,10 @@ and rules. It runs entirely in the browser — no install, no back end.
 - **Cameras** — chase, driver's eye (fixed realistic field of view, both door mirrors in
   view), bonnet, bumper, far chase, cinematic orbit and overhead; mirrors redraw every frame.
 
-All 3-D models, textures and sounds are generated in code — no third-party assets.
+Many 3-D models are free models by other authors, used under their own licences (most CC BY; the
+Alphard is CC BY-NC-SA, so no commercial use). Authors and licences are listed on the
+[About page](https://michi-driving-sim.vercel.app/about) and in
+[credits.ts](frontend/src/simulation/vehicles/credits.ts). Roads, buildings and sounds are generated in code.
 
 ## Screenshots
 
@@ -243,6 +240,8 @@ npm run dev        # http://localhost:5173
 | T / Y | Time of day / weather (clear → rain → snow → fog) |
 | B · V · H | Rules manual · violations · key help |
 | N | Mute |
+| F | Get out when stopped (not in lessons or tests) · on foot: enter a shop, take, pay, get back in |
+| On foot | W / S walk · A / D turn · Space run · C view |
 | F · I · Shift | Start-up routine: seatbelt · engine (brake held) · P → D |
 | Enter | Do the pre-drive checklist for me (lessons) |
 | F2 | Full screen |
@@ -272,9 +271,6 @@ only merged changes reach the live site. See [CONTRIBUTING.md](CONTRIBUTING.md) 
 [Code of Conduct](CODE_OF_CONDUCT.md); report security problems privately as described in
 [SECURITY.md](SECURITY.md).
 
-## Author
-
-**Muhammad Kamran** — design and development.
-MICHI 道 is a Muhammad Kamran production · Website: [kamranweb.vercel.app](https://kamranweb.vercel.app/) · GitHub: [github.com/mohakamran](https://github.com/mohakamran)
+## More
 
 The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [developers](https://michi-driving-sim.vercel.app/developers), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).

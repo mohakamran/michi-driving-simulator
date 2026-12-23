@@ -13,7 +13,7 @@ const GRADE_FILL: Record<string, string> = { 'A+': '#10b981', A: '#22c55e', B: '
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Draw `s` wrapped to `width`; returns the height used. Japanese text breaks between any characters. */
-function wrap(p: Page, s: string, x: number, y: number, width: number, size: number, opts: { color?: string; bold?: boolean } = {}): number {
+export function wrap(p: Page, s: string, x: number, y: number, width: number, size: number, opts: { color?: string; bold?: boolean } = {}): number {
   const g = p.g;
   g.font = `${opts.bold ? '600 ' : ''}${size}px ${FONT}`;
   const tokens = /[　-鿿]/.test(s) ? [...s] : s.split(/(?<= )/);

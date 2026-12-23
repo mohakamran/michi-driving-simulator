@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { isOpen, savePassed } from '../src/features/simulation/lessonProgress';
+import { quizFor } from '../src/simulation/lessons/quiz';
 import { LESSONS, LESSONS_BY_ID } from '../src/simulation/lessons/lessons';
 import { NO_CONTROLS } from '../src/simulation/controls/InputShaper';
 import { LessonSystem } from '../src/simulation/lessons/LessonSystem';
@@ -24,7 +26,7 @@ const ev = (type: BehaviourEvent['type'], data: BehaviourEvent['data'] = {}): Be
 describe('lesson definitions', () => {
   it('every lesson starts on a road lane and every target is drivable', () => {
     for (const l of LESSONS) {
-      const e = new SimulationEngine({ ...FREE_DRIVE, mapId: DRIVING_SCHOOL_MAP.id, lessonId: l.id, traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' } });
+      const e = new SimulationEngine({ ...FREE_DRIVE, mapId: l.mapId ?? DRIVING_SCHOOL_MAP.id, lessonId: l.id, traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' } });
       expect(['road', 'parking_lot'], `${l.id} start`).toContain(e.location.kind);
       for (const [i, s] of l.steps.entries()) {
         const p = s.kind === 'goto' || s.kind === 'stop_at' ? s.target : s.kind === 'indicate' ? s.before : null;
@@ -207,5 +209,86 @@ describe('parking challenges', () => {
     e.setControls({ ...NO_CONTROLS, handbrake: true });
     for (let i = 0; i < 3 * PHYSICS_HZ; i++) e.fixedStep();
     expect(e.lesson!.status, JSON.stringify({ pos: e.vehicle.pos, yaw: e.vehicle.yaw, msg: e.lesson!.message })).toBe('passed');
+  });
+});
+
+describe('the course', () => {
+  const course = LESSONS.filter((l) => !l.challenge);
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) });
+
+  it('opens each lesson only after the one before it is passed', () => {
+    memory.clear();
+    expect(course.map((l) => isOpen(l)).filter(Boolean)).toHaveLength(1);
+    savePassed(course[0].id, 85);
+    expect(isOpen(course[1])).toBe(true);
+    expect(isOpen(course[2])).toBe(false);
+  });
+
+  it('every lesson has a greeting and its questions; tests ask ten', () => {
+    for (const l of course) {
+      expect(l.intro, l.id).toBeDefined();
+      expect(quizFor(l, LESSONS), l.id).toHaveLength(l.stage === '検定' ? 10 : 3);
+    }
+  });
+
+  it('wrong answers cost points, and a test needs 90% right', () => {
+    const pass = (id: string) => {
+      const L = new LessonSystem(LESSONS_BY_ID[id], DRIVING_SCHOOL_MAP, geo, () => {});
+      L.status = 'passed';
+      return L;
+    };
+    const a = pass('speed');
+    a.applyQuiz(1, 3);
+    expect([a.score, a.status]).toEqual([95, 'passed']);
+    const c = pass('speed');
+    c.applyQuiz(2, 3);
+    expect(c.status).toBe('failed');
+    const b = pass('exam');
+    b.applyQuiz(2, 10);
+    expect(b.status).toBe('failed');
+  });
+
+  it('the emergency stop is judged by its distance, and hard braking is not a fault in it', () => {
+    const L = new LessonSystem(LESSONS_BY_ID['emergency'], DRIVING_SCHOOL_MAP, geo, () => {});
+    L.start();
+    for (let i = 0; i < 10; i++) L.update(0.1, i, car(20 + i, 88.25, Math.PI / 2, 10));
+    L.onEvent(ev('hard_braking'));
+    L.update(0.1, 11, car(45, 88.25, Math.PI / 2, 0));
+    expect(L.stepIndex).toBe(1);
+    expect(L.score).toBe(100);
+  });
+});
+
+describe('lessons are judged on behaviour', () => {
+  const finish = (faults: [BehaviourEvent['type'], number][]) => {
+    const L = new LessonSystem(LESSONS_BY_ID['speed'], DRIVING_SCHOOL_MAP, geo, () => {});
+    L.start();
+    for (const [type, t] of faults) L.onEvent({ ...ev(type), sim_time_s: t });
+    L.stepIndex = L.def.steps.length - 1;
+    L.update(1.1, 60, car(80, 88.25));
+    L.update(0.1, 60, car(96, 88.25));
+    return L;
+  };
+
+  it('a slip or two is fine', () => {
+    expect(finish([['turn_without_signal', 5], ['hard_braking', 9]]).status).toBe('passed');
+  });
+
+  it('the same small fault three times means taking the lesson again, though points are left', () => {
+    const L = finish([['turn_without_signal', 5], ['turn_without_signal', 9], ['turn_without_signal', 14]]);
+    expect(L.score).toBeGreaterThan(L.def.passScore);
+    expect(L.status).toBe('failed');
+    expect(L.review.habits[0]).toEqual({ key: 'turn_without_signal', times: 3 });
+  });
+
+  it('speeding that simply goes on is a habit too; it stops counting once back under the limit', () => {
+    const L = new LessonSystem(LESSONS_BY_ID['speed'], DRIVING_SCHOOL_MAP, geo, () => {});
+    L.start();
+    L.onEvent({ ...ev('speeding_start'), sim_time_s: 0 });
+    for (let t = 0; t < 9; t += 0.5) L.update(0.5, t, car(-60, 88.25));
+    L.onEvent({ ...ev('speeding_end'), sim_time_s: 9 });
+    for (let t = 9; t < 40; t += 0.5) L.update(0.5, t, car(-60, 88.25));
+    expect(L.deductions).toHaveLength(2);
   });
 });

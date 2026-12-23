@@ -25,6 +25,16 @@ html = html.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>\s*/g, (_, s) 
   return '';
 });
 html = html.replace(/\s+crossorigin(="[^"]*")?/g, '').replace(/href="\/favicon\.svg"/, 'href="./favicon.svg"');
+// Browsers do not load model files from file://, so they travel inside a script (src/utils/assetUrl.ts).
+const packed = {};
+for (const dir of ['vehicles', 'people', 'props'])
+  for (const f of readdirSync(join(src, dir), { recursive: true })) {
+    if (!/\.(glb|json)$/.test(f)) continue;
+    packed[`${dir}/${f.split('\\').join('/')}`] = readFileSync(join(src, dir, f)).toString('base64');
+    rmSync(join(src, dir, f));
+  }
+writeFileSync(join(src, 'assets', 'files.js'), `window.__MICHI_FILES=${JSON.stringify(packed)};`);
+scripts.unshift('./assets/files.js');
 html = html.replace('</body>', `${scripts.map((s) => `    <script src="${s}"></script>`).join('\n')}\n  </body>`);
 rmSync(join(src, 'index.html'));
 writeFileSync(join(src, 'Play MICHI.html'), html);

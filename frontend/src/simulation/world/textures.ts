@@ -89,15 +89,50 @@ export const lotTexture = () =>
 
 export const grassTexture = () =>
   cached('grass', () => {
-    const [c, g] = canvas(256, 256);
-    g.fillStyle = '#5f7f45';
-    g.fillRect(0, 0, 256, 256);
+    // Seen from above: soil between the stems, thousands of blades lying every way, thinner and drier patches.
+    const S = 1024;
+    const [c, g] = canvas(S, S);
+    g.fillStyle = '#4a5a34';
+    g.fillRect(0, 0, S, S);
     const rng = new SeededRandom(9);
-    for (let i = 0; i < 7000; i++) {
-      g.fillStyle = rng.pick(['#58773f', '#6a8a4c', '#4f6c38', '#728f53']);
-      g.fillRect(rng.range(0, 256), rng.range(0, 256), 1, rng.range(2, 4));
+    const wrapped = (x: number, y: number, r: number, draw: (x: number, y: number) => void) => {
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) if (x + ox > -r && x + ox < S + r && y + oy > -r && y + oy < S + r) draw(x + ox, y + oy);
+    };
+    const patches = Array.from({ length: 26 }, () => ({ x: rng.range(0, S), y: rng.range(0, S), r: rng.range(70, 190), dry: rng.chance(0.4) }));
+    for (const p of patches)
+      wrapped(p.x, p.y, p.r, (x, y) => {
+        const grad = g.createRadialGradient(x, y, 0, x, y, p.r);
+        grad.addColorStop(0, p.dry ? 'rgba(122,116,72,0.18)' : 'rgba(52,78,34,0.2)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grad;
+        g.fillRect(x - p.r, y - p.r, p.r * 2, p.r * 2);
+      });
+    g.lineCap = 'round';
+    const tones = ['#4d6a33', '#5b7a3b', '#6b8a45', '#7c9850', '#5f7440', '#849456', '#475f30'];
+    for (let i = 0; i < 26000; i++) {
+      const x = rng.range(0, S);
+      const y = rng.range(0, S);
+      const a = rng.range(0, Math.PI * 2);
+      const l = rng.range(7, 18);
+      g.strokeStyle = rng.pick(tones);
+      g.globalAlpha = rng.range(0.2, 0.6);
+      g.lineWidth = rng.range(0.7, 1.4);
+      wrapped(x, y, 20, (px, py) => {
+        g.beginPath();
+        g.moveTo(px, py);
+        g.quadraticCurveTo(px + Math.cos(a) * l * 0.5, py + Math.sin(a) * l * 0.5, px + Math.cos(a + 0.5) * l, py + Math.sin(a + 0.5) * l);
+        g.stroke();
+      });
     }
-    return finish(c, { repeat: true });
+    g.globalAlpha = 1;
+    // A few clover leaves and fallen bits.
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = rng.pick(['#7fa05a', '#a7a06a', '#6f8f4e']);
+      g.beginPath();
+      g.arc(rng.range(3, S - 3), rng.range(3, S - 3), rng.range(1.2, 2.6), 0, 7);
+      g.fill();
+    }
+    return finish(c, { repeat: true, aniso: 8 });
   });
 
 /** Rice paddy (田んぼ): rows of young rice over water, one tile ≈ 4 m. */
@@ -163,12 +198,13 @@ export const concreteTexture = () =>
  * Building facade tiles. One tile = one structural bay × one storey. The
  * bottom-left 8 % of every tile is plain wall so non-facade faces can sample it.
  */
-export type FacadeKind = 'house' | 'apartment' | 'office' | 'shopUpper';
+export type FacadeKind = 'house' | 'apartment' | 'office' | 'shopUpper' | 'glass';
 export const FACADE_TILE: Record<FacadeKind, { w: number; h: number }> = {
   house: { w: 3.2, h: 2.9 },
   apartment: { w: 3.6, h: 3.0 },
   office: { w: 3.0, h: 3.2 },
   shopUpper: { w: 3.0, h: 3.2 },
+  glass: { w: 6, h: 3.6 },
 };
 export const PLAIN_UV = 0.02;
 
@@ -208,6 +244,18 @@ export const facadeTexture = (kind: FacadeKind) =>
       g.fillRect(24, 168, 216, 6);
       g.fillStyle = '#ffffff';
       g.fillRect(24, 230, 216, 4);
+    } else if (kind === 'glass') {
+      // Curtain wall: floor-to-ceiling panes, thin mullions, a darker band at each floor slab.
+      for (let i = 0; i < 4; i++) {
+        glass(i * 64, 0, 64, 256);
+        g.fillStyle = `rgba(255,255,255,${0.04 + (i % 2) * 0.07})`;
+        g.fillRect(i * 64, 0, 64, 256);
+      }
+      g.fillStyle = '#46535f';
+      g.fillRect(0, 214, 256, 42);
+      g.fillStyle = '#c3cbd1';
+      for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 3, 256);
+      g.fillRect(0, 210, 256, 4);
     } else {
       glass(0, 70, 256, 120);
       g.fillStyle = '#c8c8c8';
@@ -702,22 +750,24 @@ export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'di
     return finish(c);
   });
 
-export const licensePlateTexture = () =>
-  cached('plate', () => {
+/** Number plate: private cars green on white, kei cars black on yellow, taxis white on green. */
+export const licensePlateTexture = (kind: 'private' | 'kei' | 'business' = 'private') =>
+  cached(`plate_${kind}`, () => {
+    const [bg, ink, kana, no] = { private: ['#f7f7f2', '#1d5b32', 'さ', '12-34'], kei: ['#f2c21a', '#14140f', 'む', '58-26'], business: ['#1d5b32', '#f7f7f2', 'あ', '30-71'] }[kind];
     const [c, g] = canvas(256, 128);
-    g.fillStyle = '#f7f7f2';
+    g.fillStyle = bg;
     g.fillRect(0, 0, 256, 128);
-    g.strokeStyle = '#1d5b32';
-    g.lineWidth = 6;
+    g.strokeStyle = ink;
+    g.lineWidth = 3;
     g.strokeRect(4, 4, 248, 120);
-    g.fillStyle = '#1d5b32';
+    g.fillStyle = ink;
     g.textAlign = 'center';
     g.font = `bold 30px ${JP_FONT}`;
-    g.fillText('桜町 500', 128, 40);
-    g.font = `bold 26px ${JP_FONT}`;
-    g.fillText('さ', 30, 98);
-    g.font = 'bold 64px Arial, sans-serif';
-    g.fillText('12-34', 144, 108);
+    g.fillText(kind === 'kei' ? '桜町 580' : '桜町 500', 128, 38);
+    g.font = `bold 28px ${JP_FONT}`;
+    g.fillText(kana, 28, 96);
+    g.font = 'bold 68px Arial, sans-serif';
+    g.fillText(no, 148, 108);
     return finish(c);
   });
 
@@ -735,6 +785,18 @@ export const facadeNightTexture = (kind: FacadeKind) =>
     const lit = kind === 'office' ? 0.25 : 0.42;
     for (let ty = 0; ty < 8; ty++) {
       for (let tx = 0; tx < 8; tx++) {
+        if (kind === 'glass') {
+          // Offices: single panes of the 6 m tile lit, more on some floors than others.
+          const busy = ((ty * 5) % 8) / 8;
+          for (let k = 0; k < 4; k++) {
+            if (!rng.chance(0.16 + busy * 0.4)) continue;
+            g.fillStyle = rng.chance(0.6) ? '#ffe2b0' : '#dfeaff';
+            g.globalAlpha = rng.range(0.45, 1);
+            g.fillRect(tx * 64 + k * 16 + 1, ty * 64 + 14, 14, 36);
+          }
+          g.globalAlpha = 1;
+          continue;
+        }
         if (!rng.chance(lit)) continue;
         g.fillStyle = rng.chance(0.75) ? '#ffd9a0' : '#e8f0ff';
         const ox = tx * 64;

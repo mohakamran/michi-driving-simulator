@@ -337,7 +337,7 @@ export class TurnMonitor implements Monitor {
   private yawHist: { t: number; yaw: number }[] = [];
 
   update(f: MonitorFrame, emit: Emit): void {
-    const inIx = f.location.kind === 'intersection' ? f.location.intersectionId : null;
+    const inIx = f.location.kind === 'intersection' && !f.location.bend ? f.location.intersectionId : null;
     this.yawHist.push({ t: f.simTime, yaw: f.yaw });
     while (this.yawHist.length > 1 && f.simTime - this.yawHist[0].t > 2.5) this.yawHist.shift();
     if (inIx && !this.entry) {

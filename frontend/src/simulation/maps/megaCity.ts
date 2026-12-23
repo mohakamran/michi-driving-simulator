@@ -1,0 +1,86 @@
+import type { IntersectionDef, MapDef, RoadDef, RoadKind } from './types';
+
+/**
+ * Map 3: "Minato Chuo", a fictional Japanese city centre: wide avenues between glass towers, signals at
+ * every junction, buses, taxis and crowds.
+ *
+ * A grid of five avenues by five streets (north = −Z, east = +X). Change X / Z to stretch the city;
+ * roads and junctions are generated from them.
+ */
+const X = [-240, -120, 0, 120, 240];
+const Z = [-200, -100, 0, 100, 200];
+const X_NAMES = ['Hama-dōri', 'Kawabata-dōri', 'Chūō-dōri (Central Avenue)', 'Ginkgo Street', 'Kaigan-dōri'];
+const Z_NAMES = ['Kita-dōri', 'Honchō Street', 'Minato-dōri (Grand Avenue)', 'Eki-mae Street', 'Minami-dōri'];
+
+const node = (xi: number, zi: number) => `n${xi}${zi}`;
+/** The even lines of the grid are avenues, the odd ones narrower streets. */
+const kindOf = (i: number): RoadKind => (i % 2 ? 'collector' : 'arterial');
+
+function road(id: string, name: string, from: string, to: string, kind: RoadKind, lanes: number): RoadDef {
+  const avenue = kind === 'arterial';
+  return {
+    id, name, from, to, kind,
+    lanesPerDirection: lanes,
+    laneWidth: 3.25,
+    shoulderWidth: 0.75,
+    sidewalkWidth: avenue ? 5 : 4,
+    speedLimitKmh: avenue ? 50 : 40,
+    centreLine: avenue ? 'yellow-solid' : 'white-dashed',
+  };
+}
+
+const roads: RoadDef[] = [];
+const intersections: IntersectionDef[] = [];
+Z.forEach((z, zi) => {
+  X.forEach((x, xi) => {
+    if (xi + 1 < X.length) roads.push(road(`h${zi}${xi}`, Z_NAMES[zi], node(xi, zi), node(xi + 1, zi), kindOf(zi), zi === 2 ? 3 : zi % 2 ? 1 : 2));
+    if (zi + 1 < Z.length) roads.push(road(`v${xi}${zi}`, X_NAMES[xi], node(xi, zi), node(xi, zi + 1), kindOf(xi), xi % 2 ? 1 : 2));
+    const corner = (xi === 0 || xi === X.length - 1) && (zi === 0 || zi === Z.length - 1);
+    if (corner) {
+      intersections.push({ id: node(xi, zi), position: { x, z }, control: 'none' });
+      return;
+    }
+    const big = xi % 2 === 0 && zi % 2 === 0;
+    intersections.push({
+      id: node(xi, zi),
+      position: { x, z },
+      control: 'signal',
+      signalGroupA: [`h${zi}${xi - 1}`, `h${zi}${xi}`].filter((id) => id[2] !== '-' && Number(id.slice(2)) >= 0 && Number(id.slice(2)) < X.length - 1),
+      // A loose green wave along the avenues.
+      signalTiming: { greenA: zi === 2 ? 28 : 20, greenB: 18, yellow: 3, allRed: 2, offset: (xi * 9 + zi * 14) % 50, ...(big ? { rightArrow: 5 } : {}) },
+      crosswalks: true,
+    });
+  });
+});
+
+export const MEGA_CITY_MAP: MapDef = {
+  id: 'jp-city-01',
+  style: 'city',
+  name: 'City centre (Minato Chuo)',
+  trafficScale: 2.4,
+  pedestrianScale: 1.6,
+  heavyShare: 0.14,
+  bounds: { min: { x: -310, z: -270 }, max: { x: 310, z: 270 } },
+  junctionFlare: 2,
+  bendRadius: 9,
+  intersections,
+  roads,
+  midblockCrosswalks: [],
+  reserved: [
+    { id: 'station', min: { x: 14, z: 16 }, max: { x: 110, z: 74 } },
+    { id: 'tower_park', min: { x: -106, z: -84 }, max: { x: -14, z: -17 } },
+    { id: 'city_parking', min: { x: 130, z: 15.6 }, max: { x: 224, z: 40 } },
+  ],
+  zones: [],
+  places: [
+    { id: 'station', name: 'Minato Chuo Station', nameJa: 'みなと中央駅', position: { x: 60, z: 8.125 }, roadId: 'h22' },
+    { id: 'tower', name: 'Minato Sky Tower', nameJa: 'みなとスカイタワー', position: { x: -60, z: -8.125 }, roadId: 'h21' },
+    { id: 'city_parking', name: 'Central car park', nameJa: '中央駐車場', position: { x: 176, z: 8.125 }, roadId: 'h23' },
+    { id: 'business', name: 'Business district (north)', nameJa: 'ビジネス街（北）', position: { x: 60, z: -195.125 }, roadId: 'h02' },
+    { id: 'harbour', name: 'Kaigan-dōri (harbour side)', nameJa: '海岸通り', position: { x: 244.875, z: 50 }, roadId: 'v42' },
+    { id: 'old_town', name: 'Honchō Street', nameJa: '本町通り', position: { x: -180, z: -98.375 }, roadId: 'h10' },
+    { id: 'south', name: 'Minami-dōri', nameJa: '南通り', position: { x: -60, z: 195.125 }, roadId: 'h41' },
+  ],
+  spawn: { position: { x: -90, z: -8.125 }, yaw: Math.PI / 2 },
+  dressingSeed: 20261224,
+};

@@ -5,9 +5,10 @@ import { MISSIONS, MissionTracker, REWARD, computeReward, formatClock, missionsF
 import { DRIVING_SCHOOL_MAP } from '../src/simulation/maps/drivingSchool';
 import { NO_CONTROLS } from '../src/simulation/controls/InputShaper';
 import { JAPANESE_URBAN_MAP } from '../src/simulation/maps/japaneseUrban';
+import { MAPS } from '../src/simulation/maps/registry';
 import { RoadNetwork } from '../src/simulation/maps/RoadNetwork';
 
-const MAPS_BY_ID = { [JAPANESE_URBAN_MAP.id]: JAPANESE_URBAN_MAP, [DRIVING_SCHOOL_MAP.id]: DRIVING_SCHOOL_MAP };
+const MAPS_BY_ID = MAPS;
 
 const missionScenario = (id: string, over: Partial<ScenarioConfig> = {}): ScenarioConfig => {
   const m = MISSIONS.find((x) => x.id === id)!;

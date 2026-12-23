@@ -11,9 +11,9 @@ Nobody pushes straight to `main`. Every change from a contributor goes through a
 2. Create a branch: `git checkout -b fix/short-description`.
 3. Make your change, then run the checks below.
 4. Push the branch to your fork and open a **pull request** against `main`.
-5. The maintainer (Muhammad Kamran) reviews it. Automated tests run once the maintainer allows
+5. The maintainer reviews it. Automated tests run once the maintainer allows
    them for your pull request. Only after approval is it merged — and only a merge to `main`
-   updates the live site and the download zip.
+   updates the live site and the Windows and Mac apps.
 
 Small, focused pull requests are reviewed fastest. For a large change (a new map, a new mode),
 please open an issue first so we can agree on the approach.
@@ -38,9 +38,9 @@ npm run build      # type-check, production build and the offline zip
 ## Guidelines
 
 - **TypeScript, no new dependencies** unless discussed first — the simulator is self-contained.
-- **Original assets only.** All models, textures and sounds are generated in code. Do not add
-  third-party images, models, fonts or sounds, and do not use real brand names or logos
-  (shops and schools in the town are fictional).
+- **Free assets with credit.** You may add models, textures and sounds whose licence allows free
+  use and sharing (CC0, CC BY, …). Put the author, link and licence in
+  `src/simulation/vehicles/credits.ts`. Keep files small: `node scripts/optimize-models.mjs` in `frontend/` shrinks them.
 - **Japanese rules must have a source.** When you add or change a traffic rule, fine or point
   value, link the National Police Agency or prefectural police page in the pull request.
 - **English and Japanese.** User-facing text uses `t('English', '日本語')`. If you cannot write

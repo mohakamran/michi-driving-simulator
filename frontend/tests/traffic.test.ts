@@ -5,6 +5,7 @@ import { RoadNetwork } from '../src/simulation/maps/RoadNetwork';
 import { JAPANESE_URBAN_MAP } from '../src/simulation/maps/japaneseUrban';
 import { LaneGraph } from '../src/simulation/traffic/LaneGraph';
 import { obbVsObb, type OBB } from '../src/simulation/physics/collision';
+import { samplePolyline } from '../src/simulation/traffic/polyline';
 import type { TrafficAgent } from '../src/simulation/traffic/TrafficSystem';
 
 const scenario = (over: Partial<ScenarioConfig> = {}): ScenarioConfig => ({
@@ -170,5 +171,69 @@ describe('traffic mix', () => {
     expect(styles.length).toBeGreaterThan(4);
     expect(two).toBeGreaterThan(0);
     expect(styles.length - two).toBeGreaterThan(styles.length * 0.5);
+  });
+
+  it('always has a bus and a truck in town, and buses serve bus stops', () => {
+    const e = new SimulationEngine(scenario());
+    const styles = e.traffic.agents.map((a) => a.style);
+    for (const s of ['bus', 'truck', 'minibus']) expect(styles).toContain(s);
+    const served = new Set<number>();
+    for (let i = 0; i < 400 * PHYSICS_HZ && !served.size; i++) {
+      e.fixedStep();
+      for (const a of e.traffic.agents) if (a.stopServed !== undefined) served.add(a.id);
+    }
+    expect(served.size).toBeGreaterThan(0);
+  });
+
+  it('keeps buses and trucks off the driving-school course', () => {
+    const e = new SimulationEngine(scenario({ mapId: 'jp-school-01', spawn: undefined }));
+    for (const a of e.traffic.agents) expect(['bus', 'truck', 'minibus']).not.toContain(a.style);
+  });
+});
+
+describe('following distance of AI drivers (車間距離)', () => {
+  it('every driver keeps at least two seconds behind the player at a steady speed, more in rain', () => {
+    const gapBehind = (weather: 'clear' | 'rain', kmh: number) => {
+      const e = new SimulationEngine(scenario({ environment: { timeOfDay: 'day', weather } }));
+      const lane = e.laneGraph.elements.find((l) => l.kind === 'lane' && l.length > 75)!;
+      const T = e.traffic as unknown as { decide(a: TrafficAgent, c: unknown): number; graph: typeof e.laneGraph; onEl: Map<number, TrafficAgent[]> };
+      const a = e.traffic.agents.find((x) => x.style === 'sedan' || x.style === 'hatch' || x.style === 'kei')!;
+      T.onEl.clear();
+      const v = kmh / 3.6;
+      Object.assign(a, { el: lane.id, s: 10, v, planned: null, stunned: 0, park: undefined });
+      // The gap at which the driver neither speeds up nor slows down is the one they keep.
+      for (let gap = 3; gap < 70; gap += 0.5) {
+        const p = samplePolyline(lane, 10 + a.length / 2 + gap + 2);
+        a.pose.x = samplePolyline(lane, 10).x;
+        a.pose.z = samplePolyline(lane, 10).z;
+        const player = { pos: { x: p.x, z: p.z }, yaw: p.yaw, speed: v, length: 4, width: 1.7, inIntersection: null };
+        if (T.decide(a, { simTime: 0, signals: e.signals, player, hazards: [], walkers: [] }) >= 0) return gap / v;
+      }
+      return Infinity;
+    };
+    expect(gapBehind('clear', 25)).toBeGreaterThan(2);
+    expect(gapBehind('clear', 25)).toBeLessThan(5);
+    expect(gapBehind('rain', 25)).toBeGreaterThan(gapBehind('clear', 25));
+  });
+});
+
+describe('AI vehicles drive forwards', () => {
+  it.each(['jp-urban-01', 'jp-school-01', 'jp-city-01', 'jp-country-01'])('on %s, except when backing out of a parking space', (mapId) => {
+    const e = new SimulationEngine(scenario({ mapId, spawn: undefined }));
+    const wrong = new Map<string, number>();
+    const last = e.traffic.agents.map((a) => ({ ...a.pose }));
+    for (let i = 0; i < 90 * PHYSICS_HZ; i++) {
+      e.fixedStep();
+      if (i % 12) continue;
+      e.traffic.agents.forEach((a, k) => {
+        const p = last[k];
+        const dx = a.pose.x - p.x;
+        const dz = a.pose.z - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.05 && d < 5 && !a.park && (dx * Math.sin(a.pose.yaw) + dz * Math.cos(a.pose.yaw)) / d < 0) wrong.set(`${k} ${a.style} ${e.laneGraph.elements[a.el].kind}`, (wrong.get(`${k} ${a.style} ${e.laneGraph.elements[a.el].kind}`) ?? 0) + 1);
+        last[k] = { ...a.pose };
+      });
+    }
+    expect([...wrong]).toEqual([]);
   });
 });

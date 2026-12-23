@@ -5,7 +5,8 @@ import { NO_CONTROLS, type RawControls } from '../src/simulation/controls/InputS
 import { RoadNetwork } from '../src/simulation/maps/RoadNetwork';
 import { JAPANESE_URBAN_MAP } from '../src/simulation/maps/japaneseUrban';
 import { PenaltySystem } from '../src/simulation/rules/PenaltySystem';
-import { DEFAULT_POLICE, NO_POLICE } from '../src/simulation/police/PoliceSystem';
+import { DEFAULT_POLICE, NO_POLICE, PoliceSystem } from '../src/simulation/police/PoliceSystem';
+import { RULES } from '../src/simulation/rules/japaneseRules';
 
 const QUIET: ScenarioConfig = {
   ...FREE_DRIVE,
@@ -91,8 +92,8 @@ describe('police', () => {
     expect(e.police.unit).not.toBeNull();
   });
 
-  it('chases once total fines reach ¥300,000, not before', () => {
-    const e = new SimulationEngine({ ...QUIET, ...spawn });
+  it('a study can add a chase at a total of fines', () => {
+    const e = new SimulationEngine({ ...QUIET, ...spawn, police: { ...DEFAULT_POLICE, finesThresholdJpy: 300_000 } });
     run(e, 5, W);
     let n = 0;
     while (e.penalties.fines < 300_000 && n++ < 60) {
@@ -102,6 +103,14 @@ describe('police', () => {
     expect(e.penalties.fines).toBeGreaterThanOrEqual(300_000);
     expect(e.events.count('police_dispatched')).toBe(1);
     expect(e.events.events.find((x) => x.type === 'police_dispatched')!.data.reason).toMatch(/300,000/);
+  });
+
+  it('by default even a very high total of fines brings nobody', () => {
+    const e = new SimulationEngine({ ...QUIET, ...spawn });
+    run(e, 5, W);
+    for (let i = 0; i < 50; i++) raise(e, 'red_light_violation', { speed_kmh: 40, approach_id: 't', intersection_id: 'C', time_to_green_s: 5 });
+    expect(e.penalties.fines).toBeGreaterThan(400_000);
+    expect(e.events.count('police_dispatched') + e.events.count('police_stop_signal')).toBe(0);
   });
 
   it('chases at once after striking a pedestrian at 40 km/h or more (likely fatal), not after a light contact', () => {
@@ -142,6 +151,49 @@ describe('police', () => {
     run(e, 5, W);
     minor(e, 15);
     e.police.onCollision('pedestrian');
+    expect(e.police.state).toBe('idle');
+  });
+});
+
+describe('traffic stops (取り締まり)', () => {
+  const stops = { police: { ...DEFAULT_POLICE, stopChance: 1 }, spawn: { position: { x: -140, z: -4.875 }, yaw: Math.PI / 2 } };
+  const red = (e: SimulationEngine) => raise(e, 'red_light_violation', { speed_kmh: 40, approach_id: 't', intersection_id: 'C', time_to_green_s: 5 });
+
+  it('pulls the driver over after a red light, writes a blue ticket with it and lets them go', () => {
+    const e = new SimulationEngine({ ...QUIET, ...stops });
+    run(e, 6, W);
+    red(e);
+    expect(e.police.state).toBe('pullover');
+    run(e, 25, S);
+    expect(e.police.state).toBe('ticket');
+    const k = e.police.ticket!;
+    expect(k.colour).toBe('blue');
+    expect(k.violations[0].rule).toMatchObject({ code: 'signal_disregard', fineJpy: 9000, points: 2 });
+    expect(k.fineJpy).toBe(e.penalties.fines);
+    e.police.acceptTicket(e.simTime);
+    expect(e.police.state).toBe('idle');
+    red(e); // straight after a ticket there is no second stop
+    expect(e.police.state).toBe('idle');
+  });
+
+  it('becomes a chase when the driver does not stop', () => {
+    const p = new PoliceSystem(stops.police);
+    const rule = RULES.signal_disregard;
+    let z = 0;
+    for (; z < 200; z++) p.recordTrail({ x: 0, z });
+    p.onPenalty({ rule, simTime: 1, sourceEventSeq: 1, detail: '' });
+    for (let i = 0; i < 60 * 60 && p.state === 'pullover'; i++) {
+      z += 10 / 60;
+      p.recordTrail({ x: 0, z });
+      p.update(1 / 60, { pos: { x: 0, z }, speed: 10 }, () => Infinity);
+    }
+    expect(p.state).toBe('chase');
+  });
+
+  it('does not stop anyone for a 1-point slip', () => {
+    const e = new SimulationEngine({ ...QUIET, ...stops });
+    run(e, 5, W);
+    raise(e, 'turn_without_signal', { turn: 'left', intersection_id: 'C' });
     expect(e.police.state).toBe('idle');
   });
 });

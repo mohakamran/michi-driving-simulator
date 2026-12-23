@@ -225,9 +225,11 @@ export function EnvironmentRig(props: {
   /** Rain / snow strength 0..1. */
   intensity: number;
   shadows: boolean;
+  /** Real street lights are off (low graphics): give the night streets an even lamp glow instead. */
+  flatLamps?: boolean;
   sunRef: React.RefObject<THREE.DirectionalLight | null>;
 }) {
-  const { preset, weather, intensity, shadows, sunRef } = props;
+  const { preset, weather, intensity, shadows, flatLamps, sunRef } = props;
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
@@ -248,12 +250,17 @@ export function EnvironmentRig(props: {
     h.color.set(preset.hemiSky);
     h.groundColor.set(preset.hemiGround);
     h.intensity = preset.hemi;
+    if (flatLamps && preset.night > 0.3) {
+      h.color.set('#b9b6b8');
+      h.groundColor.set('#6d6456');
+      h.intensity += 0.55 * preset.night;
+    }
     const s = sunRef.current;
     if (s) {
       s.color.set(preset.sunColor);
       s.intensity = preset.sun;
     }
-  }, [preset, sunRef]);
+  }, [preset, sunRef, flatLamps]);
 
   const sunPos: [number, number, number] = [preset.sunDir.x * 100, preset.sunDir.y * 100, preset.sunDir.z * 100];
   const envIntensity = preset.night >= 1 ? 0.035 : preset.night > 0.3 ? 0.3 : 0.75;

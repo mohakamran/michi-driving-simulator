@@ -40,6 +40,38 @@ export interface IntersectionGeometry {
   roads: RoadGeometry[];
 }
 
+/** A rounded kerb where two arms of a junction meet. */
+export interface KerbCorner {
+  ix: IntersectionGeometry;
+  /** Quadrant seen from the junction centre. */
+  sx: 1 | -1;
+  sz: 1 | -1;
+  /** Radius of the kerb and the centre of its arc (on the block). */
+  r: number;
+  centre: Vec2;
+  /** Pavement width behind the kerb. */
+  walk: number;
+  /** For a plain bend (two arms): the half-axes of the outer kerb about the same centre. */
+  outer: { x: number; z: number } | null;
+}
+
+/** The junction's paved box: it reaches out only along its road arms. */
+export function junctionBox(ix: IntersectionGeometry): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  const { x, z } = ix.def.position;
+  return {
+    minX: x - (ix.arms.has('-x') ? ix.halfX : ix.coreX), maxX: x + (ix.arms.has('+x') ? ix.halfX : ix.coreX),
+    minZ: z - (ix.arms.has('-z') ? ix.halfZ : ix.coreZ), maxZ: z + (ix.arms.has('+z') ? ix.halfZ : ix.coreZ),
+  };
+}
+
+/** Points of a corner's arc of half-axes (rx, rz), from the X-arm side to the Z-arm side. */
+export function cornerArc(c: KerbCorner, rx: number, rz = rx, n = 14): Vec2[] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * (Math.PI / 2);
+    return { x: c.centre.x - c.sx * rx * Math.sin(a), z: c.centre.z - c.sz * rz * Math.cos(a) };
+  });
+}
+
 export interface Approach {
   id: string;
   intersectionId: string;
@@ -101,6 +133,8 @@ export interface LocationInfo {
   zone?: string | null;
   /** Driving-school course element (S字 / クランク / 坂道) the point lies on. */
   courseId?: string | null;
+  /** On a plain bend of the road (no junction: no signal needed, nobody to give way to). */
+  bend?: boolean;
 }
 
 export const CURB_HEIGHT = 0.15;
@@ -112,6 +146,7 @@ export class RoadNetwork {
   readonly map: MapDef;
   readonly roads: RoadGeometry[] = [];
   readonly intersections: IntersectionGeometry[] = [];
+  readonly corners: KerbCorner[] = [];
   readonly approaches: Approach[] = [];
   readonly crosswalks: CrosswalkGeometry[] = [];
   /**
@@ -155,7 +190,12 @@ export class RoadNetwork {
     for (const ix of this.ixById.values()) {
       ix.coreX = ix.halfX;
       ix.coreZ = ix.halfZ;
-      if (flare > 0 && ix.arms.size >= 2) {
+      this.addCorners(ix);
+      const bend = this.corners.find((c) => c.ix === ix && c.outer);
+      if (bend) {
+        ix.halfX += bend.r;
+        ix.halfZ += bend.r;
+      } else if (flare > 0 && ix.arms.size >= 2) {
         ix.halfX += flare;
         ix.halfZ += flare;
       }
@@ -363,6 +403,41 @@ export class RoadNetwork {
     }
   }
 
+  private addCorners(ix: IntersectionGeometry): void {
+    const walks = this.map.roads.filter((r) => r.from === ix.def.id || r.to === ix.def.id).map((r) => r.sidewalkWidth);
+    const walk = Math.min(...walks);
+    for (const sx of [1, -1] as const)
+      for (const sz of [1, -1] as const) {
+        if (!ix.arms.has(sx > 0 ? '+x' : '-x') || !ix.arms.has(sz > 0 ? '+z' : '-z')) continue;
+        const bend = ix.arms.size === 2;
+        // As round as the pavement allows: people still have room to walk behind the kerb.
+        const r = bend && this.map.bendRadius ? this.map.bendRadius : Math.min(6, 1.7 * walk);
+        this.corners.push({
+          ix, sx, sz, r, walk,
+          centre: { x: ix.def.position.x + sx * (ix.coreX + r), z: ix.def.position.z + sz * (ix.coreZ + r) },
+          outer: bend ? { x: 2 * ix.coreX + r, z: 2 * ix.coreZ + r } : null,
+        });
+      }
+  }
+
+  /** On a rounded kerb corner: carriageway, pavement or behind it; null = not at a corner. */
+  private atCorner(p: Vec2): { c: KerbCorner; on: 'road' | 'walk' | 'off' } | null {
+    for (const c of this.corners) {
+      const du = c.sx * (c.centre.x - p.x);
+      const dv = c.sz * (c.centre.z - p.z);
+      if (du < 0 || dv < 0) continue;
+      const d = Math.hypot(du, dv);
+      if (c.outer) {
+        if (du > c.outer.x || dv > c.outer.z) continue;
+        if (d < c.r) return { c, on: d > c.r - c.walk ? 'walk' : 'off' };
+        const e = Math.hypot(du / c.outer.x, dv / c.outer.z);
+        return { c, on: e <= 1 ? 'road' : (e - 1) * c.outer.x < c.walk ? 'walk' : 'off' };
+      }
+      if (du < c.r && dv < c.r && d >= c.r) return { c, on: 'road' };
+    }
+    return null;
+  }
+
   /** Classify a world point, applying any zone speed limit (e.g. school zone 20 km/h). */
   locate(p: Vec2): LocationInfo {
     const loc = this.locateRaw(p);
@@ -380,6 +455,19 @@ export class RoadNetwork {
 
   /** Classify a world point: which road / lane / intersection / sidewalk it lies on. */
   private locateRaw(p: Vec2): LocationInfo {
+    const k = this.atCorner(p);
+    if (k?.on === 'road')
+      return {
+        kind: 'intersection',
+        roadId: null,
+        intersectionId: k.c.ix.def.id,
+        side: null,
+        lane: null,
+        speedLimitKmh: Math.min(...k.c.ix.roads.map((r) => r.def.speedLimitKmh)),
+        lateral: 0,
+        bend: !!k.c.outer,
+      };
+    if (k) return { kind: k.on === 'walk' ? 'sidewalk' : 'offroad', roadId: k.on === 'walk' ? k.c.ix.roads[0].def.id : null, intersectionId: null, side: null, lane: null, speedLimitKmh: null, lateral: 0 };
     for (const ix of this.intersections) {
       const dx = Math.abs(p.x - ix.def.position.x);
       const dz = Math.abs(p.z - ix.def.position.z);

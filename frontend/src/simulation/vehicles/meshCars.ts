@@ -188,7 +188,7 @@ export function addLamps(group: THREE.Group, box: THREE.Box3, wheelTop: number, 
   });
   const ray = new THREE.Raycaster();
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-  const onSurface = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, atFront: boolean, depth: number) => {
+  const onSurface = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, atFront: boolean, depth: number, follow = false) => {
     const o = new THREE.Vector3(x, y, atFront ? front + 1 : rear - 1).applyMatrix4(group.matrixWorld);
     const dir = new THREE.Vector3(0, 0, atFront ? -1 : 1).transformDirection(group.matrixWorld);
     ray.set(o, dir);
@@ -198,13 +198,20 @@ export function addLamps(group: THREE.Group, box: THREE.Box3, wheelTop: number, 
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z + (atFront ? 1 : -1) * (depth / 2 - 0.012));
     if (!atFront) m.rotation.y = Math.PI;
+    // Lamps lie flat in the bodywork, following its curve and standing out only a few millimetres.
+    if (follow && hit.face) {
+      const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).transformDirection(inv);
+      if (n.z * (atFront ? 1 : -1) < 0) n.negate();
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(n, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
+      m.position.set(x, y, z).addScaledVector(n, 0.004 - depth / 2);
+    }
     group.add(m);
   };
   for (const side of [1, -1]) {
     const bm = side > 0 ? mats.blinkL : mats.blinkR; // +X is the vehicle's left
-    onSurface(new THREE.BoxGeometry(0.11, 0.05, 0.04), bm, xc + side * (hw - 0.3), wheelTop + 0.05, true, 0.04);
-    onSurface(new THREE.BoxGeometry(0.14, 0.05, 0.04), bm, xc + side * (hw - 0.32), wheelTop + 0.12, false, 0.04);
-    onSurface(new THREE.BoxGeometry(0.09, 0.045, 0.03), mats.reverse, xc + side * (hw - 0.5), wheelTop + 0.04, false, 0.03);
+    onSurface(new THREE.BoxGeometry(0.09, 0.035, 0.02), bm, xc + side * (hw - 0.17), wheelTop + 0.3, true, 0.02, true);
+    onSurface(new THREE.BoxGeometry(0.1, 0.035, 0.02), bm, xc + side * (hw - 0.16), wheelTop + 0.4, false, 0.02, true);
+    onSurface(new THREE.BoxGeometry(0.07, 0.03, 0.02), mats.reverse, xc + side * (hw - 0.3), wheelTop + 0.4, false, 0.02, true);
   }
   if (plates) {
     const plate = new THREE.PlaneGeometry(0.33, 0.165);

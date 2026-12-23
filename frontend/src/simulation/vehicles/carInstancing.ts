@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { driverEyeOf, lightCabin, windowBounds } from './lightCabin';
 import { buildCarModel, type CarModel, type CarSpec } from './carModel';
 import { buildBikeModel, type BikeKind } from './bikeModel';
+import { buildHeavy, type HeavyStyle } from './heavyVehicles';
 import { realVehiclesReady, type RealId } from './realVehicles';
 
 export type PartRole = 'paint' | 'head' | 'tail' | 'blinkL' | 'blinkR' | 'static';
@@ -12,7 +14,18 @@ export interface CarPart {
   material: THREE.Material;
 }
 
+/** Lightly tinted, so the people inside can be seen. */
+const tintedGlass = new THREE.MeshStandardMaterial({ name: 'glass', color: '#18242a', metalness: 0.5, roughness: 0.08, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+
 const cache = new Map<string, CarPart[]>();
+
+const carKey = (spec: CarSpec, real?: RealId) => `${spec.style}:${real ?? ''}:${spec.length}:${spec.width}:${spec.bodyCentre}:${realVehiclesReady()}`;
+const eyes = new Map<string, THREE.Vector3>();
+/** Where the driver's eyes are in this car (its own frame). */
+export function carEye(spec: CarSpec, real?: RealId): THREE.Vector3 {
+  carParts(spec, real);
+  return eyes.get(carKey(spec, real))!;
+}
 
 /**
  * Bake a procedural car into one merged geometry per material, so a whole
@@ -20,24 +33,38 @@ const cache = new Map<string, CarPart[]>();
  * use white materials tinted per instance (light parts are unlit so their
  * colour reads as emitted light).
  */
-export function carParts(spec: CarSpec): CarPart[] {
-  const key = `${spec.style}:${spec.length}:${spec.width}:${spec.bodyCentre}:${realVehiclesReady()}`;
-  return cache.get(key) ?? bake(key, buildCarModel(spec, '#ffffff', { lights: true, lod: 'low' }));
+export function carParts(spec: CarSpec, real?: RealId): CarPart[] {
+  const key = carKey(spec, real);
+  const had = cache.get(key);
+  if (had) return had;
+  const car = buildCarModel(spec, '#ffffff', { lights: true, lod: 'low', real });
+  // Behind the tinted windows: a simple cabin (the drivers are drawn by TrafficRenderer).
+  const windows = windowBounds(car);
+  const eye = driverEyeOf(spec.style, spec.frontAxle, spec.rearAxle, windows);
+  car.root.add(lightCabin(eye, windows, car.exterior?.halfWidth ?? spec.width / 2, spec.style));
+  eyes.set(key, eye);
+  return bake(key, car);
+}
+
+/** Instanced parts of a bus, minibus or truck. */
+export function heavyParts(style: HeavyStyle): CarPart[] {
+  const key = `heavy:${style}:${realVehiclesReady()}`;
+  return cache.get(key) ?? bake(key, { root: buildHeavy(style) });
 }
 
 /** Instanced parts of an AI two-wheeler with its rider. */
 export function bikeParts(kind: BikeKind, real?: RealId): CarPart[] {
   const key = `bike:${kind}:${real ?? ''}:${realVehiclesReady()}`;
-  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: true, real }));
+  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: true, real, light: true }));
 }
 
 /** A parked two-wheeler (no rider), lights off: for bicycle racks and motorbike parking. */
 export function parkedBikeParts(kind: BikeKind, real?: RealId): CarPart[] {
   const key = `parked:${kind}:${real ?? ''}:${realVehiclesReady()}`;
-  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: false, real, rider: false }));
+  return cache.get(key) ?? bake(key, buildBikeModel(kind, '#ffffff', { lights: false, real, rider: false, light: true }));
 }
 
-function bake(key: string, car: CarModel): CarPart[] {
+function bake(key: string, car: Pick<CarModel, 'root'>): CarPart[] {
   car.root.updateMatrixWorld(true);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   car.root.traverse((o) => {
@@ -61,11 +88,11 @@ function bake(key: string, car: CarModel): CarPart[] {
     if (lightRoles[name]) {
       parts.push({ role: lightRoles[name], geometry: merged, material: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) });
     } else if (name === 'glass') {
-      parts.push({ role: 'static', geometry: merged, material: new THREE.MeshStandardMaterial({ color: '#141c22', metalness: 0.4, roughness: 0.1 }) });
+      parts.push({ role: 'static', geometry: merged, material: tintedGlass });
     } else if (name === 'paint') {
       parts.push({ role: 'paint', geometry: merged, material });
     } else if (name === 'plate') {
-      parts.push({ role: 'static', geometry: merged, material: new THREE.MeshStandardMaterial({ color: '#efefe6' }) });
+      parts.push({ role: 'static', geometry: merged, material: (material as THREE.MeshStandardMaterial).map ? material : new THREE.MeshStandardMaterial({ color: '#efefe6' }) });
     } else if (name === 'reverse') {
       parts.push({ role: 'static', geometry: merged, material: new THREE.MeshStandardMaterial({ color: '#cfcfcf' }) });
     } else {

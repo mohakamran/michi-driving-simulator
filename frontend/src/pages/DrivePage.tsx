@@ -1,22 +1,27 @@
+import { HazardPanel, HazardResult } from '../features/simulation/HazardTestUI';
 import { TEST_DURATIONS, type TestMinutes } from '../simulation/skilltest/skillTest';
 import { TestPanel, TestResultOverlay } from '../features/simulation/SkillTestUI';
 import { tr, useLang } from '../i18n';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SimulationEngine, SIMULATION_VERSION, PHYSICS_HZ } from '../simulation/engine/SimulationEngine';
 import { FREE_DRIVE, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type ScenarioConfig, type TimeOfDay, type Weather } from '../simulation/scenarios/types';
-import { NO_POLICE } from '../simulation/police/PoliceSystem';
+import { DEFAULT_POLICE, NO_POLICE } from '../simulation/police/PoliceSystem';
 import { MISSIONS_BY_ID } from '../simulation/missions/missions';
-import { LESSONS, LESSONS_BY_ID } from '../simulation/lessons/lessons';
+import { COURSE, currentLesson, isOpen } from '../features/simulation/lessonProgress';
+import { LESSONS_BY_ID } from '../simulation/lessons/lessons';
 import { DRIVING_SCHOOL_MAP } from '../simulation/maps/drivingSchool';
 import { MAPS } from '../simulation/maps/registry';
 import { InstructorPanel, LessonResult } from '../features/simulation/Instructor';
 import { useSettings } from '../stores/settingsStore';
 import { VEHICLES_BY_ID } from '../simulation/vehicles/catalog';
 import { TouchControls, usePhoneLayout, useTouchDevice } from '../features/simulation/TouchControls';
+import { OnFootPanel } from '../features/simulation/OnFootPanel';
+import { WheelBanner } from '../features/simulation/WheelBanner';
 import { KeyboardControls, type ControlAction } from '../simulation/controls/KeyboardControls';
-import { CAMERA_MODES } from '../simulation/cameras/CameraRig';
+import { nextCamera } from '../simulation/cameras/CameraRig';
 import { samplesToCsv } from '../simulation/telemetry/TelemetryRecorder';
 import { eventsToCsv, summarise, type SessionSummary } from '../simulation/telemetry/summary';
+import { logDrive } from '../features/results/learnerLog';
 import { summaryToCsv } from '../simulation/telemetry/report';
 import { ResultsDashboard } from '../features/results/ResultsDashboard';
 import { useSimStore } from '../stores/simStore';
@@ -26,7 +31,7 @@ import { Minimap } from '../features/simulation/Minimap';
 import { PauseOverlay } from '../features/simulation/Overlays';
 import { GarageMenu, type DriveSetup } from '../features/simulation/GarageMenu';
 import { HelpPanel, MissionPanel, MissionResult, ArrestOverlay,
-  WreckedOverlay, BatteryEmptyOverlay, PoliceBanner, ViolationsPanel } from '../features/simulation/DriveExtras';
+  WreckedOverlay, BatteryEmptyOverlay, PoliceBanner, TicketOverlay, ViolationsPanel } from '../features/simulation/DriveExtras';
 import { downloadText } from '../utils/download';
 import { RulesManual } from '../features/simulation/RulesManual';
 import { useNavigate } from 'react-router-dom';
@@ -36,7 +41,7 @@ import { codebookCsv, fileSafe, loadSessionLog, rowsToCsv, saveSessionRow, sessi
 
 const SETUP_KEY = 'michi.setup';
 const IN_DRIVE_KEY = 'michi.inDrive';
-const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'battery_empty', 'arrested', 'lesson_result', 'mission_result', 'test_result'];
+const IN_DRIVE_PHASES: string[] = ['driving', 'paused', 'wrecked', 'battery_empty', 'arrested', 'lesson_result', 'mission_result', 'test_result', 'hazard_result'];
 const DEFAULT_SETUP: DriveSetup = {
   mapId: DRIVING_SCHOOL_MAP.id,
   mode: 'free',
@@ -60,8 +65,12 @@ function loadSetup(): DriveSetup {
         s.mode === 'free' ||
         (s.mode.startsWith('mission:') && MISSIONS_BY_ID[s.mode.slice(8)]?.mapId === s.mapId) ||
         (s.mode.startsWith('lesson:') && LESSONS_BY_ID[s.mode.slice(7)] && s.mapId === DRIVING_SCHOOL_MAP.id) ||
+        (s.mode === 'hazard' && s.mapId !== DRIVING_SCHOOL_MAP.id) ||
         testMinutes(s.mode) !== null;
       if (!okMode) s.mode = 'free';
+      // A lesson that is still locked: go to the one the student has reached.
+      const saved = s.mode.startsWith('lesson:') ? LESSONS_BY_ID[s.mode.slice(7)] : undefined;
+      if (saved && !isOpen(saved)) s.mode = `lesson:${currentLesson().id}`;
       if (VEHICLES_BY_ID[s.vehicleId]) return s;
     }
   } catch {
@@ -87,6 +96,22 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       id: `test-${test}min`,
       name: `${tr('Test my driving', '運転技能チェック')} · ${test} ${tr('min', '分')}`,
       skillTest: { durationS: test * 60 },
+      police: setup.mapId === DRIVING_SCHOOL_MAP.id ? NO_POLICE : DEFAULT_POLICE,
+      allowEnvironmentChange: false,
+    };
+  }
+  if (setup.mode === 'hazard') {
+    // Ordinary driving with enough traffic and people around for hazards to come as a surprise.
+    const practice = scenarioFrom({ ...setup, mode: 'free' }, spawnSeed);
+    const some = (d: ScenarioConfig['traffic']['density']) => (d === 'none' || d === 'low' ? 'medium' : d);
+    return {
+      ...practice,
+      id: 'hazard-reaction',
+      name: tr('Reaction test', '危険反応テスト'),
+      hazardTest: true,
+      traffic: { ...practice.traffic, density: some(practice.traffic.density) },
+      pedestrians: { ...practice.pedestrians, density: some(practice.pedestrians.density) },
+      police: NO_POLICE,
       allowEnvironmentChange: false,
     };
   }
@@ -98,13 +123,13 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       ...FREE_DRIVE,
       id: lesson ? `lesson-${lesson.id}` : 'school-practice',
       name: lesson ? `${tr('Lesson', '教習')}: ${tr(lesson.title, lesson.titleJa)}` : tr('Free practice (driving school)', '自由練習（教習所）'),
-      mapId: setup.mapId,
+      mapId: lesson?.mapId ?? setup.mapId,
       vehicleId: setup.vehicleId,
       transmission: setup.transmission ?? 'AT',
       vehicleColor: setup.color,
       // No police on the course. Pedestrians and other 教習車 follow the user's Conditions choices (capped at medium).
       traffic: { density: lesson ? (setup.traffic === 'none' ? 'none' : lesson.traffic) : setup.traffic === 'high' ? 'medium' : setup.traffic, profileMix: { conservative: 0.8, normal: 0.2, aggressive: 0 } },
-      pedestrians: { ...FREE_DRIVE.pedestrians, density: setup.pedestrians === 'high' ? 'medium' : setup.pedestrians },
+      pedestrians: { ...FREE_DRIVE.pedestrians, density: lesson?.pedestrians ?? (setup.pedestrians === 'high' ? 'medium' : setup.pedestrians) },
       // Lessons run in clear daylight so scores are comparable between students.
       environment: lesson ? (lesson.environment ?? { timeOfDay: 'day', weather: 'clear' }) : setup.environment,
       rules: { ...FREE_DRIVE.rules, feedback: setup.penaltyFeedback ? 'notice' : 'none' },
@@ -150,6 +175,7 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
     traffic: { ...base.traffic, density: mission.traffic },
     pedestrians: { ...base.pedestrians, density: mission.pedestrians },
     mission,
+    police: DEFAULT_POLICE,
     allowEnvironmentChange: false,
   };
 }
@@ -216,8 +242,8 @@ export function DrivePage() {
 
   const cycleCamera = useCallback(() => {
     const s = useSimStore.getState();
-    s.setCameraMode(CAMERA_MODES[(CAMERA_MODES.indexOf(s.cameraMode) + 1) % CAMERA_MODES.length]);
-  }, []);
+    s.setCameraMode(nextCamera(s.cameraMode, (engine.params.kind ?? 'car') === 'car'));
+  }, [engine]);
 
   const applyEnvironment = useCallback(
     (env: EnvironmentConfig) => {
@@ -227,6 +253,7 @@ export function DrivePage() {
     [engine],
   );
 
+  const onActionRef = useRef<(a: ControlAction) => void>(() => undefined);
   const onAction = useCallback(
     (a: ControlAction) => {
       const s = useSimStore.getState();
@@ -281,7 +308,17 @@ export function DrivePage() {
           st.setSound({ enabled: !st.sound.enabled });
           break;
         }
+        case 'interact':
+          if (driving) {
+            const why = engine.interact();
+            if (why) s.pushPrompt({ key: 'stay', icon: '🚗', tone: 'info', ...why });
+          }
+          break;
         case 'seatbelt':
+          // F fastens the belt during the start-up routine; otherwise it gets you out, in, and acts in a shop.
+          if (engine.walker || !engine.startup || engine.startup.complete) onActionRef.current('interact');
+          else if (driving) engine.startupAction(a);
+          break;
         case 'ignition':
         case 'shift':
           if (driving) engine.startupAction(a);
@@ -311,13 +348,17 @@ export function DrivePage() {
           void toggleFullscreen();
           break;
         case 'autostart':
-          if (driving) engine.autoStart();
+          if (engine.walker) onActionRef.current('interact');
+          else if (driving) engine.autoStart();
           break;
       }
     },
     [engine, cycleCamera, applyEnvironment, scenario.allowEnvironmentChange],
   );
 
+  useEffect(() => {
+    onActionRef.current = onAction;
+  }, [onAction]);
   const keyboard = useMemo(() => new KeyboardControls(onAction), [onAction]);
   const touch = useTouchDevice();
   useEffect(() => useSimStore.getState().setTouch(touch), [touch]);
@@ -348,6 +389,7 @@ export function DrivePage() {
   const navigate = useNavigate();
 
   const restart = (toGarage: boolean) => {
+    logDrive(engine, setup.vehicleId);
     setSummary(null);
     setSessionId(crypto.randomUUID());
     useSimStore.getState().resetSession();
@@ -356,9 +398,15 @@ export function DrivePage() {
     setSessionKey((k) => k + 1);
   };
 
+  // Every finished lesson, test, mission or drive goes into the learner's record (progress report).
+  useEffect(() => {
+    if (['wrecked', 'arrested', 'lesson_result', 'mission_result', 'test_result'].includes(phase)) logDrive(engine, setup.vehicleId);
+  }, [phase, engine, setup.vehicleId]);
+
   const research = useResearch();
   const endSession = () => {
     engine.endSkillTest('quit');
+    logDrive(engine, setup.vehicleId);
     useSimStore.getState().setPhase('ended');
     const sum = summarise(engine.telemetry.samples, engine.events.events);
     setSummary(sum);
@@ -388,6 +436,8 @@ export function DrivePage() {
           pedestrians: scenario.pedestrians.density,
           lesson_score: L ? L.score : null,
           lesson_passed: L ? (L.status === 'passed' ? 1 : 0) : null,
+          reaction_median_s: engine.hazardTest?.medianReactionS ?? null,
+          hazard_collisions: engine.hazardTest ? engine.hazardTest.records.filter((r) => r.outcome === 'collision').length : null,
           test_score: engine.skillTestResult()?.score ?? null,
           mission_status: engine.mission ? engine.mission.result(engine.penalties.points).status : null,
           simulation_version: SIMULATION_VERSION,
@@ -408,6 +458,7 @@ export function DrivePage() {
     final_environment: engine.environment,
     mission_result: engine.mission ? engine.mission.result(engine.penalties.points) : null,
     skill_test_result: engine.skillTestResult(),
+    hazard_test: engine.hazardTest?.records ?? null,
     map_id: engine.map.id,
     vehicle: engine.params,
     simulation_version: SIMULATION_VERSION,
@@ -426,6 +477,7 @@ export function DrivePage() {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-slate-950">
+      <WheelBanner />
       {phase === 'briefing' ? (
         <GarageMenu setup={setup} onSetup={setSetup} onStart={() => useSimStore.getState().setPhase('driving')} onManual={() => useSimStore.getState().setManual(true)} />
       ) : (
@@ -441,9 +493,12 @@ export function DrivePage() {
           />
           <MissionPanel />
           {engine.skillTest && <TestPanel engine={engine} />}
+          {engine.hazardTest && <HazardPanel engine={engine} />}
           <BackMonitorPanel />
           {engine.lesson && <InstructorPanel engine={engine} voice={voice} />}
+          <OnFootPanel engine={engine} voice={voice} onAct={() => onAction('interact')} />
           <PoliceBanner />
+          <TicketOverlay engine={engine} />
           <Minimap engine={engine} />
           <ViolationsPanel engine={engine} />
           <HelpPanel />
@@ -495,11 +550,10 @@ export function DrivePage() {
           onRetry={() => restart(false)}
           onMenu={() => restart(true)}
           onSummary={endSession}
-          onNext={(() => {
-            const i = LESSONS.findIndex((l) => `lesson:${l.id}` === setup.mode);
-            const next = LESSONS[i + 1];
-            if (next?.challenge || LESSONS[i]?.challenge) return null;
-            if (!next || engine.lesson?.status !== 'passed') return null;
+          next={(() => {
+            const i = COURSE.findIndex((l) => `lesson:${l.id}` === setup.mode);
+            const next = i < 0 ? undefined : COURSE[i + 1];
+            if (!next) return null;
             return () => {
               setSetup({ ...setup, mode: `lesson:${next.id}` });
               restart(false);
@@ -511,7 +565,7 @@ export function DrivePage() {
         <TestResultOverlay
           engine={engine}
           minutes={testMinutes(setup.mode) ?? 2}
-          mapName={school ? tr('driving school', '教習所') : tr('town', '街')}
+          mapName={school ? tr('driving school', '教習所') : tr(engine.map.style === 'city' ? 'city' : engine.map.style === 'country' ? 'countryside' : 'town', engine.map.style === 'city' ? '大都市' : engine.map.style === 'country' ? '田舎' : '街')}
           onRetry={() => restart(false)}
           onMenu={() => restart(true)}
           onSummary={endSession}
@@ -521,6 +575,7 @@ export function DrivePage() {
           }}
         />
       )}
+      {phase === 'hazard_result' && engine.hazardTest && <HazardResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />}
       {phase === 'mission_result' && <MissionResult engine={engine} onRetry={() => restart(false)} onMenu={() => restart(true)} onSummary={endSession} />}
       {phase === 'ended' && summary && (
         <ResultsDashboard

@@ -232,7 +232,7 @@ export class PedestrianRenderer {
       const k = p.height / 1.72;
       const child = p.kind === 'child';
       const elderly = p.kind === 'elderly';
-      const moving = !p.blocked && (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return' || p.mode === 'bridge');
+      const moving = !p.blocked && (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'return' || p.mode === 'bridge' || (p.mode === 'dart' && !!p.dart?.go && p.dart.pause === 0));
       const ph = p.phase;
       // Slight personal variation in stride so a crowd does not move in lockstep.
       const amp = moving ? (elderly ? 0.28 : child ? 0.5 : 0.42) * (0.9 + ((p.id * 7) % 5) * 0.05) : 0;
@@ -241,7 +241,7 @@ export class PedestrianRenderer {
       const t = this.time + p.id * 1.7;
 
       // Ground: in the carriageway while crossing / after an incident, else kerb height.
-      const onRoad = p.mode === 'cross' || p.mode === 'down' || p.mode === 'stagger' || p.mode === 'rising' || (p.mode === 'return' && p.crossing !== null);
+      const onRoad = (p.mode === 'dart' && !!p.dart?.go) || p.mode === 'cross' || p.mode === 'down' || p.mode === 'stagger' || p.mode === 'rising' || (p.mode === 'return' && p.crossing !== null);
       // On a footbridge's stairs or deck: raised by their height above the pavement.
       const groundY = (onRoad ? 0 : CURB_HEIGHT) + p.elev;
       const hipH = 0.9;

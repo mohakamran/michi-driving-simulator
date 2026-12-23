@@ -6,9 +6,11 @@ import type { ParkingBay } from '../world/layout';
 import type { SignalController } from '../traffic-lights/SignalController';
 import type { DriverProfileName, TrafficConfig, Weather } from '../scenarios/types';
 import { SeededRandom } from '../../utils/rng';
-import type { Vec2 } from '../../utils/math';
+import { MS_TO_KMH, type Vec2 } from '../../utils/math';
+import { guideGap } from '../telemetry/monitors';
+import { isHeavy, type HeavyStyle } from '../vehicles/heavyVehicles';
 
-export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports' | TwoWheelStyle;
+export type CarStyle = 'hatch' | 'kei' | 'sedan' | 'taxi' | 'minivan' | 'suv' | 'wagon' | 'kei_truck' | 'kei_van' | 'liftback' | 'sports' | TwoWheelStyle | HeavyStyle;
 /** AI two-wheelers: ride near the kerb in the left lane. */
 export type TwoWheelStyle = 'bicycle' | 'scooter' | 'motorcycle' | 'sport' | 'cruiser';
 export const isTwoWheel = (s: CarStyle): s is TwoWheelStyle => s === 'bicycle' || s === 'scooter' || s === 'motorcycle' || s === 'sport' || s === 'cruiser';
@@ -30,6 +32,9 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   motorcycle: { length: 2.05, width: 0.8 },
   sport: { length: 2.1, width: 0.75 },
   cruiser: { length: 2.45, width: 0.95 },
+  bus: { length: 9, width: 2.3 },
+  minibus: { length: 7, width: 2 },
+  truck: { length: 6.25, width: 1.9 },
 };
 
 export interface TrafficAgent {
@@ -53,6 +58,8 @@ export interface TrafficAgent {
   indicator: 'left' | 'right' | null;
   /** Remaining time the agent stays stopped after being hit (s). */
   stunned: number;
+  /** Emergency braking for this long (s): the reaction test's "vehicle ahead brakes" hazard. */
+  panic?: number;
   /** Stop-sign state for the current lane. */
   stopTimer: number;
   stopCleared: boolean;
@@ -68,6 +75,9 @@ export interface TrafficAgent {
   /** Two-wheelers: own top speed (m/s) and lean angle (rad) for drawing. */
   vmax?: number;
   lean: number;
+  /** Buses: the bus stop already served on this lane, and how long the doors have been open (s). */
+  stopServed?: number;
+  dwell?: number;
   /** Where a cyclist rides on straight road: in the lane, on the 路側帯 strip outside the edge line, or on the pavement. */
   ridesOn?: 'lane' | 'strip' | 'pavement';
   /** Height of the riding surface (pavement is at kerb height). */
@@ -149,7 +159,11 @@ const COLORS = [
   '#f2f2ef', '#17181b', '#a7adb3', '#5b6168', '#a3161c', '#c8282d', '#1f3463', '#2f6db5', '#7fb2d9', '#3d6b45',
   '#2a7a78', '#e7c13a', '#d9702a', '#e7a4b4', '#6b4a32', '#d6c9a8', '#5c1a2b', '#9fd3c0', '#4a3f6b', '#8a9a3a',
 ];
+/** Bus skirts, minibus trims and truck cabs. */
+const HEAVY_COLORS = ['#2f7d4f', '#1f5fa8', '#c8462d', '#e0a22e', '#3f6f8f'];
 const TAXI_COLORS = ['#1b1c1f', '#e8c33a', '#2c5f3a'];
+/** How long a bus waits at a stop (s). */
+const BUS_DWELL_S = 9;
 /** Driving-school fleet: white training sedans / hatchbacks with a roof sign. */
 const SCHOOL_STYLES: CarStyle[] = ['sedan', 'sedan', 'hatch', 'hatch', 'liftback', 'wagon', 'kei'];
 // Training cars come in several school colours (white, silver, blue, red, green).
@@ -224,13 +238,13 @@ export class TrafficSystem {
             ? 'scooter'
             : tw > 0.92
               ? this.rng.pick(['motorcycle', 'motorcycle', 'sport', 'cruiser'] as const)
-              : this.rng.pick(STYLES);
+              : this.heavyOr(this.rng.pick(STYLES), tw, config.heavyShare ?? 0.12);
       const twoWheel = isTwoWheel(style);
       const dims = CAR_STYLE_DIMS[style];
       const agent: TrafficAgent = {
         id: this.agents.length,
         style,
-        color: school && !twoWheel ? this.rng.pick(SCHOOL_COLORS) : style === 'taxi' ? this.rng.pick(TAXI_COLORS) : this.rng.pick(COLORS),
+        color: school && !twoWheel ? this.rng.pick(SCHOOL_COLORS) : style === 'taxi' ? this.rng.pick(TAXI_COLORS) : isHeavy(style) ? HEAVY_COLORS[this.agents.length % HEAVY_COLORS.length] : this.rng.pick(COLORS),
         trainer: school && !twoWheel,
         length: dims.length,
         width: dims.width,
@@ -274,6 +288,7 @@ export class TrafficSystem {
       agent.planned = this.chooseNext(lane, agent);
       this.agents.push(agent);
     }
+    if (config.fleet !== 'school' && (config.heavyShare ?? 0.12) > 0) this.ensureHeavies(count);
   }
 
   private weatherIntensity = 0.5;
@@ -293,12 +308,63 @@ export class TrafficSystem {
     return Math.min(1.0, laneWidth / 2 - 0.45);
   }
 
+  /** Small fleets can come out without a bus or truck by chance: turn a few cars with room around them into them. */
+  private ensureHeavies(count: number): void {
+    const want: HeavyStyle[] = count >= 16 ? ['bus', 'truck', 'minibus'] : count >= 6 ? ['bus', 'truck'] : [];
+    for (const style of want) {
+      if (this.agents.some((a) => a.style === style)) continue;
+      const a = this.agents.find(
+        (c) => !isTwoWheel(c.style) && !isHeavy(c.style) && this.graph.el(c.el).lane === 1 && !this.agents.some((o) => o !== c && o.el === c.el && Math.abs(o.s - c.s) < 20),
+      );
+      if (!a) return;
+      a.style = style;
+      a.length = CAR_STYLE_DIMS[style].length;
+      a.width = CAR_STYLE_DIMS[style].width;
+      a.color = HEAVY_COLORS[a.id % HEAVY_COLORS.length];
+    }
+  }
+
+  /** Share of the car slots (tw 0.3–0.92) that become buses, minibuses and trucks. */
+  private heavyOr(car: CarStyle, tw: number, share: number): CarStyle {
+    const u = (tw - 0.3) / 0.62;
+    if (u < 0 || u >= share) return car;
+    const k = u / share;
+    return k < 0.35 ? 'bus' : k < 0.55 ? 'minibus' : 'truck';
+  }
+
+  private busStops = new Map<number, number[]>();
+  /** Bus stops (their sign posts): buses in the kerb lane pull in, open the doors and wait. */
+  setBusStops(points: Vec2[]): void {
+    this.busStops.clear();
+    for (const p of points) {
+      let best: { el: number; s: number; d: number } | null = null;
+      for (const l of this.graph.lanes) {
+        if (l.lane !== 1) continue;
+        const pr = projectOnPolyline(l, p);
+        if (pr.dist > 9 || pr.s < 15 || pr.s > l.length - 15) continue;
+        const q = samplePolyline(l, pr.s);
+        if ((p.x - q.x) * Math.cos(q.yaw) - (p.z - q.z) * Math.sin(q.yaw) <= 0) continue; // on the lane's left
+        if (!best || pr.dist < best.d) best = { el: l.id, s: pr.s, d: pr.dist };
+      }
+      if (best) this.busStops.set(best.el, [...(this.busStops.get(best.el) ?? []), best.s]);
+    }
+  }
+
+  /** The next stop a bus still has to serve on its lane (arc length), if any. */
+  private nextBusStop(a: TrafficAgent, el: PathElement): number | null {
+    if ((a.style !== 'bus' && a.style !== 'minibus') || el.kind !== 'lane') return null;
+    for (const s of this.busStops.get(el.id) ?? []) if (a.s < s + 2 && a.stopServed !== s) return s;
+    return null;
+  }
+
   private chooseNext(lane: PathElement, a?: TrafficAgent): number {
     const opts = lane.next.map((id) => this.graph.el(id));
     // Bicycles and 原付 rarely turn right across traffic (they make a two-stage right turn, 二段階右折,
     // which is not simulated); they go straight or left instead when they can.
     const slow = a && (a.style === 'bicycle' || a.style === 'scooter');
     const w = opts.map((c) => (c.turn === 'straight' ? 0.5 : slow && c.turn === 'right' ? 0.03 : 0.25));
+    // Buses keep to streets with bus stops where they can.
+    if (a && (a.style === 'bus' || a.style === 'minibus')) opts.forEach((c, i) => (w[i] *= this.busStops.has(c.next[0]) ? 8 : 1));
     let r = this.rng.range(0, w.reduce((a, b) => a + b, 0));
     for (let i = 0; i < opts.length; i++) {
       r -= w[i];
@@ -524,7 +590,7 @@ export class TrafficSystem {
   /** Whether a car on its lane turns into a car park here (decided once per lane). */
   private maybePark(a: TrafficAgent): void {
     const list = this.spotsOnEl.get(a.el);
-    if (!list || a.parkChecked === a.el || isTwoWheel(a.style) || a.trainer || a.v > 13) return;
+    if (!list || a.parkChecked === a.el || isTwoWheel(a.style) || isHeavy(a.style) || a.trainer || a.v > 13) return;
     const sGate = this.spots[list[0]].sGate;
     if (a.s < sGate - 20 || a.s > sGate - 11) return;
     a.parkChecked = a.el;
@@ -559,6 +625,7 @@ export class TrafficSystem {
     // Decide all accelerations first (synchronous update), then integrate.
     for (const a of this.agents) if (!a.park) a.acc = this.decide(a, ctx);
     for (const a of this.agents) {
+      if (a.panic) a.panic = Math.max(0, a.panic - dt);
       if (a.park) this.updateParking(a, dt, ctx);
       else {
         this.integrate(a, dt);
@@ -567,13 +634,18 @@ export class TrafficSystem {
     }
   }
 
+  /** Comfortable speed through a turn; a wide bend is taken faster than a junction. */
+  private turnSpeed(a: TrafficAgent, c: PathElement): number {
+    return c.bend ? Math.max(a.profile.turnSpeed, Math.sqrt(1.8 * c.bend)) : a.profile.turnSpeed;
+  }
+
   private desiredSpeed(a: TrafficAgent, el: PathElement): number {
     const k = this.weatherIntensity;
     // AI drivers slow down in bad weather — more so in heavy rain, thick fog and snow.
     const wf = this.weather === 'rain' ? 0.95 - 0.1 * k : this.weather === 'fog' ? 0.92 - 0.14 * k : this.weather === 'snow' ? 0.8 - 0.2 * k : 1;
     let v0 = el.speedLimit * a.profile.speedFactor * wf;
     if (a.vmax) v0 = Math.min(v0, a.vmax * (wf < 1 ? 0.9 : 1));
-    if (el.kind === 'connector' && el.turn !== 'straight') v0 = Math.min(v0, a.profile.turnSpeed);
+    if (el.kind === 'connector' && el.turn !== 'straight') v0 = Math.min(v0, this.turnSpeed(a, el));
     // Respect zone limits (school zones), with the profile's usual margin.
     // Look ahead by the braking distance so the car is already slow when it enters the zone.
     const look = (a.v * a.v) / (2 * a.profile.decel) + 4;
@@ -588,17 +660,26 @@ export class TrafficSystem {
     return Math.max(v0, 1);
   }
 
-  /** IDM acceleration toward an obstacle at `gap` metres closing at `dv` m/s. */
-  private idm(a: TrafficAgent, v0: number, gap: number, dv: number): number {
+  /** The gap (m) this driver keeps to the vehicle ahead at its present speed: 車間距離, longer on wet or snowy roads. */
+  private followGap(a: TrafficAgent): number {
+    const p = a.profile;
+    const wet = this.weather === 'clear' ? 1 : this.weather === 'snow' ? 2 : 1.4;
+    // At least two seconds at any speed; from about 45 km/h the guideline asks for more.
+    return Math.max(p.minGap + a.v * 2 * p.following, a.v > 5.5 ? guideGap(a.v * MS_TO_KMH) * p.following : 0) * wet;
+  }
+
+  /** IDM acceleration toward an obstacle at `gap` metres closing at `dv` m/s; `keep` = the gap wanted at steady speed. */
+  private idm(a: TrafficAgent, v0: number, gap: number, dv: number, keep?: number): number {
     const p = a.profile;
     const T = p.headway * (this.weather === 'clear' ? 1 : this.weather === 'snow' ? 1.6 : 1.25);
-    const sStar = p.minGap + Math.max(0, a.v * T + (a.v * dv) / (2 * Math.sqrt(p.accel * p.decel)));
+    const sStar = p.minGap + Math.max(0, (keep !== undefined ? keep - p.minGap : a.v * T) + (a.v * dv) / (2 * Math.sqrt(p.accel * p.decel)));
     const g = Math.max(gap, 0.1);
     return p.accel * (1 - Math.pow(a.v / v0, 4) - (sStar / g) ** 2);
   }
 
   private decide(a: TrafficAgent, ctx: TrafficContext): number {
     if (a.stunned > 0) return -9;
+    if (a.panic && a.panic > 0) return -7.5;
     const el = this.graph.el(a.el);
     const v0 = this.desiredSpeed(a, el);
     let acc = a.profile.accel * (1 - Math.pow(a.v / v0, 4));
@@ -612,15 +693,19 @@ export class TrafficSystem {
       const c = this.graph.el(a.planned);
       seq.push({ el: c, off: el.length - a.s });
       seq.push({ el: this.graph.el(c.next[0]), off: el.length - a.s + c.length });
-      if (c.turn !== 'straight' && el.length - a.s < 35) a.indicator = c.turn as 'left' | 'right';
+      if (c.turn !== 'straight' && !c.bend && el.length - a.s < 35) a.indicator = c.turn as 'left' | 'right';
     } else if (el.kind === 'connector') {
       const next = this.graph.el(el.next[0]);
       seq.push({ el: next, off: el.length - a.s });
-      if (el.turn !== 'straight') a.indicator = el.turn as 'left' | 'right';
+      if (el.turn !== 'straight' && !el.bend) a.indicator = el.turn as 'left' | 'right';
     }
 
     const consider = (gap: number, dv: number) => {
       acc = Math.min(acc, this.idm(a, v0, gap, dv));
+    };
+    /** A vehicle ahead: keep the full following distance. */
+    const follow = (gap: number, dv: number) => {
+      acc = Math.min(acc, this.idm(a, v0, gap, dv, this.followGap(a)));
     };
     /** Stationary virtual obstacle: stop with the front bumper ~0.5 m before `dist`. */
     const considerLine = (dist: number) => consider(dist + a.profile.minGap - 0.5, a.v);
@@ -630,8 +715,18 @@ export class TrafficSystem {
       const c = this.graph.el(a.planned);
       if (c.turn !== 'straight') {
         const d = el.length - a.s;
-        const vAllow = Math.sqrt(a.profile.turnSpeed ** 2 + 2 * a.profile.decel * Math.max(0, d - 2));
+        const vAllow = Math.sqrt(this.turnSpeed(a, c) ** 2 + 2 * a.profile.decel * Math.max(0, d - 2));
         if (a.v > vAllow) acc = Math.min(acc, -a.profile.decel);
+      }
+    }
+
+    // 0) Buses serve their stops: pull in with the front door at the sign, wait, indicate and leave.
+    const stopAt = this.nextBusStop(a, el);
+    if (stopAt !== null) {
+      const d = stopAt - a.s - half;
+      if (d > -2 && d < 60) {
+        if (d < 30) a.indicator = 'left';
+        considerLine(Math.max(0.1, d));
       }
     }
 
@@ -656,7 +751,7 @@ export class TrafficSystem {
           acc = Math.min(acc, this.idm(a, Math.min(v0, o.v + 20 / 3.6), 200, 0));
           continue;
         }
-        consider(along - half - o.length / 2, a.v - o.v);
+        follow(along - half - o.length / 2, a.v - o.v);
       }
     }
 
@@ -677,7 +772,7 @@ export class TrafficSystem {
         acc = Math.min(acc, this.idm(a, Math.min(v0, pl.speed + 20 / 3.6), 200, 0));
         break;
       }
-      consider(along - half - pl.length / 2, a.v - pl.speed * head);
+      follow(along - half - pl.length / 2, a.v - pl.speed * head);
       break;
     }
 
@@ -725,6 +820,8 @@ export class TrafficSystem {
             // on the green right-turn arrow (右折矢印).
             const turn = a.planned !== null ? this.graph.el(a.planned).turn : undefined;
             const arrowGo = turn === 'right' && ctrl.rightArrow(ap.signalGroup, ctx.simTime);
+            // Too close to stop when the arrow goes out: committed, like a driver caught by yellow.
+            if (arrowGo && toLine > -0.5 && toLine < (a.v * a.v) / (2 * a.profile.yellowStopDecel) + 0.5) a.yellowDecision = 'go';
             mustStop = !arrowGo && a.yellowDecision !== 'go' && toLine > -0.5;
           } else {
             if (a.yellowDecision === null) {
@@ -791,7 +888,7 @@ export class TrafficSystem {
       }
     }
 
-    if (!passing && !isTwoWheel(a.style)) a.lateralTarget = 0;
+    if (!passing && !isTwoWheel(a.style)) a.lateralTarget = stopAt !== null && stopAt - a.s < 25 ? 0.55 : 0;
     return Math.max(-9, Math.min(acc, a.profile.accel));
   }
 
@@ -856,6 +953,14 @@ export class TrafficSystem {
         }
       }
     }
+    const stopS = this.nextBusStop(a, el0);
+    if (stopS !== null) {
+      if (stopS - a.s - a.length / 2 < 2.5 && a.v < 0.3) a.dwell = (a.dwell ?? 0) + dt;
+      if ((a.dwell ?? 0) > BUS_DWELL_S) {
+        a.stopServed = stopS;
+        a.dwell = 0;
+      }
+    }
     a.braking = a.acc < -0.6 || (a.v < 0.1 && a.acc <= 0);
     a.v = Math.max(0, a.v + a.acc * dt);
     a.s += a.v * dt;
@@ -870,6 +975,7 @@ export class TrafficSystem {
         const lane = this.graph.el(a.el);
         a.planned = this.chooseNext(lane, a);
         a.stopCleared = false;
+        a.stopServed = undefined;
         a.stopTimer = 0;
         a.yellowDecision = null;
         a.railCleared = null;

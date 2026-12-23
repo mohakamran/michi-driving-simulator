@@ -5,7 +5,7 @@ import type { Vec2 } from '../../utils/math';
  * Map 2 — driving-school course (場内コース) laid out like a standard Japanese
  * 指定自動車教習所: an outer loop (外周), a signalised crossroads and a
  * stop-controlled crossroads, a level crossing (踏切), and the skill elements
- * S字, 大曲線 (wide curve), クランク, 坂道 (hill start), 縦列駐車 and 方向変換, and a canal crossed
+ * S字, 連続S字 (four bends), 狭いS字 (narrow), 大曲線 (wide curve), クランク, 坂道 (hill start), 縦列駐車 and 方向変換, and a canal crossed
  * on bridges. The town around the
  * fenced campus is generic Japanese housing.
  *
@@ -28,20 +28,24 @@ const course = (id: string, name: string, from: string, to: string, limit: numbe
   lanesPerDirection: 1,
   laneWidth: 3.5,
   shoulderWidth: 0.5,
-  sidewalkWidth: 2.5,
+  sidewalkWidth: 3,
   speedLimitKmh: limit,
   centreLine: limit >= 40 ? 'white-solid' : 'white-dashed',
 });
 
-/** S-curve centreline from (x, z0) to (x, z1) with lateral amplitude `amp`. */
-function sCurve(x: number, z0: number, z1: number, amp: number): Vec2[] {
+/** S-curve centreline from (x, z0) to (x, z1): `waves` left-right pairs of bends, each swinging `amp` metres out. */
+function sCurve(x: number, z0: number, z1: number, amp: number, waves = 1): Vec2[] {
   const pts: Vec2[] = [];
-  const n = 48;
+  const n = 48 * Math.ceil(waves);
+  const ease = (t: number) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    // Straight lead-in/out, two opposite bends in the middle.
-    const u = Math.min(1, Math.max(0, (t - 0.12) / 0.76));
-    pts.push({ x: x + amp * Math.sin(u * Math.PI * 2) * (u > 0 && u < 1 ? 1 : 0), z: z0 + (z1 - z0) * t });
+    // Straight lead-in and lead-out, running smoothly into the bends.
+    const u = Math.min(1, Math.max(0, (t - 0.1) / 0.8));
+    pts.push({ x: x + amp * Math.sin(u * Math.PI * 2 * waves) * ease((u * waves) / 0.22) * ease(((1 - u) * waves) / 0.22), z: z0 + (z1 - z0) * t });
   }
   return pts;
 }
@@ -66,6 +70,9 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   name: 'Driving-school course (場内コース)',
   // A canal crosses the course: the outer loop and the centre road cross it on bridges (橋).
   river: { x: -38, width: 9, name: 'Course canal', nameJa: '教習所の水路' },
+  // Wide junction mouths, and sweeping bends on the outer loop.
+  junctionFlare: 3,
+  bendRadius: 18,
   bounds: { min: { x: -175, z: -135 }, max: { x: 175, z: 135 } },
   campus: { min: { x: -137, z: -97 }, max: { x: 137, z: 97 } },
   intersections: [
@@ -109,7 +116,10 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   coursePieces: [
     { id: 'scurve', kind: 'scurve', name: 'S-curve', nameJa: 'S字', points: sCurve(40, -4.0, -86.0, 7.5), width: 4.2, speedLimitKmh: 15 },
     // 大曲線: a long, wide double bend between the centre road and the north loop (smooth steering at speed).
-    { id: 'curve', kind: 'scurve', name: 'Wide curve', nameJa: '大曲線', points: sCurve(-14, -4.0, -86.0, 5.5), width: 4.6, speedLimitKmh: 20 },
+    { id: 'curve', kind: 'scurve', name: 'Wide curve', nameJa: '大曲線', points: sCurve(-20, -4.0, -86.0, 5.5), width: 4.6, speedLimitKmh: 20 },
+    // 連続S字: four bends in a row, and 狭いS字: the narrow lane of the real test course (3.5 m).
+    { id: 'slalom', kind: 'scurve', name: 'Four-bend S-curve', nameJa: '連続S字', points: sCurve(69, -4.0, -86.0, 3.6, 2), width: 4.2, speedLimitKmh: 15 },
+    { id: 'narrow', kind: 'scurve', name: 'Narrow S-curve', nameJa: '狭いS字', points: sCurve(-78, -4.0, -86.0, 4.6, 1.5), width: 3.6, speedLimitKmh: 10 },
     { id: 'crank', kind: 'crank', name: 'Crank', nameJa: 'クランク', points: crank(92, -4.0, -86.0, 11), width: 4.0, speedLimitKmh: 10 },
     {
       id: 'hill',
@@ -144,7 +154,9 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     { id: 'scurve_entry', name: 'S-curve entry', nameJa: 'S字入口', position: { x: 36, z: -1.75 }, roadId: 'ce' },
     { id: 'crank_entry', name: 'Crank entry', nameJa: 'クランク入口', position: { x: 88, z: -1.75 }, roadId: 'ce' },
     { id: 'rail', name: 'Level crossing', nameJa: '踏切', position: { x: -58.25, z: -30 }, roadId: 'yn' },
-    { id: 'curve_entry', name: 'Wide curve entry', nameJa: '大曲線入口', position: { x: -18, z: -1.75 }, roadId: 'cw' },
+    { id: 'curve_entry', name: 'Wide curve entry', nameJa: '大曲線入口', position: { x: -24, z: -1.75 }, roadId: 'cw' },
+    { id: 'slalom_entry', name: 'Four-bend S-curve entry', nameJa: '連続S字入口', position: { x: 63, z: -1.75 }, roadId: 'ce' },
+    { id: 'narrow_entry', name: 'Narrow S-curve entry', nameJa: '狭いS字入口', position: { x: -84, z: -1.75 }, roadId: 'cww' },
     { id: 'bridge', name: 'Canal bridge', nameJa: '水路の橋', position: { x: -38, z: 1.75 }, roadId: 'cw' },
   ],
   spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },

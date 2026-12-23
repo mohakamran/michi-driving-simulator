@@ -114,6 +114,8 @@ export function sessionRow(
     lesson_score: number | null;
     lesson_passed: number | null;
     test_score?: number | null;
+    reaction_median_s?: number | null;
+    hazard_collisions?: number | null;
     mission_status: string | null;
     simulation_version: string;
   },
@@ -252,6 +254,10 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
   test_stop_reached: 'Test my driving: a stop on the way to the goal reached; data: stop, of, time_s',
   horn: 'Horn sounded (bell on a bicycle), logged when released; data: duration_s, speed_kmh',
   test_goal_reached: 'Test goal reached or car parked; data: kind, time_s, park_offset_m, park_angle_deg, park_shunts (direction changes), park_time_s',
+  hazard_onset: 'Reaction test: a hazard began; data: hazard (child = a child runs into the road, lead = the vehicle ahead brakes hard), index, speed_kmh, gap_m, ttc_s',
+  hazard_response:
+    'Reaction test: result of one hazard; data: response (brake / steer / none / already_braking), reaction_s (onset to brake pedal or clear steering; empty if none), throttle_release_s, speed_at_onset_kmh, min_gap_m, outcome (stopped / avoided / collision)',
+  hazard_test_complete: 'Reaction test finished; data: hazards, median_reaction_s, collisions, stopped, avoided',
   mission_failed: 'Mission ran out of time or failed',
   environment_change: 'Time of day, weather or lighting changed during the drive',
 };
@@ -259,6 +265,8 @@ export const EVENT_CODEBOOK: Partial<Record<BehaviourEventType, string>> = {
 /** Session summary measures (summary CSV and the session log). */
 export const SUMMARY_CODEBOOK: Record<string, Entry> = {
   duration_s: ['s', 'Drive length'],
+  reaction_median_s: ['s', 'Reaction test: median time from hazard onset to braking or steering'],
+  hazard_collisions: ['count', 'Reaction test: hazards that ended in a collision'],
   distance_m: ['m', 'Distance driven'],
   mean_speed_kmh: ['km/h', 'Mean speed over all samples'],
   max_speed_kmh: ['km/h', 'Highest speed'],

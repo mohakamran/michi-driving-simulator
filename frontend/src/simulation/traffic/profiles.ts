@@ -9,8 +9,13 @@ export interface DriverProfile {
   name: DriverProfileName;
   /** Desired speed as a fraction of the posted limit. */
   speedFactor: number;
-  /** Desired time headway (s). */
+  /** Time headway (s) kept to stop lines and other fixed points. */
   headway: number;
+  /**
+   * Gap to the vehicle ahead, the player's included, as a multiple of the Japanese guideline (two seconds, or guideGap: speed − 15 m,
+   * about the distance a car needs to stop). Ibaraki police: 3 s or more is ample, Honda: at least 2 s on ordinary roads.
+   */
+  following: number;
   /** Maximum acceleration (m/s²). */
   accel: number;
   /** Comfortable deceleration (m/s²). */
@@ -32,9 +37,10 @@ export const DRIVER_PROFILES: Record<DriverProfileName, DriverProfile> = {
     name: 'conservative',
     speedFactor: 0.88,
     headway: 1.9,
+    following: 1.3,
     accel: 1.3,
     decel: 2.0,
-    minGap: 2.5,
+    minGap: 3.0,
     yellowStopDecel: 3.0,
     stopDuration: 1.5,
     gapAcceptance: 5.0,
@@ -44,9 +50,10 @@ export const DRIVER_PROFILES: Record<DriverProfileName, DriverProfile> = {
     name: 'normal',
     speedFactor: 0.98,
     headway: 1.4,
+    following: 1.0,
     accel: 1.7,
     decel: 2.4,
-    minGap: 2.0,
+    minGap: 2.5,
     yellowStopDecel: 4.0,
     stopDuration: 0.8,
     gapAcceptance: 4.0,
@@ -56,9 +63,10 @@ export const DRIVER_PROFILES: Record<DriverProfileName, DriverProfile> = {
     name: 'aggressive',
     speedFactor: 1.12,
     headway: 0.9,
+    following: 1.0,
     accel: 2.5,
     decel: 3.2,
-    minGap: 1.4,
+    minGap: 2.0,
     yellowStopDecel: 6.0,
     stopDuration: 0.3,
     gapAcceptance: 2.8,

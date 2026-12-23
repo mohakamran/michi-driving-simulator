@@ -1,3 +1,4 @@
+import { animalSign, bigScreen, buildRailway, citySkyline, greenhouse, scarecrow, skyTower } from './mapProps';
 import { PedestrianSystem } from '../pedestrians/PedestrianSystem';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -48,9 +49,12 @@ import {
 import { aiSpec } from '../vehicles/carModel';
 import { carParts, LIGHT_COLORS, parkedBikeParts } from '../vehicles/carInstancing';
 import { realVehiclesReady, type RealId } from '../vehicles/realVehicles';
+import type { HeavyStyle } from '../vehicles/heavyVehicles';
 import { CAR_STYLE_DIMS, type CarStyle, type TwoWheelStyle } from '../traffic/TrafficSystem';
 import { envDarkness, envIntensity, envStreetLights, isDaylight, type EnvironmentConfig } from '../scenarios/types';
-import { treeGeometry, treeMaterials, type TreeKind } from './trees';
+import { buildGrass, type GrassField } from './grassField';
+import { buildHomes, realProp, type PropId } from './realProps';
+import { hedgeGeometry, hedgeLeafTexture, treeGeometry, treeMaterials, type TreeKind } from './trees';
 import { buildCourse } from './courseRender';
 import {
   buildCurveMirror,
@@ -62,11 +66,17 @@ import {
   buildTorii,
   buildPhoneBooth,
 } from './japaneseProps';
+import { batchStatic } from './staticBatch';
 import type { SignalAspect, SignalController } from '../traffic-lights/SignalController';
 import { yawFromDir } from '../../utils/math';
 
+/** Lawns and plots lie just under the yards, lanes and fields drawn on them: always behind, or they flicker through from afar. */
+const BEHIND = { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 };
+
 export interface WorldScene {
   root: THREE.Group;
+  /** Keeps the grass around the viewer. */
+  follow(x: number, z: number): void;
   /** Update time-varying visuals (signal lamps). Cheap; call every frame. */
   update(simTime: number): void;
   /** Lamp heads (x, z, height) for real-time light pooling near the camera. */
@@ -81,7 +91,7 @@ export interface WorldScene {
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
 
 /** Build the static 3-D world from the engine's road network and layout. */
-export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean }): WorldScene {
+export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /** Tufts of real grass around the viewer (0 = none). */ grass?: number }): WorldScene {
   const root = new THREE.Group();
   root.name = 'world';
   const net = engine.network;
@@ -123,14 +133,17 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   mesh(buildAsphalt(net, layout), asphaltMat);
   const blocks = buildBlocks(net);
   const isSchool = engine.map.kind === 'school';
-  if (isSchool) {
+  const style = isSchool ? 'school' : (engine.map.style ?? 'town');
+  const rural = isSchool || style === 'country';
+  if (rural) {
     // 教習所: plain concrete footpaths and mown lawns inside the course, farmland around it.
     ground.material = snowy(track(std({ map: groundTex, color: '#7f9a62' })));
-    mesh(blocks.paving, snowy(track(std({ map: concreteTexture() }))));
+    // Country roads have a trodden grass verge instead of a paved footway.
+    mesh(blocks.paving, snowy(track(std(style === 'country' ? { map: lotTexture(), color: '#8d9a62' } : { map: concreteTexture() }))));
     const lawnTex = grassTexture().clone();
     lawnTex.needsUpdate = true;
-    mesh(blocks.lots, snowy(track(std({ map: lawnTex, color: '#b9d79a' }))));
-    mesh(blocks.kerbs, track(std({ color: '#c9c7c0' })));
+    mesh(blocks.lots, snowy(track(std({ ...BEHIND, map: lawnTex, color: '#e2efc8' }))));
+    mesh(blocks.kerbs, track(std({ color: style === 'country' ? '#7d8060' : '#c9c7c0' })));
     const paddy = new QuadBatch();
     const field = new QuadBatch();
     for (const a of layout.groundAreas) {
@@ -140,9 +153,11 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     if (!paddy.empty) mesh(paddy.build(), snowy(track(std({ map: paddyTexture(), roughness: 0.55 }))));
     if (!field.empty) mesh(field.build(), snowy(track(std({ map: fieldTexture() }))));
     root.add(buildDistantHills(engine.map.bounds));
+    if (engine.map.railZ !== undefined) root.add(buildRailway(engine.map, net, opts.shadows));
   } else {
     mesh(blocks.paving, snowy(track(std({ map: pavingTexture() }))));
-    mesh(blocks.lots, snowy(track(std({ map: lotTexture(), color: '#b5ad9a' }))));
+    // 砂利: grey gravel between the buildings.
+    mesh(blocks.lots, snowy(track(std({ ...BEHIND, map: lotTexture(), color: '#d3d6d8' }))));
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
   }
   // 川: the river (town) or canal (school course), its stone embankments and the bridge decks.
@@ -159,6 +174,20 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   for (const a of layout.groundAreas) if (a.kind === 'schoolyard') yard.rect(a, CURB_HEIGHT + 0.004, 6);
   if (!yard.empty) mesh(yard.build(), snowy(track(std({ map: lotTexture(), color: '#c9a77c' }))));
   if (!grass.empty) mesh(grass.build(), snowy(track(std({ map: grassTexture() }))));
+
+  // Blades of grass around the viewer, on lawns and verges (not on bare plots, beds, courts or parked cars' lots).
+  let lawn: GrassField | undefined;
+  if (opts.grass) {
+    const lawns = rural
+      ? net.blocks.map((b) => ({ minX: b.min.x + b.sidewalk.minX, maxX: b.max.x - b.sidewalk.maxX, minZ: b.min.z + b.sidewalk.minZ, maxZ: b.max.z - b.sidewalk.maxZ }))
+      : layout.groundAreas.filter((a) => a.kind === 'park_grass');
+    if (lawns.length) {
+      const bare = [...layout.groundAreas.filter((a) => a.kind !== 'park_grass'), ...layout.buildings.map((b) => ({ minX: b.minX - 0.3, maxX: b.maxX + 0.3, minZ: b.minZ - 0.3, maxZ: b.maxZ + 0.3 }))];
+      lawn = buildGrass(net, lawns, bare, (x, z) => !!engine.course.locate({ x, z })?.paved || net.locate({ x, z }).kind !== 'offroad', opts.grass, rural ? '#7f9f52' : '#7c9a55');
+      root.add(lawn.mesh);
+      disposables.push(lawn);
+    }
+  }
 
   // ── Markings ───────────────────────────────────────────────────────────
   const marks = buildMarkings(net, layout.lotMarkings);
@@ -191,8 +220,12 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // ── Buildings ──────────────────────────────────────────────────────────
-  const bg = buildBuildings(layout.buildings);
-  for (const kind of ['house', 'apartment', 'office', 'shopUpper'] as const) {
+  // Homes are real models; the rest, and homes whose model is missing, are drawn in code.
+  const homes = buildHomes(layout.buildings, style === 'country', CURB_HEIGHT, opts.shadows);
+  root.add(homes.group);
+  for (const m of homes.windows) nightMats.push([m, 0, 0.55]);
+  const bg = buildBuildings(layout.buildings, homes.placed);
+  for (const kind of ['house', 'apartment', 'office', 'shopUpper', 'glass'] as const) {
     const g = bg.walls[kind];
     if (!g) continue;
     const m = track(
@@ -203,6 +236,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         emissive: '#ffffff',
         emissiveMap: facadeNightTexture(kind),
         emissiveIntensity: 0,
+        ...(kind === 'glass' ? { roughness: 0.22, metalness: 0.2, envMapIntensity: 1.1 } : {}),
       }),
     );
     nightMats.push([m, 0, 0.75]);
@@ -324,7 +358,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       case 'garden_tree':
       case 'sakura_tree':
         instanced(
-          templates.tree(variant, kind === 'street_tree', kind === 'sakura_tree'),
+          templates.tree(variant, kind === 'street_tree', kind === 'sakura_tree', style),
           props,
           (p) => 0.85 + ((((p.pos.x * 7.13 + p.pos.z * 3.7) % 1) + 1) % 1) * 0.35,
           (p) => {
@@ -436,6 +470,29 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
           });
         }
         break;
+      case 'greenhouse':
+        for (const p of props) root.add(greenhouse(p, opts.shadows));
+        break;
+      case 'scarecrow':
+        for (const p of props) root.add(scarecrow(p));
+        break;
+      case 'animal_sign':
+        for (const p of props) root.add(animalSign(p));
+        break;
+      case 'big_screen':
+        for (const p of props) {
+          const { group, screen } = bigScreen(p);
+          nightMats.push([screen, 0.55, 1.5]);
+          root.add(group);
+        }
+        break;
+      case 'sky_tower':
+        for (const p of props) {
+          const { group, light } = skyTower(p, opts.shadows);
+          nightMats.push([light, 0.1, 2.2]);
+          root.add(group);
+        }
+        break;
       case 'konbini_pole_sign':
         for (const p of props) root.add(buildKonbiniPoleSign(p));
         break;
@@ -443,8 +500,8 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   }
 
   // Parked cars: merged per-material geometry, instanced per body style.
-  const parkedStyles: Exclude<CarStyle, TwoWheelStyle>[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'suv', 'kei_van', 'liftback', 'wagon', 'hatch', 'sports'];
-  const byStyle = new Map<Exclude<CarStyle, TwoWheelStyle>, Prop[]>();
+  const parkedStyles: Exclude<CarStyle, TwoWheelStyle | HeavyStyle>[] = ['hatch', 'kei', 'sedan', 'minivan', 'kei', 'suv', 'kei_van', 'liftback', 'wagon', 'hatch', 'sports'];
+  const byStyle = new Map<Exclude<CarStyle, TwoWheelStyle | HeavyStyle>, Prop[]>();
   parkedCars.forEach((p, i) => {
     const st = parkedStyles[i % parkedStyles.length];
     (byStyle.get(st) ?? byStyle.set(st, []).get(st)!).push(p);
@@ -497,7 +554,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   root.add(pools);
 
   // ── Driving-school course elements ─────────────────────────────────────
-  if (engine.map.kind === 'school') root.add(buildCourse(engine.map, net, layout.props, opts.shadows));
+  if (engine.map.kind === 'school' || engine.map.railCrossings?.length) root.add(buildCourse(engine.map, net, layout.props, opts.shadows));
 
   // ── Overhead cables ────────────────────────────────────────────────────
   const cablePts: number[] = [];
@@ -536,7 +593,18 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
   // ── Distant hills (horizon) ────────────────────────────────────────────
   const hillMat = track(std({ color: '#55704a', roughness: 1, flatShading: true }));
   const hillGeo = track(new THREE.ConeGeometry(1, 1, 7));
-  for (let i = 0; i < 28; i++) {
+  // 航空障害灯: red obstacle lights on every building over 60 m.
+  const high = layout.buildings.filter((b) => b.height > 60);
+  if (high.length) {
+    const red = track(std({ color: '#5a0a08', emissive: '#ff2414', emissiveIntensity: 0.4 }));
+    nightMats.push([red, 0.4, 5]);
+    const im = new THREE.InstancedMesh(track(new THREE.SphereGeometry(0.55, 8, 6)), red, high.length);
+    high.forEach((b, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation((b.minX + b.maxX) / 2, b.height + 16, (b.minZ + b.maxZ) / 2)));
+    root.add(im);
+  }
+  if (style === 'city') root.add(citySkyline(engine.map.bounds));
+  // The country map is wider than the hills' usual ring, and has its own.
+  for (let i = 0; i < (style === 'city' || style === 'country' ? 0 : 28); i++) {
     const a = (i / 28) * Math.PI * 2;
     const r = 520 + ((i * 37) % 9) * 22;
     const h = 40 + ((i * 53) % 7) * 14;
@@ -719,6 +787,9 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
     for (const f of cm.faces) cm.pos.add(f.getWorldPosition(a));
     cm.pos.divideScalar(cm.faces.length);
   }
+  const keep = new Set<THREE.Object3D>([...(lawn ? [lawn.mesh] : []), ...glowMeshes, pools, ...curveMirrors.flatMap((c) => c.faces)]);
+  const changing = new Set<THREE.Material>([...nightMats.map((n) => n[0]), ...snowMats.map((n) => n[0]), ...templates.vendingFronts, streetLamp, asphaltMat, ...lampSets.flatMap((l) => Object.values(l.mats)), ...arrowSets.map((a) => a.mat), ...pedHeads.flatMap((h) => [h.stop, h.walk])]);
+  track(batchStatic(root, keep, changing));
   return {
     root,
     curveMirrors,
@@ -730,7 +801,10 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
           const on = k === aspect;
           s.mats[k].emissiveIntensity = on ? 4.5 : 0.04;
           const h = halos.get(`${s.key}:${k}`);
-          if (h) h.opacity = on ? 1 : 0;
+          if (h) {
+            h.opacity = on ? 1 : 0;
+            h.visible = on;
+          }
         }
       }
       for (const s of arrowSets) s.mat.emissiveIntensity = s.ctrl.rightArrow(s.group, simTime) ? 4.5 : 0.03;
@@ -741,6 +815,9 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
         h.walk.emissiveIntensity = st === 'walk' || (st === 'flash' && blinkOn) ? 2.6 : 0.03;
       }
     },
+    follow(x, z) {
+      lawn?.follow(x, z);
+    },
     setEnvironment(env: EnvironmentConfig) {
       const night = env.timeOfDay === 'night' ? 1 : env.timeOfDay === 'dusk' ? 0.3 + 0.5 * envDarkness(env) : 0;
       for (const [m, day, nightValue] of nightMats) m.emissiveIntensity = day + (nightValue - day) * night;
@@ -749,10 +826,11 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean })
       for (const g of glowMeshes) g.visible = night > 0 && lamps > 0;
       pools.visible = night > 0 && lamps > 0;
       poolMat.opacity = 0.32 * night * Math.min(lamps, 1.6);
-      for (const v of templates.vendingFronts) v.emissiveIntensity = 0.18 + night * 0.9;
+      for (const v of templates.vendingFronts) v.emissiveIntensity = v.emissiveMap === v.map && v.roughness === 0.45 ? 0.05 + night * 0.7 : 0.18 + night * 0.9;
       const k = envIntensity(env);
       const wet = env.weather === 'rain';
       const snow = env.weather === 'snow';
+      if (lawn) lawn.mesh.visible = !(snow && k >= 0.3);
       // Wet asphalt darkens and shines more as the rain gets heavier; snow leaves grey slush on the road.
       asphaltMat.roughness = wet ? 0.45 - 0.2 * k : snow ? 0.55 : 0.95;
       asphaltMat.metalness = wet ? 0.08 + 0.12 * k : 0;
@@ -838,8 +916,10 @@ function createTemplates() {
     { geometry: new THREE.BoxGeometry(0.34, 0.12, 0.7), material: lampMat, local: at(0, 7.95, 1.85), cast: false },
   ];
 
-  const tree = (variant: number, street: boolean, blossom = false): Part[] => {
-    const kind: TreeKind = blossom ? 'sakura' : street ? 'street' : variant === 2 ? 'pine' : 'garden';
+  const tree = (variant: number, street: boolean, blossom = false, style = 'town'): Part[] => {
+    const real = blossom && realProp(variant === 2 ? 'weeping' : 'sakura');
+    if (real) return real.parts.map((q) => ({ geometry: q.geometry, material: q.material, local: new THREE.Matrix4().makeRotationY(variant * 2.1), depth: q.depth }));
+    const kind: TreeKind = blossom ? 'sakura' : street ? (style === 'city' && variant > 0 ? 'ginkgo' : 'street') : style === 'country' && variant > 0 ? 'cedar' : variant === 2 ? 'pine' : 'garden';
     const g = treeGeometry(kind, variant);
     const m = treeMaterials(kind);
     return [
@@ -852,6 +932,11 @@ function createTemplates() {
   const vendingGeo = new THREE.BoxGeometry(1.0, 1.83, 0.8);
   const vendingMats = new Map<number, THREE.Material[]>();
   const vending = (variant: number): Part[] => {
+    const real = realProp((['drinks-a', 'drinks-c', 'drinks-b'] as PropId[])[variant % 3]);
+    if (real) {
+      for (const q of real.parts) if (!vendingFronts.includes(q.material)) vendingFronts.push(q.material);
+      return real.parts.map((q) => ({ geometry: q.geometry, material: q.material, local: new THREE.Matrix4() }));
+    }
     let mats = vendingMats.get(variant);
     if (!mats) {
       const body = std({ color: ['#f4f4f4', '#1f5fb4', '#c8202a'][variant % 3], roughness: 0.5 });
@@ -907,14 +992,11 @@ function createTemplates() {
   ];
 
   // 植え込み: a trimmed hedge segment (2 m), azalea-topped on some (variant 1).
-  const hedgeGeo = new THREE.BoxGeometry(2.0, 0.78, 0.85);
-  const hedgeTopGeo = new THREE.BoxGeometry(1.96, 0.12, 0.8);
-  const hedgeGreen = std({ color: '#3d6a33', roughness: 0.95 });
-  const hedgeTops = [std({ color: '#5a8a45', roughness: 0.95 }), std({ color: '#e07aa6', roughness: 0.9 })];
-  const hedge = (flowers: boolean): Part[] => [
-    { geometry: hedgeGeo, material: hedgeGreen, local: at(0, 0.39, 0) },
-    { geometry: hedgeTopGeo, material: hedgeTops[flowers ? 1 : 0], local: at(0, 0.82, 0), cast: false },
-  ];
+  // A clipped block of leaves: rounded shoulders, a slightly uneven surface, stray shoots on top.
+  const hedgeGeo = hedgeGeometry();
+  const hedgeCore = std({ map: hedgeLeafTexture(), roughness: 0.95 });
+  const hedgeFlowers = std({ map: hedgeLeafTexture(true), roughness: 0.9 });
+  const hedge = (flowers: boolean): Part[] => [{ geometry: hedgeGeo, material: flowers ? hedgeFlowers : hedgeCore, local: at(0, 0, 0) }];
   // Shop-front planter: a pot (tinted per prop) with a rounded shrub.
   const planter: Part[] = [
     { geometry: new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14), material: std({ color: '#ffffff', roughness: 0.7 }), local: at(0, 0.21, 0), tintable: true },
@@ -1365,7 +1447,8 @@ function buildDistantHills(bounds: { min: { x: number; z: number }; max: { x: nu
   const cz = (bounds.min.z + bounds.max.z) / 2;
   for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + Math.sin(i * 7.1) * 0.12;
-    const ring = i % 2 ? 520 : 390;
+    const wide = Math.max(1, Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2 / 262);
+    const ring = (i % 2 ? 520 : 390) * wide;
     const h = 40 + ((i * 37) % 70);
     const r = 120 + ((i * 53) % 110);
     const geo = new THREE.ConeGeometry(r, h, 9, 3);
@@ -1375,7 +1458,7 @@ function buildDistantHills(bounds: { min: { x: number; z: number }; max: { x: nu
       if (y < h / 2 - 1) pos.setX(k, pos.getX(k) * (1 + 0.15 * Math.sin(k * 1.7)));
     }
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, ring > 400 ? far : mat);
+    const m = new THREE.Mesh(geo, i % 2 ? far : mat);
     m.position.set(cx + Math.cos(a) * ring, h / 2 - 6, cz + Math.sin(a) * ring);
     m.scale.y = 0.75;
     g.add(m);

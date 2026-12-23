@@ -1,4 +1,5 @@
 import { SkillTest, scoreDrive, type GoalOutcome, type TestEndReason, type TestResult } from '../skilltest/skillTest';
+import { HazardTest } from '../skilltest/hazardTest';
 import { ParkingJudge, pickTestGoal, type BayOption, type TestGoal } from '../skilltest/testGoal';
 import { RoadNetwork, type LocationInfo } from '../maps/RoadNetwork';
 import { MAPS } from '../maps/registry';
@@ -14,7 +15,7 @@ import {
   speedOf,
   stepVehicle,
 } from '../physics/vehicleDynamics';
-import { closestPointOnOBB, collide, type OBB } from '../physics/collision';
+import { closestPointOnOBB, collide, type OBB, type Shape } from '../physics/collision';
 import { SignalController } from '../traffic-lights/SignalController';
 import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
 import { MAX_SHIFT_RPM, autoGear, manualLabel, wheelRpm } from '../physics/transmission';
@@ -57,6 +58,8 @@ import { PenaltySystem, type Penalty } from '../rules/PenaltySystem';
 import { severityOf } from '../rules/japaneseRules';
 import { Navigator, type RoutePlan } from '../navigation/Navigator';
 import { MissionTracker } from '../missions/missions';
+import { OnFoot, pushOut, type FootAction } from '../player/OnFoot';
+import { shopsOf, type Shop } from '../player/shops';
 import { DEFAULT_POLICE, PoliceSystem } from '../police/PoliceSystem';
 import { LessonSystem } from '../lessons/LessonSystem';
 import { LESSONS_BY_ID } from '../lessons/lessons';
@@ -219,6 +222,8 @@ export class SimulationEngine {
   readonly lesson: LessonSystem | null;
   /** "Test my driving" countdown (null in other modes). */
   readonly skillTest: SkillTest | null;
+  /** Reaction test (sudden hazards), when the scenario asks for it. */
+  readonly hazardTest: HazardTest | null;
   /** The test's random goal: a place to drive to, or a bay to park in. */
   testGoal: TestGoal | null = null;
   private parkJudge: ParkingJudge | null = null;
@@ -227,7 +232,10 @@ export class SimulationEngine {
   /** Index of the stop being driven to. */
   testLeg = 0;
   /** 乗車前の確認 / start-up routine (lessons that begin with the engine off). */
-  readonly startup: StartupRoutine | null;
+  startup: StartupRoutine | null;
+  /** The player outside the vehicle (null = at the wheel). */
+  walker: OnFoot | null = null;
+  readonly shops: Shop[];
   private prevRawHandbrake = false;
   /** The driver's own brake pedal (before the start-up routine holds the car). */
   private driverBrake = 0;
@@ -281,6 +289,7 @@ export class SimulationEngine {
 
     this.laneGraph = new LaneGraph(this.network);
     this.navigator = new Navigator(this.network);
+    this.shops = shopsOf(this.layout.buildings);
     const missionDest = scenario.mission ? map.places.find((p) => p.id === scenario.mission!.destinationId) : undefined;
     const lessonDef = scenario.lessonId ? LESSONS_BY_ID[scenario.lessonId] : undefined;
     const spawn = lessonDef
@@ -298,16 +307,17 @@ export class SimulationEngine {
 
     this.traffic = new TrafficSystem(
       this.laneGraph,
-      { ...scenario.traffic, fleet: this.map.kind === 'school' ? 'school' : 'town' },
-      TRAFFIC_COUNTS[scenario.traffic.density],
+      { heavyShare: map.heavyShare, ...scenario.traffic, fleet: this.map.kind === 'school' ? 'school' : 'town' },
+      Math.round(TRAFFIC_COUNTS[scenario.traffic.density] * (map.trafficScale ?? 1)),
       deriveSeed(scenario.seed, 'traffic'),
       [spawn.position],
     );
     if (TRAFFIC_COUNTS[scenario.traffic.density] > 0) this.traffic.setParking(this.layout.parkingBays);
+    this.traffic.setBusStops(this.layout.props.filter((p) => p.kind === 'bus_stop').map((p) => p.pos));
     this.traffic.setWeather(this.environment.weather, envIntensity(this.environment));
     this.pedestrians = new PedestrianSystem(
       this.network,
-      PEDESTRIAN_COUNTS[scenario.pedestrians.density],
+      Math.round(PEDESTRIAN_COUNTS[scenario.pedestrians.density] * (map.pedestrianScale ?? 1)),
       deriveSeed(scenario.seed, 'pedestrians'),
       scenario.pedestrians.crossingProbability,
     );
@@ -339,14 +349,19 @@ export class SimulationEngine {
       // Time limit scales with the route from the random start: ~6.5 m/s average in town (5 m/s on the
       // slower 30 km/h school course) plus 30 s, rounded to 10 s.
       const plan = this.navigator.plan(spawn.position, spawn.yaw, missionDest);
-      const route = plan?.remainingM ?? 300;
+      const back = missionDef.errand && map.places.find((p) => p.id === missionDef!.errand!.returnTo);
+      const route = (plan?.remainingM ?? 300) + (back ? (this.navigator.plan(missionDest.position, spawn.yaw, back)?.remainingM ?? 300) : 0);
       const avg = map.kind === 'school' ? 5 : 6.5;
-      const limit = Math.min(420, Math.max(90, Math.ceil((route / avg + 30) / 10) * 10));
+      // An errand adds parking, shopping on foot and the start-up routine.
+      const limit = Math.min(back ? 600 : 420, Math.max(90, Math.ceil((route / avg + 30 + (back ? 180 : 0)) / 10) * 10));
       missionDef = { ...missionDef, spawn, timeLimitS: limit };
     }
     this.mission = missionDef ? new MissionTracker(missionDef) : null;
     this.skillTest = scenario.skillTest ? new SkillTest(scenario.skillTest.durationS) : null;
     if (this.skillTest && scenario.skillTest?.goal !== false) this.setupTestGoal(scenario.spawnSeed ?? scenario.seed);
+    this.hazardTest = scenario.hazardTest
+      ? new HazardTest(scenario.spawnSeed ?? scenario.seed, this.network, this.pedestrians, (type, data) => this.emit(type, data))
+      : null;
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
@@ -512,6 +527,114 @@ export class SimulationEngine {
     this.slipState = this.skidding ? 'skid' : this.simTime - this.lastAbs < 0.4 ? 'abs' : v.wheelspin && speed < 8 ? 'wheelspin' : null;
   }
 
+  /** Why the player may not get out here (null = allowed). In lessons, tests and exams one stays in the car. */
+  stayReason(): { en: string; ja: string } | null {
+    if (this.lesson) return { en: 'You are in a lesson: stay in the car with your instructor.', ja: '教習中は車から降りられません。教官と一緒に続けましょう。' };
+    if (this.skillTest || this.hazardTest) return { en: 'You cannot leave the vehicle during a test.', ja: '試験中は車から降りられません。' };
+    if (speedOf(this.vehicle) > 0.3) return { en: 'Stop completely before you get out.', ja: '完全に停止してから降りましょう。' };
+    if (this.location.kind === 'intersection' || this.location.kind === 'course') return { en: 'Not here: park at the kerb or in a car park first.', ja: 'ここでは降りられません。路肩か駐車場に止めましょう。' };
+    if (this.wrecked) return { en: 'The car is wrecked.', ja: '車が大破しています。' };
+    return null;
+  }
+
+  /** The driver's door (right-hand drive), or beside a bike. */
+  private carDoor(): Vec2 {
+    const v = this.vehicle;
+    const f = forwardFromYaw(v.yaw);
+    const l = leftFromYaw(v.yaw);
+    const side = this.params.width / 2 + 0.45;
+    const ahead = this.params.kind === undefined || this.params.kind === 'car' ? this.params.bodyCentreOffset + 0.15 : 0;
+    return { x: v.pos.x - l.x * side + f.x * ahead, z: v.pos.z - l.z * side + f.z * ahead };
+  }
+
+  /** What the action key does on foot, at this moment. */
+  footAction(): FootAction | null {
+    return this.walker?.action(this.carDoor()) ?? null;
+  }
+
+  /** Where the player on foot should go next in an errand: the shop's door, then the car. */
+  footTarget(): Vec2 | null {
+    const w = this.walker;
+    if (!w || w.shop) return null;
+    if (this.mission?.stage === 'shop') {
+      const at = this.map.places.find((p) => p.id === this.mission!.def.destinationId)?.position ?? w.pos;
+      const d = (s: Shop) => Math.hypot(s.door.x - at.x, s.door.z - at.z);
+      const shop = [...this.shops].sort((a, b) => d(a) - d(b))[0];
+      if (shop) return shop.door;
+    }
+    return this.carDoor();
+  }
+
+  private solidNear = (p: Vec2): Shape[] => {
+    const out: Shape[] = this.layout.obstacles.query(p, 1).map((o) => o.shape);
+    out.push(this.bodyBox());
+    for (const a of this.traffic.agents)
+      if (Math.abs(a.pose.x - p.x) < 8 && Math.abs(a.pose.z - p.z) < 8) out.push({ kind: 'obb', center: { x: a.pose.x, z: a.pose.z }, halfU: a.length / 2, halfV: a.width / 2, yaw: a.pose.yaw });
+    return out;
+  };
+
+  /** The action key: get out, go in, take, pay, leave, get in again. Returns why not, if it cannot. */
+  interact(): { en: string; ja: string } | null {
+    const w = this.walker;
+    if (!w) {
+      const why = this.stayReason();
+      if (why) return why;
+      const door = this.carDoor();
+      // No room at the door (a wall or a car right beside it): step out on the other side.
+      let at = door;
+      for (const s of this.solidNear(at)) at = pushOut(at, 0.28, s);
+      const v = this.vehicle;
+      if (Math.hypot(at.x - door.x, at.z - door.z) > 0.8) at = { x: 2 * v.pos.x - door.x, z: 2 * v.pos.z - door.z };
+      this.setIndicator(null);
+      this.setHorn(false);
+      v.vx = v.vy = v.yawRate = 0;
+      this.startup = null;
+      this.walker = new OnFoot(at, v.yaw, this.shops);
+      this.walker.bag = this.shopping;
+      this.emit('vehicle_left', { location: this.location.kind });
+      return null;
+    }
+    const a = this.footAction();
+    if (!a) return null;
+    switch (a.kind) {
+      case 'enter_shop':
+        w.enter(a.shop);
+        this.emit('shop_entered', { shop: a.shop.name });
+        break;
+      case 'take':
+        w.basket.push(a.product);
+        this.emit('product_taken', { product: a.product.id, price_jpy: a.product.price });
+        break;
+      case 'pay': {
+        const paid = w.pay();
+        this.emit('purchase', { items: paid.map((x) => x.id).join(' '), total_jpy: a.total });
+        const m = this.mission;
+        if (m?.stage === 'return' && this.destination?.id !== m.def.errand!.returnTo) this.setDestination(m.def.errand!.returnTo);
+        break;
+      }
+      case 'leave_shop':
+        this.emit('shop_left', { shop: w.shop!.name, unpaid: w.basket.length });
+        w.leave();
+        break;
+      case 'get_in':
+        this.shopping = w.bag;
+        this.walker = null;
+        this.shaper.reset();
+        this.emit('vehicle_entered', { bought: this.shopping.length });
+        // Back at the wheel: the same routine as on the first day, from looking round to pulling away.
+        if ((this.params.kind ?? 'car') === 'car') {
+          this.startup = new StartupRoutine((say, kind) => this.instructorQueue.push({ say, kind }));
+          this.mtEngaged = false;
+          if (this.vehicle.transmission === 'MT') this.vehicle.mtGear = 0;
+          else this.vehicle.gear = 'D';
+          this.startup.start();
+        }
+        break;
+    }
+    return null;
+  }
+  private shopping: OnFoot['bag'] = [];
+
   /** Skip the start-up routine: the car is made ready to pull away. */
   autoStart(): void {
     const su = this.startup;
@@ -522,7 +645,7 @@ export class SimulationEngine {
 
   /** Engine running (false until the start-up routine's ignition step). */
   get engineOn(): boolean {
-    return !this.startup || this.startup.engineOn;
+    return !this.walker && (!this.startup || this.startup.engineOn);
   }
 
   /** Selector position shown to the driver (P until the routine shifts to D). */
@@ -747,6 +870,8 @@ export class SimulationEngine {
         warehouse: ['KURA WAREHOUSE car park', '倉庫市場の駐車場'],
         university: ['University car park', '大学の駐車場'],
         hospital: ['Hospital car park', '病院の駐車場'],
+        city_parking: ['Central car park', '中央駐車場'],
+        michi_no_eki: ['Roadside station car park', '道の駅の駐車場'],
       };
       bays = list.map(({ index, bay }) => {
         const [en, ja] = SITE[bay.site] ?? ['Car park', '駐車場'];
@@ -926,7 +1051,10 @@ export class SimulationEngine {
     this.prevPose.z = v.pos.z;
     this.prevPose.yaw = v.yaw;
 
-    let input = this.analog ?? this.shaper.step(this.raw, dt);
+    // The keyboard always works too: while a driving key is held and the pedals of the wheel are at rest, it has the say.
+    const { raw, analog } = this;
+    const keys = raw.up || raw.down || raw.left || raw.right || raw.handbrake;
+    let input = analog && !(keys && analog.throttle < 0.03 && analog.brake < 0.03) ? analog : this.shaper.step(raw, dt);
     // A wrecked car cannot be driven: it rolls to a stop.
     if (this.wrecked) input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
     // On-screen wheel (touch): analog steering, pedals stay on the shaped digital input.
@@ -952,6 +1080,13 @@ export class SimulationEngine {
         this.emit('predrive_complete', { mistakes: su.mistakes });
         this.lesson?.start();
       }
+    }
+    if (this.walker) {
+      const inp = input;
+      const w = this.walker;
+      const pedals = analog === inp;
+      w.step(dt, pedals ? inp.throttle : raw.up ? 1 : raw.down ? -1 : 0, raw.left ? 1 : raw.right ? -1 : pedals || TOUCH_STEER.steer !== null ? inp.steer : 0, raw.handbrake, this.solidNear);
+      input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
     }
     this.lastInput = input;
     const ground = this.groundHeight(v.pos);
@@ -985,7 +1120,7 @@ export class SimulationEngine {
         bicycle: this.params.kind === 'bicycle',
       },
       crosswalkBusy: (id) => this.pedestrians.crosswalkBusy(id),
-      walkers: this.pedestrians.peds.filter((p) => !aboveRoad(p)).map((p) => p.pose),
+      walkers: [...this.pedestrians.peds.filter((p) => !aboveRoad(p)).map((p) => p.pose), ...(this.walker && !this.walker.shop ? [{ ...this.walker.pos, yaw: this.walker.yaw }] : [])],
       hazards: this.police.unit ? [...this.pedestrianHazards(), { x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : this.pedestrianHazards(),
     });
     this.police.recordTrail(v.pos);
@@ -1014,6 +1149,10 @@ export class SimulationEngine {
     this.location = this.locate(v.pos);
     this.updateLead();
     this.updateIndicatorAutoCancel();
+    this.hazardTest?.update({
+      simTime: this.simTime, dt, pos: v.pos, yaw: v.yaw, vx: v.vx, front: this.frontPoint(),
+      throttle: input.throttle, brake: input.brake, steer: input.steer, lead: this.lead,
+    });
     const frame: MonitorFrame = {
       simTime: this.simTime,
       dt,
@@ -1080,9 +1219,9 @@ export class SimulationEngine {
 
   /** Pedestrians off their normal paths (fallen, staggering, returning) are hazards for AI traffic. */
   private pedestrianHazards(): Vec2[] {
-    const out: Vec2[] = [];
+    const out: Vec2[] = this.walker && !this.walker.shop && this.network.locate(this.walker.pos).kind !== 'sidewalk' ? [this.walker.pos] : [];
     for (const p of this.pedestrians.peds) {
-      if (p.mode === 'down' || p.mode === 'rising' || p.mode === 'stagger' || p.mode === 'return') out.push({ x: p.pose.x, z: p.pose.z });
+      if (p.mode === 'down' || p.mode === 'rising' || p.mode === 'stagger' || p.mode === 'return' || (p.mode === 'dart' && p.dart?.go)) out.push({ x: p.pose.x, z: p.pose.z });
     }
     return out;
   }
@@ -1163,7 +1302,7 @@ export class SimulationEngine {
   /** Surface height: course elements (incl. hills) sit at kerb level plus their profile. */
   groundHeight(p: Vec2): number {
     const hit = this.course.locate(p);
-    if (hit?.paved) return CURB_HEIGHT + (hit.piece.hill ? CourseGeometry.hillHeight(hit.piece, hit.s) : 0);
+    if (hit?.paved) return this.course.surface(hit, CURB_HEIGHT);
     return this.network.groundHeight(p);
   }
 
@@ -1236,6 +1375,7 @@ export class SimulationEngine {
       }
       this.collisionCount += 1;
       this.lastCollisionTime = this.simTime;
+      this.hazardTest?.onCollision(String(data.obstacle_type));
       const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type), impactSpeed * MS_TO_KMH);
       this.emit('collision', {
         ...data,
@@ -1365,6 +1505,7 @@ export class SimulationEngine {
    * direction of travel for that side of the road (left-hand traffic).
    */
   resetVehicle(): void {
+    if (this.walker) return;
     const v = this.vehicle;
     let best: { pos: Vec2; yaw: number; d: number } | null = null;
     const heading = forwardFromYaw(v.yaw);

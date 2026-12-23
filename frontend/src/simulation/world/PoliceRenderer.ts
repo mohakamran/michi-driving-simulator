@@ -69,7 +69,7 @@ export class PoliceRenderer {
     const yaw = u.prev.yaw + wrapAngle(u.pose.yaw - u.prev.yaw) * alpha;
     this.root.position.set(x, 0, z);
     this.root.rotation.y = yaw;
-    const on = this.police.sirenOn || this.police.state === 'arrested';
+    const on = this.police.lightsOn;
     // Rotating-beacon effect: a bright spot sweeps across the four lenses.
     const phase = (time * 6) % 4;
     this.barMats.forEach((m, i) => {

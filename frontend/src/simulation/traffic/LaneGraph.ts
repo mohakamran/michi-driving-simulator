@@ -1,5 +1,5 @@
 import type { Approach, RoadNetwork } from '../maps/RoadNetwork';
-import { leftOf } from '../maps/RoadNetwork';
+import { cornerArc, leftOf } from '../maps/RoadNetwork';
 import { type Vec2, add, dot, scale, sub, KMH_TO_MS } from '../../utils/math';
 import { makePolyline, polylinesIntersect, type Polyline } from './polyline';
 
@@ -29,6 +29,8 @@ export interface PathElement extends Polyline {
   crosswalks: { id: string; s0: number; s1: number }[];
   // Connectors
   turn?: TurnType;
+  /** A bend of the road rather than a junction: its radius (m). */
+  bend?: number;
   intersectionId?: string;
   fromLane?: number;
   toLane?: number;
@@ -96,6 +98,10 @@ export class LaneGraph {
       const created: PathElement[] = [];
       for (const inc of incoming) {
         const inDir = dirOf(inc);
+        // Usual rule: turn left from the kerb lane, right from the inner lane. A lane that this leaves
+        // without an exit (a corner, or the middle lane at a T-junction) turns alongside its neighbour.
+        for (const strict of [true, false]) {
+        if (!strict && inc.next.length) break;
         for (const out of outgoing) {
           if (out.roadId === inc.roadId) continue; // no U-turns
           const outDir = dirOf(out);
@@ -104,15 +110,29 @@ export class LaneGraph {
           const nIn = inc.lanes!;
           const nOut = out.lanes!;
           let ok = false;
-          if (turn === 'left') ok = inc.lane === 1 && out.lane === 1;
+          if (!strict) ok = out.lane === Math.min(inc.lane!, nOut);
+          else if (turn === 'left') ok = inc.lane === 1 && out.lane === 1;
           else if (turn === 'right') ok = inc.lane === nIn && out.lane === nOut;
           else ok = out.lane === Math.min(inc.lane!, nOut);
           if (!ok) continue;
           const p0 = inc.points[inc.points.length - 1];
           const p1 = out.points[0];
           let pts: Vec2[];
+          let bend: number | undefined;
+          const curve = network.corners.find((c) => c.ix === ix && c.outer);
           if (turn === 'straight') pts = [p0, p1];
-          else {
+          else if (curve) {
+            // Round the bend at an even distance from the kerb.
+            const alongX = Math.abs(inDir.x) > 0.5;
+            const [px, pz] = alongX ? [p1, p0] : [p0, p1];
+            const rx = Math.abs(curve.centre.x - px.x);
+            const rz = Math.abs(curve.centre.z - pz.z);
+            bend = Math.min(rx, rz);
+            pts = cornerArc(curve, rx, rz, 24);
+            if (!alongX) pts.reverse();
+            pts[0] = p0;
+            pts[pts.length - 1] = p1;
+          } else {
             const ctrl = lineIntersection(p0, inDir, p1, outDir) ?? scale(add(p0, p1), 0.5);
             pts = [];
             for (let i = 0; i <= 12; i++) {
@@ -131,6 +151,7 @@ export class LaneGraph {
             speedLimit: Math.min(inc.speedLimit, out.speedLimit),
             next: [out.id],
             turn,
+            bend,
             intersectionId: ix.def.id,
             fromLane: inc.id,
             toLane: out.id,
@@ -141,6 +162,7 @@ export class LaneGraph {
           this.elements.push(c);
           inc.next.push(c.id);
           created.push(c);
+        }
         }
       }
       // Conflicts: geometric crossings or merges into the same exit lane.

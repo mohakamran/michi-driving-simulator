@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CURB_HEIGHT } from '../maps/RoadNetwork';
+import { realProp } from './realProps';
 import type { Prop } from './layout';
 import { FB, stairX } from './footbridge';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -135,6 +136,11 @@ export function buildCurveMirror(p: Prop): THREE.Group {
 
 export function buildPostBox(p: Prop): THREE.Group {
   const g = base(p);
+  const real = realProp('post-box');
+  if (real) {
+    for (const q of real.parts) add(g, q.geometry, q.material, 0, 0, 0);
+    return g;
+  }
   add(g, new THREE.BoxGeometry(0.16, 0.5, 0.16), std({ color: '#333' }), 0, 0.25, 0);
   add(g, new THREE.BoxGeometry(0.55, 0.9, 0.42), POST_RED, 0, 0.95, 0);
   add(g, new THREE.BoxGeometry(0.6, 0.06, 0.48), POST_RED, 0, 1.43, 0);
@@ -269,6 +275,12 @@ export function buildPhoneBooth(p: Prop): THREE.Group {
   add(g, new THREE.BoxGeometry(0.03, 0.5, 0.03), frame, W / 2 - 0.12, 1.05, W / 2 + 0.03);
   // Shelf, phone and directory inside (against the back wall).
   add(g, new THREE.BoxGeometry(W - 0.15, 0.04, 0.32), frame, 0, 1.0, -W / 2 + 0.2);
+  const phone = realProp('payphone');
+  if (phone) {
+    for (const q of phone.parts) add(g, q.geometry, q.material, -0.08, 1.02, -W / 2 + 0.2);
+    add(g, new THREE.BoxGeometry(0.16, 0.05, 0.22), std({ color: '#efe6c8' }), 0.3, 1.045, -W / 2 + 0.2);
+    return g;
+  }
   add(g, new THREE.BoxGeometry(0.26, 0.34, 0.2), green, 0, 1.2, -W / 2 + 0.16);
   add(g, new THREE.BoxGeometry(0.22, 0.06, 0.08), std({ color: '#155f35' }), 0, 1.4, -W / 2 + 0.22);
   add(g, new THREE.BoxGeometry(0.12, 0.08, 0.02), std({ color: '#d8f0dc', emissive: '#9be8b0', emissiveIntensity: 0.3 }), 0, 1.25, -W / 2 + 0.265);

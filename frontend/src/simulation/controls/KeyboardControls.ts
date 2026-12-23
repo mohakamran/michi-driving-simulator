@@ -17,6 +17,8 @@ export type ControlAction =
   | 'manual'
   | 'mute'
   | 'seatbelt'
+  /** Get out of / into the vehicle, and act on foot. */
+  | 'interact'
   | 'ignition'
   | 'shift'
   | 'autostart'

@@ -58,7 +58,7 @@ const AREA_NAMES: Record<AreaId, [string, string]> = {
 
 /** Which skill area each mistake key belongs to. */
 export function areaOf(key: string): AreaId {
-  if (key.startsWith('p:speeding')) return 'speed';
+  if (key.startsWith('p:speeding') || key === 'speeding_start') return 'speed';
   if (key.startsWith('park_') || key === 'not_parked') return 'parking';
   if (key === 'goal_missed' || key === 'too_little') return 'navigation';
   if (['turn_without_signal', 'lane_change_without_signal', 'p:signal_failure', 'safety_check', 'p:dimming', 'high_beam_glare', 'p:no_lights', 'headlights_off_in_dark'].includes(key)) return 'observation';
@@ -124,8 +124,8 @@ const speedAdvice: Advice = (k) =>
     ? ['Keep your speed down, especially on pavements and near pedestrians.', '特に歩道や歩行者の近くでは速度を控えましょう。']
     : ['Check the speed limit signs (and the painted numbers on the road) and glance at the speedometer after every junction.', '速度標識と路面の数字を確認し、交差点を過ぎるたびに速度計を見ましょう。'];
 
-function adviceFor(key: string, kind: VehicleKind): [string, string] | null {
-  if (key.startsWith('p:speeding')) return speedAdvice(kind);
+export function adviceFor(key: string, kind: VehicleKind): [string, string] | null {
+  if (key.startsWith('p:speeding') || key === 'speeding_start') return speedAdvice(kind);
   const a = ADVICE[key];
   return a ? a(kind) : null;
 }

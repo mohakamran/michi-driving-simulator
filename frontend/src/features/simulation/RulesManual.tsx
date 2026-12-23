@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { RULES } from '../../simulation/rules/japaneseRules';
+import { REVOCATION_POINTS, RULES_CHECKED, RULES_SOURCE_URL } from '../../simulation/rules/japaneseRules';
 import { DEFAULT_POLICE } from '../../simulation/police/PoliceSystem';
 import { useLang, useT } from '../../i18n';
 
@@ -60,7 +61,6 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
   const [sec, setSec] = useState<Section>(initial);
   const p = DEFAULT_POLICE;
   const t = useT();
-  const yen = `¥${p.finesThresholdJpy.toLocaleString('ja-JP')}`;
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" onClick={onClose}>
       <div className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white text-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -95,7 +95,7 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
         <div className="overflow-y-auto px-6 pb-6">
           {sec === 'town' && (
             <>
-              <H>{t('Rules of the road (Sakuragaoka town)', '道路のルール（桜ヶ丘の街）')}</H>
+              <H>{t('Rules of the road (town, countryside and city)', '道路のルール（街・田舎・大都市）')}</H>
               <List items={TOWN_RULES} />
               <H>{t('Violations, points and fines', '違反点数と反則金')}</H>
               <table className="w-full text-sm">
@@ -120,26 +120,28 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
               </table>
               <p className="mt-2 text-xs text-slate-500">
                 {t(
-                  'Reference schedule for ordinary cars on general roads, for training feedback only. Check current law before relying on it. Press V while driving to see your own list.',
-                  '一般道路の普通車の基準に基づく練習用の参考値です。最新の法令をご確認ください。運転中に V を押すと自分の違反一覧が見られます。',
-                )}
+                  `Official amounts for ordinary cars on general roads, checked against the Tokyo police table on ${RULES_CHECKED}. Motorbikes, mopeds and bicycles have their own amounts in the game. Not legal advice. Press V while driving to see your own list.`,
+                  `一般道路の普通車の公式の金額です（警視庁の一覧表で${RULES_CHECKED}に確認）。バイク・原付・自転車にはそれぞれの金額が適用されます。法的助言ではありません。運転中に V を押すと自分の違反一覧が見られます。`,
+                )}{' '}
+                <a href={RULES_SOURCE_URL} target="_blank" rel="noreferrer" className="text-blue-700 underline">
+                  {t('Source: Metropolitan Police Department', '出典：警視庁')}
+                </a>
               </p>
             </>
           )}
           {sec === 'police' && (
             <>
-              <H>{t('Minor violations → fine only', '軽い違反 → 反則金のみ')}</H>
+              <H>{t('Violations → fine and points, no police', '違反 → 反則金と点数（警察は来ません）')}</H>
               <p className="text-sm">
                 {t(
-                  'Running a light, speeding, missing an indicator or a light bump is recorded and fined (see the V panel). The police do not come for these on their own.',
-                  '信号無視、速度超過、合図不履行、軽い接触は記録され反則金が科されます（V パネル）。これだけでは警察は来ません。',
+                  `Every violation is shown at once with its real fine and points and added to your list (press V). Nobody comes for it, so you can keep practising. ${REVOCATION_POINTS} points or more would mean losing the licence.`,
+                  `違反はその場で実際の反則金と点数が表示され、一覧に記録されます（V キー）。警察は来ないので、そのまま練習を続けられます。${REVOCATION_POINTS}点以上は免許取消しに相当します。`,
                 )}
               </p>
-              <H>{t('Serious conduct → police pursuit', '重大な違反 → パトカーが追跡')} 🚨</H>
+              <H>{t('Killing a pedestrian → police pursuit', '歩行者の死亡事故 → パトカーが追跡')} 🚨</H>
               <List
                 items={[
                   ['重大な人身事故', `You strike a pedestrian at ${p.fatalImpactKmh} km/h or more (likely fatal) — the police are called immediately. A slower contact is recorded and penalised, without a chase.`, `${p.fatalImpactKmh} km/h 以上で歩行者をはねた（死亡のおそれ）— すぐに警察が呼ばれます。それより遅い接触は記録・処分されますが、追跡はありません。`, 'Fatal accident'],
-                  [`反則金 ${yen}以上`, `Your total fines reach ${yen}. Below that, fines are only shown and added up.`, `反則金の合計が${yen}に達した。それ未満は反則金が表示・加算されるだけです。`, `Fines ${yen}+`],
                   ...(p.incidentThreshold !== null
                     ? [[`違反・事故 ${p.incidentThreshold}件以上`, `${p.incidentThreshold} or more incidents in one drive.`, `1回の運転で違反と事故が${p.incidentThreshold}件以上。`, `${p.incidentThreshold}+ incidents`] as [string, string, string, string]]
                     : []),

@@ -5,6 +5,7 @@ import { NO_CONTROLS, type RawControls } from '../src/simulation/controls/InputS
 import { DRIVING_SCHOOL_MAP } from '../src/simulation/maps/drivingSchool';
 import { RoadNetwork } from '../src/simulation/maps/RoadNetwork';
 import { generateLayout } from '../src/simulation/world/layout';
+import { projectOnPolyline, samplePolyline } from '../src/simulation/traffic/polyline';
 import { CourseGeometry } from '../src/simulation/course/CourseGeometry';
 
 const SCHOOL: ScenarioConfig = {
@@ -41,10 +42,29 @@ describe('driving-school map', () => {
     // Crank outer corner square is paved.
     const corner = DRIVING_SCHOOL_MAP.coursePieces!.find((p) => p.id === 'crank')!.points[1];
     expect(c.locate({ x: corner.x - 1.8, z: corner.z - 1.8 })?.paved).toBe(true);
-    const edge = c.locate({ x: 40 + 2.6, z: -6 });
+    const edge = c.locate({ x: 40 + 2.6, z: -8 });
     expect(edge?.paved).toBe(false);
     expect(edge?.overEdge).toBeGreaterThan(0.3);
     expect(c.heightAt({ x: -97, z: -4 - 40 })).toBeCloseTo(2.6, 1);
+  });
+
+  it('keeps every course apart from the roads, the canal and the other courses', () => {
+    const net = new RoadNetwork(DRIVING_SCHOOL_MAP);
+    const c = new CourseGeometry(DRIVING_SCHOOL_MAP);
+    const river = DRIVING_SCHOOL_MAP.river!;
+    for (const { def, line } of c.pieces) {
+      for (let s = 12; s < line.length - 12; s += 1) {
+        const p = samplePolyline(line, s);
+        const clear = def.width / 2 + 3; // at least 3 m of grass on both sides
+        expect(Math.abs(p.x - river.x) - river.width / 2, `${def.id} and the canal`).toBeGreaterThan(clear);
+        for (const r of net.roads) {
+          const alongX = Math.abs(r.dir.x) > 0.5;
+          const inside = alongX ? p.x > Math.min(r.start.x, r.end.x) && p.x < Math.max(r.start.x, r.end.x) : p.z > Math.min(r.start.z, r.end.z) && p.z < Math.max(r.start.z, r.end.z);
+          if (inside && !alongX) expect(Math.abs(p.x - r.start.x) - r.halfWidth - 3, `${def.id} and ${r.def.id}`).toBeGreaterThan(clear);
+        }
+        for (const o of c.pieces) if (o.def !== def) expect(projectOnPolyline(o.line, p).dist - o.def.width / 2, `${def.id} and ${o.def.id}`).toBeGreaterThan(clear);
+      }
+    }
   });
 
   it('rolls back on the hill without brakes and holds with brakes', () => {

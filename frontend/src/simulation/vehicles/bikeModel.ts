@@ -10,6 +10,27 @@ export const REAL_FOR_BIKE: Partial<Record<BikeKind, RealId>> = {
   cruiser: 'hayabusa',
 };
 
+/** Riding position on models whose shape differs from the kind's own design (body frame; left side given, m). */
+type P3 = [number, number, number];
+export interface RealFit {
+  seat?: P3;
+  grip: P3;
+  /** `grip` is exact (otherwise it is refined on the model's own vertices, see snapGrips). */
+  exact?: boolean;
+  foot?: P3;
+  lean?: number;
+  /** Centre and size (w, h) of the model's own mirror glass; `round` discs; `stalk` builds a mirror the model lacks. */
+  mirror?: { at: P3; w: number; h: number; round?: boolean; stalk?: P3 };
+  /** The model's own speedometer: centre, radius and tilt from level (rad); null = leave the model's dials alone. */
+  gauge?: { at: P3; r: number; tilt: number } | null;
+}
+const REAL_POSE: Partial<Record<RealId, RealFit>> = {
+  hayabusa: { seat: [0, 0.83, -0.42], grip: [0.34, 0.985, 0.42], exact: true, foot: [0.2, 0.42, -0.24], lean: 0.6, mirror: { at: [0.4, 1.205, 0.63], w: 0.125, h: 0.08 }, gauge: null },
+  zx10r: { grip: [0.32, 0.86, 0.42], mirror: { at: [0.36, 1.09, 0.42], w: 0.12, h: 0.07, stalk: [0.25, 0.87, 0.42] } },
+  vino: { grip: [0.27, 0.888, 0.2], mirror: { at: [0.349, 1.16, 0.146], w: 0.088, h: 0.088, round: true }, gauge: { at: [0, 1.012, 0.262], r: 0.047, tilt: 0.47 } },
+  ebike: { grip: [0.34, 0.91, 0.23] },
+};
+
 /**
  * Two-wheelers, ORIGINAL unbranded designs typical of Japanese streets:
  *  - bicycle: ママチャリ city bike (step-through frame, front basket, mudguards);
@@ -79,6 +100,79 @@ function wheel(R: number, tyre: number, kind: BikeKind, mats: { tyre: THREE.Mate
   hub.rotation.z = Math.PI / 2;
   g.add(hub);
   return g;
+}
+
+/** The line the handlebars and front wheel turn about (body frame): a point on it and its upward direction. */
+export interface SteerAxis {
+  p: THREE.Vector3;
+  d: THREE.Vector3;
+}
+
+/**
+ * Downloaded bikes are one solid mesh. This makes their front end (wheel, fork, bars, basket) turn about the
+ * steering axis: every vertex gets a share of the turn, 1 for parts that steer, 0 for the frame.
+ */
+function steerable(group: THREE.Object3D, kind: BikeKind, axis: SteerAxis, grip: THREE.Vector3, zFront: number, R: number, angle: () => number, own: Set<THREE.Material>): void {
+  const step = THREE.MathUtils.smoothstep;
+  const fairing = kind === 'motorcycle' || kind === 'sport' || kind === 'cruiser';
+  const share = (x: number, y: number, z: number): number => {
+    const zAxis = axis.p.z + (axis.d.z / axis.d.y) * (y - axis.p.y);
+    const wheel = Math.abs(x) < 0.15 ? 1 - step(Math.hypot(y - R, z - zFront), R * 1.08, R * 1.2) : 0;
+    const fork = y < grip.y && Math.abs(x) < 0.17 ? 1 - step(Math.abs(z - zAxis), 0.05, 0.09) : 0;
+    let bars: number;
+    if (fairing) bars = step(Math.abs(x), 0.15, 0.17) * (1 - step(Math.abs(y - grip.y), 0.08, 0.12)) * step(z, grip.z - 0.14, grip.z - 0.1) * (1 - step(z, grip.z + 0.15, grip.z + 0.19));
+    else bars = step(y, grip.y - 0.14, grip.y - 0.09) * step(z, grip.z - 0.2, grip.z - 0.15) * (1 - step(z, grip.z + 0.42, grip.z + 0.5));
+    // A bicycle's frame lies wholly behind the head tube: whatever is in front of it (basket, lamp) steers.
+    const ahead = isCycle(kind) ? step(z - zAxis, 0.0, 0.03) : 0;
+    return Math.max(wheel, fork, bars, ahead);
+  };
+  const turn = { value: 0 };
+  group.updateMatrixWorld(true);
+  const toGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const done = new Map<THREE.Material, THREE.Material>();
+  const v = new THREE.Vector3();
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const m = toGroup.clone().multiply(mesh.matrixWorld);
+    const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    const w = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      w[i] = share(v.x, v.y, v.z);
+    }
+    mesh.geometry.setAttribute('aSteer', new THREE.BufferAttribute(w, 1));
+    mesh.frustumCulled = false;
+    mesh.onBeforeRender = () => {
+      turn.value = angle();
+    };
+    const shared = mesh.material as THREE.Material;
+    const ready = done.get(shared);
+    if (ready) {
+      mesh.material = ready;
+      return;
+    }
+    // The model's own materials serve every copy of it: this bike steers by itself, so it gets its own.
+    const mat = own.has(shared) ? shared : shared.clone();
+    mesh.material = mat;
+    done.set(shared, mat);
+    const inv = m.clone().invert();
+    const uniforms = { uTurn: turn, uAxisP: { value: axis.p.clone().applyMatrix4(inv) }, uAxisD: { value: axis.d.clone().transformDirection(inv) } };
+    const before = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      before.call(mat, shader, renderer);
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+attribute float aSteer; uniform float uTurn; uniform vec3 uAxisP; uniform vec3 uAxisD;
+vec3 steered(vec3 q) { float a = uTurn * aSteer; float c = cos(a); return q * c + cross(uAxisD, q) * sin(a) + uAxisD * dot(uAxisD, q) * (1.0 - c); }`)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = steered(objectNormal);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = uAxisP + steered(transformed - uAxisP);');
+    };
+    const key = mat.customProgramCacheKey.bind(mat);
+    mat.customProgramCacheKey = () => `${key()}|steer`;
+    mat.needsUpdate = true;
+  });
 }
 
 /** Seated rider: hips at `seat`, hands on `grips`, feet at `feet`. */
@@ -246,7 +340,7 @@ export const BIKE_DIMS: Record<BikeKind, BikeDims> = {
 export function buildBikeModel(
   kind: BikeKind,
   color: string,
-  opts: { lights: boolean; rider?: boolean; riderTop?: string; helmet?: string; hair?: string; pedalling?: boolean; /** Realistic model: a specific one (also for bicycles), or false for the procedural design. */ real?: RealId | false },
+  opts: { lights: boolean; rider?: boolean; riderTop?: string; helmet?: string; hair?: string; pedalling?: boolean; /** Use the light (traffic) copy of the realistic model. */ light?: boolean; /** Realistic model: a specific one (also for bicycles), or false for the procedural design. */ real?: RealId | false },
 ): CarModel {
   const D = BIKE_DIMS[kind];
   const R = D.wheelRadius;
@@ -515,7 +609,7 @@ export function buildBikeModel(
   // before the rider is built so the rider sits on the model's own seat with the hands on the model's
   // own handlebar ends (moving the finished rider up or down left the hands off the bars).
   const realId = opts.real === false ? undefined : (opts.real ?? REAL_FOR_BIKE[kind]);
-  const real = realId ? realVehicle(realId) : undefined;
+  const real = realId ? realVehicle(realId, opts.light) : undefined;
   if (real) {
     const fit = fitReal(real, D.zFront, D.zRear, { paint, glass, head: headMat, tail: tailMat }, false);
     // Hide the procedural bike. The steering pivot itself stays (the first-person hands and arms are
@@ -533,7 +627,37 @@ export function buildBikeModel(
       seat = seat.clone().setY(seat.y + dy);
       feet = [feet[0].clone().setY(Math.max(0.12, feet[0].y + dy * 0.5)), feet[1].clone().setY(Math.max(0.12, feet[1].y + dy * 0.5))];
     }
-    grips = findModelGrips(fit.group, body, grips);
+    const own = REAL_POSE[realId!];
+    if (own) {
+      const both = ([x, y, z]: P3): [THREE.Vector3, THREE.Vector3] => [V(x, y, z), V(-x, y, z)];
+      if (own.seat) seat = V(...own.seat);
+      if (own.foot) feet = both(own.foot);
+      lean = own.lean ?? lean;
+      grips = own.exact ? both(own.grip) : snapGrips(fit.group, body, both(own.grip));
+      if (own.mirror) barMirrors.splice(0, 9, ...both(own.mirror.at));
+      root.userData.realFit = own;
+    } else grips = findModelGrips(fit.group, body, grips);
+  }
+
+  // What the bars turn about: straight up through the axle on the simple bikes, the raked head tube on the real ones.
+  const axis: SteerAxis = { p: V(0, 0, D.zFront), d: V(0, 1, 0) };
+  if (real && !opts.light) {
+    const mid = grips[0].clone().add(grips[1]).multiplyScalar(0.5);
+    axis.p.set(0, mid.y, mid.z + 0.07);
+    axis.d.copy(axis.p).sub(V(0, R, D.zFront - 0.05)).normalize();
+    steerable(body.getObjectByName('realShell')!, kind, axis, mid, D.zFront, R, () => pivot.rotation.y, new Set<THREE.Material>([paint, glass, headMat, tailMat]));
+    // Parts added to the bars later (mirrors, instrument) go on `level`, whose axes are the body's.
+    const rake = new THREE.Group();
+    rake.position.copy(axis.p);
+    rake.quaternion.setFromUnitVectors(UP, axis.d);
+    const level = new THREE.Group();
+    level.quaternion.copy(rake.quaternion).invert();
+    pivot.position.set(0, 0, 0);
+    pivot.add(level);
+    pivot.userData.level = level;
+    pivot.userData.origin = axis.p;
+    rake.add(pivot);
+    body.add(rake);
   }
 
   if (opts.rider !== false) {
@@ -548,6 +672,10 @@ export function buildBikeModel(
     };
     const r = rider(seat, grips, feet, lean, mats, kind === 'motorcycle' || kind === 'sport', cycle && opts.pedalling === true);
     body.add(r);
+    // So that realistic riders can take over from this simple figure.
+    r.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) ((o as THREE.Mesh).material as THREE.Material).userData.rider = true;
+    });
     if (r.userData.legs) root.userData.legs = r.userData.legs;
   }
 
@@ -564,6 +692,7 @@ export function buildBikeModel(
   root.userData.barMirrors = barMirrors;
   // For the rider's first-person view: the grips (body frame), the steering pivot and the bike kind.
   root.userData.grips = grips;
+  root.userData.riderPose = { seat, grips, feet, lean, axis };
   root.userData.pivot = pivot;
   root.userData.bikeKind = kind;
   const zc = (D.zFront + D.zRear) / 2;
@@ -591,12 +720,8 @@ export function buildBikeModel(
   return model;
 }
 
-/**
- * The real model's handlebar grips, near the procedural ones (`seed`): the outer ends of the bar, found
- * from the model's vertices (in the body frame) within reach of each seed and not above it by much
- * (mirrors on stalks stand higher and further out). Returns the seeds where nothing suitable is found.
- */
-function findModelGrips(model: THREE.Object3D, body: THREE.Object3D, seed: [THREE.Vector3, THREE.Vector3]): [THREE.Vector3, THREE.Vector3] {
+/** Every vertex of `model` (body frame) within `r` of one of the points. */
+function verticesNear(model: THREE.Object3D, body: THREE.Object3D, at: THREE.Vector3[], r: number): THREE.Vector3[] {
   const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
   const pts: THREE.Vector3[] = [];
   const m = new THREE.Matrix4();
@@ -606,12 +731,36 @@ function findModelGrips(model: THREE.Object3D, body: THREE.Object3D, seed: [THRE
     if (!mesh.isMesh || !mesh.visible) return;
     m.multiplyMatrices(toBody, mesh.matrixWorld);
     const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
-    const step = Math.max(1, Math.floor(pos.count / 40000));
-    for (let i = 0; i < pos.count; i += step) {
+    for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m);
-      for (const sd of seed) if (v.distanceToSquared(sd) < 0.3 * 0.3) { pts.push(v.clone()); break; }
+      if (at.some((a) => v.distanceToSquared(a) < r * r)) pts.push(v.clone());
     }
   });
+  return pts;
+}
+
+/**
+ * Exact centre of the grips near approximate ones: the light and the detailed copy of a model differ by a
+ * few centimetres. At the hand's width along the bar, the grip is the rearmost part (levers stand in front).
+ */
+function snapGrips(model: THREE.Object3D, body: THREE.Object3D, seed: [THREE.Vector3, THREE.Vector3]): [THREE.Vector3, THREE.Vector3] {
+  const pts = verticesNear(model, body, seed, 0.13);
+  return seed.map((sd) => {
+    const near = pts.filter((p) => Math.abs(p.x - sd.x) < 0.035);
+    if (near.length < 8) return sd;
+    const back = Math.min(...near.map((p) => p.z));
+    const box = new THREE.Box3().setFromPoints(near.filter((p) => p.z < back + 0.04));
+    return box.getCenter(new THREE.Vector3()).setX(sd.x);
+  }) as [THREE.Vector3, THREE.Vector3];
+}
+
+/**
+ * The real model's handlebar grips, near the procedural ones (`seed`): the outer ends of the bar, found
+ * from the model's vertices (in the body frame) within reach of each seed and not above it by much
+ * (mirrors on stalks stand higher and further out). Returns the seeds where nothing suitable is found.
+ */
+function findModelGrips(model: THREE.Object3D, body: THREE.Object3D, seed: [THREE.Vector3, THREE.Vector3]): [THREE.Vector3, THREE.Vector3] {
+  const pts = verticesNear(model, body, seed, 0.3);
   return seed.map((sd) => {
     const side = Math.sign(sd.x) || 1;
     const near = pts.filter((p) => Math.sign(p.x) === side && Math.abs(p.x) > 0.12 && p.y < sd.y + 0.1 && p.y > sd.y - 0.25 && Math.abs(p.z - sd.z) < 0.25);

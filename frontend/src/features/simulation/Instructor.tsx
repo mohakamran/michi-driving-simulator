@@ -1,27 +1,18 @@
+import { LESSONS } from '../../simulation/lessons/lessons';
+import { quizFor, type QuizItem } from '../../simulation/lessons/quiz';
+import type { BehaviourArea, BehaviourReview, Rating } from '../../simulation/lessons/behaviour';
+import { adviceFor } from '../../simulation/skilltest/testAnalysis';
+import type { VehicleKind } from '../../simulation/vehicles/params';
+import { savePassed } from './lessonProgress';
 import { useLang, useT } from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StartupAction } from '../../simulation/lessons/StartupRoutine';
 import { RANK_COLOUR, loadChallengeRecords, saveChallengeRecord } from './challengeRecords';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
+import { speak } from './voice';
 
 export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
-
-/** Speaks instructor lines with the browser's speech synthesis (Japanese voice if installed). */
-export function speak(text: string, lang: 'ja' | 'en', opts: { pitch?: number; rate?: number; voice?: 'female' | 'male' } = {}) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === 'ja' ? 'ja-JP' : 'en-GB';
-  const voices = window.speechSynthesis.getVoices().filter((x) => x.lang.startsWith(lang === 'ja' ? 'ja' : 'en'));
-  // A different person (not the instructor): prefer a voice whose name suggests the wanted gender.
-  const female = /kyoko|o-ren|female|nanami|haruka|ayumi|sayaka|mizuki/i;
-  const male = /otoya|hattori|male|keita|ichiro|takumi|kenji/i;
-  const v = opts.voice ? (voices.find((x) => (opts.voice === 'female' ? female : male).test(x.name)) ?? voices[0]) : voices[0];
-  if (v) u.voice = v;
-  u.rate = opts.rate ?? (lang === 'ja' ? 1.05 : 1);
-  if (opts.pitch) u.pitch = opts.pitch;
-  window.speechSynthesis.speak(u);
-}
 
 /**
  * Instructor (教官) panel: current instruction in Japanese with English
@@ -121,7 +112,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
 const ACTION_OF: Partial<Record<string, StartupAction>> = { seatbelt: 'seatbelt', ignition: 'ignition', shift: 'shift', release: 'release' };
 
 /** 乗車前の確認: the start-up checklist, with buttons for drivers without a keyboard to hand. */
-function StartupChecklist({ engine }: { engine: SimulationEngine }) {
+export function StartupChecklist({ engine }: { engine: SimulationEngine }) {
   const t = useT();
   const su = engine.startup!;
   const looked = su.lookedProgress;
@@ -160,29 +151,164 @@ function StartupChecklist({ engine }: { engine: SimulationEngine }) {
   );
 }
 
-export function LessonResult(props: { engine: SimulationEngine; onRetry: () => void; onMenu: () => void; onNext: (() => void) | null; onSummary: () => void }) {
-  const L = props.engine.lesson;
-  if (!L) return null;
-  const ok = L.status === 'passed';
+/** 学科: the questions after the drive, one at a time, each with its explanation. */
+function LessonQuiz({ items, title, onDone }: { items: QuizItem[]; title: string; onDone: (wrong: number) => void }) {
   const t = useT();
-  const ch = L.def.challenge;
+  const [i, setI] = useState(0);
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const [wrong, setWrong] = useState(0);
+  const it = items[i];
+  const right = picked === it.answer;
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-7 text-white shadow-2xl">
+        <div className="flex justify-between text-sm text-slate-400">
+          <span>📖 {t('Questions', '学科')} · {title}</span>
+          <span className="font-mono">{i + 1}/{items.length}</span>
+        </div>
+        <p className="mt-4 min-h-20 text-lg leading-8 font-semibold">{t(it.q.en, it.q.ja)}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {[true, false].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              disabled={picked !== null}
+              onClick={() => {
+                setPicked(v);
+                if (v !== it.answer) setWrong(wrong + 1);
+              }}
+              className={`rounded-xl border px-4 py-4 text-lg font-bold ${picked === null ? 'border-white/20 hover:bg-white/10' : v === it.answer ? 'border-emerald-400 bg-emerald-500/20' : picked === v ? 'border-red-400 bg-red-500/20' : 'border-white/10 opacity-50'}`}
+            >
+              {v ? `〇 ${t('True', '正しい')}` : `✕ ${t('False', '誤り')}`}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 min-h-24" aria-live="polite">
+          {picked !== null && (
+            <>
+              <p className={`text-sm font-semibold ${right ? 'text-emerald-300' : 'text-red-300'}`}>{right ? t('Correct', '正解です') : t('Not quite (−5 points)', '不正解（5点減点）')}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-200">{t(it.why.en, it.why.ja)}</p>
+            </>
+          )}
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={picked === null}
+            onClick={() => {
+              if (i + 1 === items.length) onDone(wrong);
+              else {
+                setI(i + 1);
+                setPicked(null);
+              }
+            }}
+            className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500 disabled:opacity-40"
+          >
+            {i + 1 === items.length ? t('See the result', '結果を見る') : t('Next question', '次の問題')} ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface LessonResultProps {
+  engine: SimulationEngine;
+  onRetry: () => void;
+  onMenu: () => void;
+  /** Starts the following lesson; offered only after a pass. */
+  next: (() => void) | null;
+  onSummary: () => void;
+}
+/** After the drive: the questions (only if the drive was good enough), then the result. */
+export function LessonResult(props: LessonResultProps) {
+  const L = props.engine.lesson;
+  const t = useT();
+  const items = useMemo(() => (L?.status === 'passed' ? quizFor(L.def, LESSONS) : []), [L]);
+  const [answered, setAnswered] = useState(false);
+  if (!L) return null;
+  if (items.length && !answered)
+    return (
+      <LessonQuiz
+        items={items}
+        title={t(L.def.title, L.def.titleJa)}
+        onDone={(wrong) => {
+          L.applyQuiz(wrong, items.length);
+          setAnswered(true);
+        }}
+      />
+    );
+  return <LessonReport {...props} />;
+}
+
+const LICENCE: Record<string, [string, string]> = {
+  exam: ['🪪 Provisional licence earned! Public roads are open to you now.', '🪪 仮免許を取得しました！次からは路上教習です。'],
+  graduation: ['🎓 You have graduated from the MICHI driving school. Congratulations!', '🎓 MICHI教習所を卒業しました。おめでとうございます！'],
+};
+
+export const AREA_NAME: Record<BehaviourArea, [string, string]> = {
+  rules: ['Following the rules', '交通ルールを守る'],
+  speed: ['Speed', '速度'],
+  distance: ['Distance and people', '車間距離・歩行者への配慮'],
+  observation: ['Signals and looking', '合図と安全確認'],
+  control: ['Handling the vehicle', '運転操作'],
+};
+const RATING: Record<Rating, [string, string, string]> = {
+  excellent: ['Excellent', '◎ とても良い', 'text-emerald-300'],
+  good: ['Good', '○ 良い', 'text-emerald-300'],
+  practise: ['Needs practice', '△ 要練習', 'text-amber-300'],
+  repeat: ['Repeat', '× やり直し', 'text-red-300'],
+};
+
+/** How the student drove, area by area, and what to do about faults that kept coming back. */
+function BehaviourCard({ review, kind }: { review: BehaviourReview; kind: VehicleKind }) {
+  const t = useT();
+  return (
+    <>
+      <h3 className="mt-4 text-sm font-semibold text-slate-300">{t('How you drove', '運転の評価')}</h3>
+      <dl className="mt-1 text-sm">
+        {review.areas.map((a) => (
+          <div key={a.id} className="flex justify-between border-b border-white/10 py-1.5 last:border-0">
+            <dt>{t(...AREA_NAME[a.id])}</dt>
+            <dd className={`font-semibold ${RATING[a.rating][2]}`}>{t(RATING[a.rating][0], RATING[a.rating][1])}</dd>
+          </div>
+        ))}
+      </dl>
+      {review.habits.slice(0, 3).map((h) => {
+        const tip = adviceFor(h.key, kind);
+        return tip && <p key={h.key} className="mt-2 rounded-lg bg-white/5 px-3 py-2 text-sm leading-6 text-slate-200"><b>{h.times}×</b> {t(...tip)}</p>;
+      })}
+    </>
+  );
+}
+
+function LessonReport(props: LessonResultProps) {
+  const L = props.engine.lesson;
+  const t = useT();
+  const ch = L?.def.challenge;
   // Read the previous best before saving this run, then save once.
   const best = useMemo(() => {
+    if (!L) return { prev: null, isNew: false };
+    if (L.status === 'passed' && !L.def.challenge) savePassed(L.def.id, L.score);
     const prev = loadChallengeRecords()[L.def.id] ?? null;
     const isNew = !!(ch && L.rank && saveChallengeRecord(L.def.id, { rank: L.rank, timeS: L.elapsed, score: L.score }));
     return { prev, isNew };
   }, [L, ch]);
+  if (!L) return null;
+  const ok = L.status === 'passed';
+  const onNext = ok ? props.next : null;
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-7 text-white shadow-2xl">
+      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 p-7 text-white shadow-2xl">
         <div className={`text-sm font-semibold tracking-[0.3em] uppercase ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{ok ? t('Passed', '合格') : t('Not passed', '不合格')}</div>
         <h2 className="mt-1 text-2xl font-semibold">
           {t(L.def.title, L.def.titleJa)}
         </h2>
-        <div className="mt-4 flex items-end gap-3">
+        {!ch && <BehaviourCard review={L.review} kind={props.engine.params.kind ?? 'car'} />}
+        {(ch || L.def.stage === '検定') && <div className="mt-4 flex items-end gap-3">
           <div className={`font-mono text-6xl font-bold ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{L.score}</div>
           <div className="pb-2 text-slate-400">/ 100 · {t('pass', '合格')} {L.def.passScore}</div>
-        </div>
+        </div>}
         {ch && (
           <div className="mt-3 flex items-center gap-4 rounded-lg bg-white/5 px-4 py-3">
             {L.rank && <div className={`font-mono text-5xl font-black ${RANK_COLOUR[L.rank]}`}>{L.rank}</div>}
@@ -203,8 +329,10 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
             </div>
           </div>
         )}
+        {ok && LICENCE[L.def.id] && <p className="mt-3 rounded-lg bg-amber-400/15 px-4 py-3 font-semibold text-amber-200">{t(...LICENCE[L.def.id])}</p>}
+        {!ok && !ch && <p className="mt-2 text-sm text-slate-300">{t('Don’t worry, everybody repeats a lesson now and then. Pass this one to open the next.', '大丈夫、だれでもやり直すことがあります。合格すると次の教習に進めます。')}</p>}
         {L.failReason && !ok && <p className="mt-2 text-sm text-red-200">{t(L.failReason, L.failReasonJa || L.failReason)}</p>}
-        <h3 className="mt-5 text-sm font-semibold text-slate-300">{t('Deductions', '減点')}</h3>
+        <h3 className="mt-5 text-sm font-semibold text-slate-300">{t('What the instructor noted', '教官の記録')}</h3>
         {L.deductions.length === 0 ? (
           <p className="text-sm text-slate-400">{t('None — excellent driving.', 'なし — すばらしい運転です。')}</p>
         ) : (
@@ -228,11 +356,11 @@ export function LessonResult(props: { engine: SimulationEngine; onRetry: () => v
           <button type="button" onClick={props.onSummary} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             📊 {t('Full report', '詳細レポート')}
           </button>
-          <button type="button" onClick={props.onRetry} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
-            {t('Retry', 'もう一度')} ↻
+          <button type="button" onClick={props.onRetry} className={ok ? 'rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10' : 'rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500'}>
+            {ok ? t('Retry', 'もう一度') : ch ? t('Try again', 'もう一度挑戦') : t('Take this lesson again', 'この教習をもう一度')} ↻
           </button>
-          {props.onNext && (
-            <button type="button" autoFocus onClick={props.onNext} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500">
+          {onNext && (
+            <button type="button" autoFocus onClick={onNext} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500">
               {t('Next lesson', '次の教習')} ▶
             </button>
           )}

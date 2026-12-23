@@ -37,10 +37,12 @@ export function FeaturesPage() {
     ['traffic', t('Mixed AI traffic', '混在するAI交通')],
     ['pedestrians', t('Every kind of pedestrian', 'さまざまな歩行者')],
     ['signals', t('Japanese signals', '日本の信号')],
-    ['town', t('A Japanese town', '日本の街')],
+    ['town', t('Four Japanese maps', '日本の4つのマップ')],
     ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
-    ['police', t('Police and crossings', '警察と横断歩道')],
+    ['police', t('Fines and police', '反則金と警察')],
     ['school', t('Driving school', '教習所')],
+    ['errands', t('Get out and shop', '車を降りて買い物')],
+    ['learner', t('Learner report', '進度レポート')],
     ['cockpit', t('Cockpit and cameras', '運転席とカメラ')],
     ['weather', t('Time and weather', '時間帯と天気')],
     ['safety', t('Following distance and damage', '車間距離と損傷')],
@@ -262,8 +264,8 @@ export function FeaturesPage() {
         </p>
         <p>
           {t(
-            'AI cars overtake cyclists by moving out and slowing to a safe passing speed — the 2026 rule says drivers must keep a safe gap or slow down when passing a bicycle. If you ride a bicycle near the kerb, cars pass you the same way. Riders lean into turns and show indicators and brake lights.',
-            'AIの車は自転車を追い越すとき、横に間隔をあけて速度を落とします（2026年の改正で、自転車の側方を通過するときは安全な間隔をとるか徐行が必要）。自分が自転車で路肩寄りを走れば、車も同じように追い越します。',
+            'AI cars overtake cyclists by moving out and slowing to a safe passing speed — the 2026 rule says drivers must keep a safe gap or slow down when passing a bicycle. If you ride a bicycle near the kerb, cars pass you the same way. Every AI vehicle has a driver or rider you can see: they hold the wheel, look the way they turn, and keep a following distance of about two seconds or more, also behind you. Riders lean into turns and show indicators and brake lights.',
+            'AIの車は自転車を追い越すとき、横に間隔をあけて速度を落とします（2026年の改正で、自転車の側方を通過するときは安全な間隔をとるか徐行が必要）。自分が自転車で路肩寄りを走れば、車も同じように追い越します。AIの車にはすべて運転者が乗っていて、ハンドルを握り、曲がる方向を見て、あなたの車も含めて前の車と約2秒以上の車間距離をとります。',
           )}
         </p>
       </Feature>
@@ -351,11 +353,17 @@ export function FeaturesPage() {
       </Feature>
       <Figure src="/img/features/ped-signal-pushbutton.jpg" alt={t('Pedestrian signal with push button', '押しボタン式の歩行者用信号')} caption={t('Pedestrian signal on the shared pole, with the 押ボタン式 plate and the yellow push-button box.', '共用柱の歩行者用信号。「押ボタン式」の表示板と黄色い押しボタン箱。')} />
 
-      <Feature id="town" icon="🏙" title={t('A Japanese town', '日本の街')} img="/img/features/river-bridge.jpg" caption={t('A wide junction by the Sakura River (桜川), with railings along its banks.', '桜川のそばの広い交差点。川岸には柵があります。')}>
+      <Feature id="town" icon="🏙" title={t('Four Japanese maps', '日本の4つのマップ')} img="/img/maps/mega-city.jpg" caption={t('Minato Chuo, the big city.', '大都市「みなと中央」。')}>
         <p>
           {t(
-            'Left-hand traffic with signals, push-button crossings, 止まれ, Zone 30 and school zones, a level crossing, curve mirrors, a river with bridges, a shrine, a convenience store, a school and a clinic you can drive to with the map.',
-            '左側通行、信号、押しボタン式横断歩道、止まれ、ゾーン30・スクールゾーン、踏切、カーブミラー、橋のかかる川、神社、コンビニ、学校、医院など。地図で目的地を選んで走れます。',
+            'Besides the driving school there is Sakuragaoka, an everyday town; Midorisato, a farming valley with rice fields, farmhouses and light traffic; and Minato Chuo, a city of skyscrapers and multi-lane avenues with buses and crowds. Streets have real-looking homes, cherry trees, grass, vending machines, post boxes and phone booths.',
+            '教習所のほかに、日常の街「桜ヶ丘」、田んぼと農家が広がる交通量の少ない「みどり里」、高層ビルと多車線の大通りにバスと人があふれる「みなと中央」。住宅・桜・草・自動販売機・郵便ポスト・公衆電話も本物らしく並びます。',
+          )}
+        </p>
+        <p>
+          {t(
+            'In town: left-hand traffic with signals, push-button crossings, 止まれ, Zone 30 and school zones, a level crossing, curve mirrors, a river with bridges, a shrine, a convenience store, a school and a clinic you can drive to with the map.',
+            '街には：左側通行、信号、押しボタン式横断歩道、止まれ、ゾーン30・スクールゾーン、踏切、カーブミラー、橋のかかる川、神社、コンビニ、学校、医院など。地図で目的地を選んで走れます。',
           )}
         </p>
       </Feature>
@@ -372,17 +380,35 @@ export function FeaturesPage() {
       <Feature id="school" icon="🏫" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/features/school-campus.jpg" alt={t('Driving-school course', '教習所コース')} caption={t('The driving school from above: the canal with bridges, sakura trees and flower beds, the curves and the open practice area.', '上から見た教習所：橋のかかる水路、桜並木と花壇、カーブ、広い練習エリア。')}>
         <p>
           {t(
-            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor who scores you out of 100, plus timed missions with rewards. The course now has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
-            '教習所コースで S字・クランク・坂道発進・踏切・駐車。教官が100点満点で採点します。報酬つきのタイムミッションもあります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
+            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor in the seat beside you, plus timed missions with rewards and four extra S-curve challenges. The full course has 22 lessons from starting the engine to the final test. Each opens when you pass the one before, and you pass on how you drive: keep repeating a mistake and you take the lesson again. The course now has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
+            '教習所コースで S字・クランク・坂道発進・踏切・駐車。隣に座る教官が指導します。報酬つきのタイムミッションと、S字の追加チャレンジ4つもあります。教習は発進から卒業検定まで全22課。合格すると次の課が開き、同じミスをくり返すともう一度受けることになります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
           )}
         </p>
       </Feature>
 
-      <Feature id="police" icon="🚓" title={t('Police chases and crossings', '警察の追跡と横断歩道')}>
+      <Feature id="errands" icon="🛍" title={t('Get out, shop, drive on', '車を降りて買い物')} img="/img/features/shop.jpg" alt={t('Inside the shop', '店の中')} caption={t('Take what is on your list, pay at the counter, then drive it to the right place in time.', 'リストの商品を取り、レジで支払い、時間内に届けましょう。')}>
         <p>
           {t(
-            'Ordinary violations give fines and points, as in Japan. The police only chase you when the fines add up to ¥300,000 or more, or after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If you bump into a pedestrian, they call out 「すみません！」 in their own voice.',
-            '通常の違反は日本と同じく反則金と点数。警察が追跡するのは、反則金の合計が30万円以上になったとき、または時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。歩行者にぶつかると、その歩行者が「すみません！」と声を上げます。',
+            'Park at a shop, get out, walk in, take things off the shelf, pay and get back in, by car, motorbike or bicycle. When you get back into a car you go through the start-up steps again: seatbelt, brake, engine, gear, parking brake, checks. Three timed errands (two in the town, one in the countryside) turn it into a challenge. With the instructor and in tests you stay in the car.',
+            '店に止めて車を降り、中に入り、棚から商品を取り、支払って乗り直せます（車・バイク・自転車）。車に乗り直すと、シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認の発進手順をもう一度行います。制限時間つきの買い出しミッションは3つ（街に2つ、田舎に1つ）。教官との教習やテスト中は降りられません。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="learner" icon="📄" title={t('Progress report for driving schools', '教習所に見せる進度レポート')}>
+        <p>
+          {t(
+            'One PDF about how a new driver is learning: lessons passed and tries needed, faults per 10 minutes from the first drive to the latest, faults that keep coming back and whether they are getting fewer, advice, and lines for the instructor’s notes. The record stays in the browser.',
+            '新しいドライバーの上達がわかる1つのPDF：合格した教習と回数、最初から最近までの10分あたりのミス、繰り返すミスとその増減、アドバイス、教官の所見欄。記録はブラウザの中だけに保存されます。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="police" icon="🚓" title={t('Fines and police', '反則金と警察')}>
+        <p>
+          {t(
+            'Ordinary violations give fines and points, as in Japan. The amounts are those the Japanese police publish. The police come only after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If you bump into a pedestrian, they call out 「すみません！」 in their own voice.',
+            '通常の違反は日本と同じく反則金と点数。金額は警察の公表どおり。警察が来るのは、時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。歩行者にぶつかると、その歩行者が「すみません！」と声を上げます。',
           )}
         </p>
       </Feature>
@@ -423,8 +449,8 @@ export function FeaturesPage() {
       <Feature id="devices" icon="📱" title={t('PC, tablet, phone and steering wheels', 'PC・タブレット・スマホ・ハンコン')}>
         <p>
           {t(
-            'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons); on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and steering wheels with pedals are supported. If it is slow, ',
-            'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になり、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・ハンドル＆ペダルに対応。重い場合は',
+            'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons); on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and USB steering wheels with pedals (Fanatec, Logitech G29, Thrustmaster and others) are supported: plug in and drive, a message helps if a driver is missing, and a guided set-up covers any other wheel. If it is slow, ',
+            'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になり、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・USBハンドル＆ペダル（Fanatec・Logitech G29・Thrustmaster など）に対応。つなぐだけで使え、ドライバーがないときは画面でお知らせし、その他の機種もガイド付きで設定できます。重い場合は',
           )}
           <Link to="/install" className="text-blue-800 underline">
             {t('install it on your computer', '自分のPCにインストール')}
@@ -473,10 +499,10 @@ export function FeaturesPage() {
               {(
                 [
                   [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
-                  [t('Runs on', '動作環境'), t('Any browser: PC, Mac, tablet, phone. Nothing to install; works offline from a static build', 'ブラウザだけ：PC・Mac・タブレット・スマホ。インストール不要、静的ビルドでオフライン可'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac, tablet or phone, or as a Windows / Mac app that works offline', 'PC・Mac・タブレット・スマホのブラウザ、またはオフラインで動くWindows・Macアプリ'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
                   [t('Engine', 'エンジン'), t('TypeScript + three.js (light, starts in seconds)', 'TypeScript + three.js（軽量、数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
-                  [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police pull-overs', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、警察の取り締まり'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
+                  [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
                   [t('Player vehicles', '操作できる乗り物'), t('RHD cars (kei to SUV, AT/MT), 原付, 250 cc, 1000 cc sports, 1300 cc cruiser, city bicycle, electric-assist bicycle', '右ハンドル車（軽〜SUV、AT/MT）、原付、250cc、1000ccスポーツ、1300ccクルーザー、ママチャリ、電動アシスト自転車'), t('Many cars, plus motorbikes and bicycles as vehicle blueprints, in right-hand traffic', '多数の車、バイク・自転車もブループリントとして用意（右側通行）')],
                   [t('Electric-assist bicycle', '電動アシスト自転車'), t('Yes — legal assist curve, battery drain, warnings, swap or pedal on', 'あり：法定の補助曲線、バッテリー消費、警告、交換またはアシストなし走行'), t('No built-in assist or battery model', '補助やバッテリーのモデルはなし')],
                   [t('Cyclist behaviour', '自転車の行動'), t('AI cyclists ride in the lane, on the 路側帯 strip or slowly on the pavement, yield to walkers, avoid right turns', 'AI自転車が車線・路側帯・歩道（徐行）を走り、歩行者に譲り、右折を避ける'), t('Cyclists are driven like other vehicles in the lanes', '自転車は他の車両と同じく車線を走行')],

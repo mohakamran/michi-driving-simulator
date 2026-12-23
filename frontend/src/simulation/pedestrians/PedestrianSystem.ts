@@ -1,6 +1,6 @@
 import type { ObstacleTag, SpatialHash } from '../physics/collision';
 import type { CrosswalkGeometry, RoadNetwork } from '../maps/RoadNetwork';
-import { leftOf } from '../maps/RoadNetwork';
+import { cornerArc, leftOf } from '../maps/RoadNetwork';
 import type { SignalController, SignalGroup } from '../traffic-lights/SignalController';
 import { PushButtonSignal } from '../traffic-lights/PushButtonSignal';
 import { makePolyline, projectOnPolyline, samplePolyline, type PathPose, type Polyline } from '../traffic/polyline';
@@ -27,9 +27,10 @@ export interface CrossingLink {
  * walk / wait / cross: normal behaviour. stagger: pushed at low speed;
  * down: knocked over (sliding, then lying); rising: getting up; return:
  * walking back to the sidewalk after an incident. bridge: walking over a footbridge (歩道橋): up the
- * stairs, across the deck, down the other side.
+ * stairs, across the deck, down the other side. dart: staged by the reaction test: a child at the kerb
+ * who runs into the road after a ball, picks it up and goes back.
  */
-export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return' | 'bridge';
+export type PedMode = 'walk' | 'wait' | 'cross' | 'stagger' | 'down' | 'rising' | 'return' | 'bridge' | 'dart';
 /** Age group: child (~6–12), teen (~13–19), adult (20–64), elderly (65+). */
 export type PedKind = 'child' | 'teen' | 'adult' | 'elderly';
 export type PedGender = 'female' | 'male';
@@ -41,6 +42,8 @@ const SIDESTEP_AFTER = 1.5;
 const SIDESTEP_SPEED = 0.7;
 /** No room to step round after this long: squeeze past (otherwise a car waiting for them and they wait for ever). */
 const SQUEEZE_AFTER = 5;
+/** A child running after a ball (m/s). */
+export const DART_SPEED = 3.2;
 /** Usual sideways spread on the pavement, and how far someone steps out to get round a vehicle (m). */
 const WALK_OFFSET = 0.45;
 const WALK_SIDESTEP_MAX = 1.1;
@@ -126,6 +129,8 @@ export interface Pedestrian {
   elev: number;
   /** Walking over a footbridge: the route and the distance along it (horizontal metres). */
   bridge: { pts: RoutePoint[]; cum: number[]; d: number } | null;
+  /** Staged run into the road (reaction test): waiting at the kerb until `go`. */
+  dart?: { out: Vec2; go: boolean; pause: number } | null;
 }
 
 /** Up on a footbridge (above the traffic): not in the road, cannot be hit by or block a vehicle. */
@@ -229,16 +234,15 @@ export class PedestrianSystem {
       const z0 = b.min.z + sw.minZ / 2;
       const z1 = b.max.z - sw.maxZ / 2;
       if (sw.minX && sw.maxX && sw.minZ && sw.maxZ) {
-        this.addPath(
-          [
-            { x: x0, z: z0 },
-            { x: x1, z: z0 },
-            { x: x1, z: z1 },
-            { x: x0, z: z1 },
-            { x: x0, z: z0 },
-          ],
-          true,
-        );
+        // Round each corner the kerb is rounded at, staying in the middle of the pavement.
+        const round = (x: number, z: number, xFirst: boolean): Vec2[] => {
+          const c = this.network.corners.find((k) => Math.hypot(k.centre.x - x, k.centre.z - z) < k.r * 1.5 && k.sx * (k.centre.x - x) > 0 && k.sz * (k.centre.z - z) > 0);
+          if (!c) return [{ x, z }];
+          const arc = cornerArc(c, Math.abs(c.centre.x - x), Math.abs(c.centre.z - z), 5);
+          return xFirst ? arc : arc.reverse();
+        };
+        const pts = [...round(x0, z0, false), ...round(x1, z0, true), ...round(x1, z1, false), ...round(x0, z1, true)];
+        this.addPath([...pts, pts[0]], true);
         continue;
       }
       const ax0 = b.min.x + 1;
@@ -350,6 +354,9 @@ export class PedestrianSystem {
           break;
         case 'bridge':
           this.overBridge(p, dt);
+          break;
+        case 'dart':
+          this.runOut(p, dt);
           break;
         default:
           this.incident(p, dt);
@@ -512,6 +519,92 @@ export class PedestrianSystem {
     p.dir = fwd.x * Math.sin(p.pose.yaw) + fwd.z * Math.cos(p.pose.yaw) >= 0 ? 1 : -1;
     const left = leftOf(fwd);
     p.offset = Math.max(-1.6, Math.min(1.6, (here.x - tmp.x) * left.x + (here.z - tmp.z) * left.z));
+  }
+
+  /** Reaction test: make sure at least `n` of the pedestrians are children (call before anything is drawn). */
+  ensureChildren(n: number): void {
+    let have = this.peds.filter((p) => p.kind === 'child').length;
+    for (const p of this.peds) {
+      if (have >= n) return;
+      if (p.kind === 'child') continue;
+      p.kind = 'child';
+      p.traits = this.traitsFor('child', p.gender);
+      p.height = this.heightOf('child', p.gender);
+      p.speed = this.walkSpeed('child', p.gender);
+      have++;
+    }
+  }
+
+  /**
+   * Reaction test: bring a child to `kerb`, ready to run to `out`. Takes someone the driver cannot be
+   * looking at (far away, or behind); returns the pedestrian's index, or null if there is nobody.
+   */
+  stageChild(kerb: Vec2, out: Vec2, driver: Vec2): number | null {
+    let best = -1;
+    let far = 70;
+    this.peds.forEach((p, i) => {
+      if (p.kind !== 'child' || (p.mode !== 'walk' && p.mode !== 'wait')) return;
+      const d = Math.hypot(p.pose.x - driver.x, p.pose.z - driver.z);
+      if (d > far) {
+        far = d;
+        best = i;
+      }
+    });
+    if (best < 0) return null;
+    const p = this.peds[best];
+    p.mode = 'dart';
+    p.crossing = null;
+    p.bridge = null;
+    p.elev = 0;
+    p.offset = 0;
+    p.dart = { out: { ...out }, go: false, pause: 0 };
+    p.pose.x = p.prev.x = kerb.x;
+    p.pose.z = p.prev.z = kerb.z;
+    p.pose.yaw = p.prev.yaw = Math.atan2(out.x - kerb.x, out.z - kerb.z);
+    // From here on this child belongs to the pavement they stand on.
+    let near = Infinity;
+    for (const path of this.paths) {
+      const pr = projectOnPolyline(path, kerb);
+      if (pr.dist < near) {
+        near = pr.dist;
+        p.path = path.id;
+        p.s = pr.s;
+      }
+    }
+    return best;
+  }
+
+  /** `run`: off into the road. Otherwise the child just walks on along the pavement. */
+  releaseChild(i: number, run = false): void {
+    const p = this.peds[i];
+    if (p.mode !== 'dart' || !p.dart) return;
+    if (run) p.dart.go = true;
+    else {
+      p.dart = null;
+      p.resume = 'walk';
+      p.mode = 'return';
+    }
+  }
+
+  private runOut(p: Pedestrian, dt: number): void {
+    const d = p.dart!;
+    if (!d.go) return;
+    const dx = d.out.x - p.pose.x;
+    const dz = d.out.z - p.pose.z;
+    const left = Math.hypot(dx, dz);
+    if (left > 0.05) {
+      const step = Math.min(left, DART_SPEED * dt);
+      p.pose.x += (dx / left) * step;
+      p.pose.z += (dz / left) * step;
+      p.phase += (DART_SPEED * dt * 2 * Math.PI) / strideOf(p);
+      return;
+    }
+    // Picks up the ball, then walks back to the pavement.
+    d.pause += dt;
+    if (d.pause < 2.2) return;
+    p.dart = null;
+    p.resume = 'walk';
+    p.mode = 'return';
   }
 
   /** Step out round any pole the pedestrian is about to walk into (keeps them from passing through it). */

@@ -1,4 +1,5 @@
-import { DEFAULT_WHEEL, type WheelConfig } from './GamepadControls';
+import type { WheelConfig } from './GamepadControls';
+import { DEFAULT_WHEEL } from './wheelDefaults';
 
 /**
  * Known sim-racing wheels and game controllers, recognised from the Gamepad
@@ -20,6 +21,8 @@ export interface WheelProfile {
   kind: 'wheel' | 'pedals' | 'gamepad';
   /** Typical physical rotation lock-to-lock (degrees), for the UI. */
   rotationDeg?: number;
+  /** Pedal axes differ between models or modes: ask the player to press them once. */
+  varies?: boolean;
   match: (id: string, vendor: string, product: string) => boolean;
   config: Partial<WheelConfig>;
 }
@@ -51,13 +54,25 @@ const SPLIT_PEDALS = {
 
 export const WHEEL_PROFILES: WheelProfile[] = [
   {
+    id: 'pedal-set',
+    brand: 'USB pedals',
+    models: 'Fanatec / Heusinkveld / Thrustmaster T-LCM / MOZA SR-P (USB)',
+    kind: 'pedals',
+    match: (id) => has(id, 'pedal', 'T-LCM', 'SR-P', 'Heusinkveld'),
+    config: {
+      throttle: { axis: 0, rest: -1, full: 1 },
+      brake: { axis: 1, rest: -1, full: 1 },
+    },
+  },
+  {
     id: 'logitech-g29',
     brand: 'Logitech',
-    models: 'G29 / G920 / G923 Driving Force',
+    models: 'G29 / G920 / G923 / G PRO',
     kind: 'wheel',
     rotationDeg: 900,
-    match: (id, v, p) => (v === '046d' && ['c24f', 'c262', 'c266', 'c267', 'c26d', 'c26e'].includes(p)) || has(id, 'G29', 'G920', 'G923'),
-    // Paddles 4 / 5, cross 0, square 1, circle 2, triangle 3, options 9 (PlayStation layout).
+    match: (id, v, p) => (v === '046d' && ['c24f', 'c262', 'c266', 'c26e', 'c268', 'c272'].includes(p)) || has(id, 'G29', 'G920', 'G923'),
+    // Paddles 4 / 5, cross 0, square 1, circle 2, triangle 3, R2 / L2 6 / 7, options 9, centre button 23,
+    // Driving Force Shifter 12–18 (PlayStation layout).
     config: {
       steerAxis: 0,
       ...SPLIT_PEDALS,
@@ -70,7 +85,13 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         camera: 2,
         pause: 9,
         autostart: 8,
-        horn: -1,
+        horn: 23,
+        gearUp: 4,
+        gearDown: 5,
+        indicatorLeft2: 7,
+        indicatorRight2: 6,
+        gears: [12, 13, 14, 15, 16, 17],
+        gearR: 18,
       },
     },
   },
@@ -79,8 +100,9 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'Logitech',
     models: 'G27 / G25 / Driving Force GT / Momo',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 900,
-    match: (id, v, p) => (v === '046d' && ['c29b', 'c299', 'c29a', 'c298', 'c295', 'ca03', 'c294'].includes(p)) || has(id, 'G27', 'G25', 'Driving Force GT', 'MOMO'),
+    match: (id, v, p) => (v === '046d' && ['c29b', 'c299', 'c29a', 'c298', 'c295', 'ca03'].includes(p)) || has(id, 'G27', 'G25', 'Driving Force GT', 'MOMO'),
     config: {
       steerAxis: 0,
       throttle: { axis: 2, rest: 1, full: -1 },
@@ -95,6 +117,8 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 9,
         autostart: 8,
         horn: -1,
+        gearUp: 4,
+        gearDown: 5,
       },
     },
   },
@@ -103,6 +127,7 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'Thrustmaster',
     models: 'T300 RS / T150 / T248 / TMX / T-GT / TX / T128',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 900,
     match: (id, v) => v === '044f' || has(id, 'Thrustmaster', 'T300', 'T150', 'T248', 'TMX'),
     config: {
@@ -119,6 +144,8 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 9,
         autostart: 8,
         horn: -1,
+        gearUp: 0,
+        gearDown: 1,
       },
     },
   },
@@ -127,6 +154,7 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'Fanatec',
     models: 'CSL DD / GT DD Pro / ClubSport / Podium / CSL Elite',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 1080,
     match: (id, v) => v === '0eb7' || has(id, 'Fanatec', 'FANATEC'),
     config: {
@@ -143,6 +171,8 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 9,
         autostart: 8,
         horn: -1,
+        gearUp: 5,
+        gearDown: 4,
       },
     },
   },
@@ -151,6 +181,7 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'MOZA',
     models: 'R3 / R5 / R9 / R12 / R16 / R21 bases',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 900,
     match: (id, v) => v === '346e' || has(id, 'MOZA', 'Gudsen'),
     config: {
@@ -167,6 +198,8 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 9,
         autostart: 8,
         horn: -1,
+        gearUp: 5,
+        gearDown: 4,
       },
     },
   },
@@ -175,6 +208,7 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'Simagic / Simucube / Cammus',
     models: 'Alpha / M10 / Simucube 2 / Cammus C5, C12',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 900,
     match: (id, v) => v === '3670' || v === '16d0' || has(id, 'Simagic', 'Simucube', 'Cammus'),
     config: {
@@ -191,6 +225,8 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 7,
         autostart: 6,
         horn: -1,
+        gearUp: 1,
+        gearDown: 0,
       },
     },
   },
@@ -199,6 +235,7 @@ export const WHEEL_PROFILES: WheelProfile[] = [
     brand: 'HORI / PXN',
     models: 'Racing Wheel Apex / Overdrive, PXN V900 / V10',
     kind: 'wheel',
+    varies: true,
     rotationDeg: 270,
     match: (id, v) => v === '0f0d' || v === '11ff' || has(id, 'HORI', 'PXN'),
     config: {
@@ -216,18 +253,9 @@ export const WHEEL_PROFILES: WheelProfile[] = [
         pause: 9,
         autostart: 8,
         horn: -1,
+        gearUp: 5,
+        gearDown: 4,
       },
-    },
-  },
-  {
-    id: 'pedal-set',
-    brand: 'Standalone pedals',
-    models: 'Fanatec / Heusinkveld / Thrustmaster T-LCM / MOZA SR-P (USB)',
-    kind: 'pedals',
-    match: (id) => has(id, 'pedal', 'T-LCM', 'SR-P', 'Sprint', 'Ultimate'),
-    config: {
-      throttle: { axis: 0, rest: -1, full: 1 },
-      brake: { axis: 1, rest: -1, full: 1 },
     },
   },
   {

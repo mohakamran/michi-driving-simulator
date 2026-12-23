@@ -70,6 +70,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
   name: 'Japanese Urban Neighbourhood (Sakuragaoka)',
   bounds: { min: { x: -210, z: -170 }, max: { x: 210, z: 170 } },
   junctionFlare: 2,
+  bendRadius: 9,
   river: { x: -132, width: 10, name: 'Sakura River', nameJa: '桜川' },
   intersections: [
     {

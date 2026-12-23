@@ -57,6 +57,10 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
   const CAMERA_LABEL: Record<string, string> = {
     chase: t('Chase view', '後方視点'),
     far: t('Far chase', '遠景視点'),
+    passenger: t('Passenger seat', '助手席視点'),
+    rear: t('Back seat', '後部座席視点'),
+    side: t('Kerb side', '左側面視点'),
+    drone: t('Drone', 'ドローン視点'),
     hood: t('Bonnet view', 'ボンネット視点'),
     bumper: t('Bumper view', 'バンパー視点'),
     cinematic: t('Cinematic', 'シネマ視点'),
@@ -113,7 +117,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
       </div>
 
       {/* Indicators (with their keys) and the light tell-tales */}
-      <div className={`absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5 ${touch ? 'hidden' : ''}`}>
+      <div className={`absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-5 ${touch || hud.onFoot ? 'hidden' : ''}`}>
         <IndicatorLamp side="left" on={hud.indicator === 'left'} blink={blink} keyName="Q" label={t('Left', '左')} />
         <div className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300">
           <span
@@ -144,7 +148,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
       </div>
 
       {/* Upcoming control */}
-      {hud.control && (
+      {hud.control && !hud.onFoot && (
         <div className={`absolute left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-slate-950/55 px-3 py-2 text-xs backdrop-blur-sm ${compact ? 'top-24 origin-top scale-75' : 'top-4'}`}>
           {hud.control.control === 'signal' ? (
             <div className="flex gap-1.5 rounded bg-slate-800 px-1.5 py-1">
@@ -187,7 +191,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
       </div>
 
       {/* Speed cluster */}
-      <div ref={speedRef} className={`absolute flex items-end gap-3 ${compact ? 'top-10 left-1/2 origin-top -translate-x-1/2 scale-[0.6]' : touch ? 'top-14 left-1/2 origin-top -translate-x-1/2 scale-75' : 'bottom-5 right-5'}`}>
+      <div ref={speedRef} className={`absolute ${hud.onFoot ? 'hidden' : 'flex'} items-end gap-3 ${compact ? 'top-10 left-1/2 origin-top -translate-x-1/2 scale-[0.6]' : touch ? 'top-14 left-1/2 origin-top -translate-x-1/2 scale-75' : 'bottom-5 right-5'}`}>
         {(hud.slippery || hud.slip) && (
           <div className="flex flex-col items-end gap-1.5">
             {hud.slip && (
@@ -267,7 +271,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
       </div>
 
       {/* Damage + camera */}
-      <div className={`absolute bottom-5 left-5 rounded-md ${touch ? 'hidden' : ''} bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
+      <div className={`absolute bottom-5 left-5 rounded-md ${touch || hud.onFoot ? 'hidden' : ''} bg-slate-950/55 px-3 py-2 text-xs leading-5 backdrop-blur-sm ${cameraMode === 'driver' ? 'max-w-[200px]' : ''}`}>
         <div className="flex items-center gap-2">
           <span className="text-slate-300" title={t(`At 100% your ${noun.en} is out of action and the ${kind && kind !== 'car' ? 'ride' : 'drive'} ends`, `100% になると${noun.ja}は動かなくなり、走行は終了します`)}>
             {t('Damage', '損傷')}

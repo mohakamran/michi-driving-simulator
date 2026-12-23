@@ -7,7 +7,7 @@ import type { Vec2 } from '../../utils/math';
  *
  * Phase 1 limitation: road segments must be axis-aligned (parallel to X or Z).
  */
-export type CentreLineStyle = 'yellow-solid' | 'white-dashed' | 'white-solid';
+export type CentreLineStyle = 'yellow-solid' | 'white-dashed' | 'white-solid' | 'none';
 export type RoadKind = 'arterial' | 'collector' | 'residential';
 export type IntersectionControl = 'signal' | 'stop' | 'none';
 
@@ -130,6 +130,17 @@ export interface ParkingBayDef {
 export interface MapDef {
   /** 'urban' street network or 'school' (enclosed driving-school course). */
   kind?: 'urban' | 'school';
+  /** Look of an 'urban' map: 'town' (default), 'city' (towers) or 'country' (fields and hamlets). */
+  style?: 'town' | 'city' | 'country';
+  /** Multiply the chosen number of vehicles / pedestrians for this map (default 1). */
+  trafficScale?: number;
+  pedestrianScale?: number;
+  /** Share of buses and trucks in the traffic (default 0.12). */
+  heavyShare?: number;
+  /** Country maps: where houses stand (everything else is farmland). */
+  villages?: { x: number; z: number; r: number }[];
+  /** Railway running east–west across the whole map at this z (add a railCrossing per road it meets). */
+  railZ?: number;
   /** Fenced campus area (school maps): blocks inside are not filled with houses. */
   campus?: { min: Vec2; max: Vec2 };
   coursePieces?: CoursePieceDef[];
@@ -147,6 +158,8 @@ export interface MapDef {
    * pivoting inside a box no wider than the roads.
    */
   junctionFlare?: number;
+  /** Radius (m) of the inner kerb where a road simply bends (two arms at a right angle). Default: as at junctions. */
+  bendRadius?: number;
   /** A north–south river (canal with stone embankments) crossing the town; roads cross it on bridges. */
   river?: { x: number; width: number; name: string; nameJa: string };
   intersections: IntersectionDef[];

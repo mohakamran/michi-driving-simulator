@@ -13,11 +13,11 @@ automatic Vercel redeploy.
 | 6 | **Session results dashboard** | Results page after every drive (and from the lesson result card): headline figures, driving-style meters (within limit, smooth, signalled, stopped), linked speed / pedal / acceleration charts with a shared crosshair, route map coloured by speed with violation, collision, harsh-manoeuvre and near-miss markers, time per speed band, event and violation lists, all counts; downloads: 3-page PDF report (made in the browser, Japanese or English), summary CSV, telemetry CSV, events CSV, metadata JSON. | ✅ done |
 | 7 | **Full play-through review** | Played every mode on both maps. Fixes: rear-view mirror size and mounting in every car, nav-screen text clipped by the meter hood, driver-view HUD overlap. Timed missions on both maps (three new school-course missions) with reward points: on-time base, time bonus, clean-run bonus, deductions per violation and collision, live reward in the mission panel, breakdown on the result card and dashboard, bests and running total saved in the browser. Docs, README and screenshots refreshed; ~45 fps in town with rain and medium traffic. | ✅ done |
 | 8 | **Realism pass** | Other cars in random body types and a wide colour range (school training cars too); steering wheel and hands turn the right way, with push-pull hand-over at full lock; dashboard with cabin lighting, round chrome vents, hazard switch, climate panel, screen bezel and meter hood; solid hill-ramp sides, pedestrian-signal poles, sign-board and bus-stop poles; hedges, azaleas and safety-slogan boards at the school; planters, shop A-boards and 飛び出し注意 figures in town; six parking challenges (Lv 1–6) in the garage menu. | ✅ done |
+| 9 | **Real vehicles, new maps, full course** | Licensed 3-D vehicles and people, mega city and countryside, 22-lesson course judged on behaviour, reaction test, Windows and Mac apps built on every push, USB wheel detection and set-up, getting out to shop, learner progress PDF. | ✅ done |
 
 ## Notes
 
-- Real brand names and logos (e.g. FamilyMart, Lawson, Toyota) are trademarks, so the
-  game uses original look-alike designs: the convenience stores and cars are styled like
-  Japanese ones but carry fictional names.
-- All models, textures and sounds stay procedural (generated in code); no downloaded
-  assets unless the owner approves a specific CC0 asset.
+- Real vehicle models are used under free licences and credited (`credits.ts`); shops and companies
+  in the maps carry made-up names.
+- Later ideas: a much larger school course with more slopes, force feedback for steering wheels,
+  recorded engine sounds and a natural instructor voice.

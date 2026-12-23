@@ -1,3 +1,4 @@
+import { junctionBox } from '../../simulation/maps/RoadNetwork';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import type { SessionReport } from '../../simulation/telemetry/report';
 import { STATUS, markerPath } from './TimeChart';
@@ -80,8 +81,8 @@ export function drawRouteMap(g: CanvasRenderingContext2D, engine: SimulationEngi
     g.fillRect(rx, rz, rw, rh);
   }
   for (const ix of engine.network.intersections) {
-    const p = ix.def.position;
-    g.fillRect(X(p.x - ix.halfX), Z(p.z - ix.halfZ), S(ix.halfX * 2), S(ix.halfZ * 2));
+    const q = junctionBox(ix);
+    g.fillRect(X(q.minX), Z(q.minZ), S(q.maxX - q.minX), S(q.maxZ - q.minZ));
   }
   g.strokeStyle = '#ffffff';
   for (const c of engine.map.coursePieces ?? []) {

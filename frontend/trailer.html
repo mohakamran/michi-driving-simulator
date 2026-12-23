@@ -34,7 +34,7 @@
       // ── Shot list (≈ 62 s) ──────────────────────────────────────────────
       const base = { mapId: 'jp-urban-01', mode: 'free', vehicleId: 'compact-rhd', color: '', traffic: 'low', pedestrians: 'medium', environment: { timeOfDay: 'day', weather: 'clear' }, penaltyFeedback: false };
       const SHOTS = [
-        { card: 'intro', dur: 4 },
+        { card: 'intro', dur: 3 },
         { setup: {}, cam: 'Chase', at: [-96, -4.875, Math.PI / 2], speed: 11, dur: 4.5, cap: ['A Japanese town. In your browser.', '日本の街を、ブラウザで。'] },
         { setup: {}, cam: 'Driver', at: [-62, -4.875, Math.PI / 2], speed: 10, dur: 4.5, cap: ['Right-hand drive · live mirrors', '右ハンドル・リアルタイムのミラー'] },
         { card: 'Three ways to ride', sub: '車・バイク・自転車', dur: 2.2 },
@@ -44,6 +44,9 @@
         { card: 'Train like a real driving school', sub: '本物の教習所のように', dur: 2.4 },
         { setup: { mapId: 'jp-school-01' }, cam: 'Chase', spawn: true, speed: 7, dur: 4.5, cap: ['Driving-school course · scored out of 100', '教習所コース・100点満点で採点'] },
         { setup: { mapId: 'jp-school-01', vehicleId: 'kei-wagon' }, cam: 'Driver', spawn: true, skip: 60, speed: 6, dur: 3.5, cap: ['Crank, S-curve, hill start, level crossing', 'クランク・S字・坂道発進・踏切'] },
+        { card: 'Four Japanese maps', sub: '日本の4つのマップ', dur: 2 },
+        { setup: { mapId: 'jp-city-01', vehicleId: 'hybrid', traffic: 'medium' }, cam: 'Chase', spawn: true, speed: 11, dur: 4, cap: ['A mega city of skyscrapers', '高層ビルの大都市'] },
+        { setup: { mapId: 'jp-country-01', vehicleId: 'kei-truck' }, cam: 'Chase', spawn: true, speed: 10, dur: 4, cap: ['Quiet country roads', 'のどかな田舎道'] },
         { card: 'Day. Night. Rain.', sub: '昼・夜・雨', dur: 2.2 },
         { setup: { environment: { timeOfDay: 'night', weather: 'clear' } }, cam: 'Driver', at: [-62, -4.875, Math.PI / 2], speed: 10, lights: true, dur: 4.5, cap: ['Night driving · headlights & street lights', '夜間走行・ヘッドライトと街灯'] },
         { setup: { environment: { timeOfDay: 'day', weather: 'rain' }, vehicleId: 'sedan-fr' }, cam: 'Chase', at: [60.5, 70, Math.PI], speed: 9, dur: 4.5, cap: ['Rain changes grip and visibility', '雨でグリップと視界が変化'] },
@@ -120,16 +123,14 @@
           text('道', W / 2, 300, 150, 'rgba(125,211,252,0.18)', 900);
           gradText('MICHI 道', 380, 120);
           text('Japanese Driving Simulator', W / 2, 440, 30, '#cbd5e1', 500);
-          if (t > 1.6) { g.globalAlpha = a * ease((t - 1.6) / 0.6); text('✦ A Muhammad Kamran production', W / 2, 520, 22, '#fcd34d', 600); }
         } else if (shot.card === 'outro1') {
-          gradText('Free. No install. Play now.', 340, 64);
-          text('Car · Motorbike · Bicycle  —  Town & Driving School', W / 2, 410, 26, '#cbd5e1', 500);
-          text('車・バイク・自転車 ― 街と教習所', W / 2, 455, 24, '#94a3b8', 500);
+          gradText('Free. Online, or as an app.', 340, 64);
+          text('Windows · Mac · Browser', W / 2, 410, 26, '#cbd5e1', 500);
+          text('Windows・Mac・ブラウザで', W / 2, 455, 24, '#94a3b8', 500);
         } else if (shot.card === 'outro2') {
           gradText('MICHI 道', 300, 110);
           text('michi-driving-sim.vercel.app', W / 2, 380, 36, '#fff', 700);
-          text('Play online  ·  Download offline  ·  Open source', W / 2, 440, 24, '#cbd5e1', 500);
-          text('✦ A Muhammad Kamran production', W / 2, 520, 20, '#fcd34d', 600);
+          text('Learn to drive in Japan  ·  Open source', W / 2, 440, 24, '#cbd5e1', 500);
         } else {
           gradText(shot.card, 360, 72);
           if (shot.sub) text(shot.sub, W / 2, 430, 30, '#cbd5e1', 500);

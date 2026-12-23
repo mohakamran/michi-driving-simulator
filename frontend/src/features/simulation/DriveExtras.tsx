@@ -7,6 +7,7 @@ import type { SimulationEngine } from '../../simulation/engine/SimulationEngine'
 import { useSimStore } from '../../stores/simStore';
 import { KeyGrid } from './GarageMenu';
 import { useT } from '../../i18n';
+import { REVOCATION_POINTS, RULE_ADVICE, SUSPENSION_POINTS } from '../../simulation/rules/japaneseRules';
 
 /** Mission status: in-game clock, deadline, countdown and rules. */
 export function MissionPanel() {
@@ -235,7 +236,8 @@ export function PoliceBanner() {
   const state = useSimStore((s) => s.hud.police);
   const simT = useSimStore((s) => s.hud.simTime);
   const t = useT();
-  if (state !== 'chase') return null;
+  if (state !== 'chase' && state !== 'pullover') return null;
+  const stop = state === 'pullover';
   const flash = Math.floor(simT * 3) % 2 === 0;
   return (
     <div
@@ -243,8 +245,74 @@ export function PoliceBanner() {
       style={{ borderColor: flash ? '#ff2a1a' : '#2a6bff', background: 'rgba(10,12,20,0.85)' }}
       role="status"
     >
-      <div className="text-lg font-bold">🚓 {t('POLICE — pull over and stop!', '停止しなさい！ 追跡中')}</div>
-      <div className="text-sm text-slate-200">{t('The patrol car is chasing you', 'パトカーが追跡しています')}</div>
+      <div className="text-lg font-bold">🚓 {stop ? t('Police: please pull over to the left', '左に寄せて停止してください') : t('POLICE — pull over and stop!', '停止しなさい！ 追跡中')}</div>
+      <div className="text-sm text-slate-200">
+        {stop ? t('Indicate left, slow down and stop at the kerb. Driving on becomes a chase.', '左の合図を出し、減速して路肩に停車します。走り続けると追跡になります。') : t('The patrol car is chasing you', 'パトカーが追跡しています')}
+      </div>
+    </div>
+  );
+}
+
+/** Traffic stop: the ticket (青切符 / 赤切符) with the law, the fine and what to do next time. */
+export function TicketOverlay({ engine }: { engine: SimulationEngine }) {
+  const state = useSimStore((s) => s.hud.police);
+  const t = useT();
+  const k = engine.police.ticket;
+  if (state !== 'ticket' || !k) return null;
+  const blue = k.colour === 'blue';
+  const licence =
+    k.totalPoints >= REVOCATION_POINTS
+      ? t(`${k.totalPoints} points: your licence would be revoked.`, `累積${k.totalPoints}点：免許取消しの対象です。`)
+      : k.totalPoints >= SUSPENSION_POINTS
+        ? t(`${k.totalPoints} points: your licence would be suspended (from 6 points).`, `累積${k.totalPoints}点：免許停止の対象です（6点以上）。`)
+        : t(`${k.totalPoints} of 6 points before a suspension.`, `累積${k.totalPoints}点（6点で免許停止）。`);
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3">
+      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl" role="alertdialog" aria-labelledby="ticket-title">
+        <div className={`px-5 py-3 text-white ${blue ? 'bg-sky-700' : 'bg-red-700'}`}>
+          <div className="text-xs opacity-80">{blue ? '交通反則告知書（青切符）' : '告知票（赤切符）'}</div>
+          <div id="ticket-title" className="text-xl font-bold">
+            🚓 {blue ? t('Blue ticket: traffic fine', '青切符：反則金') : t('Red ticket: criminal case', '赤切符：刑事手続き')}
+          </div>
+        </div>
+        <ul className="divide-y divide-slate-200 px-5">
+          {k.violations.map((v, i) => {
+            const a = RULE_ADVICE[v.rule.code];
+            return (
+              <li key={i} className="py-3 text-sm">
+                <div className="flex justify-between gap-3 font-semibold">
+                  <span>{t(v.rule.nameEn, v.rule.nameJa)}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {v.rule.fineJpy === null ? t('Court', '裁判') : `¥${v.rule.fineJpy.toLocaleString('ja-JP')}`} · {v.rule.points} {t('pt', '点')}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500">
+                  {t(a.lawEn, a.law)}
+                  {v.detail && ` · ${v.detail}`}
+                </div>
+                <div className="mt-1 text-slate-700">✅ {t(a.en, a.ja)}</div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm">
+          <div className="flex justify-between text-base font-bold">
+            <span>{t('Total', '合計')}</span>
+            <span className="tabular-nums">
+              ¥{k.fineJpy.toLocaleString('ja-JP')} · {k.points} {t('points', '点')}
+            </span>
+          </div>
+          <p className="mt-1 text-slate-600">{licence}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {blue
+              ? t('In real life you pay at a bank or post office within 7 days, and the case is closed.', '実際には、告知の翌日から7日以内に銀行か郵便局で納付すると、刑事手続きにはなりません。')
+              : t('In real life this goes to the prosecutor and a court, not a simple fine.', '実際には反則金では済まず、検察庁・裁判所での手続きになります。')}
+          </p>
+          <button type="button" autoFocus onClick={() => engine.police.acceptTicket(engine.simTime)} className="mt-3 w-full rounded-lg bg-slate-900 px-4 py-2.5 font-semibold text-white hover:bg-slate-700">
+            {t('I understand, continue driving', '理解しました。運転を続ける')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

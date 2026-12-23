@@ -1,0 +1,127 @@
+/**
+ * Takes the website's pictures from the running game, so they always show the current version.
+ *   npm run dev                       (in another terminal)
+ *   node scripts/screenshots.mjs [name …]      no name = all of them
+ * Needs a Chromium: set CHROME to its path. No packages: it talks to the browser directly.
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '../public/img');
+const BASE = process.env.BASE ?? 'http://localhost:5173';
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PI = Math.PI;
+const TOWN = 'jp-urban-01';
+const SCHOOL = 'jp-school-01';
+
+/** setup: drive settings · cam: camera name · at: [x, z, yaw] · speed: m/s kept up · run: code in the page · wait: s */
+const SHOTS = {
+  'town-cockpit': { cam: 'driver', at: [-62, -4.875, PI / 2], speed: 9 },
+  'school-course': { setup: { mapId: SCHOOL }, cam: 'chase', speed: 6, wait: 3 },
+  'guide/1-place': { menu: 0 },
+  'guide/2-mode': { menu: 1, setup: { mapId: SCHOOL } },
+  'guide/3-car': { menu: 2 },
+  'guide/4-conditions': { menu: 3 },
+  'guide/5-startup': { setup: { mapId: SCHOOL, mode: 'lesson:getting-started' }, cam: 'driver' },
+  'guide/6-lesson': { setup: { mapId: SCHOOL, mode: 'lesson:speed' }, cam: 'chase', run: 'e.autoStart?.()', speed: 5, wait: 3 },
+  'guide/7-mission': { setup: { mode: 'mission:lunch-errand' }, cam: 'driver', at: [-62, -4.875, PI / 2], speed: 9 },
+  'guide/8-mission-done': { setup: { mode: 'mission:first-day' }, run: "e.mission && Object.assign(e.vehicle.pos, e.destination.position)", wait: 5 },
+  'guide/9-results': { at: [-96, -4.875, PI / 2], speed: 10, wait: 12, after: "key('Escape'); await z(700); [...document.querySelectorAll('button')].find((b) => /End drive/.test(b.textContent)).click(); await z(2500);" },
+  'features/vehicle-picker': { menu: 2 },
+  'features/motorbikes': { menu: 2, setup: { vehicleId: 'motorcycle' } },
+  'features/ebike-picker': { menu: 2, setup: { vehicleId: 'ebike' } },
+  'features/test-menu': { menu: 1 },
+  'features/test-drive': { setup: { mode: 'test:2' }, cam: 'driver', at: [-62, -4.875, PI / 2], speed: 9 },
+  'features/bicycle-ride': { setup: { vehicleId: 'bicycle' }, cam: 'chase', at: [-60, -6.1, PI / 2], speed: 4 },
+  'features/bicycle-rider-view': { setup: { vehicleId: 'bicycle' }, cam: 'driver', at: [-60, -6.1, PI / 2], speed: 4 },
+  'features/ebike-ride': { setup: { vehicleId: 'ebike' }, cam: 'chase', at: [-60, -6.1, PI / 2], speed: 5 },
+  'features/ebike-battery-empty': { setup: { vehicleId: 'ebike' }, run: 'e.battery.wh = 0.01', speed: 3, wait: 3 },
+  'features/test-result': { setup: { mode: 'test:2' }, at: [-62, -4.875, PI / 2], speed: 9, wait: 20, after: "e.endSkillTest('time'); await z(2500);" },
+  // `view`: [from, to, field of view], or code that returns one.
+  'features/hospital-parking': { view: '[[-6, 24, 92], [-52, 2, 132], 50]' },
+  'features/river-bridge': { view: '[[-131, 10, 36], [-132, 0, -6], 55]' },
+  'features/school-campus': { setup: { mapId: SCHOOL }, view: '[[120, 62, 130], [0, 0, 5], 50]' },
+  // `near`: code giving somebody's pose; the car waits a little way off and the picture is taken from in front.
+  'features/pedestrians': { setup: { pedestrians: 'high' }, near: '(() => { const all = e.pedestrians.peds.map((a) => a.pose); const n = (a) => all.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) < 8).length; return all.sort((a, b) => n(b) - n(a))[0]; })()', dist: 6 },
+  'features/ai-cyclists': { setup: { traffic: 'high' }, near: "e.traffic.agents.filter((q) => q.style === 'bicycle').sort((a, b) => b.v - a.v)[0].pose", dist: 5 },
+  'features/heavy-bikes': { setup: { vehicleId: 'sport-1000' }, cam: 'chase', at: [-62, -4.875, PI / 2], speed: 11 },
+  'features/motorbike-rider-view': { setup: { vehicleId: 'sport-1000' }, cam: 'driver', at: [-62, -4.875, PI / 2], speed: 11 },
+};
+
+const z = (ms) => new Promise((r) => setTimeout(r, ms));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'michi-shots-'));
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--use-angle=metal', '--enable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const wsUrl = await new Promise((ok, no) => {
+  let s = '';
+  chrome.stderr.on('data', (d) => {
+    s += d;
+    const m = s.match(/DevTools listening on (ws:\S+)/);
+    if (m) ok(m[1]);
+  });
+  chrome.on('exit', () => no(new Error(s)));
+});
+const port = new URL(wsUrl).port;
+const [tab] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const waiting = new Map();
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  waiting.get(d.id)?.(d);
+  waiting.delete(d.id);
+};
+const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const js = async (code) => {
+  const r = await send('Runtime.evaluate', { expression: `(async()=>{const z=(ms)=>new Promise(r=>setTimeout(r,ms));const e=window.__michi;const key=(c)=>{for(const t of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(t,{code:c,key:c}))};${code}})()`, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'page error');
+  return r.result?.result?.value;
+};
+
+try {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false });
+  await send('Page.navigate', { url: `${BASE}/about` });
+  await z(2500);
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SHOTS);
+  for (const name of names) {
+    const s = SHOTS[name];
+    const setup = { mapId: TOWN, mode: 'free', vehicleId: 'compact-rhd', color: '', traffic: 'medium', pedestrians: 'medium', environment: { timeOfDay: 'day', weather: 'clear' }, ...s.setup };
+    // Settings are written from another page: the drive itself would put its own back.
+    await send('Page.navigate', { url: `${BASE}/about` });
+    await z(1500);
+    await js(`localStorage.clear(); localStorage['michi.lang']='en'; localStorage['michi.quality']='high'; localStorage['michi.setup']=${JSON.stringify(JSON.stringify(setup))}; ${s.menu === undefined ? "sessionStorage['michi.inDrive']='1'" : "sessionStorage.clear()"};`);
+    await send('Page.navigate', { url: `${BASE}/drive?shot=${Date.now()}` });
+    await z(s.menu === undefined ? 9000 : 3000);
+    if (s.menu !== undefined) {
+      for (let i = 0; i < s.menu; i++) await js("[...document.querySelectorAll('button')].find((b)=>/^Next/.test(b.textContent.trim()))?.click(); await z(700);");
+      await z(3500);
+    } else {
+      if (s.run) await js(s.run);
+      if (s.cam === 'driver') await js("key('KeyC');"); // the drive starts in the chase view
+      if (s.at) await js(`const [x,zz,y]=${JSON.stringify(s.at)};e.vehicle.pos.x=x;e.vehicle.pos.z=zz;e.vehicle.yaw=y;`);
+      if (s.speed) await js(`const v=e.vehicle,y=v.yaw;clearInterval(window.__hold);window.__hold=setInterval(()=>{v.vx=${s.speed};v.vy=0;v.yaw=y;v.yawRate=0;},8);`);
+      await z((s.wait ?? 2.2) * 1000);
+      if (s.after) await js(`clearInterval(window.__hold);${s.after}`);
+    }
+    if (s.near) await js(`const p=${s.near};window.__p=p;Object.assign(e.vehicle.pos,{x:p.x-Math.sin(p.yaw)*22,z:p.z-Math.cos(p.yaw)*22});await z(1500);`);
+    const view = s.near ? `(()=>{const p=window.__p,f=[Math.sin(p.yaw),Math.cos(p.yaw)];return [[p.x+f[0]*${s.dist}-f[1]*2,1.75,p.z+f[1]*${s.dist}+f[0]*2],[p.x,1.05,p.z],52]})()` : s.view;
+    if (view) {
+      await js(`await window.__sheet('shot-${name.replace('/', '-')}', [${view}], 1);`);
+      const made = path.join(ROOT, `../video/dev-shot-${name.replace('/', '-')}.jpg`);
+      fs.renameSync(made, path.join(ROOT, `${name}.jpg`));
+      console.log(name);
+      continue;
+    }
+    const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
+    const file = path.join(ROOT, `${name}.jpg`);
+    fs.writeFileSync(file, Buffer.from(result.data, 'base64'));
+    console.log(name, `${Math.round(fs.statSync(file).size / 1024)} kB`);
+  }
+} finally {
+  ws.close();
+  chrome.kill();
+  await z(500);
+  fs.rmSync(profile, { recursive: true, force: true });
+}

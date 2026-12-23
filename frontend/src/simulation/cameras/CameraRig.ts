@@ -2,15 +2,27 @@ import * as THREE from 'three';
 import type { VehicleParams } from '../vehicles/params';
 import { wrapAngle } from '../../utils/math';
 
-export type CameraMode = 'chase' | 'far' | 'driver' | 'hood' | 'bumper' | 'cinematic' | 'overhead';
+export type CameraMode = 'chase' | 'far' | 'driver' | 'passenger' | 'rear' | 'hood' | 'bumper' | 'side' | 'drone' | 'cinematic' | 'overhead';
 /** Order the C key steps through. */
-export const CAMERA_MODES: CameraMode[] = ['chase', 'driver', 'hood', 'bumper', 'far', 'cinematic', 'overhead'];
+export const CAMERA_MODES: CameraMode[] = ['chase', 'driver', 'passenger', 'rear', 'hood', 'bumper', 'side', 'far', 'drone', 'cinematic', 'overhead'];
+/** Views from a seat inside the cabin (cars only: bikes have no passenger seat). */
+const SEATS: CameraMode[] = ['passenger', 'rear'];
+/** The view after `mode`, skipping the ones this vehicle does not have. */
+export function nextCamera(mode: CameraMode, isCar: boolean): CameraMode {
+  const list = isCar ? CAMERA_MODES : CAMERA_MODES.filter((m) => !SEATS.includes(m));
+  return list[(list.indexOf(mode) + 1) % list.length];
+}
+
 export const CAMERA_LABEL: Record<CameraMode, string> = {
   chase: 'Chase (3rd person)',
   far: 'Far chase',
   driver: "Driver's eye (RHD)",
+  passenger: 'Front passenger seat',
+  rear: 'Back seat',
   hood: 'Bonnet',
   bumper: 'Bumper',
+  side: 'Kerb side (wheels and lane line)',
+  drone: 'Drone',
   cinematic: 'Cinematic',
   overhead: 'Overhead (debug)',
 };
@@ -76,6 +88,11 @@ export class CameraRig {
     this.driverHfov = Math.max((96 * Math.PI) / 180, Math.min((124 * Math.PI) / 180, 2 * half));
   }
 
+  /** The camera sits inside the cabin (or on the saddle). */
+  get inside(): boolean {
+    return this.mode === 'driver' || SEATS.includes(this.mode);
+  }
+
   snap(): void {
     this.initialised = false;
   }
@@ -116,6 +133,43 @@ export class CameraRig {
       cam.up.set(0, 1, 0);
       this.setFov(cam, hood ? 68 : 74);
       cam.near = 0.05;
+    } else if (SEATS.includes(this.mode)) {
+      // Other seats: the front passenger (left), or the middle of the back seat looking over both.
+      const e = this.params.driverEye;
+      const rear = this.mode === 'rear';
+      const kl = 1 - Math.exp(-dt * 7);
+      this.lookYaw += (this.lookTarget.yaw - this.lookYaw) * kl;
+      this.tmpEuler.set(-t.pitch, t.yaw, t.roll, 'YXZ');
+      this.tmpQuat.setFromEuler(this.tmpEuler);
+      this.tmpVec.set(rear ? 0 : e.right, this.params.cgHeight + e.up + (rear ? 0.04 : 0), e.forward - (rear ? 0.78 : 0.05)).applyQuaternion(this.tmpQuat);
+      cam.position.set(t.x + this.tmpVec.x, t.y + this.tmpVec.y, t.z + this.tmpVec.z);
+      // The passenger looks slightly toward the driver, so wheel, dials and road are all in view.
+      this.tmpEuler.set(t.pitch - (rear ? 0.09 : 0.12), t.yaw + Math.PI + this.lookYaw - (rear ? 0 : 0.22), -t.roll, 'YXZ');
+      cam.quaternion.setFromEuler(this.tmpEuler);
+      cam.up.set(0, 1, 0);
+      this.setFov(cam, rear ? 64 : 68);
+      cam.near = 0.05;
+    } else if (this.mode === 'side') {
+      // Low beside the left rear wheel, looking forward: shows the gap to the kerb and the lane line.
+      const p = this.params;
+      this.tmpEuler.set(0, t.yaw, 0, 'YXZ');
+      this.tmpQuat.setFromEuler(this.tmpEuler);
+      this.tmpVec.set(p.width / 2 + 0.85, 1.15 - this.smoothHeight + t.y, -p.length / 2 - 0.9).applyQuaternion(this.tmpQuat);
+      cam.position.set(t.x + this.tmpVec.x, this.smoothHeight + this.tmpVec.y - 0.1, t.z + this.tmpVec.z);
+      this.tmpEuler.set(-0.14, t.yaw + Math.PI - 0.12, 0, 'YXZ');
+      cam.quaternion.setFromEuler(this.tmpEuler);
+      cam.up.set(0, 1, 0);
+      this.setFov(cam, 66);
+      cam.near = 0.05;
+    } else if (this.mode === 'drone') {
+      const fx = Math.sin(this.smoothYaw);
+      const fz = Math.cos(this.smoothYaw);
+      cam.position.set(t.x - fx * 24, this.smoothHeight + 21, t.z - fz * 24);
+      this.look.set(t.x + fx * 9, 0, t.z + fz * 9);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.look);
+      this.setFov(cam, 58);
+      cam.near = 0.5;
     } else if (this.mode === 'cinematic') {
       // Slow orbit around the car at a low height, like a replay camera.
       this.time += dt;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
  * Mirror geometry shared by the exterior body (housings) and the cockpit
@@ -172,8 +173,8 @@ export function buildRearViewMirror(
   stem.position.copy(from).add(top).multiplyScalar(0.5);
   stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(from).normalize());
   group.add(stem);
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.11 * scale, 0.05 * scale, 0.07 * scale), housingMat);
-  cover.position.set(pos.x, mountY - 0.02, pos.z + 0.08);
+  const cover = new THREE.Mesh(new RoundedBoxGeometry(0.045, 0.03, 0.03, 3, 0.012), housingMat);
+  cover.position.copy(top);
   group.add(cover);
   return { group, glass };
 }

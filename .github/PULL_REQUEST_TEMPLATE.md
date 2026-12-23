@@ -10,7 +10,7 @@
 
 ## Checklist
 
-- [ ] Only original assets (no third-party images, models, sounds or real brand names)
+- [ ] Any added model, texture or sound may be shared freely and is credited in `credits.ts`
 - [ ] User-facing text has English and Japanese (`t('…', '…')`)
 - [ ] New or changed Japanese rules link an official source
 - [ ] Screenshots added for visible changes

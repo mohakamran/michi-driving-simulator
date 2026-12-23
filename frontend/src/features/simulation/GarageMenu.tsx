@@ -1,3 +1,4 @@
+import { VoicePicker } from './VoicePicker';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
@@ -24,6 +25,8 @@ import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../util
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { WheelSetup } from './WheelSetup';
 import { MAP_LIST } from '../../simulation/maps/registry';
+import { LearnerReport } from './LearnerReport';
+import { COURSE, isOpen, loadPassed } from './lessonProgress';
 import { LESSONS, type LessonDef } from '../../simulation/lessons/lessons';
 import { RANK_COLOUR, loadChallengeRecords } from './challengeRecords';
 import { DRIVING_SCHOOL_MAP } from '../../simulation/maps/drivingSchool';
@@ -178,9 +181,6 @@ const SPEC_LABEL = (t: T): Record<string, string> => ({
 });
 const specJa = (v: string) => DRIVE_JA[v] ?? v.replace('petrol', 'ガソリン').replace('turbo', 'ターボ').replace('hybrid', 'ハイブリッド').replace('LPG', 'LPガス');
 const isKei = (m: VehicleModel) => kindOf(m) === 'car' && m.params.length < 3.4 && m.params.width < 1.48;
-const stageLabel = (t: T, s: LessonDef['stage']) =>
-  s === '第1段階' ? t('Stage 1', '第1段階') : s === '第2段階' ? t('Stage 2', '第2段階') : s === 'チャレンジ' ? t('Challenge', 'チャレンジ') : t('Driving test', '技能検定');
-const COURSE_LESSONS = LESSONS.filter((l) => !l.challenge);
 const CHALLENGES = LESSONS.filter((l) => l.challenge && !l.parking);
 const PARKING = LESSONS.filter((l) => l.parking).sort((a, b) => a.parking!.level - b.parking!.level);
 
@@ -323,7 +323,12 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="overflow-y-auto p-6">
-          {tab === 'sound' && <SoundPanel dark />}
+          {tab === 'sound' && (
+            <>
+              <SoundPanel dark />
+              <VoicePicker />
+            </>
+          )}
           {tab === 'controls' && (
             <>
               <WheelSetup />
@@ -361,6 +366,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const fs = useFullscreen();
   const model = VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0];
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
+  const mapDef = MAP_LIST.find((m) => m.id === setup.mapId) ?? MAP_LIST[0];
   const mission = setup.mode.startsWith('mission:') ? (missionsForMap(setup.mapId).find((m) => `mission:${m.id}` === setup.mode) ?? null) : null;
   const lesson = setup.mode.startsWith('lesson:') ? (LESSONS.find((l) => `lesson:${l.id}` === setup.mode) ?? null) : null;
   // Category tab for the school list; opens on the category of the current choice.
@@ -389,7 +395,10 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
     onStart();
   };
   const testMin = setup.mode.startsWith('test:') ? Number(setup.mode.slice(5)) : null;
-  const activity = testMin
+  const hazard = setup.mode === 'hazard';
+  const activity = hazard
+    ? t('Reaction test', '危険反応テスト')
+    : testMin
     ? `${t('Test my driving', '運転技能チェック')} · ${t(`${testMin} min`, `${testMin}分`)}`
     : lesson
     ? `${t('Lesson', '教習')}: ${t(lesson.title, lesson.titleJa)}`
@@ -404,7 +413,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const conditionsText = school
     ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[setup.pedestrians]} · ${t('other cars', '他の車')} ${DENSITY_LABEL[setup.traffic]}`
     : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('traffic', '交通量')} ${DENSITY_LABEL[traffic]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[peds]}`;
-  const startLabel = testMin ? t('Start the test ▶', 'テスト開始 ▶') : lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
+  const startLabel = testMin || hazard ? t('Start the test ▶', 'テスト開始 ▶') : lesson ? t('Start lesson ▶', '教習を開始 ▶') : mission ? t('Start mission ▶', 'ミッション開始 ▶') : t('Start driving ▶', '運転をはじめる ▶');
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#16233d,#070b14_70%)] text-white">
@@ -472,7 +481,18 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               {MAP_LIST.map((m) => {
                 const isSchool = m.id === DRIVING_SCHOOL_MAP.id;
                 const on = setup.mapId === m.id;
-                const points = isSchool
+                const info: Record<string, { icon: string; en: string; ja: string; tagEn: string; tagJa: string; img: string; points: [string, string][] }> = {
+                  'jp-country-01': {
+                    icon: '🌾', en: 'Countryside', ja: '田舎', tagEn: 'Light traffic', tagJa: '交通量少なめ', img: '/img/maps/countryside.jpg',
+                    points: [['Rice fields, a river, hamlets and a roadside station', '田んぼ・川・集落・道の駅'], ['Real level crossings: always stop', '踏切では必ず一時停止'], ['Narrow lanes with no centre line: 30 km/h', '中央線のない生活道路は30 km/h']],
+                  },
+                  'jp-city-01': {
+                    icon: '🌃', en: 'Mega city', ja: '大都市', tagEn: 'For confident drivers', tagJa: '慣れた人向け', img: '/img/maps/mega-city.jpg',
+                    points: [['Skyscrapers, a station and a broadcast tower', '超高層ビル・駅・電波塔'], ['Avenues with up to three lanes each way and turn arrows', '片側最大3車線の大通りと右折矢印'], ['Heavy traffic: buses, taxis and crowds', 'バス・タクシー・人混みで交通量が多い']],
+                  },
+                };
+                const mi = info[m.id];
+                const points = mi ? mi.points.map(([a, b]) => t(a, b)) : isSchool
                   ? [t('Lessons with an instructor, scored out of 100', '教官による教習（100点満点で採点）'), t('S-curve, crank, hill start, level crossing, parking', 'S字・クランク・坂道発進・踏切・駐車'), t('Calm: optional pedestrians and student cars', '落ち着いた環境：歩行者と教習車は選択可')]
                   : [t('Real-life traffic, pedestrians and signals', '実際に近い交通・歩行者・信号'), t('Missions with deadlines', '制限時間つきのミッション'), t('Fines, demerit points and police', '反則金・違反点数・警察')];
                 return (
@@ -481,7 +501,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    aria-label={isSchool ? `🏫 ${t('Driving school', '教習所')}` : `🏙 ${t('Town', '市街地')}`}
+                    aria-label={mi ? `${mi.icon} ${t(mi.en, mi.ja)}` : isSchool ? `🏫 ${t('Driving school', '教習所')}` : `🏙 ${t('Town', '市街地')}`}
                     onClick={() => {
                       if (!on) set({ mapId: m.id, mode: 'free' });
                       setStep('mode');
@@ -489,12 +509,12 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     className={`${card(on)} overflow-hidden`}
                   >
                     <div className="relative aspect-[16/8] overflow-hidden">
-                      <img src={isSchool ? '/img/school-course.jpg' : '/img/town-cockpit.jpg'} alt="" className="h-full w-full object-cover" />
+                      <img src={mi ? mi.img : isSchool ? '/img/school-course.jpg' : '/img/town-cockpit.jpg'} alt="" className="h-full w-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/10 to-transparent" />
                       <div className="absolute bottom-3 left-4">
-                        <div className="text-xs font-semibold tracking-widest text-sky-300 uppercase">{isSchool ? t('Beginner friendly', '初心者向け') : t('For practice on real roads', '路上練習向け')}</div>
+                        <div className="text-xs font-semibold tracking-widest text-sky-300 uppercase">{mi ? t(mi.tagEn, mi.tagJa) : isSchool ? t('Beginner friendly', '初心者向け') : t('For practice on real roads', '路上練習向け')}</div>
                         <div className="text-2xl font-semibold">
-                          {isSchool ? '🏫' : '🏙'} {isSchool ? t('Driving school', '教習所') : t('Town', '市街地')}
+                          {mi ? mi.icon : isSchool ? '🏫' : '🏙'} {mi ? t(mi.en, mi.ja) : isSchool ? t('Driving school', '教習所') : t('Town', '市街地')}
                         </div>
                         <div className="text-xs text-slate-300">{nameOf(m)}</div>
                       </div>
@@ -529,15 +549,15 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   <p className="mt-1 text-sm text-slate-300">
                     {school
                       ? t('Drive anywhere on the course at your own pace. No score.', 'コースを自分のペースで自由に走ります。採点なし。')
-                      : t('Explore Sakuragaoka. Pick any destination on the map; change time and weather with T / Y.', '桜ヶ丘を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。')}
+                      : t(`Explore ${mapDef.name}. Pick any destination on the map; change time and weather with T / Y. Patrol cars may stop you for violations.`, `${mapDef.nameJa}を自由に走れます。地図で目的地を選べます。T / Y で時間帯と天気を変更。違反するとパトカーに止められることがあります。`)}
                   </p>
                 </button>
                 <div className={`${card(setup.mode.startsWith('test:'))} w-full p-5 text-left`} data-testid="test-card">
                   <div className="text-lg font-semibold">🎯 {t('Test my driving', '運転技能チェック')}</div>
                   <p className="mt-1 text-sm text-slate-300">
                     {t(
-                      `A new random route every time ${school ? 'on the course' : 'in the town'}: reach a place, or drive there and park (cars), within 2 or 5 minutes — 5 minutes means a longer trip with stops. Any car, motorbike or bicycle. Every mistake costs points: score out of 100, grade A+ to F, whether you could handle that vehicle in Japan, tips to improve and a PDF report.`,
-                      `毎回ランダムなルートで${school ? 'コース' : '街'}を走ります。目的地に到着、または到着して駐車（車）。制限時間は2分または5分（5分は経由地のある長いルート）。車・バイク・自転車どれでもOK。ミスごとに減点され、100点満点のスコア、A+〜Fの評価、日本でその乗り物を運転できるかの判定、上達のアドバイスと PDF レポートが出ます。`,
+                      `A new random route every time ${school ? 'on the course' : `in ${mapDef.name}`}: reach a place, or drive there and park (cars), within 2 or 5 minutes — 5 minutes means a longer trip with stops. Any car, motorbike or bicycle. Every mistake costs points: score out of 100, grade A+ to F, whether you could handle that vehicle in Japan, tips to improve and a PDF report.`,
+                      `毎回ランダムなルートで${school ? 'コース' : mapDef.nameJa}を走ります。目的地に到着、または到着して駐車（車）。制限時間は2分または5分（5分は経由地のある長いルート）。車・バイク・自転車どれでもOK。ミスごとに減点され、100点満点のスコア、A+〜Fの評価、日本でその乗り物を運転できるかの判定、上達のアドバイスと PDF レポートが出ます。`,
                     )}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t('Test length', 'テストの長さ')}>
@@ -558,6 +578,17 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     })}
                   </div>
                 </div>
+                {!school && (
+                  <button type="button" onClick={() => set({ mode: 'hazard' })} aria-pressed={hazard} className={`${card(hazard)} w-full p-5 text-left`} data-testid="hazard-card">
+                    <div className="text-lg font-semibold">⚡ {t('Reaction test', '危険反応テスト')}</div>
+                    <p className="mt-1 text-sm text-slate-300">
+                      {t(
+                        'Drive as usual. Six times, without warning, a child runs out or the vehicle ahead brakes hard. Measures your reaction time, closest distance and outcome, for learning and for research.',
+                        'ふつうに運転中、予告なしに6回、子どもが飛び出したり前の車が急ブレーキをかけたりします。反応時間・最小距離・結果を測ります（学習・研究用）。',
+                      )}
+                    </p>
+                  </button>
+                )}
                 {school && (
                   <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                     <div className="text-sm font-semibold text-slate-200">{t('On the course', 'コース内')}</div>
@@ -586,49 +617,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 {school ? (
                   <>
                     <SchoolTabs tab={schoolTab} onTab={setSchoolTab} />
-                    {schoolTab === 'lessons' &&
-                      (['第1段階', '第2段階', '検定'] as const).map((st) => (
-                        <div key={st} className="mb-4">
-                          <div className="mb-1.5 text-xs font-semibold tracking-wide text-slate-400 uppercase">
-                            {stageLabel(t, st)} ·{' '}
-                            {st === '第1段階'
-                              ? t('basics on the course', '場内での基本操作')
-                              : st === '第2段階'
-                                ? t('parking and harder manoeuvres', '駐車と応用操作')
-                                : t('the final test', '修了検定')}
-                          </div>
-                          <ol className="space-y-2">
-                      {COURSE_LESSONS.filter((l) => l.stage === st).map((l) => {
-                        const on = setup.mode === `lesson:${l.id}`;
-                        return (
-                          <li key={l.id}>
-                            <button type="button" onClick={() => set({ mode: `lesson:${l.id}` })} aria-pressed={on} className={`${card(on)} flex w-full items-start gap-3 p-3`}>
-                              <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${on ? 'bg-sky-500' : 'bg-white/10'}`}>
-                                {COURSE_LESSONS.indexOf(l) + 1}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-baseline justify-between gap-2">
-                                  <span className="font-semibold">{t(l.title, l.titleJa)}</span>
-                                  <span
-                                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${l.stage === '検定' ? 'bg-amber-400/20 text-amber-200' : 'bg-white/10 text-slate-300'}`}
-                                  >
-                                    {stageLabel(t, l.stage)}
-                                  </span>
-                                </span>
-                                <span className="mt-0.5 block text-sm text-slate-300">{t(l.summary, l.summaryJa)}</span>
-                                {l.predrive && (
-                                  <span className="mt-1 block text-[11px] text-sky-200">
-                                    🔑 {t('Starts with the engine off: the full start-up routine', 'エンジン停止から：乗車・発進の手順から始めます')}
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                          </ol>
-                        </div>
-                      ))}
+                    {schoolTab === 'lessons' && <LessonList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
                     {schoolTab === 'challenges' && <ChallengeList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
                     {schoolTab === 'parking' && <ChallengeList parking current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
                     {schoolTab === 'missions' && <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} bare />}
@@ -1086,11 +1075,72 @@ function ResearchBox() {
 
 type SchoolTab = 'lessons' | 'challenges' | 'parking' | 'missions';
 
+/** The course: two stages, each ending in a test. A lesson opens once the one before it is passed. */
+function LessonList({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+  const t = useT();
+  const passed = loadPassed();
+  const half = COURSE.findIndex((l) => l.id === 'exam') + 1;
+  const done = COURSE.filter((l) => passed[l.id] !== undefined).length;
+  const sections: [string, LessonDef[]][] = [
+    [t('Stage 1 · on the school course', '第1段階 · 場内コース'), COURSE.slice(0, half)],
+    [t('Stage 2 · on public roads', '第2段階 · 路上教習'), COURSE.slice(half)],
+  ];
+  return (
+    <>
+      <LearnerReport />
+      <div className="mb-3 flex items-center gap-3 text-sm text-slate-300">
+        <div className="h-2 flex-1 overflow-hidden rounded bg-white/10">
+          <div className="h-full bg-emerald-400" style={{ width: `${(done / COURSE.length) * 100}%` }} />
+        </div>
+        <span className="font-mono">{t(`${done} of ${COURSE.length} passed`, `${COURSE.length}課中 ${done}課 合格`)}</span>
+      </div>
+      {sections.map(([title, list]) => (
+        <div key={title} className="mb-4">
+          <div className="mb-1.5 text-xs font-semibold tracking-wide text-slate-400">{title}</div>
+          <ol className="space-y-2">
+            {list.map((l) => {
+              const on = current === `lesson:${l.id}`;
+              const open = isOpen(l, passed);
+              const score = passed[l.id];
+              return (
+                <li key={l.id}>
+                  <button
+                    type="button"
+                    disabled={!open}
+                    onClick={() => onPick(l.id)}
+                    aria-pressed={on}
+                    className={`${card(on)} flex w-full items-start gap-3 p-3 ${open ? '' : 'cursor-not-allowed opacity-50'}`}
+                  >
+                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${score !== undefined ? 'bg-emerald-500 text-slate-950' : on ? 'bg-sky-500' : 'bg-white/10'}`}>
+                      {score !== undefined ? '✓' : open ? COURSE.indexOf(l) + 1 : '🔒'}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="font-semibold">{t(l.title, l.titleJa)}</span>
+                        {score !== undefined ? (
+                          <span className="shrink-0 font-mono text-xs text-emerald-300">{score} / 100</span>
+                        ) : l.stage === '検定' ? (
+                          <span className="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-200">{t('Test', '検定')}</span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-slate-300">{open ? t(l.summary, l.summaryJa) : t('Pass the lesson before this one to open it.', '前の教習に合格すると受けられます。')}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Category tabs for the driving-school list. */
 function SchoolTabs({ tab, onTab }: { tab: SchoolTab; onTab: (t: SchoolTab) => void }) {
   const t = useT();
   const tabs: [SchoolTab, string, string, number][] = [
-    ['lessons', '👨‍🏫', t('Lessons', '教習'), COURSE_LESSONS.length],
+    ['lessons', '👨‍🏫', t('Lessons', '教習'), COURSE.length],
     ['challenges', '🏁', t('Challenges', 'チャレンジ'), CHALLENGES.length],
     ['parking', '🅿️', t('Parking', '駐車'), PARKING.length],
     ['missions', '🎯', t('Missions', 'ミッション'), missionsForMap('jp-school-01').length],

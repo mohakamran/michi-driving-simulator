@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { COURSE } from '../features/simulation/lessonProgress';
 import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
@@ -117,9 +118,9 @@ export function DocsPage() {
           <Step n={1} title={t('Choose a place', '場所を選ぶ')}>
             <p>
               {t(
-                'The driving school (教習所) is a closed course for lessons, challenges and parking. The town (桜ヶ丘) has real-looking streets with AI traffic, pedestrians, signals and police. New drivers should start at the school.',
-                '教習所は教習・チャレンジ・駐車のための閉じたコースです。街（桜ヶ丘）には他の車・歩行者・信号・警察がいます。はじめての方は教習所がおすすめです。',
-              )}
+                'The driving school (教習所) is a closed course for lessons, challenges and parking. Sakuragaoka (桜ヶ丘) is a town with shops, schools and mixed traffic. Midorisato (みどり里) is a farming valley with quiet, narrow roads. Minato Chuo (みなと中央) is a big city with skyscrapers, wide avenues and crowds. New drivers should start at the school.',
+                '教習所は教習・チャレンジ・駐車のための場内コース。桜ヶ丘は商店や学校のある街、みどり里は静かで細い道の田園、みなと中央は高層ビルと広い大通りの大都市です。はじめての方は教習所がおすすめです。',
+            )}
             </p>
             <Shot
               src="1-place.jpg"
@@ -131,8 +132,8 @@ export function DocsPage() {
           <Step n={2} title={t('Choose what to do', '何をするか選ぶ')}>
             <p>
               {t(
-                'Free practice lets you drive with no score. At the school you can also take a lesson with the instructor, a timed challenge or a parking challenge. On both maps there are timed missions further down the list. Here you also switch pedestrians and other cars on or off and choose the instructor’s voice (Japanese, English or off).',
-                '「自由練習」は採点なしで自由に走れます。教習所では教官との教習、タイム計測のチャレンジ、駐車チャレンジも選べます。両マップとも、リストの下に時間制限つきミッションがあります。ここで歩行者・他の車のオン/オフと、教官の音声（日本語・英語・オフ）も選べます。',
+                'Free practice lets you drive with no score. At the school you can also take a lesson with the instructor, a timed challenge or a parking challenge. Every map has timed missions further down the list. Here you also switch pedestrians and other cars on or off and choose the instructor’s voice (Japanese, English or off).',
+                '「自由練習」は採点なしで自由に走れます。教習所では教官との教習、タイム計測のチャレンジ、駐車チャレンジも選べます。どのマップにも、リストの下に時間制限つきミッションがあります。ここで歩行者・他の車のオン/オフと、教官の音声（日本語・英語・オフ）も選べます。',
               )}
             </p>
             <Shot
@@ -230,20 +231,26 @@ export function DocsPage() {
         <Section id="lessons" title={t('4. Lessons and challenges', '4. 教習とチャレンジ')}>
           <p>
             {t(
-              'The driving school is an original course laid out like a Japanese designated driving school: outer loop, signalised crossroads, 止まれ junctions, a level crossing, S-curve, crank, hill start, parallel parking and reversing bays.',
-              '教習所は日本の指定自動車教習所をモデルにしたオリジナルコースです。外周、信号交差点、止まれの交差点、踏切、S字、クランク、坂道発進、縦列駐車、方向変換があります。',
+              `The course has ${COURSE.length} lessons in the order of a real Japanese driving school: starting the car, speed, corners, turns, hill start, level crossing, S-curve and crank, the provisional licence test, driving on public roads, parking, emergency stops, night and rain, and the final test. Each lesson opens when you pass the one before it. Your progress is kept on this device.`,
+              `教習は全${COURSE.length}課。発進・速度・カーブ・右左折・坂道発進・踏切・S字・クランク、修了検定（仮免許）、路上教習、駐車、急制動、夜間、雨、卒業検定と、本物の教習所と同じ順番です。前の課に合格すると次の課が開きます。進み具合はこの端末に保存されます。`,
             )}
           </p>
           <p>
             {t(
-              'In a lesson the instructor tells you what to do next, one instruction at a time, and the score at the top right starts at 100. Mistakes such as not signalling, not stopping fully at 止まれ, touching a kerb or going too fast are deducted, like a real 技能検定. Keep 70 or more to pass. A blue light marks where to go next.',
-              '教習では、教官が次にやることを一つずつ指示します。右上の点数は100点から始まり、合図なし、止まれで完全に止まらない、縁石への接触、速度超過などで減点されます（技能検定と同じ）。70点以上で合格です。次に向かう場所は青い光で示されます。',
+              'The instructor sits in the left seat, explains each step in Japanese or English and tells you what went wrong. A blue light marks where to go next. Every lesson begins with a few true-or-false questions (学科).',
+              '教官は左の席に座り、日本語か英語で一つずつ説明し、間違いも教えてくれます。次に向かう場所は青い光で示されます。各課のはじめに学科の○×問題があります。',
             )}
           </p>
           <p>
             {t(
-              'In the garage the school list is split into tabs: Lessons (grouped by Stage 1, Stage 2 and the driving test), Challenges, Parking and Missions. Challenges are timed runs — crank time attack, no-mistake S-curve, precision stops, night drive and a rainy hill start — ranked S / A / B / C on score and time. Your best rank is kept in this browser.',
-              'チャレンジはタイム計測つきの走行です（クランク タイムアタック、S字 ノーミス、停止位置ピタリ、夜間教習、雨の坂道発進）。得点とタイムで S・A・B・C のランクがつき、ベストランクはこのブラウザに保存されます。',
+              'You pass on how you drove, not only on points. The result card rates five things: rules, speed, distance, looking around and car control. Making the same mistake three times is a habit, and the instructor asks you to take the lesson again, even with points left. You also need 70 of 100 points (80 in the stage review).',
+              '合否は点数だけでなく、運転のしかたで決まります。結果では「ルール・速度・車間距離・安全確認・操作」の5つを評価します。同じミスを3回すると「くせ」とみなされ、点数が残っていてももう一度受けることになります。点数は100点中70点以上（みきわめは80点以上）が必要です。',
+            )}
+          </p>
+          <p>
+            {t(
+              'Challenges are timed runs (crank, S-curve, precision stops, night drive, rainy hill start) ranked S / A / B / C. Your best rank is kept in this browser.',
+              'チャレンジはタイム計測つきの走行です（クランク、S字、停止位置、夜間、雨の坂道発進）。S・A・B・C のランクがつき、ベストランクはこのブラウザに保存されます。',
             )}
           </p>
         </Section>
@@ -300,6 +307,15 @@ export function DocsPage() {
             alt={t('Mission complete panel with the reward breakdown', '報酬の内訳を表示したミッション完了パネル')}
             caption={t('Mission complete — the reward is broken down into arrival, time and clean-run bonus.', 'ミッション完了 — 報酬は到着・残り時間・無違反ボーナスの内訳で表示されます。')}
           />
+          <h3 className="font-semibold text-slate-900">{t('Errands: get out, shop, drive back', '買い出し：車を降りて買い物し、戻る')}</h3>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t('Drive to the shop, park in its car park and press F (or the blue button) to get out.', '店まで運転し、駐車場に止めて F（または青いボタン）で車を降ります。')}</li>
+            <li>{t('Walk with W and S, turn with A and D, run with Space. Go to the blue light at the shop door and press F.', 'W・S で歩き、A・D で向きを変え、スペースで走ります。店の入口の青い光まで行って F。')}</li>
+            <li>{t('Stand in front of each thing on your list and press F, then pay at the counter with F.', 'リストの商品の前で F を押して取り、レジで F を押して支払います。')}</li>
+            <li>{t('Walk back to the car and get in. The start-up steps appear: look round, seatbelt, brake, engine, gear, parking brake, signal. Enter does them for you.', '車に戻って乗ります。発進手順（周囲の確認・シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・合図）が表示されます。Enter で自動でもできます。')}</li>
+            <li>{t('Bring the shopping to the address on the panel before the time runs out.', '制限時間内に、パネルに表示された届け先まで運びましょう。')}</li>
+          </ol>
+          <p>{t('You can also get out near any shop in a free drive. In lessons with the instructor, in driving tests and in the reaction test you stay in the car.', '自由走行でも店の近くで車を降りられます。教官との教習・運転技能チェック・反応テストの間は降りられません。')}</p>
         </Section>
 
         <Section id="police" title={t('7. Rules, fines and police', '7. 交通ルール・反則金・警察')}>
@@ -311,8 +327,8 @@ export function DocsPage() {
           </p>
           <p>
             {t(
-              'Only serious conduct brings a police pursuit: striking a pedestrian at 40 km/h or more (likely fatal), or ¥300,000 or more in fines. Anything less is fined and shown, without a chase. On a bicycle or motorbike, riding across a zebra crossing while its pedestrian light is red is also a violation. If the police catch you, the drive stops and a panel in Japanese and English explains why you were arrested. Choose “Restart” to try again from the beginning, or “Garage” to change your setup.',
-              'パトカーが追跡するのは重大な場合だけ：40 km/h以上で歩行者をはねた（死亡のおそれ）、または反則金の累計30万円以上。それ未満は反則金が表示されるだけです。自転車・バイクで、歩行者信号が赤の横断歩道を走って渡るのも違反です。捕まると運転が止まり、逮捕の理由が日本語と英語で表示されます。「やり直す」で最初から、「ガレージ」で設定を変えられます。',
+              'You lose points and pay the fine for each mistake, with the amounts the Japanese police publish. The police come for one thing only: striking a pedestrian at 40 km/h or more, which is likely to be fatal. The drive then stops and a panel in Japanese and English explains the arrest. On a bicycle or motorbike, riding across a zebra crossing while its pedestrian light is red is also a violation. Choose “Restart” to try again, or “Garage” to change your setup.',
+              '違反すると、警察が公表している金額の反則金と点数が科されます。警察が来るのは1つの場合だけ：40 km/h以上で歩行者をはねたとき（死亡のおそれ）。そのときは運転が止まり、逮捕の理由が日本語と英語で表示されます。自転車・バイクで、歩行者信号が赤の横断歩道を走って渡るのも違反です。「やり直す」で最初から、「ガレージ」で設定を変えられます。',
             )}
           </p>
         </Section>
@@ -322,6 +338,12 @@ export function DocsPage() {
             {t(
               'When you end a drive from the pause menu (Esc → End drive), the results page shows your score, speed and pedal charts, a route map with every event marked on it, and a list of violations. You can download the data as CSV or a PDF report.',
               '一時停止メニュー（Esc → 運転を終了）から終了すると、結果ページに得点、速度とペダルのグラフ、出来事を示したルートマップ、違反の一覧が表示されます。データは CSV または PDF レポートとしてダウンロードできます。',
+            )}
+          </p>
+          <p>
+            {t(
+              'For your driving school: in the garage choose the driving school → Lessons → “Progress report”. It makes one PDF from everything you have driven in this browser: lessons passed and how many tries they took, faults per 10 minutes over time, the faults that keep coming back, what to practise next, and room for the instructor’s notes. Your name is optional, and nothing is uploaded.',
+              '教習所に見せるには：ガレージで 教習所 → 教習 →「進度レポート」。このブラウザでの全走行を1つのPDFにまとめます：合格した教習と回数、10分あたりのミスの推移、繰り返すミス、次に練習すること、教官の所見欄。お名前は任意で、データは送信されません。',
             )}
           </p>
           <Shot
@@ -470,20 +492,20 @@ export function DocsPage() {
             <li>{t('Plug the wheel into USB and the pedals into the wheel; connect its power supply.', 'ハンドルをUSBに、ペダルをハンドル本体に接続し、電源をつなぎます。')}</li>
             <li>
               {t(
-                'In the maker’s software (Logitech G HUB, Thrustmaster Control Panel, Fanatec FanaLab, MOZA Pit House, Simagic SimPro) set rotation to 900° and use PC mode.',
-                'メーカーのソフト（Logitech G HUB、Thrustmaster Control Panel、Fanatec FanaLab、MOZA Pit House、Simagic SimPro）で回転角を 900° にし、PC モードで使います。',
+                'In the maker’s software (Logitech G HUB, Thrustmaster Control Panel, Fanatec App, MOZA Pit House, Simagic SimPro) set rotation to 900° and use PC mode.',
+                'メーカーのソフト（Logitech G HUB、Thrustmaster Control Panel、Fanatec App、MOZA Pit House、Simagic SimPro）で回転角を 900° にし、PC モードで使います。',
               )}
             </li>
             <li>{t('Open MICHI in Chrome or Edge and press any button on the wheel so the browser can see it.', 'Chrome または Edge で MICHI を開き、ハンドルのボタンを押してブラウザーに認識させます。')}</li>
             <li>
               {t(
-                'Garage → Settings → Controls: known wheels (Logitech G29 / G920 / G923 / G PRO and older models, Thrustmaster, Fanatec, MOZA, Simagic, Cammus, HORI, PXN, pedal sets, gamepads) are recognised — press “Use recommended settings”. Any other wheel: run the calibration wizard. Then turn the wheel and press the pedals to check the bars move.',
-                'ガレージ →「設定」→「操作」：対応機種（Logitech G29 / G920 / G923 / G PRO と旧機種、Thrustmaster、Fanatec、MOZA、Simagic、Cammus、HORI、PXN、ペダル単体、ゲームパッド）は自動認識され、「推奨設定を使う」で設定できます。その他は設定ウィザードを実行し、ハンドルとペダルでバーが動くか確認します。',
+                'Garage → Settings → Controls: known wheels (Logitech G29 / G920 / G923 / G PRO and older models, Thrustmaster, Fanatec, MOZA, Simagic, Cammus, HORI, PXN, pedal sets, gamepads) are recognised and ready at once; a message says so. Any other wheel, or to change a button: press “Set up wheel & pedals” and do what the screen says (turn the wheel, press each pedal, choose the buttons).',
+                'ガレージ →「設定」→「操作」：対応機種（Logitech G29 / G920 / G923 / G PRO と旧機種、Thrustmaster、Fanatec、MOZA、Simagic、Cammus、HORI、PXN、ペダル単体、ゲームパッド）は自動で認識され、すぐ使えます（画面に表示されます）。その他の機種やボタンの変更は「ハンドルとペダルを設定」を押し、画面の案内どおりにハンドルを回し、ペダルを踏み、ボタンを選びます。',
               )}
             </li>
           </ol>
           <p className="text-sm text-slate-600">
-            {t('Not detected? Press a wheel button, re-plug the cable, and close other apps that use the wheel. Force feedback is not available in browsers.', '認識しないときは、ハンドルのボタンを押す・ケーブルを差し直す・ハンドルを使う他のアプリを閉じる、を試してください。ブラウザーではフォースフィードバックは使えません。')}
+            {t('If the driver is missing or a console wheel is not in PC mode, MICHI tells you what to install or change. Not detected? Press a wheel button, re-plug the cable, and close other apps that use the wheel. Force feedback is not available in browsers.', 'ドライバーがない場合やPCモードでない場合は、必要な操作を画面でお知らせします。認識しないときは、ハンドルのボタンを押す・ケーブルを差し直す・ハンドルを使う他のアプリを閉じる、を試してください。ブラウザーではフォースフィードバックは使えません。')}
           </p>
         </Section>
 
@@ -560,8 +582,8 @@ export function DocsPage() {
             )}
           </p>
           <p>
-            <Link to="/install" className="font-semibold text-blue-800 underline">
-              {t('Step-by-step install guide →', 'インストール手順を見る →')}
+            <Link to="/downloads" className="font-semibold text-blue-800 underline">
+              {t('Windows and Mac app →', 'Windows・Mac用アプリ →')}
             </Link>
           </p>
         </Section>
@@ -619,8 +641,8 @@ export function DocsPage() {
         <Section id="download" title={t('22. Download and play without the internet', '22. ダウンロードしてインターネットなしで遊ぶ')}>
           <p>
             {t(
-              'No programming needed: download one zip file, unzip it and double-click “Play MICHI”. The download always has the newest version. The Downloads page shows each step with pictures for Windows and Mac.',
-              'プログラミングは不要：zipファイルを1つダウンロードして展開し、「Play MICHI」をダブルクリックするだけ。ダウンロードは常に最新版です。手順はダウンロードページにWindows・Mac別に図で説明しています。',
+              'Install the app for Windows or Mac like any other game, or use the zip that needs no installation. The Download page lists what your computer needs and shows each step.',
+              'Windows・Mac用アプリをふつうのゲームのようにインストールするか、インストール不要のzipを使えます。必要な性能と手順はダウンロードページをご覧ください。',
             )}
           </p>
           <p>
@@ -629,7 +651,7 @@ export function DocsPage() {
             </Link>
           </p>
         </Section>
-        <Section id="models" title={t('23. Vehicles you can drive and their credits', '23. 乗り物の種類とクレジット')}>
+        <Section id="models" title={t('23. Vehicles, buildings and their credits', '23. 乗り物・建物とクレジット')}>
           <p>
             {t(
               'Most cars, motorbikes and two of the bicycles are realistic 3D models of real Japanese vehicles — a Prius, a Crown taxi, a Wagon R, a Carry kei truck, an Alphard, a Vino scooter, a Ninja and a Hayabusa — used by you and by the AI traffic, and parked along the streets. The original ママチャリ and e-bike are still there: the Bicycles tab has both the originals and the new Momo Step-through and Share E-Bike, and the AI cyclists ride a mix of all of them.',

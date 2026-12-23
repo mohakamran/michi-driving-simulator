@@ -15,6 +15,29 @@ export interface CourseHit {
 }
 
 const EDGE_BAND = 1.6;
+/** The ends of a course element open out onto the road with kerbs of this radius (m)… */
+export const MOUTH_R = 3.5;
+/** …and climb from the road to kerb height over this length (m), the width of the pavement. */
+export const RAMP = 3;
+
+/** Half the paved width at arc length s of a line `length` long: wider at both mouths. */
+export function halfWidthAt(def: CoursePieceDef, length: number, s: number): number {
+  const d = Math.max(0, Math.min(s, length - s));
+  return def.width / 2 + (d < MOUTH_R ? MOUTH_R - Math.sqrt(MOUTH_R ** 2 - (MOUTH_R - d) ** 2) : 0);
+}
+
+/** The openings a course element makes in the pavements at its two ends (elements run north–south). */
+export function mouthGaps(def: CoursePieceDef): { minX: number; maxX: number; minZ: number; maxZ: number }[] {
+  const w = def.width / 2 + MOUTH_R;
+  const [a, b] = [def.points[0], def.points[def.points.length - 1]];
+  return [[a, b], [b, a]].map(([p, q]) => {
+    const inner = p.z + Math.sign(q.z - p.z) * RAMP;
+    return { minX: p.x - w, maxX: p.x + w, minZ: Math.min(p.z, inner), maxZ: Math.max(p.z, inner) };
+  });
+}
+
+/** Height of the paved surface above the road at the mouths (0) and beyond the ramp (the kerb height). */
+export const rampHeight = (length: number, s: number, kerb: number) => kerb * Math.min(1, Math.max(0, Math.min(s, length - s)) / RAMP);
 
 /**
  * Geometry queries for driving-school course elements (S字, クランク, 坂道):
@@ -23,6 +46,12 @@ const EDGE_BAND = 1.6;
  */
 export class CourseGeometry {
   readonly pieces: { def: CoursePieceDef; line: Polyline }[];
+
+  /** Surface height above the road at arc length s, ramps included. */
+  surface(hit: CourseHit, kerb: number): number {
+    const line = this.pieces.find((x) => x.def === hit.piece)!.line;
+    return rampHeight(line.length, hit.s, kerb) + CourseGeometry.hillHeight(hit.piece, hit.s);
+  }
 
   constructor(map: MapDef) {
     this.pieces = (map.coursePieces ?? []).map((def) => ({ def, line: makePolyline(def.points) }));
@@ -40,7 +69,7 @@ export class CourseGeometry {
           dist = Math.min(dist, Math.max(Math.abs(p.x - v.x), Math.abs(p.z - v.z)));
         }
       }
-      const half = def.width / 2;
+      const half = halfWidthAt(def, line.length, pr.s);
       if (dist > half + EDGE_BAND) continue;
       // Ends of the piece open onto the road: not "edge" beyond the endpoints.
       if (pr.s <= 0.01 || pr.s >= line.length - 0.01) {

@@ -26,6 +26,8 @@ export interface HudSnapshot {
   speedKmh: number;
   limitKmh: number | null;
   /** P R N D (automatic) or R N 1–6 (manual). */
+  /** The player has got out: no speedometer or lamps. */
+  onFoot?: boolean;
   gear: string;
   /** Manual gearbox. */
   manual?: boolean;
@@ -76,7 +78,7 @@ export interface HudSnapshot {
   lights: 'off' | 'low' | 'high';
 }
 
-export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'test_result' | 'arrested' | 'wrecked' | 'battery_empty' | 'ended';
+export type SessionPhase = 'briefing' | 'driving' | 'paused' | 'mission_result' | 'lesson_result' | 'test_result' | 'hazard_result' | 'arrested' | 'wrecked' | 'battery_empty' | 'ended';
 
 export interface MissionHud {
   title: string;

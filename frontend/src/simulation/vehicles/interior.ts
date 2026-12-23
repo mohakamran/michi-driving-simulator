@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Arm, fabricWeave, solveElbow } from './arm';
 import { tr } from '../../i18n';
 import { buildDoorMirrorGlass, buildRearViewMirror, mirrorGlassMaterial } from './mirrors';
-import { buildGripHand, CUFF_MAT, SKIN_MAT } from './driverHands';
+import type { HandTarget } from '../world/RiderRenderer';
 import { COCKPIT_THEMES, cockpitMaterials, type CockpitTheme } from './cockpitThemes';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { CarModel } from './carModel';
 import type { VehicleParams } from './params';
@@ -57,29 +57,55 @@ function grainTexture(): THREE.Texture {
   return t;
 }
 const GRAIN = grainTexture();
+const CARPET = new THREE.MeshStandardMaterial({ color: '#1b1c1e', roughness: 1 });
+const RUBBER = new THREE.MeshStandardMaterial({ color: '#0c0d0e', roughness: 0.8 });
 const SILVER = new THREE.MeshStandardMaterial({ color: '#a9adb3', roughness: 0.3, metalness: 0.85 });
-const SKIN = new THREE.MeshStandardMaterial({ color: '#d9ad8a', roughness: 0.6 });
-// Jacket sleeve (navy wool) over a white shirt: the shirt cuff shows at the wrist, as on a real driver.
-const SLEEVE = new THREE.MeshStandardMaterial({ color: '#2c3646', roughness: 0.92, bumpMap: fabricWeave(), bumpScale: 0.6 });
 
 /** Side window glass from inside: nearly clear, slightly tinted, reflecting the sky. */
-const SIDE_GLASS = new THREE.MeshPhysicalMaterial({ color: '#2e4650', metalness: 0, roughness: 0.04, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4, clearcoat: 1 });
+const SIDE_GLASS = new THREE.MeshPhysicalMaterial({ color: '#33473f', metalness: 0, roughness: 0.03, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4, clearcoat: 1 });
 /** Black ceramic (frit) band printed round the edge of the glass. */
 const GLASS_BAND = new THREE.MeshBasicMaterial({ color: '#0b0c0d', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
 
 /** Wheel angle (rad) the hands follow before the rim slides through them. */
 const HAND_FOLLOW = 0.5;
+const RIM_R = 0.185;
+
+/** Rounded rectangle about the origin, with its own radius at the top and at the bottom. */
+function roundRect(w: number, h: number, top: number, bottom: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const [x, y] = [w / 2, h / 2];
+  s.moveTo(-x + bottom, -y);
+  s.lineTo(x - bottom, -y);
+  s.quadraticCurveTo(x, -y, x, -y + bottom);
+  s.lineTo(x, y - top);
+  s.quadraticCurveTo(x, y, x - top, y);
+  s.lineTo(-x + top, y);
+  s.quadraticCurveTo(-x, y, -x, y - top);
+  s.lineTo(-x, -y + bottom);
+  s.quadraticCurveTo(-x, -y, -x + bottom, -y);
+  return s;
+}
 
 export class CarInterior {
   readonly group = new THREE.Group();
   private wheel = new THREE.Group();
-  private hands: THREE.Object3D[] = [];
-  private arms: Arm[] = [];
-  private shoulders: THREE.Vector3[] = [];
-  private poles: THREE.Vector3[] = [];
-  private elbowTmp = new THREE.Vector3();
-  /** Per-hand holders inside the wheel frame (base angle in userData.base). */
-  private holders: THREE.Group[] = [];
+  /** Where the hands hold the rim (left, right): base angles in the wheel's own frame, and the push-pull offset. */
+  private grips: [number, number] = [0, 0];
+  private slip = 0;
+  /** The left and right hand on the rim, in the car body's frame. */
+  hands(): [HandTarget, HandTarget] {
+    return this.grips.map((base) => {
+      const f = base - this.slip;
+      const [c, n] = [Math.cos(f), Math.sin(f)];
+      const down = c < 0 ? 1 : -1; // along the rim from the thumb down to the little finger
+      const q = this.wheel.quaternion;
+      return {
+        at: new THREE.Vector3(c * RIM_R, n * RIM_R, 0).applyQuaternion(q).add(this.wheel.position),
+        axis: new THREE.Vector3(-n * down, c * down, 0).applyQuaternion(q),
+        dir: new THREE.Vector3(-c * 0.35, -n * 0.35, -1).applyQuaternion(q).normalize(),
+      };
+    }) as [HandTarget, HandTarget];
+  }
   /** Soft daylight fill inside the cabin (dimmed when the headlights are on). */
   private cabinFill: THREE.PointLight | null = null;
   private cluster: {
@@ -93,7 +119,6 @@ export class CarInterior {
     tex: THREE.CanvasTexture;
   };
   private lastDraw = 0;
-  private tmpA = new THREE.Vector3();
   readonly mirrorPlanes: THREE.Mesh[] = [];
   private theme: CockpitTheme;
 
@@ -117,72 +142,53 @@ export class CarInterior {
     const dashRear = Math.min(eye.z + 0.62, wsZ - 0.22);
     // High seating (kei truck, minivan): keep the dash within ~0.25 m below the eye so the meters stay in view.
     const dashTop = Math.min(eye.y - 0.19, Math.max(belt + 0.14, eye.y - 0.25));
+    const D = W - 0.16;
+    // Everything on the dash is placed against one flat, upright face at z = dashRear (between the
+    // padded lip and the trim strip), always in front of it, so nothing can sink into the dash.
     const shape = new THREE.Shape();
     shape.moveTo(wsZ - 0.02, belt + 0.01);
-    shape.quadraticCurveTo(wsZ - 0.2, dashTop + 0.02, dashRear + 0.1, dashTop);
-    shape.quadraticCurveTo(dashRear - 0.01, dashTop - 0.01, dashRear, dashTop - 0.12);
-    shape.lineTo(dashRear + 0.1, dashTop - 0.42);
-    shape.lineTo(wsZ - 0.1, dashTop - 0.48);
+    shape.quadraticCurveTo(wsZ - 0.2, dashTop + 0.01, dashRear + 0.09, dashTop);
+    shape.quadraticCurveTo(dashRear, dashTop - 0.002, dashRear, dashTop - 0.045);
+    shape.lineTo(dashRear, dashTop - 0.172);
+    shape.quadraticCurveTo(dashRear + 0.03, dashTop - 0.18, dashRear + 0.05, dashTop - 0.2);
+    shape.lineTo(dashRear + 0.14, dashTop - 0.44);
+    shape.lineTo(wsZ - 0.06, dashTop - 0.48);
     shape.lineTo(wsZ - 0.02, belt + 0.01);
-    const dash = new THREE.ExtrudeGeometry(shape, { depth: W - 0.16, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 10 });
-    dash.translate(0, 0, -(W - 0.16) / 2);
+    const dash = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: false, curveSegments: 14 });
+    dash.translate(0, 0, -D / 2);
     dash.rotateY(-Math.PI / 2);
-    const dashMesh = new THREE.Mesh(dash, UPPER);
-    g.add(dashMesh);
-    // Defroster strip / upper pad.
-    // Kept on top of the dash, between its rear edge and the windscreen, so on an upright-screen cab
-    // (kei truck) it never pokes out of the dash face in front of the radio.
-    const padRear = dashRear + 0.04;
-    const padFront = Math.max(padRear + 0.06, wsZ - 0.06);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.012, padFront - padRear), UPPER);
-    pad.position.set(0, Math.max((belt + dashTop) / 2 + 0.03, dashTop + 0.004), (padRear + padFront) / 2);
-    g.add(pad);
-    // Stitched seam along the dash top edge.
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.24, 0.004, 0.004), STITCH);
-    seam.position.set(0, dashTop - 0.012, dashRear + 0.06);
-    g.add(seam);
-    // Lower dash in the lighter two-tone colour.
-    const lowerDash = new THREE.Mesh(new RoundedBoxGeometry(W - 0.2, 0.22, 0.2, 3, 0.04), SOFT);
-    lowerDash.position.set(0, dashTop - 0.3, dashRear + 0.12);
-    g.add(lowerDash);
-    // Trim strip across the dash.
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(W - 0.22, 0.025, 0.01), TRIM);
-    strip.position.set(0, dashTop - 0.2, dashRear + 0.02);
-    g.add(strip);
-    // Air vents: round ones with a bright ring at both ends of the dash, framed slatted ones in the centre.
-    const VENT_HOLE = new THREE.MeshStandardMaterial({ color: '#08090a', roughness: 0.9 });
+    g.add(new THREE.Mesh(toCreasedNormals(dash, 0.7), UPPER));
+    const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = g) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.set(x, y, z);
+      parent.add(o);
+      return o;
+    };
+    const DARK = new THREE.MeshStandardMaterial({ color: '#08090a', roughness: 0.9 });
+    const GLOSS = new THREE.MeshStandardMaterial({ color: '#0a0b0c', roughness: 0.15, metalness: 0.3 });
+    const BUTTON = new THREE.MeshStandardMaterial({ color: '#202225', roughness: 0.6 });
+    // Trim strip with its stitched seam, softer lower dash, bulkhead below it (no bodywork in sight).
+    put(new RoundedBoxGeometry(D, 0.022, 0.014, 2, 0.005), TRIM, 0, dashTop - 0.166, dashRear - 0.002);
+    put(new THREE.BoxGeometry(D, 0.003, 0.003), STITCH, 0, dashTop - 0.149, dashRear - 0.001);
+    put(new RoundedBoxGeometry(D, 0.2, 0.12, 3, 0.03), SOFT, 0, dashTop - 0.29, dashRear + 0.1);
+    put(new THREE.BoxGeometry(D, 0.6, 0.03), UPPER, 0, dashTop - 0.66, dashRear + 0.17);
+    // Black cowl under the windscreen, over the painted edge of the body.
+    put(new RoundedBoxGeometry(W - 0.14, 0.16, 0.26, 2, 0.012), RUBBER, 0, belt + 0.022, wsZ - 0.03);
+    // Glove box in front of the passenger: a lid with a latch.
+    const px = -eye.x;
+    put(new RoundedBoxGeometry(0.44, 0.15, 0.02, 2, 0.008), DARK, px, dashTop - 0.29, dashRear + 0.042);
+    put(new RoundedBoxGeometry(0.432, 0.142, 0.022, 2, 0.008), SOFT, px, dashTop - 0.29, dashRear + 0.04);
+    put(new RoundedBoxGeometry(0.07, 0.016, 0.01, 2, 0.004), BUTTON, px, dashTop - 0.245, dashRear + 0.027);
+    // Round vents at both ends.
     for (const sx of [1, -1]) {
-      const x = sx * (W / 2 - 0.2);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 8, 28), SILVER);
-      ring.position.set(x, dashTop - 0.085, dashRear - 0.004);
-      g.add(ring);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.044, 24), VENT_HOLE);
-      hole.position.set(x, dashTop - 0.085, dashRear - 0.002);
-      hole.rotation.y = Math.PI;
-      g.add(hole);
-      for (let i = -1; i <= 1; i++) {
-        const vane = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.006, 0.012), TRIM);
-        vane.position.set(x, dashTop - 0.085 + i * 0.022, dashRear - 0.008);
-        g.add(vane);
-      }
-      const knob = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), SILVER);
-      knob.position.set(x, dashTop - 0.085, dashRear - 0.016);
-      g.add(knob);
-    }
-    // Centre vents either side of the navigation screen (not behind it, where they poked through the glass).
-    const ventX = (theme.screen ? 0.135 : 0.105) + 0.085;
-    for (const x of [-ventX, ventX]) {
-      const frame = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.06, 0.02, 2, 0.008), SILVER);
-      frame.position.set(x, dashTop - 0.075, dashRear + 0.004);
-      g.add(frame);
-      const hole = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.047, 0.004), VENT_HOLE);
-      hole.position.set(x, dashTop - 0.075, dashRear - 0.007);
-      g.add(hole);
-      for (let i = 0; i < 4; i++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.012), TRIM);
-        slat.position.set(x, dashTop - 0.093 + i * 0.012, dashRear - 0.012);
-        g.add(slat);
-      }
+      const vent = new THREE.Group();
+      vent.position.set(sx * (W / 2 - 0.165), dashTop - 0.1, dashRear - 0.004);
+      vent.rotation.y = Math.PI;
+      g.add(vent);
+      put(new THREE.CircleGeometry(0.04, 28), DARK, 0, 0, 0.001, vent);
+      put(new THREE.TorusGeometry(0.041, 0.006, 10, 32), SILVER, 0, 0, 0.003, vent);
+      for (let i = -1; i <= 1; i++) put(new THREE.BoxGeometry(i ? 0.064 : 0.076, 0.004, 0.006), TRIM, 0, i * 0.018, 0.005, vent);
+      put(new RoundedBoxGeometry(0.012, 0.014, 0.008, 1, 0.003), SILVER, 0, 0, 0.01, vent);
     }
     // Soft cabin fill light: inside the roof the sun barely reaches the dash, so without it the
     // whole cockpit renders as a flat black shape.
@@ -191,44 +197,43 @@ export class CarInterior {
     g.add(cabinFill);
     this.cabinFill = cabinFill;
 
-    // ── Instrument cluster with binnacle hood ────────────────────────────
+    // ── Instrument cluster ───────────────────────────────────────────────
     const cc = document.createElement('canvas');
     cc.width = 640;
     cc.height = 240;
     const ctex = new THREE.CanvasTexture(cc);
     ctex.colorSpace = THREE.SRGBColorSpace;
+    ctex.anisotropy = 4;
     this.cluster = { canvas: cc, ctx: cc.getContext('2d')!, tex: ctex };
-    // Centre meter (kei / minivan): a wide display on top of the dash, angled to the driver.
-    const clusterPos = theme.centerMeter
-      ? new THREE.Vector3(eye.x * 0.12, dashTop + 0.055, dashRear + 0.15)
-      : new THREE.Vector3(eye.x, Math.min(dashTop - 0.075, eye.y - 0.27), dashRear - 0.05);
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(theme.centerMeter ? 0.3 : 0.34, theme.centerMeter ? 0.1 : 0.128),
-      new THREE.MeshBasicMaterial({ map: ctex, toneMapped: false }),
-    );
-    face.position.copy(clusterPos);
-    face.lookAt(eye);
-    face.renderOrder = 2;
-    g.add(face);
-    // Binnacle hood: a curved shell over the meters (shades them, as in a real car).
-    const hoodW = theme.centerMeter ? 0.33 : 0.37;
-    const hoodR = theme.centerMeter ? 0.07 : 0.095;
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(hoodR, hoodR, hoodW, 24, 1, true, -Math.PI / 2, Math.PI), UPPER);
-    hood.material = (UPPER as THREE.MeshStandardMaterial).clone();
-    (hood.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    hood.rotation.z = Math.PI / 2;
-    hood.scale.set(1, 1, 0.55);
-    hood.position.set(clusterPos.x, clusterPos.y + 0.005, clusterPos.z + 0.07);
-    g.add(hood);
+    const meterMat = new THREE.MeshBasicMaterial({ map: ctex, toneMapped: false });
     if (theme.centerMeter) {
-      // Meter pod body on the dash top, and a plain panel behind the wheel.
-      const pod = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.12, 0.12, 3, 0.03), UPPER);
-      pod.position.set(clusterPos.x, clusterPos.y, clusterPos.z + 0.07);
+      // Centre meter (kei, minivan): a hooded pod on top of the dash, turned to the driver. The display is
+      // the pod's own front face.
+      const pod = new THREE.Group();
+      pod.position.set(eye.x * 0.22, dashTop + 0.042, dashRear + 0.09);
+      pod.lookAt(eye.x, dashTop + 0.12, eye.z);
+      put(new RoundedBoxGeometry(0.29, 0.1, 0.1, 4, 0.022), UPPER, 0, 0, -0.05, pod);
+      put(new RoundedBoxGeometry(0.27, 0.088, 0.004, 2, 0.002), GLOSS, 0, 0, 0.001, pod);
+      put(new THREE.PlaneGeometry(0.224, 0.084), meterMat, 0, 0, 0.0045, pod);
+      const brow = put(new RoundedBoxGeometry(0.29, 0.01, 0.045, 2, 0.004), UPPER, 0, 0.05, 0.012, pod);
+      brow.rotation.x = 0.12;
       g.add(pod);
-      const blank = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.1, 0.03, 2, 0.02), TRIM);
-      blank.position.set(eye.x, Math.min(dashTop - 0.075, eye.y - 0.27), dashRear - 0.03);
-      blank.lookAt(eye);
-      g.add(blank);
+    } else {
+      // Binnacle behind the wheel: a hooded frame standing out of the dash, the meters set back inside it.
+      const w = 0.36;
+      const h = 0.158;
+      const cy = Math.min(dashTop - 0.068, eye.y - 0.27);
+      const frame = roundRect(w, h, 0.05, 0.025);
+      frame.holes.push(roundRect(w - 0.03, h - 0.03, 0.038, 0.014));
+      const bin = new THREE.Group();
+      bin.position.set(eye.x, cy, dashRear - 0.05);
+      bin.rotation.y = Math.PI;
+      const fg = new THREE.ExtrudeGeometry(frame, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 10 });
+      put(toCreasedNormals(fg, 0.6), UPPER, 0, 0, -0.12, bin);
+      put(new THREE.PlaneGeometry(w - 0.02, h - 0.02), GLOSS, 0, 0, -0.042, bin);
+      const face = put(new THREE.PlaneGeometry(0.324, 0.1215), meterMat, 0, 0, -0.036, bin);
+      face.rotation.x = -0.08; // leaned back a little, towards the eyes
+      g.add(bin);
     }
 
     // ── Steering wheel + column + hands ──────────────────────────────────
@@ -236,7 +241,7 @@ export class CarInterior {
     this.wheel.position.copy(wheelCenter);
     // Face the driver, tilted (top toward the driver).
     this.wheel.lookAt(new THREE.Vector3(eye.x, eye.y + 0.1, eye.z - 0.25));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.021, 10, 40), LEATHER);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, 0.0155, 14, 56), LEATHER);
     this.wheel.add(rim);
     const hub = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.1, 0.06, 3, 0.025), LEATHER);
     hub.position.z = 0.02;
@@ -255,7 +260,7 @@ export class CarInterior {
       this.wheel.add(spoke);
       // Buttons on the horizontal spokes.
       if (ang !== -Math.PI / 2) {
-        const btn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.006), TRIM);
+        const btn = new THREE.Mesh(new RoundedBoxGeometry(0.034, 0.02, 0.006, 1, 0.002), BUTTON);
         btn.position.set(Math.cos(ang) * 0.09, 0.012, 0.022);
         this.wheel.add(btn);
       }
@@ -267,6 +272,10 @@ export class CarInterior {
     column.position.copy(wheelCenter).addScaledVector(colDir, 0.15);
     column.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), colDir);
     g.add(column);
+    const shroud = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.2, 0.085, 3, 0.025), UPPER);
+    shroud.position.copy(wheelCenter).addScaledVector(colDir, 0.16);
+    shroud.quaternion.copy(column.quaternion);
+    g.add(shroud);
     // Indicator / wiper stalks.
     for (const sx of [1, -1]) {
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 8), UPPER);
@@ -274,25 +283,8 @@ export class CarInterior {
       stalk.rotation.z = Math.PI / 2;
       g.add(stalk);
     }
-    // Hands gripping at ~9:15 (they turn with the wheel): jointed fingers round the rim, thumb along the front.
-    for (const sx of [1, -1] as const) {
-      const holder = new THREE.Group();
-      holder.rotation.z = sx * 0.22; // slightly above horizontal on both sides
-      holder.userData.base = holder.rotation.z;
-      this.holders.push(holder);
-      // +X in the wheel frame is the driver's right, so the watch goes on the −X (left) wrist.
-      const { group: hand, wrist } = buildGripHand(sx, 0.185, 0.021, { bare: true });
-      holder.add(hand);
-      this.wheel.add(holder);
-      this.hands.push(wrist);
-      // Whole arm from the shoulder (fixed to the driver's body) to the wrist on the rim, rebuilt each
-      // frame; the elbow is solved so it bends outward and down, as a relaxed driver's does.
-      const arm = new Arm({ sleeve: SLEEVE, cloth: 0.011, sleeveEnd: 0.9, cuff: CUFF_MAT, cuffEnd: 0.955, skin: SKIN_MAT }, sx > 0 ? -1 : 1);
-      g.add(arm.group);
-      this.arms.push(arm);
-      this.shoulders.push(new THREE.Vector3(eye.x - sx * 0.19, eye.y - 0.25, eye.z - 0.1));
-      this.poles.push(new THREE.Vector3(-sx * 1, -1.1, -0.3));
-    }
+    // Hands at ~9:15, slightly above horizontal (see `hands()`): left hand first.
+    this.grips = [Math.PI - 0.22, 0.22];
 
     // Inner pillar trims (fabric-wrapped A-pillars) and door window frames.
     for (const sx of [1, -1]) {
@@ -310,71 +302,52 @@ export class CarInterior {
     const consoleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.26, theme.dashShift ? 0.1 : 0.28, 0.85, 3, 0.04), SOFT);
     consoleMesh.position.set(0, dashTop - (theme.dashShift ? 0.66 : 0.55), dashRear - 0.25);
     g.add(consoleMesh);
-    const stack = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.34, 0.1, 3, 0.03), UPPER);
-    stack.position.set(0, dashTop - 0.24, dashRear + 0.04);
-    stack.rotation.x = -0.25;
-    g.add(stack);
     const sc = document.createElement('canvas');
     sc.width = 384;
     sc.height = 224;
     const stex = new THREE.CanvasTexture(sc);
     stex.colorSpace = THREE.SRGBColorSpace;
+    stex.anisotropy = 4;
     this.screen = { canvas: sc, ctx: sc.getContext('2d')!, tex: stex };
-    // Kei truck: a small radio display instead of a navigation screen.
-    const screenMesh = new THREE.Mesh(
-      theme.screen ? new THREE.PlaneGeometry(0.24, 0.14) : new THREE.PlaneGeometry(0.18, 0.05),
-      new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }),
-    );
-    const bezel = new THREE.Mesh(
-      new RoundedBoxGeometry(theme.screen ? 0.27 : 0.21, theme.screen ? 0.165 : 0.075, 0.015, 2, 0.008),
-      new THREE.MeshStandardMaterial({ color: '#0a0b0c', roughness: 0.15, metalness: 0.3 }),
-    );
-    // Where the navigation screen goes. Most cars: standing on top of the dash in the middle, tilted back a
-    // little on a short stand, like a modern head unit. Cars with the meters on top of the dash (kei,
-    // minivan) and the kei truck's radio: set flush into the centre stack, at the stack's own angle,
-    // so it never floats in front of the sloping dash face.
-    const stackFace = -0.0505; // the stack's face toward the driver (stack-local z)
-    // Every car: the navigation screen (or the kei truck's radio) is set flush into the upright upper
-    // face of the dash, centred between the vents and facing straight back — never perched on top or
-    // hanging under the dash lip.
-    const flush = new THREE.Group();
-    flush.position.set(0, dashTop - (theme.screen ? 0.085 : 0.075), dashRear - 0.012);
-    flush.rotation.y = Math.PI;
-    screenMesh.position.z = 0.009;
-    flush.add(screenMesh, bezel);
-    g.add(flush);
-    // Hazard switch (red triangle on a dark button) and climate panel on the stack face.
-    const hazard = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.03, 0.012, 2, 0.004), TRIM);
-    hazard.position.set(0, 0.09, stackFace - 0.004);
-    stack.add(hazard);
-    const tri = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3), new THREE.MeshBasicMaterial({ color: '#d8262b' }));
-    tri.position.set(0, hazard.position.y - 0.001, stackFace - 0.0105);
-    tri.rotation.set(0, Math.PI, Math.PI / 2);
-    stack.add(tri);
-    const climate = new THREE.Group();
-    climate.position.set(0, 0.01, stackFace - 0.006);
-    const panel = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.07, 0.012, 2, 0.006), TRIM);
-    climate.add(panel);
-    for (const kx of [-0.085, 0, 0.085]) {
-      const knobC = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.021, 0.022, 20), SILVER);
-      knobC.rotation.x = Math.PI / 2;
-      knobC.position.set(kx, 0, -0.016);
-      climate.add(knobC);
-      const capC = new THREE.Mesh(new THREE.CircleGeometry(0.015, 20), new THREE.MeshStandardMaterial({ color: '#151618', roughness: 0.5 }));
-      capC.position.set(kx, 0, -0.0275);
-      capC.rotation.y = Math.PI;
-      climate.add(capC);
+    // Centre fascia: one upright panel in front of the dash face carrying, from the top down, the navigation
+    // screen (or the kei truck's radio), two vents, the hazard switch and the climate controls.
+    // Its frame: +z toward the driver, z = 0 on the panel's front.
+    const stack = new THREE.Group();
+    stack.position.set(-Math.sign(eye.x) * Math.max(0, 0.345 - Math.abs(eye.x)), dashTop - 0.178, dashRear - 0.03);
+    stack.rotation.y = Math.PI;
+    g.add(stack);
+    put(new RoundedBoxGeometry(0.3, 0.335, 0.16, 4, 0.018), UPPER, 0, 0, -0.08, stack);
+    const screenMat = new THREE.MeshBasicMaterial({ map: stex, toneMapped: false });
+    if (theme.screen) {
+      put(new RoundedBoxGeometry(0.27, 0.164, 0.014, 3, 0.006), GLOSS, 0, 0.078, 0.004, stack);
+      put(new THREE.PlaneGeometry(0.252, 0.147), screenMat, 0, 0.078, 0.0116, stack);
+    } else {
+      put(new RoundedBoxGeometry(0.22, 0.078, 0.014, 3, 0.006), GLOSS, 0, 0.1, 0.004, stack);
+      put(new THREE.PlaneGeometry(0.13, 0.045), screenMat, 0, 0.102, 0.0116, stack);
+      for (const kx of [-0.088, 0.088]) {
+        const dial = put(new THREE.CylinderGeometry(0.014, 0.015, 0.016, 20), SILVER, kx, 0.1, 0.018, stack);
+        dial.rotation.x = Math.PI / 2;
+      }
     }
-    for (const bx of [-0.042, 0.042]) {
-      const b = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.016, 0.008, 1, 0.003), new THREE.MeshStandardMaterial({ color: '#202225', roughness: 0.6 }));
-      b.position.set(bx, 0.012, -0.01);
-      climate.add(b);
-      const led = new THREE.Mesh(new THREE.PlaneGeometry(0.008, 0.002), new THREE.MeshBasicMaterial({ color: bx < 0 ? '#3fb6ff' : '#ffb347' }));
-      led.position.set(bx, 0.017, -0.0145);
-      led.rotation.y = Math.PI;
-      climate.add(led);
+    const vy = theme.screen ? -0.032 : 0.032;
+    for (const vx of [-0.069, 0.069]) {
+      put(new RoundedBoxGeometry(0.126, 0.04, 0.01, 2, 0.004), SILVER, vx, vy, 0.001, stack);
+      put(new RoundedBoxGeometry(0.118, 0.032, 0.01, 2, 0.003), DARK, vx, vy, 0.0025, stack);
+      for (let i = -1; i <= 1; i++) put(new THREE.BoxGeometry(0.114, 0.0025, 0.006), TRIM, vx, vy + i * 0.009, 0.007, stack);
     }
-    stack.add(climate);
+    // Hazard switch between two plain buttons.
+    for (const bx of [-0.05, 0, 0.05]) put(new RoundedBoxGeometry(0.036, 0.018, 0.01, 2, 0.003), BUTTON, bx, -0.068, 0.002, stack);
+    const tri = put(new THREE.CircleGeometry(0.007, 3), new THREE.MeshBasicMaterial({ color: '#e0322c' }), 0, -0.069, 0.0078, stack);
+    tri.rotation.z = Math.PI / 2;
+    // Climate: a panel with three dials and two small lamps.
+    put(new RoundedBoxGeometry(0.27, 0.062, 0.012, 3, 0.006), TRIM, 0, -0.118, 0.002, stack);
+    for (const kx of [-0.09, 0, 0.09]) {
+      const dial = put(new THREE.CylinderGeometry(0.02, 0.022, 0.02, 28), SILVER, kx, -0.118, 0.017, stack);
+      dial.rotation.x = Math.PI / 2;
+      put(new THREE.CircleGeometry(0.0165, 24), BUTTON, kx, -0.118, 0.0272, stack);
+      put(new THREE.PlaneGeometry(0.0022, 0.011), new THREE.MeshBasicMaterial({ color: '#dfe6ea' }), kx, -0.111, 0.0275, stack);
+    }
+    for (const [lx, lc] of [[-0.045, '#3fb6ff'], [0.045, '#ffb347']] as const) put(new THREE.PlaneGeometry(0.01, 0.003), new THREE.MeshBasicMaterial({ color: lc }), lx, -0.104, 0.0085, stack);
     const lever = new THREE.Group();
     if (theme.dashShift) lever.position.set(eye.x * 0.4, dashTop - 0.24, dashRear - 0.04);
     else lever.position.set(0, dashTop - 0.41, dashRear - 0.3);
@@ -409,6 +382,11 @@ export class CarInterior {
     // Side of the cabin at height y (the glasshouse leans in toward the roof).
     const sideX = (y: number) => THREE.MathUtils.lerp(innerX, roofX, THREE.MathUtils.clamp((y - belt) / (pr.roof - belt), 0, 1));
     const bU = (pr.uWs + pr.uRoofR) / 2 - 0.02; // B pillar (as the body)
+    // The sloping front edge of the door window, along the A pillar; the roof rail ends there.
+    const zA = (y: number) => THREE.MathUtils.lerp(X(pr.uWs) - 0.08, X(pr.uRoofF) - 0.02, THREE.MathUtils.clamp((y - belt) / (pr.roof - belt), 0, 1));
+    const railBack = sideZ - sideLen / 2;
+    const railLen = zA(railY) - railBack;
+    const railZ = railBack + railLen / 2;
     for (const sx of [1, -1]) {
       const doorTop = sillY;
       const doorH = doorTop - (belt - 0.39);
@@ -424,21 +402,20 @@ export class CarInterior {
       g.add(cap);
       // Roof rail over the window and the headliner panel that rises from it to the roof.
       const rx = sideX(railY);
-      const rail = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.035, sideLen, 2, 0.014), HEADLINER);
-      rail.position.set(sx * rx, railY + 0.0175, sideZ);
+      const rail = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.035, railLen, 2, 0.014), HEADLINER);
+      rail.position.set(sx * rx, railY + 0.0175, railZ);
       g.add(rail);
       if (pr.roof - 0.04 - railY > 0.03) {
         const a = new THREE.Vector3(sx * rx, railY + 0.03, 0);
         const b = new THREE.Vector3(sx * (roofX - 0.04), pr.roof - 0.04, 0);
         const len = a.distanceTo(b);
-        const header = new THREE.Mesh(new THREE.BoxGeometry(0.02, len, sideLen), HEADLINER);
-        header.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, sideZ);
+        const header = new THREE.Mesh(new THREE.BoxGeometry(0.02, len, railLen), HEADLINER);
+        header.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, railZ);
         header.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
         g.add(header);
       }
       // Side glass seen from inside: faint tint, sky reflections and a dark ceramic band along the top
       // and the pillars, so the window reads as glass (the body glass is almost clear from inside).
-      const zA = (y: number) => THREE.MathUtils.lerp(X(pr.uWs) - 0.08, X(pr.uRoofF) - 0.02, THREE.MathUtils.clamp((y - belt) / (pr.roof - belt), 0, 1));
       const zB = X(bU);
       const panes: [number, number, number, number][] = [
         // front door window: B pillar → A pillar (its front edge follows the sloping A pillar)
@@ -475,9 +452,33 @@ export class CarInterior {
         g.add(bandMesh);
       }
       // B pillar trim between the front and rear windows.
-      const bp = new THREE.Mesh(new RoundedBoxGeometry(0.05, railY - doorTop, 0.1, 2, 0.02), HEADLINER);
-      bp.position.set(sx * (sideX((railY + doorTop) / 2) - 0.01), (railY + doorTop) / 2, X(bU));
-      g.add(bp);
+      const bar = (y0: number, z0: number, y1: number, z1: number, w: number, t: number, m: THREE.Material, inset: number) => {
+        const p0 = new THREE.Vector3(sx * (sideX(y0) - inset), y0, z0);
+        const p1 = new THREE.Vector3(sx * (sideX(y1) - inset), y1, z1);
+        const o = new THREE.Mesh(new RoundedBoxGeometry(t, p0.distanceTo(p1), w, 2, Math.min(t, w) * 0.4), m);
+        o.position.copy(p0).add(p1).multiplyScalar(0.5);
+        o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.sub(p0).normalize());
+        g.add(o);
+      };
+      bar(belt - 0.07, X(bU), railY + 0.02, X(bU), 0.15, 0.08, HEADLINER, 0.016);
+      // The door's window frame: rubber channels the glass runs in, along the A pillar, the B pillar and the sill.
+      bar(doorTop, zA(doorTop) - 0.005, railY, zA(railY) - 0.005, 0.022, 0.03, RUBBER, -0.004);
+      bar(doorTop, zB + 0.082, railY, zB + 0.082, 0.018, 0.03, RUBBER, -0.004);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.014, zA(doorTop) - zB - 0.05), RUBBER);
+      lip.position.set(sx * (sideX(doorTop) + 0.006), doorTop + 0.024, (zA(doorTop) + zB + 0.05) / 2);
+      g.add(lip);
+      // On the door: pull handle, window switches, speaker.
+      const dx = innerX - 0.034;
+      const pull = new THREE.Mesh(new RoundedBoxGeometry(0.012, 0.022, 0.1, 2, 0.005), SILVER);
+      pull.position.set(sx * dx, doorTop - 0.09, eye.z + 0.36);
+      g.add(pull);
+      const sw = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.012, 0.12, 2, 0.005), RUBBER);
+      sw.position.set(sx * (W / 2 - 0.16), Math.min(belt - 0.12, eye.y - 0.5) + 0.028, eye.z + 0.2);
+      g.add(sw);
+      const speaker = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.01, 28), RUBBER);
+      speaker.rotation.z = Math.PI / 2;
+      speaker.position.set(sx * dx, belt - 0.28, eye.z + 0.42);
+      g.add(speaker);
       // Seats.
       const seatX = sx < 0 ? eye.x : -eye.x;
       const cushion = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.12, 0.5, 3, 0.05), FABRIC);
@@ -492,24 +493,26 @@ export class CarInterior {
       g.add(rest);
       // Sun visor.
       const visor = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.16, 0.025, 2, 0.01), HEADLINER);
-      visor.position.set(sx * 0.33, pr.roof - 0.055, X(pr.uRoofF) - 0.12);
+      visor.position.set(sx * 0.33, pr.roof - 0.078, X(pr.uRoofF) - 0.12);
       visor.rotation.x = Math.PI / 2 - 0.12;
       g.add(visor);
     }
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.12, 0.03, cabinLen), UPPER);
-    floor.position.set(0, pr.yb + 0.15, cabinMid);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.12, 0.03, cabinLen), CARPET);
+    const floorY = pr.yb + 0.3; // just above the floor of the body's open tub (whose paint would show)
+    floor.position.set(0, floorY, cabinMid);
     g.add(floor);
+    this.feet = [new THREE.Vector3(eye.x + 0.13, floorY + 0.03, dashRear - 0.02), new THREE.Vector3(eye.x - 0.06, floorY + 0.06, dashRear + 0.02)];
     const pedal = (x: number, w: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.02), TRIM);
-      m.position.set(x, pr.yb + 0.3, dashRear + 0.15);
+      m.position.set(x, floorY + 0.12, dashRear + 0.1);
       m.rotation.x = -0.6;
       g.add(m);
     };
     pedal(eye.x + 0.08, 0.08); // brake
     pedal(eye.x - 0.06, 0.05); // accelerator
-    const headliner = new THREE.Mesh(new THREE.PlaneGeometry(W * pr.tumble - 0.1, (pr.uRoofF - pr.uRoofR) * L), HEADLINER);
+    const headliner = new THREE.Mesh(new THREE.PlaneGeometry(W * pr.tumble, (pr.uRoofF - pr.uRoofR) * L + 0.1), HEADLINER);
     headliner.rotation.x = Math.PI / 2;
-    headliner.position.set(0, pr.roof - 0.04, X((pr.uRoofF + pr.uRoofR) / 2));
+    headliner.position.set(0, pr.roof - 0.057, X((pr.uRoofF + pr.uRoofR) / 2));
     g.add(headliner);
 
     // ── Mirrors (rear view on a windscreen stem + door mirror glass) ─────
@@ -532,7 +535,7 @@ export class CarInterior {
     const rvSide = Math.max(0, Math.abs(eye.x) - Math.tan(0.5) * (rvFwd - eye.z));
     const rvPos = new THREE.Vector3(Math.sign(eye.x) * Math.min(0.12, rvSide), rvY, rvFwd);
     const rvDist = rvPos.distanceTo(eye);
-    const rvScale = Math.min(0.88, Math.max(0.7, rvDist / 0.8));
+    const rvScale = Math.min(0.88, Math.max(0.5, rvDist / 0.92));
     const rvm = buildRearViewMirror(rvPos, eye, mirrorGlassMaterial(mirrorTextures?.rear), mountY, UPPER, rvScale);
     g.add(rvm.group);
     this.mirrorPlanes.push(rvm.glass);
@@ -555,52 +558,12 @@ export class CarInterior {
     g.add(fill);
   }
 
-  private eye = new THREE.Vector3();
-
-  /**
-   * Seated instructor (教官) in the left (passenger) seat — the instructor's
-   * side in a right-hand-drive training car — in a white shirt and dark tie.
-   */
-  addInstructor(): void {
-    const e = this.eye;
-    const x = -e.x; // mirror of the driver's seat
-    const shirt = new THREE.MeshStandardMaterial({ color: '#eef2f6', roughness: 0.8 });
-    const trousers = new THREE.MeshStandardMaterial({ color: '#2c3440', roughness: 0.9 });
-    const skin = SKIN;
-    const hair = new THREE.MeshStandardMaterial({ color: '#1a1714', roughness: 0.9 });
-    const g = new THREE.Group();
-    g.position.set(x, e.y - 0.72, e.z + 0.05);
-    const add = (geo: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, rx = 0, rz = 0) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(px, py, pz);
-      mesh.rotation.set(rx, 0, rz);
-      g.add(mesh);
-      return mesh;
-    };
-    add(new THREE.CapsuleGeometry(0.17, 0.32, 6, 12).scale(1, 1, 0.65), shirt, 0, 0.42, -0.25, -0.15);
-    add(new THREE.BoxGeometry(0.05, 0.28, 0.01), new THREE.MeshStandardMaterial({ color: '#1f2f55' }), 0, 0.5, -0.135, -0.15);
-    add(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 10), skin, 0, 0.74, -0.27);
-    const head = add(new THREE.SphereGeometry(0.105, 18, 14).scale(0.92, 1.1, 1), skin, 0, 0.88, -0.27);
-    add(new THREE.SphereGeometry(0.11, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.95, 1.05, 1.05), hair, 0, 0.9, -0.28);
-    head.rotation.y = -0.5; // glancing at the student / road
-    for (const sx of [-1, 1]) {
-      add(new THREE.CapsuleGeometry(0.075, 0.38, 4, 10), trousers, sx * 0.1, 0.06, 0.0, Math.PI / 2 - 0.1);
-      add(new THREE.CapsuleGeometry(0.06, 0.36, 4, 10), trousers, sx * 0.1, -0.18, 0.24, 0.15);
-      add(new THREE.CapsuleGeometry(0.045, 0.26, 4, 10), shirt, sx * 0.2, 0.46, -0.2, 0.15, sx * 0.12);
-      add(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), shirt, sx * 0.19, 0.25, -0.05, Math.PI / 2 - 0.4);
-      add(new THREE.SphereGeometry(0.04, 10, 8), skin, sx * 0.17, 0.2, 0.1);
-    }
-    // Clipboard on the lap.
-    add(new THREE.BoxGeometry(0.24, 0.01, 0.32), new THREE.MeshStandardMaterial({ color: '#a07850' }), 0, 0.26, 0.12, 0.25);
-    g.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) m.castShadow = false;
-    });
-    this.group.add(g);
-  }
+  readonly eye = new THREE.Vector3();
+  /** Where the driver's feet rest (left, right): beside the pedals. */
+  feet: [THREE.Vector3, THREE.Vector3];
 
   /** Update moving parts every frame; redraw screens at ~12 Hz. */
-  update(state: CockpitState, now: number): void {
+  update(state: CockpitState, now: number, navMap?: (g: CanvasRenderingContext2D, w: number, h: number) => void): void {
     // Steering wheel follows the driver's input (~90° each way at full keyboard input). The wheel's
     // local +z faces the driver, so a positive angle turns it anticlockwise as the driver sees it:
     // steering left (+) turns the rim — and the hands on it — to the left.
@@ -612,23 +575,13 @@ export class CarInterior {
     // ~35°, then the rim slides through them, so the forearms never swing across the windscreen.
     const angle = state.steerInput * 1.55;
     const excess = angle - Math.max(-HAND_FOLLOW, Math.min(HAND_FOLLOW, angle));
-    for (const h of this.holders) h.rotation.z = (h.userData.base as number) - excess;
+    this.slip = excess;
     this.wheel.updateMatrixWorld(true);
-
-    // Arms from the shoulders to the hands on the rim. The sleeve stops just short of the wrist so the
-    // shirt cuff shows.
-    for (let i = 0; i < 2; i++) {
-      this.hands[i].getWorldPosition(this.tmpA);
-      this.group.worldToLocal(this.tmpA);
-      const S = this.shoulders[i];
-      solveElbow(S, this.tmpA, 0.3, 0.27, this.poles[i], this.elbowTmp);
-      this.arms[i].update(S, this.elbowTmp, this.tmpA);
-    }
 
     if (now - this.lastDraw < 80) return;
     this.lastDraw = now;
     this.drawCluster(state);
-    this.drawScreen(state);
+    this.drawScreen(state, navMap);
   }
 
   private drawCluster(s: CockpitState): void {
@@ -714,10 +667,10 @@ export class CarInterior {
       // Tachometer left, speedometer right (km/h), digital centre.
       dial(120, 125, 100, rpm, 8000, 8, '×1000 r/min', { red: 6500, div: 1000 });
       dial(W - 120, 125, 100, s.speedKmh, 180, 9, 'km/h');
-      text(String(Math.round(s.speedKmh)), W / 2, 82, 'bold 46px system-ui', '#ffffff');
-      text('km/h', W / 2, 112, '14px system-ui', '#8aa0b8');
-      text(s.gear, W / 2, 150, 'bold 30px system-ui', gearColour);
-      limitSign(W / 2, 205);
+      text(String(Math.round(s.speedKmh)), W / 2, 118, 'bold 54px system-ui', '#ffffff');
+      text('km/h', W / 2, 152, '14px system-ui', '#8aa0b8');
+      text(s.gear, W / 2 - 30, 196, 'bold 32px system-ui', gearColour);
+      limitSign(W / 2 + 30, 196, 19);
     } else if (style === 'sport') {
       // Big central tachometer with digital speed inside, like a sports coupé.
       dial(W / 2, 128, 108, rpm, 9000, 9, '×1000 r/min', { red: 7000, div: 1000, face: '#0d0f12' });
@@ -755,7 +708,9 @@ export class CarInterior {
       text('E          F', W - 150, 228, '11px system-ui', '#8aa0b8');
     } else {
       // Basic: one large speedometer (kei truck / taxi) and small lamps.
-      dial(W / 2, 128, 106, s.speedKmh, 140, 7, 'km/h', { face: '#111214' });
+      dial(W / 2, 128, 106, s.speedKmh, 140, 7, '', { face: '#111214' });
+      text(String(Math.round(s.speedKmh)), W / 2, 182, 'bold 34px system-ui', '#ffffff');
+      text('km/h', W / 2, 208, '13px system-ui', '#8aa0b8');
       text(s.gear, W / 2 + 190, 120, 'bold 40px system-ui', gearColour);
       limitSign(W / 2 - 190, 120, 26);
       g.fillStyle = '#16202a';
@@ -786,7 +741,7 @@ export class CarInterior {
     tex.needsUpdate = true;
   }
 
-  private drawScreen(s: CockpitState): void {
+  private drawScreen(s: CockpitState, navMap?: (g: CanvasRenderingContext2D, w: number, h: number) => void): void {
     const { ctx: g, canvas, tex } = this.screen;
     const W = canvas.width;
     const H = canvas.height;
@@ -798,30 +753,36 @@ export class CarInterior {
       g.font = 'bold 120px monospace';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('AM 1287', W / 2, H / 2, W - 20); // radio station only, no clock
+      g.fillText('RADIO', W / 2, H / 2, W - 20);
       tex.needsUpdate = true;
       return;
     }
-    const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#0c1a2e');
-    grd.addColorStop(1, '#081220');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, W, H);
-    g.fillStyle = '#8fb6e8';
-    g.font = '18px system-ui';
+    // Car navigation: the live map, the next instruction on a banner over it, a line of status below.
     g.textAlign = 'left';
-    g.fillText(tr('NAVI', 'ナビ'), 16, 30);
-    // No clock on the screen. The right edge sits behind the meter hood from the driver's seat: keep text left.
-    g.font = 'bold 30px system-ui';
-    g.fillStyle = '#ffffff';
-    g.fillText(s.navLine1 || tr('Free drive', '自由走行'), 16, 92, W - 90);
-    g.font = '20px system-ui';
-    g.fillStyle = '#b9d3f5';
-    g.fillText(s.navLine2, 16, 126, W - 90);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#2f3a2f';
+    g.fillRect(0, 0, W, H);
+    navMap?.(g, W, H);
+    g.fillStyle = 'rgba(8,24,52,0.9)';
+    g.fillRect(0, 0, W, s.navLine1 ? 62 : 34);
+    if (s.navLine1) {
+      g.font = 'bold 27px system-ui';
+      g.fillStyle = '#ffffff';
+      g.fillText(s.navLine1, 14, 30, W - 28);
+      g.font = '19px system-ui';
+      g.fillStyle = '#b9d3f5';
+      g.fillText(s.navLine2, 14, 54, W - 28);
+    } else {
+      g.font = '19px system-ui';
+      g.fillStyle = '#dbe8fa';
+      g.fillText(tr('Free drive', '自由走行'), 14, 24, W - 28);
+    }
     if (s.missionLine) {
+      g.fillStyle = 'rgba(8,24,52,0.85)';
+      g.fillRect(0, H - 32, W, 32);
       g.fillStyle = '#ffd166';
-      g.font = 'bold 22px system-ui';
-      g.fillText(s.missionLine, 16, 182, W - 90);
+      g.font = 'bold 19px system-ui';
+      g.fillText(s.missionLine, 14, H - 10, W - 28);
     }
     tex.needsUpdate = true;
   }

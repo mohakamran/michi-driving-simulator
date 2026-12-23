@@ -16,6 +16,8 @@ export interface MissionDef {
   brief: string;
   briefJa: string;
   destinationId: string;
+  /** Errand: park at the destination, buy these products on foot, then drive to `returnTo` (a place of the map). */
+  errand?: { items: string[]; returnTo: string };
   /** In-game clock at the start, "HH:MM:SS". */
   startClock: string;
   timeLimitS: number;
@@ -35,6 +37,8 @@ export interface MissionDef {
 
 const TOWN = 'jp-urban-01';
 const SCHOOL = 'jp-school-01';
+const COUNTRY = 'jp-country-01';
+const CITY = 'jp-city-01';
 
 export const MISSIONS: MissionDef[] = [
   {
@@ -115,6 +119,94 @@ export const MISSIONS: MissionDef[] = [
     environment: { timeOfDay: 'dusk', weather: 'fog' },
     traffic: 'high',
     pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 4, failOnRedLight: true, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'lunch-errand',
+    mapId: TOWN,
+    baseReward: 200,
+    title: 'Lunch for the office',
+    titleJa: 'お昼の買い出し',
+    brief: 'Drive to HIKARI MART, park in its car park, get out (F), buy a lunch box and a green tea, and be back at the office on time. Fasten your seatbelt again before you drive off.',
+    briefJa: 'ヒカリマートの駐車場に止めて車を降り（F）、お弁当と緑茶を買って、時間内に会社へ戻りましょう。再び乗ったら、発進前にシートベルトを忘れずに。',
+    destinationId: 'konbini',
+    errand: { items: ['bento', 'tea'], returnTo: 'office' },
+    startClock: '11:50:00',
+    timeLimitS: 480,
+    spawn: { position: { x: -72, z: 108.375 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'day', weather: 'clear' },
+    traffic: 'medium',
+    pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'storm-errand',
+    mapId: TOWN,
+    baseReward: 220,
+    title: 'Before the typhoon',
+    titleJa: '台風が来る前に',
+    brief: 'A typhoon is coming. Get water, batteries and bread at the KURA warehouse store and take them to the hospital in the rain.',
+    briefJa: '台風が近づいています。倉庫市場 KURA で水・乾電池・パンを買い、雨の中、病院まで届けましょう。',
+    destinationId: 'warehouse',
+    errand: { items: ['water', 'batteries', 'bread'], returnTo: 'hospital' },
+    startClock: '17:10:00',
+    timeLimitS: 480,
+    spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'dusk', weather: 'rain' },
+    traffic: 'medium',
+    pedestrians: 'low',
+    rules: { maxPenaltyPoints: 4, failOnPedestrianCollision: true },
+  },
+  // ── Countryside (みどり里) ─────────────────────────────────────────────
+  {
+    id: 'country-vegetables', mapId: COUNTRY, baseReward: 120,
+    title: 'Fresh vegetables', titleJa: '朝どれ野菜の配達',
+    brief: 'The roadside station opens at 09:00 and is waiting for your vegetables. Drive carefully: no collisions, and stop fully at every 止まれ.',
+    briefJa: '道の駅は9時開店。朝どれ野菜を届けましょう。接触なしで、「止まれ」では必ず停止。',
+    destinationId: 'michi_no_eki', startClock: '08:54:00', timeLimitS: 150,
+    spawn: { position: { x: -270, z: -1.625 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'morning', weather: 'clear' }, traffic: 'medium', pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 3, failOnCollision: true, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'country-errand', mapId: COUNTRY, baseReward: 200,
+    title: 'Dinner from the farm shop', titleJa: '道の駅で夕食の買い物',
+    brief: 'Drive to the roadside station, park, buy tomatoes, eggs and rice, and bring them home to the north hamlet before dinner.',
+    briefJa: '道の駅に車を止めてトマト・たまご・お米を買い、夕食までに北の集落へ持ち帰りましょう。',
+    destinationId: 'michi_no_eki', errand: { items: ['tomatoes', 'eggs', 'rice'], returnTo: 'north_hamlet' }, startClock: '16:20:00', timeLimitS: 480,
+    spawn: { position: { x: -270, z: -1.625 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'day', weather: 'clear' }, traffic: 'low', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'country-crossing', mapId: COUNTRY, baseReward: 150,
+    title: 'Over the tracks', titleJa: '踏切の向こうへ',
+    brief: 'Visit a friend in the south hamlet. There is a level crossing on the way: stop, look and listen before the tracks.',
+    briefJa: '南集落の友人を訪ねましょう。途中に踏切があります。線路の手前で必ず一時停止し、左右を確認。',
+    destinationId: 'south_hamlet', startClock: '16:30:00', timeLimitS: 200,
+    spawn: { position: { x: -120, z: -1.625 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'dusk', weather: 'clear' }, traffic: 'medium', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 2, failOnPedestrianCollision: true },
+  },
+  // ── City centre (みなと中央) ─────────────────────────────────────────
+  {
+    id: 'city-station', mapId: CITY, baseReward: 150,
+    title: 'Last train', titleJa: '終電に間に合わせて',
+    brief: 'Your passenger must catch the last train at Minato Chuo Station. Night, heavy traffic, and no red lights.',
+    briefJa: 'お客さまを、みなと中央駅の終電に間に合わせましょう。夜の大通り、信号無視は禁止です。',
+    destinationId: 'station', startClock: '23:48:00', timeLimitS: 260,
+    spawn: { position: { x: 90, z: -195.125 }, yaw: -Math.PI / 2 },
+    environment: { timeOfDay: 'night', weather: 'clear' }, traffic: 'medium', pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 4, failOnRedLight: true, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'city-meeting', mapId: CITY, baseReward: 180,
+    title: 'Morning rush', titleJa: '朝のラッシュ',
+    brief: 'A meeting in the business district at 09:30. Choose your lane early on the wide avenues and give way to pedestrians when you turn.',
+    briefJa: '9時30分からビジネス街で会議。広い通りでは早めに車線を選び、右左折では歩行者を優先しましょう。',
+    destinationId: 'business', startClock: '09:24:00', timeLimitS: 300,
+    spawn: { position: { x: -180, z: 195.125 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'morning', weather: 'rain' }, traffic: 'high', pedestrians: 'high',
     rules: { maxPenaltyPoints: 4, failOnRedLight: true, failOnPedestrianCollision: true },
   },
   // ── Driving-school course (教習所) ────────────────────────────────────
@@ -241,6 +333,10 @@ export class MissionTracker {
   collisions = 0;
   private lastCollisionAt = -Infinity;
   readonly startClockS: number;
+  /** Errands: on the way to the shop, shopping on foot, or driving back. */
+  stage: 'drive' | 'shop' | 'return' = 'drive';
+  /** Products of the errand already paid for. */
+  readonly bought = new Set<string>();
 
   constructor(readonly def: MissionDef) {
     this.startClockS = parseClock(def.startClock);
@@ -282,7 +378,13 @@ export class MissionTracker {
       if (r.failOnCollision && Number(data.impact_speed_mps) >= 1) return this.fail(tr('Collision', '衝突しました'));
     }
     if (type === 'red_light_violation' && r.failOnRedLight) return this.fail(tr('Ran a red light', '信号無視をしました'));
-    if (type === 'destination_reached' && data.destination_id === this.def.destinationId) {
+    const errand = this.def.errand;
+    if (errand && this.stage === 'drive' && type === 'destination_reached' && data.destination_id === this.def.destinationId) this.stage = 'shop';
+    if (errand && type === 'purchase') {
+      for (const id of String(data.items ?? '').split(' ')) if (errand.items.includes(id)) this.bought.add(id);
+      if (this.bought.size === errand.items.length) this.stage = 'return';
+    }
+    if (type === 'destination_reached' && (errand ? this.stage === 'return' && data.destination_id === errand.returnTo : data.destination_id === this.def.destinationId)) {
       this.status = 'success';
       this.reason = tr(`Arrived at ${formatClock(this.startClockS + this.elapsed)}`, `${formatClock(this.startClockS + this.elapsed)} に到着`);
       return 'success';

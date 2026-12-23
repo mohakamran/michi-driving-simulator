@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { MapDef } from '../maps/types';
 import { CURB_HEIGHT, type RoadNetwork } from '../maps/RoadNetwork';
-import { CourseGeometry } from '../course/CourseGeometry';
+import { CourseGeometry, halfWidthAt, MOUTH_R, mouthGaps, rampHeight } from '../course/CourseGeometry';
 import { makePolyline, samplePolyline } from '../traffic/polyline';
 import type { Prop } from './layout';
-import { asphaltTexture } from './textures';
+import { asphaltTexture, concreteTexture } from './textures';
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
 
@@ -37,13 +37,28 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
   const paved = new Soup();
   const kerb = new Soup();
   const wall = new Soup();
+  const verge = new Soup();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const KERB_H = 0.14;
   const KERB_W = 0.28;
   for (const def of map.coursePieces ?? []) {
     const line = makePolyline(def.points);
     const half = def.width / 2;
-    const h = (s: number) => CURB_HEIGHT + 0.008 + CourseGeometry.hillHeight(def, s);
+    const h = (s: number) => 0.008 + rampHeight(line.length, s, CURB_HEIGHT) + CourseGeometry.hillHeight(def, s);
+    // Pavement beside each mouth, up to its rounded kerbs.
+    for (const [m, end] of mouthGaps(def).map((q, i) => [q, i] as const)) {
+      const at = def.points[end ? def.points.length - 1 : 0];
+      const into = Math.sign((m.minZ + m.maxZ) / 2 - at.z);
+      const depth = m.maxZ - m.minZ;
+      for (let d = 0; d < depth - 1e-6; d += 0.25) {
+        const d2 = Math.min(depth, d + 0.25);
+        for (const side of [1, -1]) {
+          const x = (q: number) => at.x + side * halfWidthAt(def, line.length, q);
+          const far = at.x + side * (half + MOUTH_R);
+          verge.quad(V(x(d), CURB_HEIGHT, at.z + into * d), V(far, CURB_HEIGHT, at.z + into * d), V(far, CURB_HEIGHT, at.z + into * d2), V(x(d2), CURB_HEIGHT, at.z + into * d2), 0.5);
+        }
+      }
+    }
     if (def.kind === 'crank') {
       // Rectangular segments plus square corner pads.
       for (let i = 0; i < def.points.length - 1; i++) {
@@ -51,15 +66,22 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
         const b = def.points[i + 1];
         const minX = Math.min(a.x, b.x) - (a.x === b.x ? half : 0);
         const maxX = Math.max(a.x, b.x) + (a.x === b.x ? half : 0);
-        const minZ = Math.min(a.z, b.z) - (a.z === b.z ? half : 0);
-        const maxZ = Math.max(a.z, b.z) + (a.z === b.z ? half : 0);
-        const y = h(0);
+        const inset = 4; // the mouths are drawn as ramps below
+        const minZ = Math.min(a.z, b.z) - (a.z === b.z ? half : 0) + ((i === 0 && a.z < b.z) || (i === def.points.length - 2 && b.z < a.z) ? inset : 0);
+        const maxZ = Math.max(a.z, b.z) + (a.z === b.z ? half : 0) - ((i === 0 && a.z > b.z) || (i === def.points.length - 2 && b.z > a.z) ? inset : 0);
+        const y = h(line.length / 2);
         paved.quad(V(minX, y, minZ), V(minX, y, maxZ), V(maxX, y, maxZ), V(maxX, y, minZ));
       }
       for (let i = 1; i < def.points.length - 1; i++) {
         const v = def.points[i];
-        const y = h(0) + 0.001;
+        const y = h(line.length / 2) + 0.001;
         paved.quad(V(v.x - half, y, v.z - half), V(v.x - half, y, v.z + half), V(v.x + half, y, v.z + half), V(v.x + half, y, v.z - half));
+      }
+      for (const [p, into] of [[def.points[0], Math.sign(def.points[1].z - def.points[0].z)], [def.points[def.points.length - 1], Math.sign(def.points[def.points.length - 2].z - def.points[def.points.length - 1].z)]] as const) {
+        for (let d = 0; d < 4; d += 0.25) {
+          const [w0, w1] = [halfWidthAt(def, line.length, d), halfWidthAt(def, line.length, d + 0.25)];
+          paved.quad(V(p.x - w0, h(d), p.z + into * d), V(p.x + w0, h(d), p.z + into * d), V(p.x + w1, h(d + 0.25), p.z + into * (d + 0.25)), V(p.x - w1, h(d + 0.25), p.z + into * (d + 0.25)));
+        }
       }
       // Kerbs: trace the outline of the union (left and right offset polylines with square corners).
       for (const side of [1, -1]) {
@@ -73,12 +95,22 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
           const n1 = { x: d1.z, z: -d1.x };
           const n2 = { x: d2.z, z: -d2.x };
           const n = i === 0 ? n2 : i === def.points.length - 1 ? n1 : { x: n1.x + n2.x, z: n1.z + n2.z };
-          off.push(V(p.x + n.x * side * (half + KERB_W / 2), h(0), p.z + n.z * side * (half + KERB_W / 2)));
+          const y = h(line.length / 2);
+          const o = V(p.x + n.x * side * (half + KERB_W / 2), y, p.z + n.z * side * (half + KERB_W / 2));
+          const mouth = i === 0 ? next : i === def.points.length - 1 ? prev : null;
+          if (!mouth) {
+            off.push(o);
+            continue;
+          }
+          const into = Math.sign(mouth.z - p.z);
+          const curve: THREE.Vector3[] = [];
+          for (let d = 0; d <= 4; d += 0.25) curve.push(V(p.x + n.x * side * (halfWidthAt(def, line.length, d) + KERB_W / 2), Math.max(h(d), CURB_HEIGHT - 0.1), p.z + into * d));
+          off.push(...(i === 0 ? curve : curve.reverse()));
         }
         kerbRibbon(kerb, off, KERB_W, KERB_H);
       }
     } else {
-      const N = Math.max(8, Math.ceil(line.length / 0.6));
+      const N = Math.max(8, Math.ceil(line.length / 0.4));
       const left: THREE.Vector3[] = [];
       const right: THREE.Vector3[] = [];
       const kl: THREE.Vector3[] = [];
@@ -89,10 +121,12 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
         const nx = Math.cos(pose.yaw);
         const nz = -Math.sin(pose.yaw);
         const y = h(s);
+        const half = halfWidthAt(def, line.length, s);
+        const ky = Math.max(y, CURB_HEIGHT - 0.1);
         left.push(V(pose.x + nx * half, y, pose.z + nz * half));
         right.push(V(pose.x - nx * half, y, pose.z - nz * half));
-        kl.push(V(pose.x + nx * (half + KERB_W / 2), y, pose.z + nz * (half + KERB_W / 2)));
-        kr.push(V(pose.x - nx * (half + KERB_W / 2), y, pose.z - nz * (half + KERB_W / 2)));
+        kl.push(V(pose.x + nx * (half + KERB_W / 2), ky, pose.z + nz * (half + KERB_W / 2)));
+        kr.push(V(pose.x - nx * (half + KERB_W / 2), ky, pose.z - nz * (half + KERB_W / 2)));
       }
       for (let i = 0; i < N; i++) paved.quad(left[i], right[i], right[i + 1], left[i + 1]);
       kerbRibbon(kerb, kl, KERB_W, KERB_H);
@@ -119,6 +153,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
     root.add(me);
   };
   if (paved.pos.length) mk(paved.build(), std({ map: asphalt, roughness: 0.95, side: THREE.DoubleSide }));
+  if (verge.pos.length) mk(verge.build(), std({ map: concreteTexture(), side: THREE.DoubleSide }));
   if (kerb.pos.length) mk(kerb.build(), std({ color: '#d8d4ca', roughness: 0.9 }), true);
   if (wall.pos.length) mk(wall.build(), std({ color: '#a39e94', side: THREE.DoubleSide }), true);
 
@@ -142,7 +177,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
     const ballastMat = std({ color: '#7b766d', roughness: 1 });
     const yaw = Math.atan2(across.x, across.z);
     const roadHalf = r.halfWidth + 0.2;
-    const stub = 14; // m of track each side beyond the road edge
+    const stub = map.railZ === undefined ? 14 : 0; // m of track each side beyond the road edge
     const BED = 0.16; // ballast bed height (≈ kerb height, so it meets the footway flush)
     const at = (t: number, o: number, y: number) => new THREE.Vector3(c.x + across.x * t + along.x * o, y, c.z + across.z * t + along.z * o);
     // Rails across the road: flush with the crossing panel.
@@ -154,11 +189,12 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
     }
     const sleeperGeo = new THREE.BoxGeometry(2.0, 0.08, 0.22);
     const perSide = Math.floor(stub / 0.6);
-    const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, perSide * 2);
+    const sleepers = !stub ? null : new THREE.InstancedMesh(sleeperGeo, sleeperMat, perSide * 2);
     let k = 0;
     const stopMat = std({ color: '#c8322b', roughness: 0.6 });
     const stopWhite = std({ color: '#f1f1ee', roughness: 0.6 });
-    for (const side of [-1, 1]) {
+    // On a real railway line the open track is drawn by buildRailway.
+    for (const side of stub ? [-1, 1] : []) {
       const mid = side * (roadHalf + stub / 2);
       const bed = new THREE.Mesh(new THREE.BoxGeometry(2.8, BED, stub), ballastMat);
       bed.position.copy(at(mid, 0, BED / 2));
@@ -173,7 +209,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
       }
       for (let i = 0; i < perSide; i++) {
         const t = side * (roadHalf + 0.4 + i * 0.6);
-        sleepers.setMatrixAt(k++, new THREE.Matrix4().compose(at(t, 0, BED + 0.03), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + Math.PI / 2), new THREE.Vector3(1, 1, 1)));
+        sleepers!.setMatrixAt(k++, new THREE.Matrix4().compose(at(t, 0, BED + 0.03), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + Math.PI / 2), new THREE.Vector3(1, 1, 1)));
       }
       // 車止め: red-and-white buffer beam on two posts at the end of the stub.
       const end = side * (roadHalf + stub - 0.4);
@@ -192,7 +228,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
       }
       root.add(g);
     }
-    root.add(sleepers);
+    if (sleepers) root.add(sleepers);
   }
 
   // Props specific to the school: crossing gates, bay poles, sign board, flag pole.

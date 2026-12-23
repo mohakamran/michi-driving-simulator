@@ -45,7 +45,7 @@ describe('every lesson and mission can be driven', () => {
     it(`lesson ${l.id}`, () => {
       const e = new SimulationEngine({
         ...FREE_DRIVE,
-        mapId: DRIVING_SCHOOL_MAP.id,
+        mapId: l.mapId ?? DRIVING_SCHOOL_MAP.id,
         lessonId: l.id,
         environment: l.environment ?? FREE_DRIVE.environment,
         traffic: { ...FREE_DRIVE.traffic, density: 'none' },

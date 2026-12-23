@@ -1,3 +1,4 @@
+import { cornerArc, junctionBox } from '../../simulation/maps/RoadNetwork';
 import { useT, type T } from '../../i18n';
 import { placeName } from '../../i18n/placeNames';
 import { useEffect, useRef, useState } from 'react';
@@ -7,7 +8,53 @@ import { useSimStore } from '../../stores/simStore';
 const PX_PER_M = 2;
 const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb300', red: '#ff3b2f' };
 
-/** Pre-render the static map (roads, blocks, buildings) once per engine. */
+const bases = new WeakMap<SimulationEngine, HTMLCanvasElement>();
+/** The static map (roads, blocks, buildings), drawn once per engine: also used by the car's navigation screen. */
+function mapBase(engine: SimulationEngine): HTMLCanvasElement {
+  let c = bases.get(engine);
+  if (!c) bases.set(engine, (c = renderBase(engine)));
+  return c;
+}
+/** The navigation picture on the dashboard screen: the map ahead, heading up, with the route and your own arrow. */
+export function drawNavMap(engine: SimulationEngine, g: CanvasRenderingContext2D, w: number, h: number): void {
+  const base = mapBase(engine);
+  const { min } = engine.map.bounds;
+  const v = engine.vehicle;
+  g.save();
+  g.translate(w / 2, h * 0.7);
+  g.rotate(-Math.atan2(Math.sin(v.yaw), -Math.cos(v.yaw)));
+  g.scale(1.7, 1.7);
+  g.translate(-v.pos.x, -v.pos.z);
+  g.fillStyle = '#2f3a2f';
+  g.fillRect(v.pos.x - 400, v.pos.z - 400, 800, 800);
+  g.drawImage(base, min.x, min.z, base.width / PX_PER_M, base.height / PX_PER_M);
+  const route = engine.route;
+  if (route) {
+    g.strokeStyle = '#ff3fa0';
+    g.lineWidth = 4;
+    g.lineJoin = g.lineCap = 'round';
+    g.beginPath();
+    route.points.forEach((p, i) => (i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)));
+    g.stroke();
+  }
+  g.restore();
+  g.save();
+  g.translate(w / 2, h * 0.7);
+  g.fillStyle = '#e5342b';
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0, -15);
+  g.lineTo(11, 12);
+  g.lineTo(0, 6);
+  g.lineTo(-11, 12);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
+/** Draw the static map. */
 function renderBase(engine: SimulationEngine): HTMLCanvasElement {
   const { min, max } = engine.map.bounds;
   const c = document.createElement('canvas');
@@ -46,8 +93,22 @@ function renderBase(engine: SimulationEngine): HTMLCanvasElement {
     g.fillRect(X(x0) - (alongX ? 0 : w), Z(z0) - (alongX ? w : 0), alongX ? r.length * PX_PER_M : 2 * w, alongX ? 2 * w : r.length * PX_PER_M);
   }
   for (const ix of engine.network.intersections) {
-    const p = ix.def.position;
-    g.fillRect(X(p.x - ix.halfX), Z(p.z - ix.halfZ), ix.halfX * 2 * PX_PER_M, ix.halfZ * 2 * PX_PER_M);
+    const q = junctionBox(ix);
+    g.fillRect(X(q.minX), Z(q.minZ), (q.maxX - q.minX) * PX_PER_M, (q.maxZ - q.minZ) * PX_PER_M);
+  }
+  // Rounded corners: cut the square ones to shape.
+  for (const c of engine.network.corners) {
+    const arc = (r: number, rz = r) => cornerArc(c, r, rz).map((p) => [X(p.x), Z(p.z)] as const);
+    const shape = (pts: (readonly [number, number])[], colour: string) => {
+      g.fillStyle = colour;
+      g.beginPath();
+      pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
+      g.fill();
+    };
+    if (c.outer) {
+      shape([[X(c.centre.x - c.sx * c.outer.x), Z(c.centre.z - c.sz * c.outer.z)], ...arc(c.outer.x, c.outer.z)], '#4a4e4c');
+      shape([[X(c.centre.x), Z(c.centre.z)], ...arc(c.r)], '#4a4e4c');
+    } else shape([[X(c.centre.x - c.sx * c.r), Z(c.centre.z - c.sz * c.r)], ...arc(c.r)], '#d9d9d6');
   }
   // Driving-school course elements, parking bays and level crossings.
   g.strokeStyle = '#d9d9d6';
@@ -118,7 +179,7 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
   const size = expanded ? (compact ? 230 : touch ? 260 : 400) : touch ? 120 : 190;
 
   useEffect(() => {
-    const base = renderBase(engine);
+    const base = mapBase(engine);
     let raf = 0;
     let last = 0;
     const draw = (t: number) => {

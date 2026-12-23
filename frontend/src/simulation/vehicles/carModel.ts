@@ -14,6 +14,10 @@ export const REAL_FOR_STYLE: Partial<Record<CarBodyStyle, RealId>> = {
   kei_truck: 'carry',
   kei_van: 'hiace',
   minivan: 'alphard',
+  hatch: 'swift',
+  suv: 'cx5',
+  sports: 'silvia',
+  wagon: 'mazda6',
 };
 import { licensePlateTexture } from '../world/textures';
 
@@ -551,7 +555,7 @@ export function buildCarModel(
     body.add(side);
   }
   // Number plates.
-  const plateMat = named(new THREE.MeshStandardMaterial({ map: licensePlateTexture(), roughness: 0.5 }), 'plate');
+  const plateMat = named(new THREE.MeshStandardMaterial({ map: licensePlateTexture(s.style === 'taxi' ? 'business' : s.style === 'kei' || s.style === 'kei_truck' || s.width < 1.5 ? 'kei' : 'private'), roughness: 0.5 }), 'plate');
   const plateGeo = new THREE.PlaneGeometry(0.33, 0.165);
   const pf = new THREE.Mesh(plateGeo, plateMat);
   pf.position.set(0, P.yb + 0.24, xf + 0.065);
@@ -591,13 +595,19 @@ export function buildCarModel(
   });
   let exterior: CarModel['exterior'];
   const realId = opts.real === false || opts.mesh ? undefined : (opts.real ?? REAL_FOR_STYLE[s.style]);
-  const real = realId ? realVehicle(realId) : undefined;
+  const real = realId ? realVehicle(realId, low) : undefined;
   const meshId = real || opts.mesh === false ? undefined : (opts.mesh ?? MESH_FOR_STYLE[s.style]);
   if (real) {
     const procedural = [...body.children];
     const fit = fitReal(real, s.frontAxle, s.rearAxle, { paint, glass, head: headMat, tail: tailMat }, low);
     body.add(fit.group);
-    addLamps(fit.group, fit.box, fit.scale * real.radius, { blinkL, blinkR, reverse: revMat, plate: plateMat, glass }, false);
+    addLamps(fit.group, fit.box, fit.scale * real.radius, { blinkL, blinkR, reverse: revMat, plate: plateMat, glass }, realId === 'cx5' || realId === 'mr2');
+    for (const q of fit.plates) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.165, 0.012), plateMat);
+      m.position.copy(q.at).add(new THREE.Vector3(0, 0, q.front ? 0.006 : -0.006));
+      if (!q.front) m.rotation.y = Math.PI;
+      fit.group.add(m);
+    }
     for (const o of procedural) o.visible = false;
     // The model's own wheels replace the procedural ones, turning about their own hubs.
     wheels.forEach((w, i) => {

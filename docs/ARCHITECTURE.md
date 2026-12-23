@@ -177,7 +177,21 @@ New telemetry columns: `indicator`, `lead_gap_m`, `lead_time_headway_s`,
 `nearest_pedestrian_m`, `time_of_day`, `weather`, `destination_id`, `route_remaining_m`,
 `penalty_points`.
 
-## 9. Known limitations
+## 9. Later systems
+
+- **Player on foot (`player/`)** — `OnFoot.ts` is the walker (street collisions, shop room, basket, till),
+  `shops.ts` finds the shops of a map and holds the products and the room plan. The engine's
+  `interact()` runs the action key; `stayReason()` keeps the driver in the car in lessons, tests and
+  while moving. Getting back in starts a new `StartupRoutine`. `world/FootRenderer.ts` and
+  `world/shopRoom.ts` draw it. Errands are missions with an `errand` list (`missions/missions.ts`).
+- **Wheels (`controls/`)** — `wheelLink.ts` decides what to tell the player (ready, wrong mode, driver
+  missing), `calibrate.ts` learns an unknown wheel, `pads.ts` merges browser gamepads with the devices
+  the desktop apps report.
+- **Learner record (`features/results/learnerLog.ts`, `learnerPdf.ts`)** — one entry per finished drive in
+  localStorage, and the PDF written from it.
+- **Desktop apps (`desktop/`)** — thin native windows around the same web build.
+
+## 10. Known limitations
 
 - Physics simplified and unvalidated; not suitable for claims about real-world driving.
 - Keyboard input is digital: pressing W always ramps to full throttle, so the
@@ -187,7 +201,7 @@ New telemetry columns: `indicator`, `lead_gap_m`, `lead_time_headway_s`,
 - AI cars are kinematic path followers: no lane changes, no overtaking, no AI-to-AI
   collision physics (rare overlaps at merges are possible). When the participant hits an
   AI car the AI car is treated as immovable for the impulse and then stops for 4 s.
-- Pedestrians do not avoid each other; a pedestrian hit by the car stops for 8 s (no injury
+- A pedestrian hit by the car stops for 8 s (no injury
   model). Injury-related demerit points are not modelled.
 - Wet friction (μ × 0.72) and all AI parameters are engineering estimates.
 - No persistence: data lives in the tab until downloaded. Reloading loses the session.

@@ -6,6 +6,8 @@ export type Quality = 'low' | 'medium' | 'high';
 
 export interface QualityProfile {
   shadows: boolean;
+  /** Tufts of real grass around the viewer. */
+  grass: number;
   shadowMapSize: number;
   maxDpr: number;
   antialias: boolean;
@@ -13,9 +15,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY_PROFILES: Record<Quality, QualityProfile> = {
-  low: { shadows: false, shadowMapSize: 512, maxDpr: 1, antialias: false, drawDistance: 450 },
-  medium: { shadows: true, shadowMapSize: 1024, maxDpr: 1.5, antialias: true, drawDistance: 800 },
-  high: { shadows: true, shadowMapSize: 2048, maxDpr: 2, antialias: true, drawDistance: 1400 },
+  low: { grass: 0, shadows: false, shadowMapSize: 512, maxDpr: 1, antialias: false, drawDistance: 450 },
+  medium: { grass: 20000, shadows: true, shadowMapSize: 1024, maxDpr: 1.5, antialias: true, drawDistance: 800 },
+  high: { grass: 45000, shadows: true, shadowMapSize: 2048, maxDpr: 2, antialias: true, drawDistance: 1400 },
 };
 
 const KEY = 'michi.quality';

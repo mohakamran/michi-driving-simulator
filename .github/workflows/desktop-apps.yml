@@ -1,0 +1,87 @@
+# Rebuilds the Windows and Mac apps from the same code as the website on every push to main, so all
+# three always have the same features. The files go to one rolling release ("desktop-latest"), which
+# the Downloads page links to. Run it by hand (Actions → Desktop apps → Run workflow) for a test build.
+name: Desktop apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-apps
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci && npm test && npx tsc -b && npx vite build
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: frontend/dist }
+
+  mac:
+    needs: web
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: frontend/dist }
+      - run: bash desktop/mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: MICHI-Mac, path: desktop/out/MICHI-Mac.dmg }
+
+  windows:
+    needs: web
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: frontend/dist }
+      - run: dotnet build desktop/windows/MICHI.csproj -c Release -o desktop/out/MICHI
+      - run: node desktop/copy-web.mjs desktop/out/MICHI/web
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = node -p "require('./frontend/package.json').version"
+          & $iscc /Qp "/DAppVersion=$version" desktop\windows\setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'installer not built' }
+      - name: Install it like a player would, start the app and check that a drive runs
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\MICHI"
+          $s = Start-Process desktop/out/MICHI-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=$dir" -PassThru -Wait
+          if ($s.ExitCode -ne 0) { throw 'setup failed' }
+          $p = Start-Process "$dir\MICHI.exe" --selftest -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
+          Get-Content "$dir\selftest.txt"
+          if ($p.ExitCode -ne 0) { throw 'self-test failed' }
+      - uses: actions/upload-artifact@v4
+        with: { name: MICHI-Windows, path: desktop/out/MICHI-Setup.exe }
+
+  release:
+    needs: [mac, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'MICHI-*', merge-multiple: true }
+      - run: |
+          NOTES="MICHI for Windows and Mac, built from commit ${GITHUB_SHA::7}. Rebuilt on every update."
+          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --title "MICHI desktop apps" --notes "$NOTES"
+          gh release upload desktop-latest MICHI-Mac.dmg MICHI-Setup.exe --clobber
+          gh release edit desktop-latest --notes "$NOTES"

@@ -1,0 +1,2 @@
+"Mazda 6 Sport" (https://sketchfab.com/3d-models/c551bd5dbfa84d2eb5bc8ddd60536d2f) by David_Holiday is licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes: simplified, textures reduced and converted for MICHI.

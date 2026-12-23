@@ -1,6 +1,6 @@
 # Credits
 
-Downloaded 3D models used in MICHI, with their makers, sources and licences. All were simplified, their
+Downloaded 3D models and the voice model used in MICHI, with their makers, sources and licences. All were simplified, their
 textures reduced and the files converted for MICHI. Keep this file when you share or change MICHI: the
 licences ask for it. The website shows the makers' names without links (`src/simulation/vehicles/credits.ts`).
 
@@ -41,3 +41,11 @@ licences ask for it. The website shows the makers' names without links (`src/sim
 | [Japanese post box](https://sketchfab.com/3d-models/5e0f504bb5d144809390dac8c66a6dd5) | Post boxes | Rusty-exe | CC BY 4.0 |
 
 CC BY 4.0: <https://creativecommons.org/licenses/by/4.0/>
+
+## Voices
+
+The instructor's lines and the pedestrians' 「すみません！」 (`frontend/public/voice`) are computer-generated recordings
+made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache License 2.0), through
+[kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT). No real person was recorded. The voices are
+`am_michael` (English) and `jm_kumo` (Japanese) for the instructor, and `jf_alpha`, `jf_gongitsune`, `jf_nezumi`,
+`jf_tebukuro` and `jm_kumo` for pedestrians. To record again: `frontend/scripts/record-voice.py`.

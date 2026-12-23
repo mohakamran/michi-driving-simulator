@@ -11,7 +11,7 @@ let web = Bundle.main.resourceURL!.appendingPathComponent("web")
 final class Files: NSObject, WKURLSchemeHandler {
   static let types = [
     "html": "text/html; charset=utf-8", "js": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml",
-    "webp": "image/webp", "jpg": "image/jpeg", "png": "image/png", "glb": "model/gltf-binary", "wasm": "application/wasm", "mp4": "video/mp4",
+    "webp": "image/webp", "jpg": "image/jpeg", "png": "image/png", "glb": "model/gltf-binary", "wasm": "application/wasm", "mp4": "video/mp4", "mp3": "audio/mpeg",
     "txt": "text/plain; charset=utf-8", "woff2": "font/woff2",
   ]
   func webView(_ w: WKWebView, start task: WKURLSchemeTask) {

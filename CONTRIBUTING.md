@@ -45,6 +45,9 @@ npm run build      # type-check, production build and the offline zip
   value, link the National Police Agency or prefectural police page in the pull request.
 - **English and Japanese.** User-facing text uses `t('English', '日本語')`. If you cannot write
   Japanese, leave a clear English string and say so in the pull request.
+- **Spoken lines.** The instructor's voice is recorded. After changing what is said, run
+  `scripts/record-voice.py` (see "Add a lesson" in the developer guide), or say in the pull request that
+  the new lines still need recording: until then the computer's own voice reads them.
 - **Tests.** New rules, scoring and physics changes need a test in `frontend/tests/`.
 - The developer guide (`/developers` on the site) explains the code layout and how to add
   vehicles, maps, rules and research events.

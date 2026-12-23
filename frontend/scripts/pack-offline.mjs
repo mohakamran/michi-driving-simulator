@@ -25,11 +25,11 @@ html = html.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>\s*/g, (_, s) 
   return '';
 });
 html = html.replace(/\s+crossorigin(="[^"]*")?/g, '').replace(/href="\/favicon\.svg"/, 'href="./favicon.svg"');
-// Browsers do not load model files from file://, so they travel inside a script (src/utils/assetUrl.ts).
+// Browsers do not load models or recordings from file://, so they travel inside a script (src/utils/assetUrl.ts).
 const packed = {};
-for (const dir of ['vehicles', 'people', 'props'])
+for (const dir of ['vehicles', 'people', 'props', 'voice'])
   for (const f of readdirSync(join(src, dir), { recursive: true })) {
-    if (!/\.(glb|json)$/.test(f)) continue;
+    if (!/\.(glb|json|mp3)$/.test(f)) continue;
     packed[`${dir}/${f.split('\\').join('/')}`] = readFileSync(join(src, dir, f)).toString('base64');
     rmSync(join(src, dir, f));
   }

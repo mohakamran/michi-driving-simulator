@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
-import { chooseVoice, chosenVoice, hasNaturalVoice, onVoicesChanged, speak, voicesFor, type SpeechLang } from './voice';
-
-const SAMPLE = {
-  en: 'Check your mirrors. At the next junction, turn left, and look over your shoulder for bicycles.',
-  ja: 'ミラーを確認しましょう。次の交差点を左です。左後ろの自転車に気をつけてください。',
-};
+import { chooseVoice, chosenVoice, DEVICE_VOICE, hasNaturalVoice, onVoicesChanged, speak, stopSpeaking, VOICE_SAMPLE as SAMPLE, voicesFor, type SpeechLang } from './voice';
 
 /** Choose and try the instructor's voice, per language. */
 export function VoicePicker() {
@@ -23,13 +18,14 @@ export function VoicePicker() {
             <select
               aria-label={`${t('Voice', '声')} ${l}`}
               className="min-w-0 flex-1 rounded-lg bg-slate-800 px-2 py-1.5 text-white ring-1 ring-white/15"
-              value={voices.some((v) => v.name === chosenVoice(l)) ? chosenVoice(l) : ''}
+              value={chosenVoice(l) === DEVICE_VOICE || voices.some((v) => v.name === chosenVoice(l)) ? chosenVoice(l) : ''}
               onChange={(e) => {
                 chooseVoice(l, e.target.value);
                 redraw((n) => n + 1);
               }}
             >
-              <option value="">{voices.length ? `${t('Most natural', '最も自然な声')}: ${voices[0].name}` : t('No voice installed', '音声がありません')}</option>
+              <option value="">{t('Recorded instructor (recommended)', '収録した教官の声（おすすめ）')}</option>
+              {voices.length > 0 && <option value={DEVICE_VOICE}>{`${t('This computer', 'このPCの声')}: ${voices[0].name}`}</option>}
               {voices.map((v) => (
                 <option key={v.name} value={v.name}>
                   {v.name}
@@ -38,9 +34,8 @@ export function VoicePicker() {
             </select>
             <button
               type="button"
-              disabled={!voices.length}
               onClick={() => {
-                window.speechSynthesis.cancel();
+                stopSpeaking();
                 speak(SAMPLE[l], l);
               }}
               className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20 disabled:opacity-40"
@@ -50,11 +45,11 @@ export function VoicePicker() {
           </div>
         );
       })}
-      {!(hasNaturalVoice('en') && hasNaturalVoice('ja')) && (
+      {(['en', 'ja'] as SpeechLang[]).some((l) => chosenVoice(l) && !hasNaturalVoice(l)) && (
         <p className="text-xs leading-5 text-slate-400">
           {t(
-            'Voices come from your computer. For a natural, human-like voice use Microsoft Edge (choose a voice marked “Natural”), or on a Mac download an “Enhanced” or “Premium” voice in System Settings → Accessibility → Spoken Content.',
-            '音声はお使いのPCのものです。より自然な声には Microsoft Edge（「Natural」の付いた声）を使うか、Mac では「システム設定」→「アクセシビリティ」→「読み上げコンテンツ」で「拡張」「プレミアム」の声を追加してください。',
+            'You chose a voice of this computer. For a natural, human-like voice use Microsoft Edge (choose a voice marked “Natural”), or on a Mac download an “Enhanced” or “Premium” voice in System Settings → Accessibility → Spoken Content.',
+            'このPCの声が選ばれています。より自然な声には Microsoft Edge（「Natural」の付いた声）を使うか、Mac では「システム設定」→「アクセシビリティ」→「読み上げコンテンツ」で「拡張」「プレミアム」の声を追加してください。',
           )}
         </p>
       )}

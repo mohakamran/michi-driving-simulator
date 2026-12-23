@@ -36,7 +36,7 @@ function Mock({ title, children }: { title: string; children: ReactNode }) {
         <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
         <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        <span className="ml-2 truncate text-[11px] text-slate-500">{title}</span>
+        <span className="ml-2 truncate text-[11px] text-slate-700">{title}</span>
       </div>
       <div className="p-3">{children}</div>
     </div>
@@ -58,7 +58,7 @@ function Step({ n, title, children, art }: { n: number; title: string; children:
     <li className="site-card grid gap-4 rounded-2xl p-5 md:grid-cols-[1fr_260px] md:items-center">
       <div>
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-base font-bold text-white shadow">{n}</span>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sign text-base font-bold text-white">{n}</span>
           <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
         </div>
         <div className="mt-3 space-y-2 text-sm leading-6 text-slate-600">{children}</div>
@@ -114,7 +114,7 @@ export function DownloadsPage() {
       .then((j: { assets: { name: string; size: number }[] } | null) => j && setApps(Object.fromEntries(j.assets.map((a) => [a.name, a.size]))))
       .catch(() => undefined);
   }, []);
-  const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 25 MB', '約25 MB');
+  const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 27 MB', '約27 MB');
   const date = info ? new Date(info.built).toLocaleDateString() : null;
   const win = os === 'windows';
   const other: Os = win ? 'mac' : 'windows';
@@ -130,7 +130,7 @@ export function DownloadsPage() {
         'ふつうのゲームと同じように、ダウンロードしてインストールするだけ。専用のウィンドウで動き、ブラウザもアカウントも、プレイ中のインターネットも不要です。',
       )}
     >
-      <section className="mt-8 overflow-hidden rounded-3xl bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 p-6 text-white shadow-xl sm:p-8">
+      <section className="mt-8 overflow-hidden rounded-xl bg-sign p-6 text-white sm:p-8">
         <div className="text-xs font-semibold tracking-widest uppercase opacity-80">{t('Free · latest version', '無料・最新版')}</div>
         <div className="mt-1 text-2xl font-bold sm:text-3xl">{t('MICHI 道 for Windows and Mac', 'MICHI 道 Windows版・Mac版')}</div>
         <div className="mt-5 flex flex-wrap items-stretch gap-3">
@@ -140,27 +140,27 @@ export function DownloadsPage() {
               href={missing(o) ? undefined : appUrl(o)}
               aria-disabled={missing(o)}
               onClick={() => setOs(o)}
-              className={`rounded-2xl px-6 py-4 text-center font-bold shadow-lg transition ${missing(o) ? 'cursor-default opacity-60' : 'hover:-translate-y-0.5'} ${i === 0 ? 'bg-[#fff] text-lg text-indigo-700' : 'bg-white/15 text-white ring-1 ring-white/40'}`}
+              className={`rounded-lg px-6 py-4 text-center font-bold ${missing(o) ? 'cursor-default opacity-60' : 'hover:brightness-95'} ${i === 0 ? 'bg-[#fff] text-lg text-[#0f172a]' : 'bg-white/15 text-white ring-1 ring-white/40'}`}
             >
               ⬇ {APPS[o].icon} {t(`Download for ${APPS[o].name}`, `${APPS[o].name}版をダウンロード`)}
-              <span className="block text-xs font-medium opacity-80">
+              <span className="block text-sm font-medium">
                 {missing(o) ? t('being built — ready in a few minutes', '作成中です。数分後にお試しください') : `${APPS[o].file} · ${appSize(o)}`}
               </span>
             </a>
           ))}
         </div>
-        <p className="mt-4 text-xs text-white/80">
+        <p className="mt-4 text-sm text-white/90">
           {t('Both are rebuilt automatically every time MICHI is updated, so they always have the same features as the website.', 'どちらもMICHIが更新されるたびに自動で作り直され、常にWeb版と同じ機能です。')}
           {info && ` v${info.version} · ${date} (${info.commit})`}
         </p>
       </section>
       <p className="mt-4 text-sm text-slate-600">
         {t('Nothing to install? You can also', 'インストールせずに')}{' '}
-        <Link to="/drive" className="font-semibold text-blue-800 underline">
+        <Link to="/drive" className="font-semibold text-sign underline">
           {t('play online right now', '今すぐオンラインで遊ぶ')}
         </Link>{' '}
         {t('or use the', 'か、')}{' '}
-        <a href="#steps" className="font-semibold text-blue-800 underline">
+        <a href="#steps" className="font-semibold text-sign underline">
           {t('no-install zip', 'インストール不要のzip')}
         </a>
         {t(' (also for Linux and Chromebook).', '（Linux・Chromebookも可）を使えます。')}
@@ -249,7 +249,7 @@ export function DownloadsPage() {
               <Mock title="MICHI">
                 <div className="flex items-center justify-around py-2 text-center">
                   <div><div className="text-3xl">🚗</div>MICHI</div>
-                  <div className="text-xl text-sky-600">→</div>
+                  <div className="text-xl text-sky-700">→</div>
                   <div><div className="text-3xl">📁</div>Applications</div>
                 </div>
               </Mock>
@@ -263,7 +263,7 @@ export function DownloadsPage() {
             art={
               <Mock title={t('Privacy & Security', 'プライバシーとセキュリティ')}>
                 <div>{t('“MICHI” was blocked to protect your Mac.', '"MICHI"はMacを保護するためブロックされました。')}</div>
-                <div className="mt-2 inline-block rounded bg-slate-200 px-2 py-0.5 font-semibold">{t('Open Anyway', 'このまま開く')}</div>
+                <div className="mt-2 inline-block rounded bg-slate-200 px-2 py-0.5 font-semibold text-[#0f172a]">{t('Open Anyway', 'このまま開く')}</div>
               </Mock>
             }
           >
@@ -283,7 +283,7 @@ export function DownloadsPage() {
       <H2 id="steps">{t('Without installing: the zip version', 'インストールしない場合：zip版')}</H2>
       <p className="mt-3 text-sm leading-6 text-slate-600">
         {t('For Linux, Chromebook or a computer where you may not install programs. It opens in your web browser and also works without the internet.', 'Linux・Chromebookや、プログラムをインストールできないPC向け。ブラウザで開き、インターネットなしでも動きます。')}{' '}
-        <a href={ZIP_URL} download className="font-semibold text-blue-800 underline">
+        <a href={ZIP_URL} download className="font-semibold text-sign underline">
           ⬇ michi-offline.zip ({size})
         </a>
       </p>
@@ -302,7 +302,7 @@ export function DownloadsPage() {
                   <div className="truncate font-semibold">michi-offline.zip</div>
                   <div className="text-[10px] text-slate-500">{size} · {t('Done', '完了')}</div>
                 </div>
-                <span className="ml-auto text-emerald-600">✔</span>
+                <span className="ml-auto text-emerald-700 dark:text-emerald-300">✔</span>
               </div>
             </Mock>
           }
@@ -318,15 +318,15 @@ export function DownloadsPage() {
               <Mock title={t('Downloads', 'ダウンロード')}>
                 <FileRow icon="🗜" name="michi-offline.zip" hl />
                 <div className="mt-2 ml-10 w-40 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
-                  <div className="px-3 py-0.5 text-slate-400">{t('Open', '開く')}</div>
+                  <div className="px-3 py-0.5 text-slate-600">{t('Open', '開く')}</div>
                   <div className="bg-sky-100 px-3 py-0.5 font-semibold text-sky-900">{t('Extract All…', 'すべて展開…')}</div>
-                  <div className="px-3 py-0.5 text-slate-400">{t('Share', '共有')}</div>
+                  <div className="px-3 py-0.5 text-slate-600">{t('Share', '共有')}</div>
                 </div>
               </Mock>
             ) : (
               <Mock title={t('Downloads', 'ダウンロード')}>
                 <FileRow icon="🗜" name="michi-offline.zip" note={t('double-click', 'ダブルクリック')} />
-                <div className="my-1 text-center text-slate-400">↓</div>
+                <div className="my-1 text-center text-slate-600">↓</div>
                 <FileRow icon="📁" name="MICHI-Driving-Simulator" hl />
               </Mock>
             )
@@ -392,11 +392,11 @@ export function DownloadsPage() {
       </div>
       <p className="mt-6 text-sm text-slate-600">
         {t('Developers who want to change the code should use the', 'コードを変更したい開発者は')}{' '}
-        <Link to="/install" className="font-semibold text-blue-800 underline">
+        <Link to="/install" className="font-semibold text-sign underline">
           {t('source-code install guide', 'ソースコードのインストール手順')}
         </Link>{' '}
         {t('and the', 'と')}{' '}
-        <Link to="/developers" className="font-semibold text-blue-800 underline">
+        <Link to="/developers" className="font-semibold text-sign underline">
           {t('developer guide', '開発者ガイド')}
         </Link>
         {t('.', 'をご覧ください。')}

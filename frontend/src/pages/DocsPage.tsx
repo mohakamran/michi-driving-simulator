@@ -3,15 +3,14 @@ import { COURSE } from '../features/simulation/lessonProgress';
 import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
-import { Credit } from '../components/Credit';
 import { ModelMakers, VehicleGallery } from '../components/ModelCredits';
-import { SiteTopBar } from './site/SiteLayout';
+import { ContentsLayout, type Contents } from './site/SiteLayout';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="mt-12 scroll-mt-6">
-      <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-6 text-slate-600">{children}</div>
+    <section id={id} className="mt-14 border-t border-slate-200 pt-10">
+      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
+      <div className="mt-4 space-y-4 text-base leading-7 text-slate-700">{children}</div>
     </section>
   );
 }
@@ -19,16 +18,16 @@ function Section({ id, title, children }: { id: string; title: string; children:
 /** A screenshot with a caption. Images live in public/img/guide. */
 function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   return (
-    <figure className="my-4">
+    <figure className="my-6">
       <img
         src={`/img/guide/${src}`}
         alt={alt}
         width={1280}
         height={720}
         loading="lazy"
-        className="w-full rounded-lg border border-slate-200 shadow-sm"
+        className="w-full rounded-lg border border-slate-200"
       />
-      <figcaption className="mt-2 text-xs leading-5 text-slate-500">{caption}</figcaption>
+      <figcaption className="mt-2 text-sm leading-6 text-slate-500">{caption}</figcaption>
     </figure>
   );
 }
@@ -37,75 +36,79 @@ function Shot({ src, alt, caption }: { src: string; alt: string; caption: string
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <div className="mt-8 flex gap-4">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-800 text-sm font-semibold text-white">{n}</div>
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-sign text-base font-bold text-white">{n}</div>
       <div className="min-w-0 flex-1">
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-        <div className="mt-2 space-y-3 text-sm leading-6 text-slate-600">{children}</div>
+        <h3 className="text-lg leading-8 font-semibold text-slate-900">{title}</h3>
+        <div className="mt-2 space-y-4 text-base leading-7 text-slate-700">{children}</div>
       </div>
     </div>
   );
 }
 
 function Tip({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">{children}</div>;
+  return <div className="border-l-4 border-sign bg-slate-50 px-4 py-3 text-base leading-7 text-slate-800">{children}</div>;
 }
 
 export function DocsPage() {
   const t = useT();
-  const toc: [string, string][] = [
-    ['start', t('Set up a drive', '運転の準備')],
-    ['screen', t('Reading the screen', '画面の見かた')],
-    ['startup', t('Start-up routine', '乗車前の確認')],
-    ['lessons', t('Lessons and challenges', '教習とチャレンジ')],
-    ['parking', t('Parking challenges', '駐車チャレンジ')],
-    ['missions', t('Missions and rewards', 'ミッションと報酬')],
-    ['police', t('Rules, fines and police', '交通ルール・反則金・警察')],
-    ['results', t('Results and downloads', '結果とダウンロード')],
-    ['controls', t('Controls', '操作方法')],
-    ['tips', t('Tips for a clean drive', '上手に運転するコツ')],
-    ['recorded', t('What is recorded', '記録される内容')],
-    ['conditions', t('Time, weather and lighting', '時間帯・天気・照明')],
-    ['lights', t('Lights, indicators and checks', 'ライト・合図・安全確認')],
-    ['wheel', t('Steering wheels and pedals', 'ハンドルとペダル')],
-    ['research', t('Collecting research data', '研究データの収集')],
-    ['bikes', t('Riding a bicycle or a motorbike', '自転車・バイクに乗る')],
-    ['people', t('Pedestrians, cyclists and motorbikes around you', '周りの歩行者・自転車・バイク')],
-    ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
-    ['test', t('Test my driving', '運転技能チェック')],
-    ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
-    ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
-    ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
-    ['models', t('Vehicles you can drive', '乗り物の種類')],
+  const contents: Contents = [
+    [
+      t('Start here', 'はじめに'),
+      [
+        ['start', t('Set up a drive', '運転の準備')],
+        ['screen', t('Reading the screen', '画面の見かた')],
+        ['startup', t('Start-up routine', '乗車前の確認')],
+        ['controls', t('Controls', '操作方法')],
+      ],
+    ],
+    [
+      t('Lessons and driving', '教習と運転'),
+      [
+        ['lessons', t('Lessons and challenges', '教習とチャレンジ')],
+        ['parking', t('Parking challenges', '駐車チャレンジ')],
+        ['missions', t('Missions and rewards', 'ミッションと報酬')],
+        ['test', t('Test my driving', '運転技能チェック')],
+        ['police', t('Rules, fines and police', '交通ルール・反則金・警察')],
+        ['results', t('Results and downloads', '結果とダウンロード')],
+        ['tips', t('Tips for a clean drive', '上手に運転するコツ')],
+      ],
+    ],
+    [
+      t('On the road', '道路で'),
+      [
+        ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
+        ['people', t('Pedestrians, cyclists and motorbikes around you', '周りの歩行者・自転車・バイク')],
+        ['bikes', t('Riding a bicycle or a motorbike', '自転車・バイクに乗る')],
+        ['lights', t('Lights, indicators and checks', 'ライト・合図・安全確認')],
+        ['conditions', t('Time, weather and lighting', '時間帯・天気・照明')],
+        ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
+        ['models', t('Vehicles you can drive', '乗り物の種類')],
+      ],
+    ],
+    [
+      t('Set-up and data', '設定とデータ'),
+      [
+        ['wheel', t('Steering wheels and pedals', 'ハンドルとペダル')],
+        ['offline', t('Slow or stuck? Run it on your computer', '重い・止まる場合：自分のPCで動かす')],
+        ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
+        ['recorded', t('What is recorded', '記録される内容')],
+        ['research', t('Collecting research data', '研究データの収集')],
+      ],
+    ],
   ];
   return (
-    <div className="site site-bg min-h-screen">
-      <SiteTopBar />
-      <div className="mx-auto max-w-3xl px-6 py-10">
-        <h1 className="mt-4 text-3xl font-semibold">{t('How to play', '遊び方')}</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
-          {t(
-            'A step-by-step guide to MICHI: setting up a drive, following the instructor, finishing missions and reading your results. Use the 日本語 / EN switch to change the language at any time.',
-            'MICHIの遊び方を順番に説明します。運転の準備、教官の指示、ミッション、結果の見かたまで。右上の 日本語 / EN でいつでも言語を切り替えられます。',
-          )}
-        </p>
-
-        <a href="#offline" className="mt-5 block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
-          🐢 {t('Laggy, slow to load or stuck on a page? You can download MICHI and run it on your own computer — even offline.', '重い・読み込みが遅い・画面が止まる場合は、MICHI をダウンロードして自分のPCで動かせます（オフラインでも可）。')}{' '}
+    <ContentsLayout
+      contents={contents}
+      title={t('How to play', '遊び方')}
+      intro={t(
+        'A step-by-step guide to MICHI: setting up a drive, following the instructor, finishing missions and reading your results. Use the 日本語 / EN switch to change the language at any time.',
+        'MICHIの遊び方を順番に説明します。運転の準備、教官の指示、ミッション、結果の見かたまで。右上の 日本語 / EN でいつでも言語を切り替えられます。',
+      )}
+    >
+        <a href="#offline" className="block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-base leading-7 text-amber-900 hover:bg-amber-100">
+          {t('Laggy, slow to load or stuck on a page? You can download MICHI and run it on your own computer — even offline.', '重い・読み込みが遅い・画面が止まる場合は、MICHI をダウンロードして自分のPCで動かせます（オフラインでも可）。')}{' '}
           <span className="font-semibold underline">{t('How →', '手順 →')}</span>
         </a>
-
-        <nav aria-label={t('Contents', '目次')} className="mt-6 rounded-lg border border-slate-200 bg-slate-50 px-5 py-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Contents', '目次')}</div>
-          <ol className="mt-2 grid list-decimal gap-x-8 gap-y-1 pl-5 text-sm sm:grid-cols-2">
-            {toc.map(([id, label]) => (
-              <li key={id}>
-                <a href={`#${id}`} className="text-blue-800 hover:underline">
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </nav>
 
         <Section id="start" title={t('1. Set up a drive', '1. 運転の準備')}>
           <p>
@@ -167,7 +170,7 @@ export function DocsPage() {
             <Shot
               src="4-conditions.jpg"
               alt={t('Garage step 4: time of day, weather, traffic and pedestrians', 'ガレージ ステップ4：時間帯・天気・交通量・歩行者')}
-              caption={t('Step 4 — dusk and rain, with light traffic.', 'ステップ4 — 夕方・雨・交通量少なめ。')}
+              caption={t('Step 4 — time of day, weather, traffic and pedestrians.', 'ステップ4 — 時間帯・天気・交通量・歩行者。')}
             />
           </Step>
 
@@ -237,8 +240,8 @@ export function DocsPage() {
           </p>
           <p>
             {t(
-              'The instructor sits in the left seat, explains each step in Japanese or English and tells you what went wrong. A blue light marks where to go next. Every lesson begins with a few true-or-false questions (学科).',
-              '教官は左の席に座り、日本語か英語で一つずつ説明し、間違いも教えてくれます。次に向かう場所は青い光で示されます。各課のはじめに学科の○×問題があります。',
+              'The instructor sits in the left seat, explains each step in Japanese or English and tells you what went wrong. The voice is a recorded one, the same on every computer; in Settings → Sound you can choose a voice of your own computer instead. A blue light marks where to go next. Every lesson begins with a few true-or-false questions (学科).',
+              '教官は左の席に座り、日本語か英語で一つずつ説明し、間違いも教えてくれます。声は収録したもので、どのパソコンでも同じです（「設定 → サウンド」で自分のパソコンの声にも変えられます）。次に向かう場所は青い光で示されます。各課のはじめに学科の○×問題があります。',
             )}
           </p>
           <p>
@@ -355,7 +358,7 @@ export function DocsPage() {
 
         <Section id="controls" title={t('9. Controls', '9. 操作方法')}>
           <p>
-            <Link to="/controls" className="font-semibold text-blue-800 underline">
+            <Link to="/controls" className="font-semibold text-sign underline">
               {t('Controls page →', '操作方法のページ →')}
             </Link>{' '}
             {t('separate keys and tips for the car, motorbike and bicycle, plus touch and steering-wheel controls.', '車・バイク・自転車ごとのキーとコツ、タッチ操作とハンドルコントローラー。')}
@@ -395,7 +398,7 @@ export function DocsPage() {
               '速度、位置、ペダル、ハンドル、車線、制限速度（毎秒20回）と、信号・停止・衝突・速度超過・歩行者優先などのイベントを記録します。データはダウンロードするまでブラウザ内にあり、送信されません。',
             )}
           </p>
-          <h3 className="pt-2 text-sm font-semibold text-slate-900">{t('Limitations', '制限事項')}</h3>
+          <h3 className="pt-2 text-lg font-semibold text-slate-900">{t('Limitations', '制限事項')}</h3>
           <ul className="list-disc space-y-1 pl-5">
             <li>{t('Vehicle physics are simplified and not validated against real cars.', '車の物理挙動は簡略化されており、実車との検証はしていません。')}</li>
             <li>{t('Rules and fines are a simplified reference for education, not legal advice.', 'ルールと反則金は教育用の簡略化した参考情報で、法的助言ではありません。')}</li>
@@ -504,7 +507,7 @@ export function DocsPage() {
               )}
             </li>
           </ol>
-          <p className="text-sm text-slate-600">
+          <p>
             {t('If the driver is missing or a console wheel is not in PC mode, MICHI tells you what to install or change. Not detected? Press a wheel button, re-plug the cable, and close other apps that use the wheel. Force feedback is not available in browsers.', 'ドライバーがない場合やPCモードでない場合は、必要な操作を画面でお知らせします。認識しないときは、ハンドルのボタンを押す・ケーブルを差し直す・ハンドルを使う他のアプリを閉じる、を試してください。ブラウザーではフォースフィードバックは使えません。')}
           </p>
         </Section>
@@ -521,7 +524,7 @@ export function DocsPage() {
               )}
             </li>
           </ol>
-          <p className="text-sm text-slate-600">
+          <p>
             {t(
               'Lighting-related columns include darkness, street_lights, headlights, road_friction and road_illuminance_lx. The illuminance is an estimate from an inverse-square street-lamp model plus a sky term — useful for comparing conditions, not a photometric measurement of the screen.',
               '照明関連の列には darkness・street_lights・headlights・road_friction・road_illuminance_lx があります。照度は街路灯の逆二乗モデルと天空光から推定した値で、条件の比較には使えますが、画面の測光値ではありません。',
@@ -567,7 +570,7 @@ export function DocsPage() {
               'Pedestrians are children, teenagers, adults and older people, women and men, and they behave differently: older people walk slowly and wait for long gaps; teenagers are the least patient and the most likely to cross on red; children can run out at unsignalised crossings; people on their phones start late. See the Features page for the full table.',
               '歩行者は子ども・10代・大人・高齢者、女性・男性で、行動が違います。高齢者はゆっくり歩き、長い間隔を待つ。10代は待てず赤で渡りやすい。子どもは信号のない横断歩道で飛び出すことも。スマホを見ている人は歩き出しが遅れます。詳しくは「機能」ページの表を参照。',
             )}{' '}
-            <Link to="/features#pedestrians" className="text-blue-800 underline">
+            <Link to="/features#pedestrians" className="text-sign underline">
               {t('Features → pedestrians', '機能 → 歩行者')}
             </Link>
           </p>
@@ -582,7 +585,7 @@ export function DocsPage() {
             )}
           </p>
           <p>
-            <Link to="/downloads" className="font-semibold text-blue-800 underline">
+            <Link to="/downloads" className="font-semibold text-sign underline">
               {t('Windows and Mac app →', 'Windows・Mac用アプリ →')}
             </Link>
           </p>
@@ -646,7 +649,7 @@ export function DocsPage() {
             )}
           </p>
           <p>
-            <Link to="/downloads" className="font-semibold text-blue-800 underline">
+            <Link to="/downloads" className="font-semibold text-sign underline">
               {t('Go to Downloads →', 'ダウンロードページへ →')}
             </Link>
           </p>
@@ -667,8 +670,6 @@ export function DocsPage() {
           <VehicleGallery />
           <ModelMakers />
         </Section>
-        <Credit variant="footer" className="mt-10 border-slate-200 text-slate-500" />
-      </div>
-    </div>
+    </ContentsLayout>
   );
 }

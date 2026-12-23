@@ -30,14 +30,14 @@ export function ContactPage() {
             <span className="text-2xl">{icon}</span>
             <span>
               <span className="block text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</span>
-              <span className="block text-sm font-medium break-all text-blue-800">{value}</span>
+              <span className="block text-sm font-medium break-all text-sign">{value}</span>
             </span>
           </a>
         ))}
       </div>
       <p className="mt-8 text-sm leading-6 text-slate-600">
         {t('Found a bug or have an idea for the simulator? You can also open an issue on GitHub: ', '不具合や改善のアイデアは GitHub の Issue でも受け付けています：')}
-        <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+        <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-sign underline">
           {REPO_URL}/issues
         </a>
       </p>

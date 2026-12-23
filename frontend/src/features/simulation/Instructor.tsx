@@ -10,7 +10,8 @@ import type { StartupAction } from '../../simulation/lessons/StartupRoutine';
 import { RANK_COLOUR, loadChallengeRecords, saveChallengeRecord } from './challengeRecords';
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
-import { speak } from './voice';
+import { preloadSpeech } from './recordedVoice';
+import { sentences, speak, stopSpeaking } from './voice';
 
 export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
 
@@ -33,7 +34,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
         const item = q.shift()!;
         const text = voice === 'en' ? item.say.en : item.say.ja;
         if (voice !== 'off' && text !== lastSpoken.current) {
-          if (item.kind !== 'feedback') window.speechSynthesis?.cancel();
+          if (item.kind !== 'feedback') stopSpeaking();
           speak(text, voice === 'en' ? 'en' : 'ja');
           lastSpoken.current = text;
         }
@@ -43,9 +44,16 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
     return () => clearInterval(t);
   }, [engine, voice]);
   useEffect(() => {
-    if (phase !== 'driving') window.speechSynthesis?.cancel();
+    if (phase !== 'driving') stopSpeaking();
   }, [phase]);
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopSpeaking(), []);
+  // Fetch today's lines beforehand, so that the instructor never hesitates.
+  const lesson = engine.lesson?.def;
+  useEffect(() => {
+    if (voice === 'off' || !lesson) return;
+    const l = voice === 'en' ? 'en' : 'ja';
+    preloadSpeech([lesson.intro, ...lesson.steps.map((s) => s.say)].flatMap((s) => (s ? sentences(s[l], l) : [])), l);
+  }, [lesson, voice]);
 
   const L = engine.lesson;
   if (!L) return null;

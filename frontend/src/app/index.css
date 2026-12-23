@@ -5,6 +5,7 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', sans-serif;
+  --color-sign: #0b4f9e;
 }
 
 html,
@@ -25,36 +26,40 @@ html.michi-hide-cursor * {
 }
 
 /* ── Website theme ───────────────────────────────────────────────────────────
-   One background for every site page (home, guide, features, download, install,
-   developers, about, contact), in a light and a dark version. */
+   Every site page: a plain background, near-black text (near-white in the dark theme) and one
+   accent, the blue of Japanese direction signs (`sign`). */
+html {
+  scroll-padding-top: 6.5rem;
+}
 .site-bg {
-  background-color: #f4f7fb;
-  background-image:
-    radial-gradient(1100px 560px at 8% -8%, rgba(59, 130, 246, 0.16), transparent 62%),
-    radial-gradient(900px 520px at 100% 0%, rgba(236, 72, 153, 0.1), transparent 58%),
-    radial-gradient(1000px 700px at 50% 110%, rgba(14, 165, 233, 0.1), transparent 60%);
-  background-attachment: fixed;
+  background-color: #fff;
   color: #0f172a;
 }
 .dark .site-bg {
-  background-color: #070b14;
-  background-image:
-    radial-gradient(1100px 560px at 8% -8%, rgba(56, 189, 248, 0.2), transparent 62%),
-    radial-gradient(900px 520px at 100% 0%, rgba(244, 114, 182, 0.12), transparent 58%),
-    radial-gradient(1000px 700px at 50% 110%, rgba(37, 99, 235, 0.16), transparent 60%);
+  background-color: #0d1320;
   color: #e6edf7;
 }
-/* Glass panels used for cards on every page. */
+.site-header {
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+.dark .site-header {
+  background: #0d1320;
+  border-color: rgba(255, 255, 255, 0.12);
+}
 .site-card {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.35);
-  backdrop-filter: blur(8px);
+  background: #fff;
+  border: 1px solid #e2e8f0;
 }
 .dark .site-card {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.8);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.site a:focus-visible,
+.site button:focus-visible,
+.site summary:focus-visible {
+  outline: 3px solid #f5b700;
+  outline-offset: 2px;
 }
 
 /* Dark theme for the reading pages, whose content is written with light-theme utility classes.
@@ -64,6 +69,7 @@ html.michi-hide-cursor * {
 .dark .site .text-slate-700,
 .dark .site .text-slate-600 { color: #b6c2d3; }
 .dark .site .text-slate-500 { color: #8d9bb0; }
+.dark .site .text-sign,
 .dark .site .text-blue-900,
 .dark .site .text-blue-800,
 .dark .site .text-blue-700 { color: #7cc4ff; }
@@ -83,6 +89,7 @@ html.michi-hide-cursor * {
 .dark .site .border-slate-100,
 .dark .site .border-slate-200,
 .dark .site .border-slate-300 { border-color: rgba(255, 255, 255, 0.12); }
+.dark .site .border-sign,
 .dark .site .border-blue-100,
 .dark .site .border-blue-300,
 .dark .site .border-sky-200 { border-color: rgba(56, 189, 248, 0.3); }

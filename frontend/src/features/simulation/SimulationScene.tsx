@@ -14,7 +14,7 @@ import { TREE_WIND } from '../../simulation/world/trees';
 import { buildWorld } from '../../simulation/world/buildWorld';
 import { buildVehicleModel } from '../../simulation/vehicles/vehicleModel';
 import { showExterior } from '../../simulation/vehicles/carModel';
-import { speak } from './voice';
+import { speak, stopSpeaking } from './voice';
 import { buildRiderView } from '../../simulation/vehicles/riderView';
 import { pedal, type BikeKind } from '../../simulation/vehicles/bikeModel';
 import { drawNavMap } from './Minimap';
@@ -460,7 +460,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
         if (useSettings.getState().sound.enabled) {
           const kind = String(e.data.pedestrian_kind ?? 'adult');
           const woman = e.data.pedestrian_gender === 'female';
-          window.speechSynthesis?.cancel();
+          stopSpeaking();
           speak('すみません！', 'ja', {
             voice: woman || kind === 'child' ? 'female' : 'male',
             who: Math.round(engine.simTime),

@@ -60,7 +60,7 @@ export function DevelopersPage() {
         [t('Riders, hands on the bars, the instructor', 'ライダー・ハンドルの手・教官'), 'simulation/world/RiderRenderer.ts', t('A RiderSpec says where seat, hands and feet are', 'RiderSpec に座席・手・足の位置')],
         [t('How walking people look and move', '歩行者の見た目と動き'), 'simulation/world/PeopleRenderer.ts', t('Bodies and clips are in public/people', '体と動きは public/people')],
         [t('Engine sounds', 'エンジン音'), 'features/simulation/engineVoice.ts', t('ENGINES: cylinders, firing order, exhaust. ENGINE_OF: which vehicle uses which', 'ENGINES：気筒数・点火順・排気。ENGINE_OF：車両との対応')],
-        [t('Spoken voices', '音声'), 'features/simulation/voice.ts', t('Chooses the best voice on the device, by sex for pedestrians', '端末の声から最適なものを選択（歩行者は性別に合わせる）')],
+        [t('Spoken voices', '音声'), 'features/simulation/voice.ts, recordedVoice.ts', t('Plays the recordings in public/voice. A line without one is read by the device’s best voice. To change a line, see “Add a lesson”', 'public/voice の収録音声を再生。収録のない言葉は端末の声で読み上げ。言葉の変更は「教習を追加する」を参照')],
       ],
     ],
     [
@@ -82,6 +82,7 @@ export function DevelopersPage() {
     [
       t('Screens and downloads', '画面とダウンロード'),
       [
+        [t('Look of this website', 'このサイトの見た目'), 'app/index.css, pages/site/SiteLayout.tsx', t('Colours for the light and dark theme (`sign` is the accent), page layouts. The site opens in light', 'ライト・ダークの配色（`sign` がアクセント色）とページの枠組み。最初はライトで表示')],
         [t('Steering wheels', 'ハンコン'), 'simulation/controls/wheelProfiles.ts', t('One entry per wheel; makers and driver links in wheelLink.ts; set-up of unknown wheels in calibrate.ts', '1機種1項目。メーカーとドライバーのリンクは wheelLink.ts、未知の機種の設定は calibrate.ts')],
         [t('Learner progress report', '進度レポート'), 'features/results/learnerPdf.ts', t('Written from the record in learnerLog.ts', 'learnerLog.ts の記録から作成')],
         [t('Menu before a drive', '運転前のメニュー'), 'features/simulation/GarageMenu.tsx', t('Choices are saved in the setup store', '選択内容は保存されます')],
@@ -103,11 +104,11 @@ export function DevelopersPage() {
             'MICHI is plain TypeScript that runs in the browser — no game engine, no server, no plug-ins. Everything you see (the town, the cars, the riders, the rules, the data you download) is in the source code and can be changed. This page shows where things live and how to change them.',
             'MICHI はブラウザで動く TypeScript だけでできています。ゲームエンジンもサーバーもプラグインも不要です。街・車・ライダー・ルール・ダウンロードできるデータはすべてソースコードにあり、自由に変更できます。このページでは、どこに何があり、どう変えればよいかを説明します。',
           )}{' '}
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
             {t('Source code on GitHub', 'GitHub のソースコード')}
           </a>
           {' · '}
-          <Link to="/features#carla" className="text-blue-700 underline hover:no-underline">
+          <Link to="/features#carla" className="text-sign underline hover:no-underline">
             {t('How MICHI compares with CARLA', 'CARLA との比較')}
           </Link>
         </>
@@ -115,7 +116,7 @@ export function DevelopersPage() {
     >
       <nav className="mt-6 flex flex-wrap gap-2 text-sm">
         {toc.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-800">
+          <a key={id} href={`#${id}`} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-sign">
             {label}
           </a>
         ))}
@@ -301,6 +302,11 @@ export const MY_TOWN: MapDef = {
       <H2 id="lesson">{t('Add a lesson', '教習を追加する')}</H2>
       <P>{t('Lessons are entries in LESSONS in lessons/lessons.ts and open in the order of that list. Copy the one closest to yours: it holds the title, the map, the pass score, what the instructor says before and during the drive (Japanese and English), and the steps with the place to reach and what is checked there. Then add three questions under the same id in lessons/quiz.ts. The tests in tests/lessons.test.ts check that every lesson can be started and finished.', '教習は lessons/lessons.ts の LESSONS の項目で、並び順に開きます。近いものをコピーしてください。題名・マップ・合格点・教官の言葉（日本語と英語）・手順（行き先と確認すること）が入っています。次に lessons/quiz.ts の同じ id に問題を3つ追加します。tests/lessons.test.ts がすべての教習を確認します。')}</P>
 
+      <P>{t('The instructor’s voice is recorded, one MP3 per sentence, with Kokoro, an open voice model that runs on your computer. After changing what the instructor says, record the new lines with the script below (its first lines explain the one-time set-up, about 520 MB). Until then the computer’s own voice reads them. Put numbers that change in brackets: they are shown but not spoken. For Japanese, run it with --kana first and check that every kanji is read correctly.', '教官の声は、自分のパソコンで動く公開音声モデル Kokoro で、1文ごとに MP3 に収録しています。教官の言葉を変えたら、下のスクリプトで新しい文を収録してください（最初の準備はスクリプトの冒頭に説明、約520 MB）。収録するまでは端末の声が読み上げます。変化する数字はかっこに入れます（表示のみで、読み上げません）。日本語は先に --kana を付けて実行し、漢字の読みを確認してください。')}</P>
+      <Code>{`cd frontend
+voice-model.local/venv/bin/python scripts/record-voice.py --kana   # check the readings
+voice-model.local/venv/bin/python scripts/record-voice.py          # record what is new`}</Code>
+
       <H2 id="traffic">{t('Tune traffic, riders and pedestrians', '交通・ライダー・歩行者の調整')}</H2>
       <ul className="mt-3 list-disc space-y-1 pl-6 text-sm leading-7 text-slate-600">
         <li>
@@ -383,7 +389,7 @@ await __sheet('cars', [[[45, 6, 60], [30, 1, 45], 50]]);   // [camera, look at, 
 bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode command line tools)`}</Code>
       <P>
         {t('For offline lab machines see ', 'オフラインの研究室 PC については ')}
-        <Link to="/install" className="text-blue-700 underline hover:no-underline">
+        <Link to="/install" className="text-sign underline hover:no-underline">
           {t('Install', 'インストール')}
         </Link>
         {t('.', ' をご覧ください。')}
@@ -408,7 +414,7 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
             <tr><Td>{t('Styling', 'スタイル')}</Td><Td>Tailwind CSS 4</Td><Td>{t('All screens and pages', 'すべての画面とページ')}</Td></tr>
             <tr><Td>{t('Build', 'ビルド')}</Td><Td>Vite</Td><Td>{t('Dev server with hot reload; static build', 'ホットリロード付き開発サーバー・静的ビルド')}</Td></tr>
             <tr><Td>{t('Tests', 'テスト')}</Td><Td>Vitest</Td><Td>{t('Physics, rules, traffic, telemetry', '物理・ルール・交通・テレメトリ')}</Td></tr>
-            <tr><Td>{t('Sound', 'サウンド')}</Td><Td>Web Audio API</Td><Td>{t('Engine, indicators, crossings — synthesised, no audio files', 'エンジン・ウインカー・踏切（合成音、音声ファイルなし）')}</Td></tr>
+            <tr><Td>{t('Sound', 'サウンド')}</Td><Td>Web Audio API</Td><Td>{t('Engine, indicators, crossings — synthesised; the instructor’s voice is MP3', 'エンジン・ウインカー・踏切は合成音、教官の声は MP3')}</Td></tr>
             <tr><Td>{t('Input', '入力')}</Td><Td>Keyboard, Gamepad API, Pointer events</Td><Td>{t('Keys, steering wheels and pads, touch controls', 'キー・ハンコン・ゲームパッド・タッチ操作')}</Td></tr>
             <tr><Td>{t('Offline', 'オフライン')}</Td><Td>{t('Static build', '静的ビルド')}</Td><Td>{t('No server or database: the built folder runs on any PC, even without internet', 'サーバーもデータベースも不要。ビルドしたフォルダはネットがなくても動く')}</Td></tr>
           </tbody>
@@ -419,7 +425,7 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
       <ul className="mt-3 list-disc space-y-1 pl-6 text-sm leading-7 text-slate-600">
         <li>
           {t('Report bugs and ideas as ', 'バグやアイデアは ')}
-          <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+          <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
             {t('GitHub issues', 'GitHub の Issue')}
           </a>
           {t('.', ' へ。')}
@@ -428,14 +434,14 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
         <li>{t('Only add models and pictures you may share (CC0, CC BY) and credit them; give the source of every fine or rule.', '追加できるのは再配布できる素材（CC0・CC BY）だけです。作者を記載し、反則金やルールには出典を付けてください。')}</li>
         <li>
           {t('Every pull request is reviewed and approved by the maintainer before it is merged; only merged changes reach the live site and the download. See ', 'すべてのプルリクエストはメンテナーが確認・承認してからマージされます。マージされた変更だけがサイトとダウンロードに反映されます。詳しくは ')}
-          <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+          <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
             CONTRIBUTING.md
           </a>
           {t('.', ' を参照。')}
         </li>
         <li>
           {t('MICHI is open source under the ', 'MICHI は ')}
-          <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="text-blue-700 underline hover:no-underline">
+          <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
             {t('MIT licence', 'MIT ライセンス')}
           </a>
           {t(': you may use, change and share the code, keeping the copyright notice.', ' のオープンソースです。著作権表示を残せば、コードの利用・変更・再配布が自由にできます。')}

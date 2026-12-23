@@ -7,7 +7,6 @@ import { ThemeToggle } from './ThemeToggle';
 /** Site menu shared by every page except the simulator: Home, Guide, Controls, Features, Download, Install, Developers, About, Contact. */
 export function SiteNav() {
   const t = useT();
-  const dark = useTheme() === 'dark';
   const items: [string, string][] = [
     ['/', t('Home', 'ホーム')],
     ['/docs', t('Guide', 'ガイド')],
@@ -19,38 +18,42 @@ export function SiteNav() {
     ['/about', t('About', 'プロフィール')],
     ['/contact', t('Contact', 'お問い合わせ')],
   ];
-  const base = 'whitespace-nowrap rounded-full px-3 py-1.5 transition';
-  const on = dark ? 'bg-white/15 text-white' : 'bg-slate-900 text-white';
-  const off = dark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900';
   return (
-    <nav aria-label={t('Site', 'サイト')} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      <div className="flex min-w-0 flex-wrap items-center gap-1">
-        {items.map(([to, label]) => (
-          <NavLink key={to} to={to} end className={({ isActive }) => `${base} ${isActive ? on : off}`}>
-            {label}
-          </NavLink>
-        ))}
-      </div>
-      <LanguageSwitch dark={dark} className="shrink-0" />
-      <ThemeToggle />
+    <nav aria-label={t('Site', 'サイト')} className="order-last -mx-6 flex w-[calc(100%+3rem)] gap-1 overflow-x-auto px-6 text-sm xl:order-none xl:mx-0 xl:w-auto xl:px-0">
+      {items.map(([to, label]) => (
+        <NavLink
+          key={to}
+          to={to}
+          end
+          className={({ isActive }) =>
+            `border-b-2 px-2.5 py-1.5 whitespace-nowrap ${isActive ? 'border-sign font-semibold text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'}`
+          }
+        >
+          {label}
+        </NavLink>
+      ))}
     </nav>
   );
 }
 
-/** Logo + menu bar. */
-export function SiteHeader(_props: { dark?: boolean } = {}) {
+/** Logo, menu, language, theme and the way into the game. */
+export function SiteHeader() {
   const t = useT();
   const dark = useTheme() === 'dark';
   return (
-    <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5">
-      <NavLink to="/" className="flex items-center gap-3">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-lg text-xl font-bold ring-1 ${dark ? 'bg-sky-500/20 text-sky-200 ring-sky-400/40' : 'bg-blue-800 text-white ring-blue-900'}`}>道</span>
-        <div>
-          <div className="text-sm font-semibold tracking-[0.25em]">MICHI</div>
-          <div className={`text-xs ${dark ? 'text-slate-400' : 'text-slate-500'}`}>{t('Japanese driving simulator', '日本の運転シミュレーター')}</div>
-        </div>
+    <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
+      <NavLink to="/" className="flex items-center gap-2.5">
+        <span className="flex h-9 w-9 items-center justify-center rounded-md bg-sign text-lg font-bold text-white">道</span>
+        <span className="text-lg font-bold tracking-tight text-slate-900">MICHI</span>
       </NavLink>
       <SiteNav />
+      <div className="flex items-center gap-2">
+        <LanguageSwitch dark={dark} className="shrink-0" />
+        <ThemeToggle />
+        <NavLink to="/drive" className="hidden rounded-md bg-sign px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:brightness-110 sm:block">
+          {t('Start driving', '運転をはじめる')}
+        </NavLink>
+      </div>
     </header>
   );
 }

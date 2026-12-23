@@ -92,7 +92,11 @@ export class CarInterior {
   /** Where the hands hold the rim (left, right): base angles in the wheel's own frame, and the push-pull offset. */
   private grips: [number, number] = [0, 0];
   private slip = 0;
-  /** The left and right hand on the rim, in the car body's frame. */
+  /**
+   * The left and right hand on the rim, in the car body's frame. The palm lies on the rim from the driver's
+   * side, knuckles outward and the fingers closing behind it; the grip runs slightly across the rim, so that
+   * the wrist stays in line with the forearm.
+   */
   hands(): [HandTarget, HandTarget] {
     return this.grips.map((base) => {
       const f = base - this.slip;
@@ -101,8 +105,8 @@ export class CarInterior {
       const q = this.wheel.quaternion;
       return {
         at: new THREE.Vector3(c * RIM_R, n * RIM_R, 0).applyQuaternion(q).add(this.wheel.position),
-        axis: new THREE.Vector3(-n * down, c * down, 0).applyQuaternion(q),
-        dir: new THREE.Vector3(-c * 0.35, -n * 0.35, -1).applyQuaternion(q).normalize(),
+        axis: new THREE.Vector3(-n * down, c * down, -0.6).normalize().applyQuaternion(q),
+        dir: new THREE.Vector3(c * 0.7, n * 0.7, -1).applyQuaternion(q).normalize(),
       };
     }) as [HandTarget, HandTarget];
   }

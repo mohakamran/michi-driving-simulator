@@ -1,8 +1,11 @@
 /**
- * Spoken instructions. Browsers offer very different voices: basic robotic ones and natural, neural
- * ones on the same computer. This picks the most natural voice installed, or the one chosen in
+ * Spoken instructions. The game's own lines are recorded (recordedVoice.ts); anything without a recording,
+ * or with a voice chosen in Settings, is read by the computer. Browsers offer
+ * very different voices, basic robotic ones and natural, neural ones, on the same computer. This picks the most natural voice installed, or the one chosen in
  * Settings → Sound, and speaks sentence by sentence with short pauses, like a person.
  */
+import { playRecorded, stopRecorded } from './recordedVoice';
+
 export type SpeechLang = 'ja' | 'en';
 const KEY = (l: SpeechLang) => `michi.voiceName.${l}`;
 
@@ -65,13 +68,36 @@ export const onVoicesChanged = (f: () => void): (() => void) => {
 /** Symbols read badly aloud: say them as words. */
 export function speakable(text: string, lang: SpeechLang): string {
   const kmh = lang === 'ja' ? 'キロ' : ' kilometres per hour';
-  let t = text
+  let t = (lang === 'en' ? text.replace(/止まれ(?= sign)/g, 'stop').replace(/止まれ/g, 'the stop sign') : text)
+    .replace(/(\d)\s*[–-]\s*(\d)/g, lang === 'ja' ? '$1から$2' : '$1 to $2')
     .replace(/(\d)\s*km\/h/g, `$1${kmh}`)
     .replace(/(\d)\s*m\b/g, lang === 'ja' ? '$1メートル' : '$1 metres')
     .replace(/[（(][^）)]*[）)]/g, '')
     .replace(/[▶◀★☆✓•]/g, '');
   t = lang === 'ja' ? t.replace(/\s*[—–]\s*/g, '、') : t.replace(/\s*[—–]\s*/g, ', ').replace(/[\u3000-\u9fff]+/g, '');
-  return t.replace(/\s{2,}/g, ' ').trim();
+  return t.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+}
+
+/** The sentences of a line, as they are spoken: one recording each. */
+export const sentences = (text: string, lang: SpeechLang): string[] =>
+  speakable(text, lang)
+    .split(/(?<=[。！？])|(?<=[.!?])\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** Settings value for the computer's most natural voice instead of the recorded instructor. */
+export const DEVICE_VOICE = 'device';
+
+/** Said by the ▶ button next to the voices in Settings. */
+export const VOICE_SAMPLE = {
+  en: 'Check your mirrors. At the next junction, turn left, and look over your shoulder for bicycles.',
+  ja: 'ミラーを確認しましょう。次の交差点を左です。左後ろの自転車に気をつけてください。',
+};
+
+/** Stop whatever is being said. */
+export function stopSpeaking(): void {
+  stopRecorded();
+  if (hasSpeech()) window.speechSynthesis.cancel();
 }
 
 export interface Speaker {
@@ -95,7 +121,15 @@ export function voiceForPerson<V extends { name: string; lang: string }>(voices:
   return { voice: other, shift: other && wrong.test(other.name) ? (sex === 'female' ? 1.5 : 0.6) : 1 };
 }
 
-export function speak(text: string, lang: SpeechLang, opts: { pitch?: number; rate?: number } & Partial<Speaker> = {}): void {
+type SpeakOptions = { pitch?: number; rate?: number } & Partial<Speaker>;
+
+export function speak(text: string, lang: SpeechLang, opts: SpeakOptions = {}): void {
+  const byDevice = () => speakWithDevice(text, lang, opts);
+  if (chosenVoice(lang) && !opts.voice) byDevice();
+  else if (!playRecorded(sentences(text, lang), lang, opts, byDevice)) byDevice();
+}
+
+function speakWithDevice(text: string, lang: SpeechLang, opts: SpeakOptions): void {
   if (!hasSpeech()) return;
   const voices = voicesFor(lang);
   const picked = voices.find((v) => v.name === chosenVoice(lang)) ?? voices[0];
@@ -105,7 +139,7 @@ export function speak(text: string, lang: SpeechLang, opts: { pitch?: number; ra
   const pitch = opts.pitch && own ? Math.min(2, Math.max(0.1, opts.pitch * own.shift)) : opts.pitch;
   const natural = !!v && voiceScore(v, lang) >= 60;
   // One utterance per sentence: natural pauses, and long texts are not cut off.
-  for (const part of speakable(text, lang).split(/(?<=[。！？])|(?<=[.!?])\s+/).filter((x) => x.trim())) {
+  for (const part of sentences(text, lang)) {
     const u = new SpeechSynthesisUtterance(part);
     u.lang = v?.lang ?? (lang === 'ja' ? 'ja-JP' : 'en-GB');
     if (v) u.voice = v;

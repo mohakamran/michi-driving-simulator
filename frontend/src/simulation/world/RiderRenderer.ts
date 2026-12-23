@@ -242,7 +242,7 @@ export class RiderRenderer {
         const step = a.clone().add(b).multiplyScalar(0.5).sub(r.spec.eye).normalize().multiplyScalar(0.02);
         r.step.copy(step);
         for (let i = 0; i < 25 && !this.solve(r, 0, 0, 0); i++) r.slide.add(step);
-        r.slide.addScaledVector(step, 2).z += 0.1; // elbows well bent, as when sitting close enough to steer
+        r.slide.addScaledVector(step, 2).z += r.spec.kind === 'car' && r.spec.person === 'Driver' ? -0.05 : 0.1; // elbows bent, but in a car not so close that the forearms stand upright
         continue;
       }
       const max = r.spec.pose.lean + 0.6;

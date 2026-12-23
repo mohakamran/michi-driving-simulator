@@ -110,6 +110,7 @@ export class LessonSystem {
     this.say(this.opening, 'instruction');
   }
 
+  // Numbers that change go in brackets: they are shown but not spoken, so every line has a recording.
   private say(s: Say, kind: 'instruction' | 'feedback' | 'result') {
     this.message = s;
     this.messageKind = kind;
@@ -129,7 +130,7 @@ export class LessonSystem {
     const again: Say = this.def.challenge || times < 2 ? { ja: '', en: '' }
       : times < HABIT_AT ? { ja: 'これで2回目です。次は気をつけましょう。', en: ' That is the second time, so please watch it.' }
       : { ja: '何度も続いているので、この教習はもう一度練習しましょう。', en: ' This keeps happening, so we will practise this lesson once more.' };
-    if (speak) this.say({ ja: `${ja}。${this.def.challenge ? `${points}点減点です。` : again.ja}`, en: `${en}${this.def.challenge ? ` — minus ${points}` : ''}.${again.en}` }, 'feedback');
+    if (speak) this.say({ ja: `${ja}${this.def.challenge ? `（${points}点減点）。` : `。${again.ja}`}`, en: `${en}${this.def.challenge ? ` (minus ${points})` : ''}.${again.en}` }, 'feedback');
     if (this.def.passScore >= 100 && this.status === 'active') this.fail(simTime, `${ja}（ノーミス失敗）`, `${en} (no-mistake run over)`);
     return d;
   }
@@ -270,8 +271,8 @@ export class LessonSystem {
           const d = dist(s.target);
           if (d < s.tolerance + 6) {
             done = true;
-            if (d > s.tolerance) this.deduct(simTime, 5, '停止位置不良', `Stopped ${d.toFixed(1)} m off the mark`);
-            else this.say({ ja: `停止位置ぴったりです（誤差${d.toFixed(1)}m）。`, en: `Good stop — ${d.toFixed(1)} m from the mark.` }, 'feedback');
+            if (d > s.tolerance) this.deduct(simTime, 5, '停止位置不良', `Stopped off the mark (${d.toFixed(1)} m)`);
+            else this.say({ ja: `停止位置ぴったりです（誤差${d.toFixed(1)}m）。`, en: `Good stop, right at the mark (${d.toFixed(1)} m).` }, 'feedback');
           }
         }
         break;
@@ -309,7 +310,7 @@ export class LessonSystem {
             const rolled = this.hill.stopS - this.hill.minS;
             if (rolled > 0.5 && this.hill.rolled === 0) {
               this.hill.rolled = rolled;
-              this.deduct(simTime, rolled > 1 ? 20 : 10, '坂道で後退', `Rolled back ${rolled.toFixed(1)} m`);
+              this.deduct(simTime, rolled > 1 ? 20 : 10, '坂道で後退', `Rolled back (${rolled.toFixed(1)} m)`);
             }
             if (rolled > 2) this.fail(simTime, '坂道で大きく後退', 'Rolled back more than 2 m');
           }
@@ -336,8 +337,8 @@ export class LessonSystem {
           }
         } else if (car.speed < 0.2) {
           const d = dist(m.at);
-          if (d > s.withinM) this.deduct(simTime, d > s.withinM * 1.5 ? 40 : 20, `停止まで${d.toFixed(0)}m（目標${s.withinM}m以内）`, `Took ${d.toFixed(0)} m to stop (aim: within ${s.withinM} m)`);
-          else this.say({ ja: `${d.toFixed(0)}メートルで止まりました。とても良い反応です。`, en: `You stopped in ${d.toFixed(0)} m. Very good reaction.` }, 'feedback');
+          if (d > s.withinM) this.deduct(simTime, d > s.withinM * 1.5 ? 40 : 20, `停止距離が長すぎます（${d.toFixed(0)}m、目標${s.withinM}m以内）`, `Took too far to stop (${d.toFixed(0)} m, aim: within ${s.withinM} m)`);
+          else this.say({ ja: `しっかり止まりました（${d.toFixed(0)}m）。とても良い反応です。`, en: `You stopped well (${d.toFixed(0)} m). Very good reaction.` }, 'feedback');
           this.sinceEmergency = 0;
           done = true;
         }
@@ -366,7 +367,7 @@ export class LessonSystem {
           done = true;
           // 切り返し: more than 3 direction changes counts as extra manoeuvres.
           const extra = Math.max(0, Math.floor((this.park.reversals - 2) / 2));
-          if (extra > 0) this.deduct(simTime, 5 * extra, `切り返し${extra}回`, `${extra} extra manoeuvre(s)`);
+          if (extra > 0) this.deduct(simTime, 5 * extra, `切り返しが多すぎます（${extra}回）`, `Too many extra manoeuvres (${extra})`);
           else this.say({ ja: 'きれいに入りました。', en: 'Neatly parked.' }, 'feedback');
         }
         break;
@@ -441,12 +442,12 @@ export class LessonSystem {
     const t = this.elapsed.toFixed(1);
     this.say(
       this.rank
-        ? { ja: `ゴール！ ${t}秒、${this.score}点。ランク${this.rank}です。`, en: `Finish! ${t} s, ${this.score} points — rank ${this.rank}.` }
+        ? { ja: `ゴール！ ランク${this.rank}です（${t}秒、${this.score}点）。`, en: `Finish! Rank ${this.rank} (${t} s, ${this.score} points).` }
         : this.status === 'passed' && !byPoints
         ? { ja: 'お疲れさまでした。安全な運転でした。合格です。', en: 'Well done. You drove safely, and you have passed.' }
         : this.status === 'passed'
-        ? { ja: `お疲れさまでした。${this.score}点で合格です。`, en: `Well done — ${this.score} points, passed.` }
-        : { ja: `お疲れさまでした。${this.score}点で不合格です。`, en: `${this.score} points — not a pass this time.` },
+        ? { ja: `お疲れさまでした。合格です（${this.score}点）。`, en: `Well done, you have passed (${this.score} points).` }
+        : { ja: `お疲れさまでした。今回は不合格です（${this.score}点）。`, en: `Not a pass this time (${this.score} points).` },
       'result',
     );
     void simTime;

@@ -12,10 +12,10 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       onClick={() => setTheme(dark ? 'light' : 'dark')}
       aria-label={dark ? t('Switch to light theme', 'ライトテーマに切り替え') : t('Switch to dark theme', 'ダークテーマに切り替え')}
       title={dark ? t('Light theme', 'ライト') : t('Dark theme', 'ダーク')}
-      className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full ring-1 transition ${dark ? 'bg-slate-800 ring-white/20' : 'bg-amber-100 ring-amber-300'} ${className}`}
+      className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full ring-1 transition ${dark ? 'bg-slate-800 ring-white/20' : 'bg-slate-100 ring-slate-300'} ${className}`}
     >
       <span
-        className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full text-xs shadow transition-all ${dark ? 'left-7 bg-slate-950 text-sky-200' : 'left-1 bg-white text-amber-500'}`}
+        className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full text-xs shadow transition-all ${dark ? 'left-7 bg-slate-950 text-sky-200' : 'left-1 bg-white text-amber-700'}`}
       >
         {dark ? '☾' : '☀'}
       </span>

@@ -77,7 +77,7 @@ namespace Michi
         {
             { ".html", "text/html; charset=utf-8" }, { ".js", "text/javascript" }, { ".css", "text/css" }, { ".json", "application/json" },
             { ".svg", "image/svg+xml" }, { ".webp", "image/webp" }, { ".jpg", "image/jpeg" }, { ".png", "image/png" },
-            { ".glb", "model/gltf-binary" }, { ".wasm", "application/wasm" }, { ".txt", "text/plain; charset=utf-8" }, { ".woff2", "font/woff2" },
+            { ".glb", "model/gltf-binary" }, { ".mp3", "audio/mpeg" }, { ".wasm", "application/wasm" }, { ".txt", "text/plain; charset=utf-8" }, { ".woff2", "font/woff2" },
         };
         readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(8, 13, 26) };
         readonly bool selfTest;

@@ -5,7 +5,7 @@ import type { FootAction } from '../../simulation/player/OnFoot';
 import { PRODUCT_BY_ID } from '../../simulation/player/shops';
 import { StartupChecklist, type VoiceMode } from './Instructor';
 import { useLang } from '../../i18n';
-import { speak } from './voice';
+import { speak, stopSpeaking } from './voice';
 
 const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
 
@@ -45,7 +45,7 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
         for (let q = engine.instructorQueue.shift(); q; q = engine.instructorQueue.shift()) {
           const text = voice === 'en' ? q.say.en : q.say.ja;
           if (voice === 'off' || text === spoken.current) continue;
-          window.speechSynthesis?.cancel();
+          stopSpeaking();
           speak(text, voice === 'en' ? 'en' : 'ja');
           spoken.current = text;
         }

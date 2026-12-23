@@ -30,7 +30,7 @@ export function InstallPage() {
       </p>
       <p>
         <span className="font-semibold">{t('Source code:', 'ソースコード：')}</span>{' '}
-        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-sign underline">
           {REPO_URL}
         </a>
       </p>
@@ -38,11 +38,11 @@ export function InstallPage() {
       <ul className="list-disc space-y-1 pl-5">
         <li>
           <b>Node.js</b> {t('— version 20 or newer (the “LTS” download). npm comes with it:', '— バージョン 20 以上（「LTS」版）。npm も一緒に入ります：')}{' '}
-          <a href="https://nodejs.org/" target="_blank" rel="noreferrer" className="text-blue-800 underline">nodejs.org</a>
+          <a href="https://nodejs.org/" target="_blank" rel="noreferrer" className="text-sign underline">nodejs.org</a>
         </li>
         <li>
           <b>Git</b> {t('— to download the code (or use “Code → Download ZIP” on GitHub instead):', '— コードの取得に使います（GitHub の「Code → Download ZIP」でも可）：')}{' '}
-          <a href="https://git-scm.com/" target="_blank" rel="noreferrer" className="text-blue-800 underline">git-scm.com</a>
+          <a href="https://git-scm.com/" target="_blank" rel="noreferrer" className="text-sign underline">git-scm.com</a>
         </li>
         <li>{t('A desktop browser: Chrome or Edge recommended. About 500 MB of disk space.', 'PC 用ブラウザ（Chrome または Edge 推奨）。空き容量 約500 MB。')}</li>
       </ul>

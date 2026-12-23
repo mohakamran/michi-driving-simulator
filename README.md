@@ -112,6 +112,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 - **Automatic or manual gearbox** — pick AT or MT in the garage. AT has P R N D; MT has R N 1–6,
   shifted with **.** (up) and **,** (down), a rev counter and up / down shift hints. The clutch is
   automatic, so the car never stalls; a downshift that would over-rev the engine is refused.
+- **Spoken instructor** — recorded in English and Japanese, so it sounds the same on every computer.
 - **Engine sound** — synthesised in the browser from the engine speed: starter motor, idle,
   exhaust and intake, tyre scrub and squeal under hard braking.
 - **City landmarks** — glass office towers on the main roads, a general hospital, bank branches

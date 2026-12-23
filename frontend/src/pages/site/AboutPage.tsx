@@ -34,16 +34,16 @@ export function AboutPage() {
           </div>
           <div>{t('Full Stack & AI Engineer · Kitakyushu, Fukuoka, Japan', 'フルスタック & AI エンジニア · 福岡県北九州市')}</div>
           <div className="mt-2 flex flex-wrap gap-3">
-            <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+            <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="text-sign underline">
               {t('Website', 'ウェブサイト')}
             </a>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="text-sign underline">
               GitHub
             </a>
-            <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+            <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className="text-sign underline">
               LinkedIn
             </a>
-            <Link to="/contact" className="text-blue-800 underline">
+            <Link to="/contact" className="text-sign underline">
               {t('Contact', 'お問い合わせ')}
             </Link>
           </div>
@@ -102,7 +102,7 @@ export function AboutPage() {
       <H2>{t('This project', 'このプロジェクト')}</H2>
       <p className="mt-3 text-sm leading-7 text-slate-600">
         {t('MICHI is open source: ', 'MICHI はオープンソースです：')}
-        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-blue-800 underline">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-sign underline">
           {REPO_URL}
         </a>
         {t('. I am open to full-time roles and freelance projects — see the contact page.', '。正社員・フリーランスのご依頼も受け付けています（お問い合わせページへ）。')}

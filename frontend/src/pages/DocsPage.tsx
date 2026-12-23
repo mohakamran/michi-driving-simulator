@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
 import { Credit } from '../components/Credit';
-import { ModelCreditsTable } from '../components/ModelCredits';
+import { ModelMakers, VehicleGallery } from '../components/ModelCredits';
 import { SiteTopBar } from './site/SiteLayout';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -75,7 +75,7 @@ export function DocsPage() {
     ['signals', t('Signals, arrows and push buttons', '信号・矢印・押しボタン')],
     ['town-sites', t('Car parks and destinations', '駐車場と目的地')],
     ['download', t('Download and play offline', 'ダウンロードしてオフラインで遊ぶ')],
-    ['models', t('Vehicles you can drive and their credits', '乗り物の種類とクレジット')],
+    ['models', t('Vehicles you can drive', '乗り物の種類')],
   ];
   return (
     <div className="site site-bg min-h-screen">
@@ -651,7 +651,7 @@ export function DocsPage() {
             </Link>
           </p>
         </Section>
-        <Section id="models" title={t('23. Vehicles, buildings and their credits', '23. 乗り物・建物とクレジット')}>
+        <Section id="models" title={t('23. Vehicles you can drive', '23. 運転できる乗り物')}>
           <p>
             {t(
               'Most cars, motorbikes and two of the bicycles are realistic 3D models of real Japanese vehicles — a Prius, a Crown taxi, a Wagon R, a Carry kei truck, an Alphard, a Vino scooter, a Ninja and a Hayabusa — used by you and by the AI traffic, and parked along the streets. The original ママチャリ and e-bike are still there: the Bicycles tab has both the originals and the new Momo Step-through and Share E-Bike, and the AI cyclists ride a mix of all of them.',
@@ -664,13 +664,8 @@ export function DocsPage() {
               '運転席からは、ダッシュボード上またははめ込みのナビ画面、枠と色付きガラスのある側面の窓、ハンドルに伸びるジャケットの腕が見えます。バイクではグローブとライディングジャケットの袖、自転車では半袖から出た腕が見えます。',
             )}
           </p>
-          <p>
-            {t(
-              'The 3D models were made by these artists and are used under their licences (Creative Commons). Thank you!',
-              '3Dモデルは以下の作者によるもので、それぞれのライセンス（クリエイティブ・コモンズ）に従って使用しています。ありがとうございます。',
-            )}
-          </p>
-          <ModelCreditsTable />
+          <VehicleGallery />
+          <ModelMakers />
         </Section>
         <Credit variant="footer" className="mt-10 border-slate-200 text-slate-500" />
       </div>

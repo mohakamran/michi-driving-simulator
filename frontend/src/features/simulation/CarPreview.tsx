@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import { buildVehicleModel, realIdOf } from '../../simulation/vehicles/vehicleModel';
+import { loadOwnBody } from '../../simulation/world/PeopleRenderer';
+import { seatRider } from '../../simulation/world/showRider';
+import { buildVehicleModel, isTwoWheeler, realIdOf } from '../../simulation/vehicles/vehicleModel';
 import { pedal } from '../../simulation/vehicles/bikeModel';
 import type { VehicleModel } from '../../simulation/vehicles/catalog';
 import { useRealVehicles } from '../../simulation/vehicles/realVehicles';
@@ -16,10 +18,23 @@ function Turntable({ model, color }: { model: VehicleModel; color: string }) {
     car.headLights.emissiveIntensity = 1.6;
     car.root.position.z = -car.profile.zc; // centre the body on the turntable
   }, [car]);
+  const turnPedals = useRef<((crank: number) => void) | null>(null);
+  useEffect(() => {
+    turnPedals.current = null;
+    if (!isTwoWheeler(model)) return;
+    let live = true;
+    void loadOwnBody()
+      .then((people) => live && (turnPedals.current = seatRider(car.root, people)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [car, model]);
   useFrame((_, dt) => {
     if (group.current) group.current.rotation.y += dt * 0.35;
     crank.current += dt * 2.4; // a bicycle rider pedals on the turntable
     pedal(car, crank.current);
+    turnPedals.current?.(crank.current);
   });
   return (
     <group ref={group} rotation={[0, -0.6, 0]}>

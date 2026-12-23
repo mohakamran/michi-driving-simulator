@@ -1,7 +1,7 @@
 /**
  * Takes the website's pictures from the running game, so they always show the current version.
  *   npm run dev                       (in another terminal)
- *   node scripts/screenshots.mjs [name …]      no name = all of them
+ *   node scripts/screenshots.mjs [name …]      no name = all of them; `vehicles` = the vehicle gallery
  * Needs a Chromium: set CHROME to its path. No packages: it talks to the browser directly.
  */
 import { spawn } from 'node:child_process';
@@ -84,8 +84,24 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false });
   await send('Page.navigate', { url: `${BASE}/about` });
   await z(2500);
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SHOTS);
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : ['vehicles', ...Object.keys(SHOTS)];
   for (const name of names) {
+    if (name === 'vehicles') {
+      const dir = path.join(ROOT, 'vehicles');
+      fs.mkdirSync(dir, { recursive: true });
+      const shots = await js(`
+        const { VEHICLE_MODELS } = await import('/src/simulation/vehicles/catalog.ts');
+        const { brochureShot } = await import('/src/features/simulation/carThumbnails.ts');
+        const out = [];
+        for (const m of VEHICLE_MODELS) {
+          const b = await brochureShot(m, m.colors[0].hex, 640, 360);
+          out.push([m.id, await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(b); })]);
+        }
+        return out;`);
+      for (const [id, data] of shots) fs.writeFileSync(path.join(dir, `${id}.jpg`), Buffer.from(data, 'base64'));
+      console.log(name, shots.length);
+      continue;
+    }
     const s = SHOTS[name];
     const setup = { mapId: TOWN, mode: 'free', vehicleId: 'compact-rhd', color: '', traffic: 'medium', pedestrians: 'medium', environment: { timeOfDay: 'day', weather: 'clear' }, ...s.setup };
     // Settings are written from another page: the drive itself would put its own back.

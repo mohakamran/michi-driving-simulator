@@ -17,7 +17,7 @@ automatic Vercel redeploy.
 
 ## Notes
 
-- Real vehicle models are used under free licences and credited (`credits.ts`); shops and companies
+- Real vehicle models are used under free licences and credited (`CREDITS.md`); shops and companies
   in the maps carry made-up names.
 - Later ideas: a much larger school course with more slopes, force feedback for steering wheels,
   recorded engine sounds and a natural instructor voice.

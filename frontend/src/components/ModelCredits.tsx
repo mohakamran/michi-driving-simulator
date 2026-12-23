@@ -1,38 +1,34 @@
 import { useT } from '../i18n';
 import { MODEL_CREDITS } from '../simulation/vehicles/credits';
+import { VEHICLE_MODELS } from '../simulation/vehicles/catalog';
 
-/** Table of the downloaded 3D vehicle models: model, where it is used, author and licence (with links). */
-export function ModelCreditsTable() {
+/** Pictures of every vehicle you can drive, taken from the game (public/img/vehicles, made by scripts/screenshots.mjs). */
+export function VehicleGallery() {
   const t = useT();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border border-slate-200 text-sm">
-        <thead>
-          <tr className="bg-slate-50 text-left text-slate-800">
-            <th className="border-b border-slate-200 px-3 py-2 font-semibold">{t('Model', 'モデル')}</th>
-            <th className="border-b border-slate-200 px-3 py-2 font-semibold">{t('Used for', '使用箇所')}</th>
-            <th className="border-b border-slate-200 px-3 py-2 font-semibold">{t('Author', '作者')}</th>
-            <th className="border-b border-slate-200 px-3 py-2 font-semibold">{t('Licence', 'ライセンス')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {MODEL_CREDITS.map((c) => (
-            <tr key={c.url} className="align-top">
-              <td className="border-b border-slate-100 px-3 py-2">
-                <a href={c.url} target="_blank" rel="noreferrer" className="text-blue-800 underline hover:no-underline">
-                  {c.model}
-                </a>
-              </td>
-              <td className="border-b border-slate-100 px-3 py-2">{t(...c.usedFor)}</td>
-              <td className="border-b border-slate-100 px-3 py-2">{c.author}</td>
-              <td className="border-b border-slate-100 px-3 py-2">
-                {c.licence}
-                {c.note && <div className="mt-1 text-xs text-amber-700">{t(...c.note)}</div>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="not-prose grid list-none grid-cols-2 gap-4 pl-0 sm:grid-cols-3 lg:grid-cols-4">
+      {VEHICLE_MODELS.map((m) => (
+        <li key={m.id} className="site-card m-0 overflow-hidden rounded-xl">
+          <img src={`/img/vehicles/${m.id}.jpg`} alt={t(m.name, m.nameJa)} loading="lazy" className="aspect-video w-full object-cover" />
+          <div className="px-3 py-2">
+            <div className="text-sm font-semibold">{t(m.name, m.nameJa)}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">{t(m.category, m.categoryJa)}</div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One plain line naming the makers of the downloaded 3D models: their licences ask for it. No links (see CREDITS.md). */
+export function ModelMakers() {
+  const t = useT();
+  const makers = [...new Set(MODEL_CREDITS.map((c) => `${c.author} (${c.licence})`))];
+  return (
+    <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+      {t('3D models adapted from work by ', '3Dモデルの原作者（一部を変更して使用）：')}
+      {makers.join(t(', ', '、'))}
+      {t('.', '。')}
+    </p>
   );
 }

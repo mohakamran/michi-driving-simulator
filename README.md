@@ -160,7 +160,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 Many 3-D models are free models by other authors, used under their own licences (most CC BY; the
 Alphard is CC BY-NC-SA, so no commercial use). Authors and licences are listed on the
 [About page](https://michi-driving-sim.vercel.app/about) and in
-[credits.ts](frontend/src/simulation/vehicles/credits.ts). Roads, buildings and sounds are generated in code.
+[CREDITS.md](CREDITS.md). Roads, buildings and sounds are generated in code.
 
 ## Screenshots
 

@@ -40,7 +40,7 @@ npm run build      # type-check, production build and the offline zip
 - **TypeScript, no new dependencies** unless discussed first — the simulator is self-contained.
 - **Free assets with credit.** You may add models, textures and sounds whose licence allows free
   use and sharing (CC0, CC BY, …). Put the author, link and licence in
-  `src/simulation/vehicles/credits.ts`. Keep files small: `node scripts/optimize-models.mjs` in `frontend/` shrinks them.
+  `CREDITS.md` and `src/simulation/vehicles/credits.ts`. Keep files small: `node scripts/optimize-models.mjs` in `frontend/` shrinks them.
 - **Japanese rules must have a source.** When you add or change a traffic rule, fine or point
   value, link the National Police Agency or prefectural police page in the pull request.
 - **English and Japanese.** User-facing text uses `t('English', '日本語')`. If you cannot write

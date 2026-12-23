@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { Figure, SiteLayout } from './SiteLayout';
-import { ModelCreditsTable } from '../../components/ModelCredits';
+import { ModelMakers, VehicleGallery } from '../../components/ModelCredits';
 
 function Feature({ id, icon, title, children, img, alt, caption }: { id: string; icon: string; title: string; children: ReactNode; img?: string; alt?: string; caption?: string }) {
   return (
@@ -142,7 +142,8 @@ export function FeaturesPage() {
             '車内では、ナビ画面がダッシュボードの上に立つか、はめ込まれています。側面の窓には枠と色付きガラスがあり、腕も本物らしい形に（車ではジャケット、バイクではライディングジャケットとグローブ、自転車では半袖の腕）。',
           )}
         </p>
-        <ModelCreditsTable />
+        <VehicleGallery />
+        <ModelMakers />
       </Feature>
 
       <Feature id="riderview" icon="🪞" title={t("Rider's view with real hands and live mirrors", 'ライダー視点：手とリアルタイムのミラー')} img="/img/features/motorbike-rider-view.jpg" caption={t('Rider’s view on the 1000 cc sports bike: gloved hands on the grips, the dash, and the bar mirrors showing the car behind.', '1000ccスポーツバイクのライダー視点：グリップを握るグローブの手、メーター、後続車が映るミラー。')}>

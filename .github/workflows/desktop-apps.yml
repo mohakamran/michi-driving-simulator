@@ -29,7 +29,8 @@ jobs:
 
   mac:
     needs: web
-    runs-on: macos-latest
+    # Intel machine: Apple-silicon ones are often fully booked. build.sh makes the app for both chips.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -70,7 +71,8 @@ jobs:
 
   release:
     needs: [mac, windows]
-    if: github.ref == 'refs/heads/main'
+    # One app that could not be built does not hold back the other (its previous file stays).
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.mac.result == 'success' || needs.windows.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,5 +85,5 @@ jobs:
       - run: |
           NOTES="MICHI for Windows and Mac, built from commit ${GITHUB_SHA::7}. Rebuilt on every update."
           gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --title "MICHI desktop apps" --notes "$NOTES"
-          gh release upload desktop-latest MICHI-Mac.dmg MICHI-Setup.exe --clobber
+          gh release upload desktop-latest MICHI-* --clobber
           gh release edit desktop-latest --notes "$NOTES"

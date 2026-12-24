@@ -1,0 +1,8 @@
+build/
+dist/
+third_party/
+.DS_Store
+# Maps, models, skies and voices: 460 MB, fetched by tools/get-assets.sh from the release "game-assets"
+assets/*
+!assets/credits.txt
+!assets/logo/

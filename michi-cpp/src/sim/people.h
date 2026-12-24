@@ -1,0 +1,70 @@
+// Pedestrians: pavement loops, crossings, push buttons, being hit and getting up again.
+#pragma once
+#include "core.h"
+namespace sim {
+enum class PedMode { Walk, Wait, Cross, Stagger, Down, Rising, Return };
+enum class PedKind { Child, Teen, Adult, Elderly };
+struct Link {
+  Crosswalk cw;
+  Vec2 kerb[2];
+  int path[2];
+  double s[2];
+  std::string signal; // controller id, empty = none
+  int group = 1;
+};
+struct Ped {
+  int id;
+  PedMode mode = PedMode::Walk, resume = PedMode::Walk;
+  int path = 0, dir = 1;
+  double s = 0, speed = 1.3, offset = 0;
+  Pose pose, prev;
+  double height = 1.65, phase = 0;
+  int link = -1, from = 0;
+  double t = 0, cooldown = 0, waitTime = 0;
+  PedKind kind = PedKind::Adult;
+  bool female = false;
+  double patience, redRisk, gapS, reaction, dash, hurry;
+  bool distracted = false, willRisk = false, rushing = false;
+  double react = 0;
+  int look = 0;
+  Vec2 vel;
+  double modeTime = 0, fall = 0, fallYaw = 0, blockedFor = 0;
+  bool blocked = false;
+  double talk = 0, faceYaw = 0, quiet = 0; // speaking to the player: time left, looking where; then silent for a while
+  int line = 0; // 0 hello, 1 excuse me, 2 hey!, 3 thank you
+  double mass() const { return kind == PedKind::Adult ? 70 : kind == PedKind::Teen ? 58 : kind == PedKind::Child ? 30 : 62; }
+  double stride() const { return height * (0.72 + 0.1 * std::min(2.0, speed)); }
+};
+struct Mover { Vec2 pos, vel; };
+struct Pedestrians {
+  Map *map = nullptr;
+  std::vector<Polyline> paths;
+  std::vector<bool> closed;
+  std::vector<Link> links;
+  std::vector<Ped> peds;
+  std::unordered_map<std::string, int> busy;
+  Rng rng{1};
+  double crossP = 0.55;
+  void init(Map &m, int count, uint32_t seed);
+  void update(double dt, double t, const std::vector<Mover> &vehicles, const std::vector<Shape> &boxes);
+  int signalFor(const Link &l, double t) const; // −1 none, 0 don't walk, 1 flash, 2 walk
+  bool crosswalkBusy(const std::string &id) const { return busy.count(id) > 0; }
+  /** The player on foot touches or greets somebody. */
+  void speak(Ped &p, int line, Vec2 to);
+  bool impact(Ped &p, Vec2 dv); // true = knocked down
+  std::vector<const Ped *> at(size_t link) const;
+
+private:
+  std::vector<Vec2> poles;
+  std::vector<double> poleR;
+  std::unordered_map<int64_t, std::vector<int>> grid;
+  const std::vector<Shape> *boxes = nullptr;
+  void place(Ped &p);
+  void walk(Ped &p, double dt);
+  void wait(Ped &p, double dt, double t, const std::vector<Mover> &v);
+  void crossing(Ped &p, double dt, double t);
+  void incident(Ped &p, double dt);
+  bool heldUp(Ped &p, Vec2 ahead, Vec2 side, double maxOff, double dt);
+  bool approaching(const Crosswalk &c, const std::vector<Mover> &v, double gap) const;
+};
+} // namespace sim

@@ -1,0 +1,50 @@
+// AI road users: car following, signals, stop lines, giving way, overtaking bicycles, the level crossing.
+#pragma once
+#include "core.h"
+namespace sim {
+struct Profile {
+  double speed, headway, following, accel, decel, minGap, yellow, stop, gap, turn;
+};
+struct Agent {
+  int id;
+  std::string style;
+  int color = 0;
+  uint32_t paint = 0xffffff;
+  bool two = false, trainer = false;
+  double length = 4, width = 1.7;
+  const Profile *p = nullptr;
+  int el = 0, planned = -1;
+  double s = 0, v = 0, acc = 0;
+  Pose pose, prev;
+  bool braking = false;
+  int indicator = 0; // 1 left, 2 right
+  double stunned = 0, stopTimer = 0;
+  bool stopCleared = false;
+  int yellow = 0; // 0 none, 1 stop, 2 go
+  bool railCleared = false;
+  double busServed = -1, doors = 0; // the stop a bus has served on this lane, and how long its doors have been open
+  double railTimer = 0, lateral = 0, lateralTarget = 0, keepLeft = 0, vmax = 0, lean = 0, wheel = 0;
+};
+struct Traffic {
+  struct Player { Vec2 pos; double yaw, speed, length; std::string ix; bool bicycle; };
+  Map *map = nullptr;
+  std::vector<Agent> agents;
+  Rng rng{1};
+  int weather = 0;
+  double intensity = 0.5;
+  void init(Map &m, int count, uint32_t seed, Vec2 avoid);
+  void update(double dt, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Vec2> &hazards);
+
+private:
+  std::unordered_map<int, std::vector<Agent *>> on;
+  struct Rail { std::string road; double s, width; };
+  std::vector<Rail> rails;
+  std::unordered_map<int, std::vector<double>> stops; // bus stops on each lane
+  int choose(const PathEl &lane, const Agent &a);
+  double decide(Agent &a, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Vec2> &hz);
+  void integrate(Agent &a, double dt);
+  bool blocked(const Agent &a, const PathEl &c, const Player *pl);
+  double bikeLateral(const Agent &a, const PathEl &e) const;
+};
+double guideGap(double kmh, double wet = 1);
+} // namespace sim

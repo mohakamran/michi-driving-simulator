@@ -1,0 +1,171 @@
+// One drive: steps physics, traffic, people and signals 120 times a second and checks every rule.
+#pragma once
+#include "coach.h"
+#include "lessons.h"
+#include "people.h"
+#include "traffic.h"
+namespace sim {
+struct Setup {
+  std::string vehicle = "compact-rhd";
+  bool manual = false;
+  int traffic = 2, people = 2; // 0 none … 3 many
+  int time = 1, weather = 0;
+  double intensity = 0.5, darkness = 0.5;
+  const Lesson *lesson = nullptr;
+  uint32_t seed = 1;
+  double limitAt = 0;
+  int coach = 2; // the instructor's advice: 0 off, 1 in lessons, 2 always
+};
+struct Penalty {
+  std::string code;
+  Say name, detail, advice;
+  int points = 0;
+  int fine = 0; // yen, −1 = criminal case
+  double t = 0;
+};
+struct Note { // short message for the driver
+  Say text;
+  int tone = 0; // 0 plain, 1 good, 2 warning, 3 violation
+};
+struct Walker {
+  Vec2 pos;
+  double yaw = 0, v = 0, phase = 0;
+};
+/** Things that stand in the way on purpose: cones fly off, barriers do not. */
+struct Cone {
+  Vec2 pos, vel;
+  double yaw = 0, fall = 0, spin = 0, up = 0, upV = 0;
+  bool hit = false;
+};
+struct Barrier { Vec2 pos; double yaw = 0; int kind = 0; }; // 0 striped board, 1 bend marker
+/** Paid work in free driving: fetch something or somebody and bring it, gently. */
+struct Job {
+  enum Stage { None, Offer, Fetch, Deliver } stage = None;
+  int kind = 0; // 0 parcel, 1 passenger, 2 lunch, 3 glass, 4 medicine
+  Vec2 from, to;
+  double metres = 0, wait = 0, offered = 0;
+  int pay = 0;
+  double tip = 1; // falls with every rough or forbidden thing you do
+  int slips = 0;
+  Vec2 target() const { return stage == Deliver ? to : from; }
+};
+const Say &jobText(const Job &j);
+struct Drive {
+  static constexpr double DT = 1.0 / 120;
+  Map *map = nullptr;
+  Setup set;
+  Params par;
+  const Json *info = nullptr;
+  Vehicle car;
+  Pose prev;
+  double prevHeight = 0;
+  Traffic traffic;
+  Pedestrians people;
+  Course course;
+  Coach coach;
+  Routine routine;
+  bool hasRoutine = false;
+  double time = 0;
+  long steps = 0;
+  // driver
+  Keys keys;
+  bool analogOn = false;
+  Input analog;
+  Shaper shaper;
+  Input last;
+  double headYaw = 0; // where the driver looks: + left
+  int indicator = 0, lights = 0; // 0 off, 1 low, 2 high
+  bool horn = false;
+  std::vector<Cone> cones;
+  std::vector<Barrier> barriers;
+  Job job;
+  bool jobs = false; // work is offered (free driving, not in the menu)
+  int earned = 0, jobsDone = 0;
+  std::function<void(int yen, const Say &why)> onPay;
+  std::function<void()> onOffer; // a job has come in
+  bool jobKey(); // take the job on offer, or give up the one you have
+  bool greet(); // on foot: say hello to somebody close by
+  bool onFootNear() const; // is somebody close enough to talk to?
+  double kerbHit = 0; // how hard the last kerb was, for the sound
+  bool walking = false;
+  Walker walker;
+  int walkSignal = -1;    // the crossing you stand at: −1 no signal, 0 red, 1 flashing, 2 green
+  double kerbAway = 99;   // metres to it
+  bool onCrossing = false;
+  // results
+  Location loc;
+  std::vector<Penalty> penalties;
+  int points = 0, fines = 0;
+  double damage = 0;
+  int collisions = 0;
+  bool wrecked = false;
+  double lastHit = -99, hitSpeed = 0;
+  double leadGap = -1, guide = 0;
+  std::function<void(const Note &)> note;
+  std::function<void(const Say &, SayKind)> say;
+  std::function<void(const Penalty &)> onPenalty;
+  std::function<void(const std::string &)> onEvent;
+
+  void init(Map &m, const Setup &s);
+  void step();
+  bool dark() const; // must the headlights be on?
+  double friction() const;
+  void setIndicator(int side);
+  void setLights(int l);
+  void shift(int dir);
+  void toggleReverse();
+  std::string gear() const;
+  bool canLeave(Say &why) const;
+  bool getOut(Say &why);
+  bool getIn(); // when standing by the vehicle
+  double toVehicle() const { return dist(walker.pos, car.pos); }
+  void reset();
+  bool engineOn() const { return !walking && (!hasRoutine || routine.engine); }
+  Shape box() const;
+  Vec2 front() const { return car.pos + fwd(car.yaw) * (par.bodyCentre + par.length / 2); }
+  const ApproachDef *upcoming(double &d, Aspect &a) const;
+
+private:
+  void emit(Event e);
+  void advise(const Event &e, double gap);
+  void assess(const Event &e);
+  void collisionsStep();
+  void hit(const std::string &key, double v, const std::string &what);
+  void monitors(double dt);
+  void walk(double dt);
+  void kerbs(double dt, const Pose &was, double vxWas);
+  void works();
+  void conesStep(double dt);
+  void jobStep(double dt);
+  bool jobSpot(Vec2 near, double lo, double hi, Vec2 &out);
+  double wheelZ[4] = {}, kerbSaid = -99, cleanM = 0, lastOdo = 0, bumpAt = -99, knocked = -99;
+  bool wheelZok = false;
+  Rng jobRng{1};
+  void walkRules(double dt);
+  bool onRoad = false;
+  double waited = 0;
+  bool heldOver = false, prevHand = false;
+  std::unordered_map<std::string, double> contacts;
+  struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; bool arrow = false; double at = 0, yaw = 0, v = 0; };
+  std::vector<Ap> aps;
+  struct Rail { Vec2 line, dir; double half; bool has = false; double d = 0, minV = INF; };
+  std::vector<Rail> rails;
+  struct Cw { bool in = false; };
+  std::vector<Cw> cws;
+  std::unordered_map<std::string, double> wheels;
+  std::unordered_map<int, double> nearMiss;
+  double brakeT = 0; bool brakeOn = false;
+  double over = 0, under = 0, maxV = 0, limitStart = 0; bool speeding = false;
+  bool off = false, wrongSide = false; double wrongT = 0;
+  Location lastLane; bool hasLane = false;
+  std::string turnIx; double turnYaw = 0; int turnSig = 0; bool reminded = false;
+  std::vector<std::pair<double, double>> yawHist;
+  double closeT = 0, warnT = 0, lastWarn = -99; bool warned = false, tail = false;
+  double cycleT = 0; bool cycleOn = false;
+  double darkT = 0, glareT = 0, lastGlare = -99; bool darkWarned = false;
+  double indOn[3] = {-99, -99, -99}, look[3] = {-99, -99, -99}, indYaw = 0;
+  double lastLimit = -1;
+  std::vector<Shape> boxes;
+  std::vector<Mover> movers;
+};
+} // namespace sim

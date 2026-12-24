@@ -1,0 +1,54 @@
+<!doctype html><style>html,body{margin:0;background:transparent}</style><canvas id=c></canvas>
+<script type=importmap>{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type=module>
+import * as T from 'three'; import {RoomEnvironment} from './lib/RoomEnvironment.js'; import {michi,michiW,dou} from './glyphs.js';
+const q=new URLSearchParams(location.search), mode=q.get('m')||'badge', W=innerWidth,H=innerHeight;
+const r=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setSize(W,H); r.setPixelRatio(1); r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap; r.toneMapping=T.NeutralToneMapping; r.toneMappingExposure=.92; r.setClearColor(0,0);
+const s=new T.Scene(), pm=new T.PMREMGenerator(r); s.environment=pm.fromScene(new RoomEnvironment(),.02).texture; s.environmentIntensity=mode=='word'?.55:.38;
+const sun=new T.DirectionalLight(0xfff1de,mode=='word'?1.5:2.5); sun.position.set(-2.2,3.4,4.2); sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-3,right:3,top:2,bottom:-2,near:.5,far:12}); sun.shadow.radius=5; sun.shadow.bias=-.0004; s.add(sun);
+const rim=new T.DirectionalLight(0x7fb4ff,1.6); rim.position.set(3,-1.5,2.5); s.add(rim);
+const M=(c,o={})=>new T.MeshPhysicalMaterial({color:c,roughness:.3,metalness:0,clearcoat:1,clearcoatRoughness:.08,...o});
+const chrome=new T.MeshPhysicalMaterial({color:0xe6ebf2,metalness:1,roughness:.17,envMapIntensity:mode=='word'?1.5:2.6}), dark=new T.MeshPhysicalMaterial({color:0x1a2238,metalness:.9,roughness:.32});
+const clip=(m,R)=>{m.onBeforeCompile=h=>{h.vertexShader=h.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');h.fragmentShader=h.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('void main() {',`void main() { if(length(vW.xy)>${R.toFixed(3)}) discard;`)};m.customProgramCacheKey=()=>'c'+R;return m};
+const shapes=(cmds,k,ox,oy)=>{const p=new T.ShapePath();for(const c of cmds){const a=c.slice(1).map((v,i)=>i%2?(v+oy)*k:(v+ox)*k);c[0]=='M'?p.moveTo(...a):c[0]=='L'?p.lineTo(...a):c[0]=='Q'?p.quadraticCurveTo(...a):c[0]=='C'?p.bezierCurveTo(...a):p.currentPath.closePath()}return p.toShapes(false)};
+const ex=(sh,d,b,m,z=0)=>{const g=new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:b>0,bevelThickness:b,bevelSize:b*.8,bevelSegments:6,curveSegments:32});const o=new T.Mesh(g,m);o.position.z=z;o.castShadow=o.receiveShadow=true;return o};
+const poly=a=>new T.Shape(a.map(p=>new T.Vector2(...p)));
+async function badge(){const g=new T.Group(),R=.86;
+ const load=(f,c)=>new Promise(k=>new T.TextureLoader().load(f,t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1.7,1.7);if(c)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;k(t)}));
+ // chrome rim
+ const pr=[[.84,-.10],[.99,-.10],[1.01,-.02],[1.0,.09],[.965,.135],[.92,.15],[.885,.12],[.87,.06],[.84,.05]].map(p=>new T.Vector2(...p)); const lathe=new T.Mesh(new T.LatheGeometry(new T.SplineCurve(pr).getPoints(70),180),chrome.clone()); lathe.material.side=T.DoubleSide; lathe.rotation.x=Math.PI/2; lathe.castShadow=lathe.receiveShadow=true; g.add(lathe);
+ // sky
+ const cv=document.createElement('canvas');cv.width=8;cv.height=512;const x=cv.getContext('2d'),gr=x.createLinearGradient(0,0,0,512);gr.addColorStop(0,'#050d2e');gr.addColorStop(.34,'#1b2f7d');gr.addColorStop(.52,'#d9583f');gr.addColorStop(.62,'#ffb055');gr.addColorStop(1,'#ffb055');x.fillStyle=gr;x.fillRect(0,0,8,512);const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
+ const sky=new T.Mesh(new T.CircleGeometry(R+.01,160),M(0xffffff,{map:tx,roughness:.45}));sky.position.z=-.06;sky.receiveShadow=true;g.add(sky);
+ // red sun with the character for "road"
+ const so=new T.Mesh(new T.SphereGeometry(.50,96,64),M(0xe0141f,{roughness:.22}));so.scale.z=.16;so.position.set(0,.25,-.03);so.castShadow=so.receiveShadow=true;g.add(so);
+ const wh=M(0xffffff,{roughness:.2,metalness:.05});for(const c of dou){const k=.0070;g.add(ex(shapes(c,k,-50,-38),.05,.012,wh,.02))}
+ g.children.slice(-1)[0].position.y=.27;
+ // mountains
+ const C=(c,o)=>clip(M(c,o),R);
+ const L0=await Promise.all([load('lib/leafy_grass_diff_1k.jpg',1),load('lib/leafy_grass_nor_gl_1k.jpg',0),load('lib/rock_face_03_diff_1k.jpg',1),load('lib/rock_face_03_nor_gl_1k.jpg',0)]);
+ for(const t of L0)t.repeat.set(2.6,2.6);
+ const rock=C(0x6f86d8,{map:L0[2],normalMap:L0[3],normalScale:new T.Vector2(1.6,1.6),roughness:.6,clearcoat:.5});
+ const far=[[-1,-.35],[-1,.02],[-.86,.10],[-.74,.17],[-.70,.165],[-.58,.05],[-.44,-.04],[-.26,-.13],[-.06,-.19],[.16,-.19],[.32,-.12],[.44,-.02],[.54,.04],[.60,.02],[.72,.12],[.80,.155],[.9,.07],[1,.0],[1,-.35]];g.add(ex(poly(far),.03,.012,rock,-.02));
+ const snow=C(0xffffff,{normalMap:L0[3],normalScale:new T.Vector2(.5,.5),roughness:.45});
+ const caps=[[[-.74,.172],[-.86,.102],[-.93,.055],[-.87,.065],[-.83,.02],[-.78,.07],[-.735,.01],[-.70,.075],[-.665,.04],[-.63,.095],[-.70,.167]],[[.80,.157],[.72,.12],[.655,.062],[.70,.07],[.735,.025],[.78,.075],[.825,.02],[.86,.07],[.915,.055],[.87,.095]]];for(const c of caps)g.add(ex(poly(c.reverse()),.008,.007,snow,.022));
+ // ground
+ g.add(ex(poly([[-1,-1],[1,-1],[1,-.26],[.5,-.205],[0,-.19],[-.5,-.205],[-1,-.26]]),.04,.012,C(0x9fd070,{map:L0[0],normalMap:L0[1],normalScale:new T.Vector2(1.5,1.5),roughness:.6,clearcoat:.35}),.0));
+ // the road: an S bend towards the sun
+ const mid=t=>.34*Math.sin(t*5.0-.15)*(1-t)*(1-t*.35)*(.55+.45*(1-t))+.0, y=t=>-1.0+.81*(1-Math.pow(1-t,1.9)), w=t=>.36*Math.pow(1-t,1.6)+.022;
+ const rib=(a,b,t0=0,t1=1,n=90)=>{const L=[],Q=[];for(let i=0;i<=n;i++){const t=t0+(t1-t0)*i/n;L.push([mid(t)+a*w(t),y(t)]);Q.push([mid(t)+b*w(t),y(t)])}return poly([...L,...Q.reverse()].reverse())};
+ return Promise.all([load('lib/asphalt_02_diff_1k.jpg',1),load('lib/asphalt_02_nor_gl_1k.jpg',0)]).then(([a,n])=>{
+  g.add(ex(rib(-1.10,1.10),.03,.008,C(0xd9dee6,{roughness:.4}),.035));
+  g.add(ex(rib(-1,1),.03,.004,C(0x9aa0b0,{map:a,normalMap:n,roughness:.75,clearcoat:.25}),.046));
+  const line=C(0xffffff,{roughness:.35});
+  g.add(ex(rib(-.90,-.83),.03,.002,line,.054),ex(rib(.83,.90),.03,.002,line,.054));
+  const y0=C(0xffffff,{roughness:.35});for(const[a0,a1]of[[.02,.115],[.185,.265],[.33,.395],[.455,.51],[.565,.61],[.66,.70],[.75,.785]])g.add(ex(rib(-.05,.05,a0,a1,14),.03,.002,y0,.055));
+  // glass over it all
+  const gl=new T.Mesh(new T.SphereGeometry(2.6,128,32,0,Math.PI*2,0,.338),new T.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.035,roughness:.03,metalness:0,envMapIntensity:2.2}));gl.rotation.x=Math.PI/2;gl.position.z=-2.33;g.add(gl);
+  return g})}
+function word(){const g=new T.Group(),k=.0105,ox=-michiW/2;michi.forEach(c=>{const sh=shapes(c,k,ox,-36);g.add(ex(sh,.10,.03,chrome,.03));const back=ex(sh,.10,.055,M(0xd3141f,{roughness:.25}),-.06);g.add(back)});return g}
+const cam=new T.PerspectiveCamera(24,W/H,.1,50);
+const g=mode=='word'?word():await badge(); s.add(g); g.rotation.set(mode=='word'?-.10:-.06,mode=='word'?.10:.14,0);
+cam.position.set(0,0,mode=='word'?3.45:5.05);cam.lookAt(0,0,0);
+r.render(s,cam);r.render(s,cam);document.title='done';
+</script>

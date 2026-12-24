@@ -1,0 +1,49 @@
+MICHI — a 3-D driving game set in a Japanese driving school
+
+GRAPHICS AND MENU
+Filament by Google — Apache License 2.0
+Dear ImGui by Omar Cornut and contributors — MIT
+Skies, road, grass, rock and wall surfaces: Poly Haven — CC0
+
+3-D MODELS (simplified and converted for MICHI)
+Toyota Prius 2012 — Doz3 — CC BY 4.0
+2001 Toyota Crown Comfort (S10) — Kucing Garage — CC BY 4.0
+2013 Suzuki WagonR — BHP3D — CC BY 4.0
+Suzuki Carry kei truck low poly — bean (alwayshasbean) — CC BY 4.0
+2005 Toyota Hiace — DisneyCars — CC BY 4.0
+2003 Toyota Alphard G MZ — OUTPISTON — CC BY-NC-SA 4.0
+2004 Yamaha Vino 50 — jmadden64 — CC BY 4.0
+Kawasaki Racing Team Ninja ZX10R — Hennessey Venom F5 Revolution (F5Fury) — CC BY 4.0
+Suzuki Hayabusa GSX-1300R K8 — amogusstrikesback2 — CC BY 4.0
+Bicycle — Poly by Google — CC BY 3.0
+Electric Bike — Bee.Lucas — CC BY 4.0
+Mitsubishi Fuso Rosa — Raed Almaharmah — CC BY 4.0
+Mitsubishi Fuso Canter — Raed Almaharmah — CC BY 4.0
+Nissan 200SX Silvia S14 — Lexyc16 — CC BY 4.0
+Mazda CX-5 — tnnv — CC BY 4.0
+Suzuki Swift — dhawalgaur17 — CC BY 4.0
+Mazda 6 Sport — David_Holiday — CC BY 4.0
+1996 Toyota MR2 W20 — _sho_10491 — CC BY 4.0
+Microsoft Rocketbox avatars and animations — Microsoft — MIT
+Realistic Car Pack — Quaternius — CC0 1.0
+Japanese Residential Home 01 — Morrissey Alexander — CC BY 4.0
+Japanese Residential Home 03 — Morrissey Alexander — CC BY 4.0
+(DAE) Final Assignment Milestone: House — Joan Tieu — CC BY 4.0
+Tokyo Japanese House / Casa Japonesa (Low Poly) — SitoNyaa — CC BY 4.0
+Japanese Apartaments — terran4627 — CC BY 4.0
+Shirakawago Village Set House 1 — Lokomotto — CC BY 4.0
+Tree Sakura — RosticOstafi — CC BY 4.0
+Sakura — RosticOstafi — CC BY 4.0
+Old Green Payphone — Yevhen Avramenko — CC BY 4.0
+Japan Vending Machine Soft Drink — ditovirnantio — CC BY 4.0
+Vending machine — Adrian Crisandy — CC BY 4.0
+Japanese Vending Machine — K — CC BY 4.0
+Japanese post box — Rusty-exe — CC BY 4.0
+
+The Toyota Alphard model is for non-commercial use only.
+CC BY: creativecommons.org/licenses/by/4.0
+
+VOICES
+Computer-made with Kokoro-82M by hexgrad — Apache License 2.0; kokoro-onnx — MIT. No real person was recorded.
+
+Car names in the game are made up. Real makes shown on models belong to their owners, who have no part in MICHI.

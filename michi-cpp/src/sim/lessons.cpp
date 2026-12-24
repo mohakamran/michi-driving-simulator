@@ -1,0 +1,399 @@
+#include "lessons.h"
+#include "coach.h"
+#include <map>
+namespace sim {
+static Vec2 v2(const Json &j) { return {j["x"].num(), j["z"].num()}; }
+static Say sayOf(const Json &j) { return {j["ja"].str(), j["en"].str()}; }
+static std::string fmt(const char *f, double v) {
+  char b[256];
+  snprintf(b, sizeof b, f, v);
+  return b;
+}
+static std::string I(double v) { return fmt("%.0f", v); }
+
+std::vector<Lesson> loadLessons(const Map &m) {
+  std::vector<Lesson> out;
+  auto level = [](const std::string &s) { return s == "low" ? 1 : s == "medium" ? 2 : s == "high" ? 3 : 0; };
+  for (auto &l : m.j["lessons"]["LESSONS"].a) {
+    Lesson q;
+    if (l.has("mapId") && l["mapId"].str() != "jp-school-01") q.map = l["mapId"].str();
+    q.id = l["id"].str(), q.stage = l["stage"].str();
+    q.title = {l["titleJa"].str(), l["title"].str()}, q.summary = {l["summaryJa"].str(), l["summary"].str()};
+    if (l.has("intro")) q.intro = sayOf(l["intro"]);
+    q.start = v2(l["start"]["position"]), q.yaw = l["start"]["yaw"].num();
+    q.traffic = level(l["traffic"].str()), q.people = l.has("pedestrians") ? level(l["pedestrians"].str()) : q.traffic ? 1 : 0;
+    q.pass = l["passScore"].i(70), q.quiz = l["quiz"].i(0), q.predrive = l["predrive"].b();
+    if (l.has("challenge")) q.par = l["challenge"]["parS"].num();
+    if (l.has("environment")) {
+      q.hasEnv = true;
+      const std::string &t = l["environment"]["timeOfDay"].str(), &w = l["environment"]["weather"].str();
+      q.time = t == "dusk" ? 3 : t == "night" ? 4 : 1;
+      q.weather = w == "rain" ? 1 : w == "fog" ? 2 : w == "snow" ? 3 : 0;
+    }
+    for (auto &s : l["steps"].a) {
+      Step p;
+      p.kind = s["kind"].str(), p.say = sayOf(s["say"]);
+      for (const char *k : {"courseId", "bayId", "crossingId"})
+        if (s.has(k)) p.id = s[k].str();
+      p.facing = s["facing"].str();
+      if (s.has("target")) p.target = v2(s["target"]);
+      if (s.has("before")) p.target = v2(s["before"]);
+      p.radius = s.has("radius") ? s["radius"].num() : s.has("tolerance") ? s["tolerance"].num() : p.kind == "indicate" ? 6 : 5;
+      p.min = s["minKmh"].num(), p.max = s.has("maxKmh") ? s["maxKmh"].num() : s["withinM"].num(), p.hold = s["holdS"].num();
+      p.side = s["side"].str() == "left" ? 1 : s["side"].str() == "right" ? 2 : 0;
+      q.steps.push_back(p);
+    }
+    out.push_back(q);
+  }
+  return out;
+}
+std::vector<Question> questions(const Map &m, const std::vector<Lesson> &all, const Lesson &l, Rng &rng) {
+  std::vector<Question> out;
+  if (!l.quiz) return out;
+  auto add = [&](const std::string &id) {
+    for (auto &q : m.j["quiz"][id.c_str()].a) out.push_back({sayOf(q["q"]), sayOf(q["why"]), q["answer"].b()});
+  };
+  if (l.test()) {
+    for (auto &o : all) {
+      if (&o == &l) break;
+      add(o.id);
+    }
+    for (size_t i = out.size(); i > 1; i--) std::swap(out[i - 1], out[(size_t)rng.below((int)i)]);
+  } else add(l.id);
+  if (out.size() > (size_t)l.quiz) out.resize((size_t)l.quiz);
+  return out;
+}
+
+// ── Judging ────────────────────────────────────────────────────────────────
+void Course::begin(const Lesson &l, const Map &m) { def = &l, map = &m; }
+void Course::speak(const Say &s, SayKind k) {
+  lastKind = k;
+  if (say) say(s, k);
+}
+void Course::start() {
+  started = true;
+  const Say &f = def->steps[0].say;
+  speak(def->intro.en.empty() ? f : Say{def->intro.ja + f.ja, def->intro.en + " " + f.en}, SayKind::Instruction);
+}
+void Course::fail(double t, Say why) {
+  if (status) return;
+  status = 2;
+  failReason = why;
+  deductions.push_back({t, score, {why.ja + "（検定中止）", why.en + " (test stopped)"}, ""});
+  score = 0;
+  Say how = teach && !def->test() ? teaching(failKey, limitNow).how : Say{};
+  speak({why.ja + "。" + how.ja + "ここで終了です。", why.en + "." + (how.en.empty() ? "" : " " + how.en) + " The lesson ends here."}, SayKind::Result);
+}
+void Course::penalise(double t, int pts, Say why, const std::string &key, bool aloud) {
+  if (status) return;
+  deductions.push_back({t, pts, why, key});
+  score = std::max(0, score - pts);
+  auto times = std::count_if(deductions.begin(), deductions.end(), [&](auto &d) { return d.key == key; });
+  Say again;
+  if (!def->challenge() && times == 2) again = {"これで2回目です。次は気をつけましょう。", " That is the second time, so please watch it."};
+  if (!def->challenge() && times > 2) again = {"何度も続いているので、この教習はもう一度練習しましょう。", " This keeps happening, so we will practise this lesson once more."};
+  Say how = teach && !def->test() && !def->challenge() && times <= 2 ? teaching(key, limitNow).how : Say{};
+  if (aloud) speak({why.ja + (def->challenge() ? "（" + I(pts) + "点減点）。" : "。" + how.ja + again.ja), why.en + (def->challenge() ? " (minus " + I(pts) + ")" : "") + "." + (how.en.empty() ? "" : " " + how.en) + again.en}, SayKind::Warning);
+  if (def->pass >= 100) fail(t, {why.ja + "（ノーミス失敗）", why.en + " (no-mistake run over)"});
+}
+void Course::event(const Event &e, double t) {
+  if (e.type.size() > 4 && e.type.ends_with("_end")) {
+    std::string s = e.type.substr(0, e.type.size() - 4) + "_start";
+    std::erase_if(ongoing, [&](auto &o) { return o.key == s; });
+  }
+  if (status || !started) return;
+  size_t n = deductions.size();
+  if (e.type == "speeding_start") limitNow = e.g("limit");
+  failKey = e.type;
+  judge(e, t);
+  if (deductions.size() > n && e.type.ends_with("_start")) ongoing.push_back({e.type, t, deductions[n].why, deductions[n].points});
+}
+void Course::judge(const Event &e, double t) {
+  const std::string &k = e.type;
+  const Step *s = cur();
+  auto D = [&](int p, std::string ja, std::string en) { penalise(t, p, {ja, en}, k); };
+  if (k == "lane_change") {
+    if (s && s->kind == "lane_change" && e.g("side") == s->side) laneChanged = true;
+  } else if (k == "wheel_off_course") D(20, "脱輪（" + e.t("ja") + "）", "Wheel off the course (" + e.t("ja") + ")");
+  else if (k == "wheel_touch_edge") D(5, "縁石に接触", "Touched the kerb");
+  else if (k == "collision") {
+    if (e.t("what") == "pole") D(10, "ポールに接触", "Touched a pole");
+    else if (e.g("impact") > 0.5) fail(t, {"接触事故", "Collision"});
+  } else if (k == "red_light_violation") fail(t, {"信号無視", "Ran a red light"});
+  else if (k == "railroad_stop_violation") fail(t, {"踏切不停止", "Did not stop at the level crossing"});
+  else if (k == "railroad_stop_compliance") railDone = true;
+  else if (k == "stop_sign_violation") D(20, "一時不停止", "Did not stop at 止まれ");
+  else if (k == "turn_without_signal" || k == "lane_change_without_signal") D(5, "合図不履行", "No indicator");
+  else if (k == "speeding_start") D(10, "速度超過", "Over the speed limit");
+  else if (k == "tailgating_start") D(10, "車間距離不保持（" + I(e.g("guide")) + "m以上あけましょう）", "Too close to the car in front (keep at least " + I(e.g("guide")) + " m)");
+  else if (k == "following_close") D(3, "車間距離が短い（" + I(e.g("guide")) + "m以上あけましょう）", "Gap to the car in front too short (keep at least " + I(e.g("guide")) + " m)");
+  else if (k == "off_road_start") D(10, "路外への逸脱", "Left the road");
+  else if (k == "wrong_side_start") D(20, "通行区分違反", "Wrong side of the road");
+  else if (k == "hard_braking") {
+    if (!(s && s->kind == "emergency_stop") && sinceEmergency >= 5) D(5, "急ブレーキ", "Harsh braking");
+  } else if (k == "pedestrian_yield_violation") D(20, "歩行者妨害", "Did not give way to a pedestrian");
+  else if (k == "safety_check") {
+    if (e.g("done")) speak({"安全確認よし。", "Good — you checked over your shoulder."}, SayKind::Feedback);
+    else if (e.g("turn")) D(5, "巻き込み確認なし（左折前に Z で左後方を確認）", "No left shoulder check before turning left (hold Z)");
+    else D(5, "進路変更の目視なし", std::string("No shoulder check before changing lanes (hold ") + (e.g("side") == 1 ? "Z)" : "X)"));
+  } else if (k == "headlights_off_in_dark") D(10, "無灯火（ライトをつけましょう：L キー）", "Driving in the dark without headlights (press L)");
+  else if (k == "high_beam_glare") D(5, "減光しない（対向車にはロービーム：K キー）", "High beam dazzled an oncoming car (press K)");
+}
+static const Json *bayOf(const Map &m, const std::string &id) {
+  for (auto &b : m.j["map"]["parkingBays"].a)
+    if (b["id"].str() == id) return &b;
+  return nullptr;
+}
+bool Course::target(Vec2 &out) const {
+  const Step *s = cur();
+  if (!s || status) return false;
+  if (s->kind == "goto" || s->kind == "stop_at" || s->kind == "indicate") { out = s->target; return true; }
+  if (s->kind == "park") {
+    if (auto *b = bayOf(*map, s->id)) { out = v2((*b)["center"]); return true; }
+  }
+  if (s->kind == "course" || s->kind == "hill_start")
+    for (auto &c : map->course)
+      if (c.id == s->id) { out = c.line.pts.back(); return true; }
+  return false;
+}
+void Course::update(double dt, double t, const Car &c) {
+  for (size_t i = 0; i < later.size(); i++)
+    if (t >= later[i].at) { Say s = later[i].s; later.erase(later.begin() + (long)i); speak(s, SayKind::Instruction); break; }
+  if (status) return;
+  for (size_t i = 0; i < ongoing.size() && !status; i++)
+    if (t - ongoing[i].t >= 8) {
+      ongoing[i].t = t;
+      On o = ongoing[i];
+      penalise(t, o.pts, {o.why.ja + "（続いています）", o.why.en + " (still going on)"}, o.key);
+    }
+  const Step *s = cur();
+  if (status || !s) return;
+  stepTime += dt, sinceEmergency += dt, elapsed += dt;
+  bool done = false;
+  const std::string &k = s->kind;
+  CourseHit h;
+  bool on = map->courseAt(c.pos, h);
+  const CoursePiece *piece = nullptr;
+  for (auto &p : map->course)
+    if (p.id == s->id) piece = &p;
+  if (k == "goto") done = dist(s->target, c.pos) < s->radius;
+  else if (k == "speed") {
+    double v = c.speed * 3.6;
+    hold = v >= s->min && v <= s->max ? hold + dt : 0;
+    done = hold >= s->hold;
+  } else if (k == "stop_at") {
+    double d = dist(s->target, c.pos);
+    if (c.speed < 0.2 && stepTime > 1 && d < s->radius + 6) {
+      done = true;
+      if (d > s->radius) penalise(t, 5, {"停止位置不良", "Stopped off the mark (" + fmt("%.1f", d) + " m)"}, "control");
+      else speak({"停止位置ぴったりです（誤差" + fmt("%.1f", d) + "m）。", "Good stop, right at the mark (" + fmt("%.1f", d) + " m)."}, SayKind::Feedback);
+    }
+  } else if (k == "indicate") {
+    if (c.indicator == s->side) indicated = true;
+    if (dist(s->target, c.pos) < s->radius) {
+      if (!indicated) penalise(t, 5, {"合図が遅い", "Indicator too late"}, "turn_without_signal");
+      done = true;
+    }
+  } else if (k == "course") {
+    bool here = on && h.piece == piece;
+    if (here) entered = true, maxS = std::max(maxS, h.s);
+    done = entered && piece && maxS > piece->line.length - 2 && !here;
+  } else if (k == "hill_start") {
+    if (on && h.piece == piece && piece->hill) {
+      if (!hStopped && h.s > piece->up0 + 3 && h.s < piece->up1 - 2 && c.speed < 0.15) {
+        hStopped = true, hStop = hMin = h.s;
+        speak({"停止しました。後退しないように発進してください。", "Stopped. Now pull away without rolling back."}, SayKind::Feedback);
+      }
+      if (hStopped) {
+        hMin = std::min(hMin, h.s);
+        double r = hStop - hMin;
+        if (r > 0.5 && !hRolled) hRolled = r, penalise(t, r > 1 ? 20 : 10, {"坂道で後退", "Rolled back (" + fmt("%.1f", r) + " m)"}, "control");
+        if (r > 2) fail(t, {"坂道で大きく後退", "Rolled back more than 2 m"});
+      } else if (h.s > piece->up1) {
+        penalise(t, 10, {"坂道で停止しなかった", "Did not stop on the slope"}, "control");
+        hStopped = true, hStop = hMin = h.s;
+      }
+      done = hStopped && h.s > piece->down0;
+    }
+  } else if (k == "lane_change") done = laneChanged;
+  else if (k == "rail") done = railDone;
+  else if (k == "emergency_stop") {
+    if (!braking) {
+      fast = c.speed * 3.6 >= s->min ? fast + dt : 0;
+      if (fast > 0.8) braking = true, brakeAt = c.pos, speak({"ブレーキ！", "Brake!"}, SayKind::Feedback);
+    } else if (c.speed < 0.2) {
+      double d = dist(brakeAt, c.pos);
+      if (d > s->max) penalise(t, d > s->max * 1.5 ? 40 : 20, {"停止距離が長すぎます（" + I(d) + "m、目標" + I(s->max) + "m以内）", "Took too far to stop (" + I(d) + " m, aim: within " + I(s->max) + " m)"}, "control");
+      else speak({"しっかり止まりました（" + I(d) + "m）。とても良い反応です。", "You stopped well (" + I(d) + " m). Very good reaction."}, SayKind::Feedback);
+      sinceEmergency = 0;
+      done = true;
+    }
+  } else if (k == "park") {
+    const Json *b = bayOf(*map, s->id);
+    if (!b) done = true;
+    else {
+      if (c.gear != 'N' && c.gear != lastGear) reversals++, lastGear = c.gear;
+      Shape bay{false, v2((*b)["center"]), (*b)["length"].num() / 2, (*b)["width"].num() / 2, (*b)["yaw"].num()};
+      bool in = true;
+      for (Vec2 q : c.corners) in &= inBox(q, bay, 0.05);
+      double y = std::abs(wrap(c.yaw - bay.yaw));
+      bool ok = in && std::min(y, PI - y) < 0.17 && (s->facing == "any" || std::abs(wrap(c.yaw - bay.yaw - PI)) < 0.3) && c.speed < 0.1;
+      still = ok ? still + dt : 0;
+      if (still > 1) {
+        done = true;
+        int extra = std::max(0, (reversals - 2) / 2);
+        if (extra) penalise(t, 5 * extra, {"切り返しが多すぎます（" + I(extra) + "回）", "Too many extra manoeuvres (" + I(extra) + ")"}, "control");
+        else speak({"きれいに入りました。", "Neatly parked."}, SayKind::Feedback);
+      }
+    }
+  }
+  if (done && !status) next(t);
+}
+static int areaOf(const std::string &k) {
+  if (k == "speeding_start") return 1;
+  if (k == "tailgating_start" || k == "following_close" || k == "pedestrian_yield_violation") return 2;
+  if (k == "safety_check" || k == "turn_without_signal" || k == "lane_change_without_signal" || k == "headlights_off_in_dark") return 3;
+  if (k == "control" || k == "wheel_off_course" || k == "wheel_touch_edge" || k == "collision" || k == "hard_braking" || k == "off_road_start" || k == "predrive") return 4;
+  return 0;
+}
+Review Course::review() const {
+  Review r;
+  std::map<std::string, int> times;
+  for (auto &d : deductions)
+    if (!d.key.empty()) times[d.key]++;
+  int lost[5] = {}, practise = 0;
+  bool habit[5] = {};
+  for (auto &d : deductions)
+    if (!d.key.empty()) {
+      int a = areaOf(d.key);
+      r.areas[a].faults++, lost[a] += d.points, habit[a] |= times[d.key] >= 3;
+    }
+  for (int i = 0; i < 5; i++) {
+    auto &a = r.areas[i];
+    a.rating = !a.faults ? 0 : habit[i] || lost[i] >= 30 ? 3 : lost[i] <= 5 ? 1 : 2;
+    r.retake |= a.rating == 3, practise += a.rating == 2;
+  }
+  r.retake |= practise >= 3;
+  return r;
+}
+void Course::next(double t) {
+  step++;
+  stepTime = hold = maxS = hStop = hMin = hRolled = still = fast = 0;
+  indicated = railDone = laneChanged = braking = entered = hStopped = false;
+  reversals = 0, lastGear = 'D';
+  if (const Step *s = cur()) {
+    static const Say PRAISE[3] = {{"いいですね。", "Nice."}, {"その調子です。", "That’s the way."}, {"上手ですよ。", "Well driven."}};
+    bool clean = deductions.size() == praised;
+    praised = deductions.size();
+    if (clean && step % 2 == 0 && lastKind != SayKind::Feedback && !def->test()) {
+      const Say &p = PRAISE[(step / 2) % 3];
+      speak({p.ja + s->say.ja, p.en + " " + s->say.en}, SayKind::Instruction);
+    } else if (lastKind == SayKind::Feedback) later.push_back({t + 1.8, s->say});
+    else speak(s->say, SayKind::Instruction);
+    return;
+  }
+  bool points = def->challenge() || def->test(), retake = !def->challenge() && review().retake;
+  status = !retake && (!points || score >= def->pass) ? 1 : 2;
+  if (retake) {
+    failReason = {"同じ違反や誤りが繰り返されたため、もう一度この教習を受けましょう", "The same rules were broken again and again, so this lesson has to be taken once more"};
+    speak({"お疲れさまでした。繰り返しの多かったところを、もう一度一緒に練習しましょう。", "Thank you. Some things kept going wrong, so let’s take this lesson together once more."}, SayKind::Result);
+    return;
+  }
+  std::string n = I(score);
+  if (status == 2) failReason = {"得点 " + n + " 点（合格は " + I(def->pass) + " 点以上）", "Score " + n + " below " + I(def->pass)};
+  if (status == 1 && def->challenge()) {
+    rank = score >= 100 && elapsed <= def->par ? 'S' : score >= 90 && elapsed <= def->par * 1.3 ? 'A' : score >= 80 ? 'B' : 'C';
+    speak({std::string("ゴール！ ランク") + rank + "です（" + fmt("%.1f", elapsed) + "秒、" + n + "点）。", std::string("Finish! Rank ") + rank + " (" + fmt("%.1f", elapsed) + " s, " + n + " points)."}, SayKind::Result);
+  } else if (status == 1 && !points) speak({"お疲れさまでした。安全な運転でした。合格です。", "Well done. You drove safely, and you have passed."}, SayKind::Result);
+  else if (status == 1) speak({"お疲れさまでした。合格です（" + n + "点）。", "Well done, you have passed (" + n + " points)."}, SayKind::Result);
+  else speak({"お疲れさまでした。今回は不合格です（" + n + "点）。", "Not a pass this time (" + n + " points)."}, SayKind::Result);
+}
+void Course::applyQuiz(int wrong, int total) {
+  if (status != 1 || !wrong) return;
+  deductions.push_back({0, std::min(score, wrong * 5), {"学科の誤答 " + I(wrong) + "問", I(wrong) + (wrong > 1 ? " wrong answers in the questions" : " wrong answer in the questions")}, ""});
+  score = std::max(0, score - wrong * 5);
+  bool test = def->test(), poor = test ? wrong > total * 0.1 : wrong > total / 2.0;
+  if (!poor && (!test || score >= def->pass)) return;
+  status = 2;
+  failReason = poor ? Say{"学科：" + I(total) + "問中" + I(total - wrong) + "問正解（" + (test ? "90%以上" : "半分以上の正解") + "で合格）", "Only " + I(total - wrong) + " of " + I(total) + " questions right (" + (test ? "90%" : "more than half") + " needed)"}
+                    : Say{"得点 " + I(score) + " 点（合格は " + I(def->pass) + " 点以上）", "Score " + I(score) + " below " + I(def->pass)};
+}
+
+// ── Getting ready to drive ─────────────────────────────────────────────────
+const std::vector<Routine::Item> &Routine::items() {
+  static const std::vector<Item> L = {
+      {"look", {"車の周りの安全確認（左・右・後ろ）", "Look all round: left, right and behind"}, {"Z・X・G を押して見る", "Hold Z, X and G to look"}},
+      {"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}},
+      {"brake", {"ブレーキペダルを踏む", "Press and hold the brake"}, {"S / ↓ を押し続ける", "Hold S / ↓"}},
+      {"ignition", {"エンジンをかける", "Start the engine"}, {"ブレーキを踏んだまま I キー", "I key, brake held"}},
+      {"shift", {"ギアを P から D に入れる", "Shift from P to D"}, {"ブレーキを踏んだまま Shift キー", "Shift key, brake held"}},
+      {"release", {"サイドブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}},
+      {"signal", {"右の合図を出し、右後方を目で確認", "Signal right, then look over your right shoulder"}, {"E キー → X または G", "E key, then X or G"}},
+      {"go", {"ブレーキを離して、ゆっくり発進", "Release the brake and pull away gently"}, {"W / ↑", "W / ↑"}},
+  };
+  return L;
+}
+void Routine::start() { say({"では、乗車してからの発進の手順を確認します。順番にやってみましょう。まず、車の周りの安全を確認してください。", "Let’s go through the start-up routine, step by step. First, look all round the car."}, SayKind::Instruction); }
+void Routine::advance() {
+  index++;
+  if (!complete()) say(items()[(size_t)index].label, SayKind::Instruction);
+  else say({"上手に発進できました。", "Nicely done — you are on your way."}, SayKind::Feedback);
+}
+void Routine::wrong(const Say &s) {
+  mistakes++;
+  say(s, SayKind::Feedback);
+  if (mistake) mistake(s);
+}
+void Routine::action(char a, double brake) {
+  if (complete()) return;
+  std::string cur = items()[(size_t)index].id;
+  bool braked = brake > 0.3;
+  if (a == 'b' && !belt) {
+    if (cur == "look") return wrong({"先に車の周りの安全を確認しましょう", "Look all round the car first"});
+    belt = true;
+    if (cur == "seatbelt") advance();
+  } else if (a == 'i' && !engine) {
+    if (!belt) return wrong({"シートベルトを締めてからエンジンをかけます", "Fasten your seatbelt before starting the engine"});
+    if (!braked) return wrong({"ブレーキを踏んだままエンジンをかけてください", "Hold the brake while you start the engine"});
+    engine = true;
+    if (cur == "brake") index++;
+    if (std::string(items()[(size_t)index].id) == "ignition") advance();
+  } else if (a == 's' && !inD) {
+    if (!engine) return wrong({"まずエンジンをかけてください", "Start the engine first"});
+    if (!braked) return wrong({"ブレーキを踏んだままギアを入れてください", "Keep the brake pressed while you shift"});
+    inD = true;
+    if (cur == "shift") advance();
+  } else if (a == 'r' && parking) {
+    if (!inD) return wrong({"ギアを D に入れてからサイドブレーキを戻します", "Shift to D before releasing the parking brake"});
+    parking = false;
+    if (cur == "release") advance();
+  }
+}
+void Routine::update(double dt, double brake, double speed, int ind, double head) {
+  if (complete()) return;
+  std::string cur = items()[(size_t)index].id;
+  if (cur == "look") {
+    left |= head > 0.8, right |= head < -0.8, back |= std::abs(head) > 2;
+    if (left && right && back) advance();
+  } else if (cur == "brake") {
+    brakeHeld = brake > 0.5 ? brakeHeld + dt : 0;
+    if (brakeHeld > 0.4) advance();
+  } else if (cur == "signal") {
+    since = ind == 2 ? std::max(since, 0.0) : -1;
+    if (since >= 0 && head < -0.8) advance();
+  } else if (cur == "go" && speed > 1.5) advance();
+}
+void Routine::nudge(double t) {
+  if (!holds() || t - lastNudge < 4) return;
+  lastNudge = t;
+  const Item &c = items()[(size_t)index];
+  say({"まだ発進できません。次は「" + c.label.ja + "」（" + c.keys.ja + "）。Enter キーで自動的に発進準備もできます。", "The car won't move yet — finish the checklist first. Next: " + c.label.en + " (" + c.keys.en + "). Or press Enter to start the car for you."}, SayKind::Feedback);
+}
+void Routine::autoComplete() {
+  if (complete()) return;
+  left = right = back = belt = engine = inD = true;
+  parking = false;
+  index = (int)items().size() - 1;
+  say({"発進準備ができました。周りを確認して、ゆっくり発進しましょう。", "The car is ready. Check around you and pull away gently (W / ↑)."}, SayKind::Instruction);
+}
+} // namespace sim

@@ -1,0 +1,566 @@
+// The menus: main, lessons, garage, drive set-up, options, keys, credits, pause, questions and results.
+#include "game.h"
+#include <cmath>
+using namespace ui;
+using sim::Say;
+static std::string I(double v) { return std::to_string((long)std::lround(v)); }
+static std::string yen(int v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return (ui::ja ? s + "円" : "¥" + s); }
+static std::vector<std::string> L(std::initializer_list<const char *> en, std::initializer_list<const char *> jp) { std::vector<std::string> o; for (auto *x : (ui::ja ? jp : en)) o.push_back(x); return o; }
+
+static void logo(float x, float y, float s) { // the chrome badge and name, rendered by tools/logo
+  auto pic = [&](const char *f, float px, float py, float pw, float ph) {
+    if (Texture *tx = G.texture(f, false)) dl()->AddImage((ImTextureID)(intptr_t)tx, {px * S, py * S}, {(px + pw) * S, (py + ph) * S});
+  };
+  pic("logo/badge.png", x - 8 * s, y - 14 * s, 116 * s, 116 * s);
+  pic("logo/word.png", x + 116 * s, y - 14 * s, 262 * s, 262 * s * 310 / 900);
+}
+static std::string wheelButton(int b) {
+  static const char *H4[] = {"Hat ↑", "Hat →", "Hat ↓", "Hat ←"};
+  return b < 0 ? "–" : b >= sim::HAT ? H4[(b - sim::HAT) & 3] : t("Button ", "ボタン ") + I(b + 1);
+}
+static void petals() { // cherry blossom drifting across the menu
+  float w = W / S, h = H / S;
+  for (int i = 0; i < 26; i++) {
+    float a = std::fmod(i * 0.618f, 1.f), b = std::fmod(i * 0.377f, 1.f), sp = 18 + 26 * b;
+    float x = std::fmod(a * w * 1.4f + ui::time * sp + 40 * std::sin(ui::time * .6f + i), w + 60) - 30, y = std::fmod(b * h + ui::time * (22 + 20 * a), h + 40) - 20;
+    float r = 4 + 4 * a, t = ui::time * (1 + b) + i, c = std::cos(t) * r, s = std::sin(t) * r, k = .45f + .4f * std::abs(std::sin(t * .7f));
+    dl()->AddQuadFilled({(x + c) * S, (y + s) * S}, {(x - s * k) * S, (y + c * k) * S}, {(x - c) * S, (y - s) * S}, {(x + s * k) * S, (y - c * k) * S}, rgb(i % 3 ? 0xffc1d8 : 0xff9fc2, .75f));
+  }
+}
+void Game::backdrop(float w, const std::string &title, const std::string &sub) {
+  float h = H / S;
+  gradient(0, 0, w, h, 0x0c1440, 0x182463, 0, .93f);
+  gradient(w, 0, 90, h, 0x182463, 0x182463, 0, .0f);
+  dl()->AddRectFilledMultiColor({w * S, 0}, {(w + 120) * S, H}, rgb(0x182463, .93f), rgb(0x182463, 0), rgb(0x182463, 0), rgb(0x182463, .93f));
+  petals();
+  if (!title.empty()) {
+    slant(46, 44, 10, 54, 9, RED, PINK);
+    text(heavy, 50, 76, 36, IM_COL32_WHITE, title);
+    text(body, 17, 78, 92, rgb(MUTED), sub);
+  }
+  float hx = 56, hy = h - 40;
+  auto hint = [&](const char *k, const char *s) { hx += keycap(hx, hy, k, 13, .9f) + 8, text(body, 14.5f, hx, hy + 1, rgb(MUTED), s), hx += size(body, 14.5f, s).x / S + 24; };
+  hint("↑ ↓ ← →", t("Choose", "選ぶ")), hint("Enter", t("OK", "決定")), hint("Esc", t("Back", "戻る"));
+}
+void Game::drawLoading() {
+  float w = W / S, h = H / S;
+  gradient(0, 0, w, h, 0x101a55, 0x3b1552);
+  petals();
+  logo(w / 2 - 170, h / 2 - 110, 1.25f);
+  const char *en[] = {"Opening the school gate…", "Building the course…", "Calling the other drivers…", "Washing your car…", "Switching on the signals…"}, *jp[] = {"教習所の門を開けています…", "コースを作っています…", "ほかの車を呼んでいます…", "あなたの車を洗っています…", "信号をつけています…"};
+  bool going = goingTo >= 0;
+  int k = going ? std::min(goingTick, 4) : std::min(stage, 4);
+  dl()->AddRectFilled({(w / 2 - 220) * S, (h / 2 + 60) * S}, {(w / 2 + 220) * S, (h / 2 + 70) * S}, IM_COL32(255, 255, 255, 50), 5 * S);
+  gradient(w / 2 - 220, h / 2 + 60, 440 * (k + 1) / 5.f, 10, GOLD, RED, 5);
+  text(bold, 20, w / 2, h / 2 + 84, IM_COL32_WHITE, going ? (ja ? ui::t(MAPS[goingTo].name) + "へ向かっています…" : "On the way to " + ui::t(MAPS[goingTo].name) + "…") : std::string(ja ? jp[k] : en[k]), .5f);
+}
+static Ic weatherIcon(int w) { return w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : w == 3 ? Ic::Snow : Ic::Sun; }
+static const char *weatherName(int w) { const char *en[] = {"Clear", "Rain", "Fog", "Snow"}, *jp[] = {"晴れ", "雨", "霧", "雪"}; return ja ? jp[w & 3] : en[w & 3]; }
+static const char *timeName(int w) { const char *en[] = {"Morning", "Midday", "Afternoon", "Dusk", "Night"}, *jp[] = {"朝", "昼", "午後", "夕暮れ", "夜"}; return ja ? jp[w % 5] : en[w % 5]; }
+Ic Game::kindIcon(int v) const {
+  const std::string &k = veh(v)["kind"].str();
+  return k == "bicycle" ? Ic::Bike : k == "scooter" || k == "motorcycle" ? Ic::Moto : Ic::Car;
+}
+void Game::menuMain() {
+  ui::page(1, true);
+  backdrop(540, "", "");
+  logo(56, 44, .94f);
+  text(bold, 20, 172, 122, rgb(0xffd4de), t("DRIVE IN JAPAN", "日本を走るドライビングゲーム"));
+  float x = 56, y = 168, w0 = 474;
+  if (card(x, y, w0, 146, Ic::Wheel, t("PLAY", "あそぶ"), t("Four maps: school, town, countryside, city", "教習所・街・田舎・大都市の4つのマップ"), RED, PINK, true)) go(Screen::Maps);
+  y += 162;
+  int done = 0;
+  for (auto &l : lessons) done += best(l.id) >= 0;
+  if (card(x, y, w0, 104, Ic::Book, t("LESSONS", "教習"), std::string(t("Learn with your instructor  ·  ", "教官と学ぶ　")) + I(done) + " / " + I(lessons.size()) + t(" passed", " 合格"), GOLD, 0xff7a2a)) go(Screen::Lessons);
+  gradient(x + 98, y + 88, 300, 4, 0xffffff, 0xffffff, 2, .16f);
+  if (done) gradient(x + 98, y + 88, std::max(6.f, 300.f * done / std::max<size_t>(1, lessons.size())), 4, WHITE, WHITE, 2, .95f);
+  y += 120;
+  float hw = (w0 - 14) / 2;
+  if (card(x, y, hw, 88, Ic::Car, t("GARAGE", "ガレージ"), t("20 vehicles", "20台の乗り物"), TEAL, BLUE)) go(Screen::Garage);
+  if (card(x + hw + 14, y, hw, 88, Ic::Gear, t("OPTIONS", "設定"), t("Picture and sound", "画質・音・教官"), VIOLET, 0xd355ff)) go(Screen::Options);
+  y += 102;
+  if (card(x, y, hw, 88, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) go(Screen::Controls);
+  if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), t("Back to your Mac", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
+  // The vehicle you will drive, and the day
+  float w = W / S, h = H / S, pw = 430, px = w - pw - 40, py = h - 158;
+  panel(px, py, pw, 118, 18, .74f);
+  badge(kindIcon(set.vehicle), px + 50, py + 46, 29, TEAL, BLUE);
+  std::string n = vname(set.vehicle), c = veh(set.vehicle)[ja ? "categoryJa" : "category"].str();
+  float tw = size(heavy, 29, n).x / S;
+  text(heavy, tw > pw - 116 ? 29 * (pw - 116) / tw : 29, px + 94, py + 12, IM_COL32_WHITE, n);
+  text(body, 15.5f, px + 95, py + 50, rgb(GOLD), c + "  ·  " + ui::t(MAPS[set.place].name));
+  icon(Ic::Clock, px + 34, py + 96, 18, rgb(MUTED)), text(bold, 16, px + 50, py + (ja ? 86 : 85), IM_COL32_WHITE, timeName(set.time));
+  icon(weatherIcon(set.weather), px + 166, py + 96, 19, rgb(MUTED)), text(bold, 16, px + 183, py + (ja ? 86 : 85), IM_COL32_WHITE, weatherName(set.weather));
+  icon(Ic::Shift, px + 290, py + 96, 17, rgb(MUTED)), text(bold, 16, px + 306, py + (ja ? 86 : 85), IM_COL32_WHITE, set.manual ? t("Manual", "マニュアル") : t("Automatic", "オートマ"));
+}
+void Game::menuMaps() {
+  ui::page(11, true);
+  float w = W / S, h = H / S;
+  backdrop(w, t("WHERE TO?", "どこを走る？"), t("Choose a map", "マップを選んでください"));
+  static const uint32_t A[4] = {TEAL, GOLD, GREEN, VIOLET}, B[4] = {BLUE, 0xff7a2a, TEAL, PINK};
+  static const Ic I4[4] = {Ic::Book, Ic::Home, Ic::Route, Ic::Traffic};
+  float gap = 22, bw = std::min(560.f, (w - 120 - gap) / 2), bh = std::min(bw * .6f, (h - 136 - 130 - gap) / 2), x0 = (w - bw * 2 - gap) / 2, y0 = 132;
+  int hit = -1;
+  for (int i = 0; i < 4; i++) {
+    float x = x0 + (i % 2) * (bw + gap), y = y0 + (i / 2) * (bh + gap);
+    bool f;
+    if (pressed(x, y, bw, bh, &f)) hit = i;
+    float k = ease(1100 + i, f ? 1.f : 0.f, 14), g = 4 * k, r = 18;
+    auto *l = dl();
+    for (int j = 3; j > 0 && k > .02f; j--) l->AddRectFilled({(x - g - j * 5) * S, (y - g - j * 5 + 4) * S}, {(x + bw + g + j * 5) * S, (y + bh + g + j * 5 + 4) * S}, rgb(A[i], .12f * k), (r + j * 5) * S);
+    ImVec2 a{(x - g) * S, (y - g) * S}, b{(x + bw + g) * S, (y + bh + g) * S};
+    Texture *tx = G.texture(std::string("maps/") + MAPS[i].icon + ".jpg", false);
+    float ar = (bw / bh) / (16 / 9.f), zoom = 1 - .05f * k, uh = std::min(1.f, 1 / ar) * zoom, uw = std::min(1.f, ar) * zoom;
+    l->AddImageRounded((ImTextureID)(intptr_t)tx, a, b, {.5f - uw / 2, .5f - uh / 2}, {.5f + uw / 2, .5f + uh / 2}, rgb(WHITE, .82f + .18f * k), r * S);
+    float mid = y + bh - 96;
+    l->AddRectFilledMultiColor({a.x, (mid - 40) * S}, {b.x, mid * S}, rgb(INK, 0), rgb(INK, 0), rgb(INK, .80f), rgb(INK, .80f));
+    l->AddRectFilled({a.x, mid * S}, b, rgb(INK, .80f), r * S, ImDrawFlags_RoundCornersBottom);
+    if (k > .01f) gradient(x - g, y + bh + g - 6, bw + 2 * g, 6, A[i], B[i], 3, k);
+    l->AddRect(a, b, rgb(WHITE, .16f + .76f * k), r * S, 0, (1 + 1.6f * k) * S);
+    badge(I4[i], x + 42, mid + 24, 23, A[i], B[i]);
+    text(heavy, 28, x + 78, mid - 4, IM_COL32_WHITE, ui::t(MAPS[i].name));
+    text(body, 15.5f, x + 79, mid + 34, rgb(0xe2e9ff), ui::t(MAPS[i].about), 0, bw - 100);
+    std::string s = ui::t(MAPS[i].sub);
+    float sw = size(bold, 14, s).x / S;
+    l->AddRectFilled({(x + 16) * S, (y + 14) * S}, {(x + 40 + sw) * S, (y + 40) * S}, rgb(INK, .78f), 13 * S);
+    text(bold, 14, x + 28, y + 18, rgb(A[i]), s);
+    if (i == placeNow) l->AddCircleFilled({(x + bw - 32) * S, (y + 30) * S}, 14 * S, rgb(GREEN)), icon(Ic::Check, x + bw - 32, y + 30, 18, IM_COL32_WHITE);
+  }
+  if (hit >= 0) {
+    set.place = hit, set.save();
+    return travel(hit, [this] { go(Screen::Setup); });
+  }
+  if (button(x0, h - 104, 170, 50, t("Back", "戻る"), 0x5a6791) || pad.back) go(Screen::Main);
+}
+void Game::menuSetup() {
+  ui::page(2);
+  float cw = 640;
+  backdrop(cw + 60, ui::t(MAPS[placeNow].name), t("Choose your vehicle and the day", "車と天気を選んで出発"));
+  float x = 50, y = 136, w = cw - 10, s = 53;
+  bool envCh = false;
+  auto veh0 = [&](int i) { return vname(i); };
+  std::vector<std::string> names;
+  for (size_t i = 0; i < map.j["vehicles"].size(); i++) names.push_back(veh0((int)i));
+  if (choice(x, y, w, t("Vehicle", "車"), names, set.vehicle, kindIcon(set.vehicle))) set.colour = 0, makeDrive(-1, true);
+  if (colours(x, y += s, w, t("Colour", "色"), paints(set.vehicle), set.colour, Ic::Paint)) showVehicle(false);
+  if (choice(x, y += s, w, t("Steering wheel", "ハンドル"), L({"Right-hand drive", "Left-hand drive"}, {"右ハンドル", "左ハンドル"}), set.lhd, Ic::Wheel)) makeDrive(-1, true);
+  choice(x, y += s, w, t("Gearbox", "変速"), L({"Automatic", "Manual"}, {"オートマ（AT）", "マニュアル（MT）"}), set.manual, Ic::Shift);
+  envCh |= choice(x, y += s, w, t("Time of day", "時刻"), L({"Morning", "Midday", "Afternoon", "Dusk", "Night"}, {"朝", "昼", "午後", "夕暮れ", "夜"}), set.time, Ic::Clock);
+  envCh |= choice(x, y += s, w, t("Weather", "天気"), L({"Clear", "Rain", "Fog", "Snow"}, {"晴れ", "雨", "霧", "雪"}), set.weather, weatherIcon(set.weather));
+  envCh |= slider(x, y += s, w, t("Strength of the weather", "天気の強さ"), set.intensity, 0, 1, I(set.intensity * 100) + "%", Ic::Drop);
+  if (choice(x, y += s, w, t("Traffic", "交通量"), L({"None", "Light", "Normal", "Busy"}, {"なし", "少ない", "ふつう", "多い"}), set.traffic, Ic::Traffic)) makeDrive(-1, true);
+  if (choice(x, y += s, w, t("Pedestrians", "歩行者"), L({"None", "Few", "Normal", "Many"}, {"なし", "少ない", "ふつう", "多い"}), set.people, Ic::Walker)) makeDrive(-1, true);
+  if (envCh) applyEnv(set.time, set.weather);
+  y += s + 14;
+  if (button(x + 8, y, 400, 62, t("START DRIVING", "出発する"), RED, Ic::Wheel)) return startDrive(-1);
+  if (button(x + 440, y, 170, 62, t("Back", "戻る"), 0x5a6791) || pad.back) set.save(), go(Screen::Maps);
+}
+void Game::menuGarage() {
+  ui::page(3);
+  backdrop(560, t("GARAGE", "ガレージ"), t("12 cars, 8 two-wheelers", "車12台・二輪8台"));
+  float x = 50, y = 130, h = H / S;
+  size_t n = map.j["vehicles"].size();
+  float vis = h - 130 - 60, rowH = 44, f = (float)std::min((int)n, focused());
+  float want = std::max(0.f, std::min(f * rowH - vis / 2, n * rowH - vis));
+  scroll += (want - scroll) * std::min(1.f, dt * 10);
+  dl()->PushClipRect({0, y * S}, {W, (y + vis) * S}, true);
+  for (size_t i = 0; i < n; i++) {
+    float yy = y + i * rowH - scroll;
+    bool fo, sel = (int)i == set.vehicle, vis1 = yy > y - rowH && yy < y + vis;
+    bool go1 = vis1 ? pressed(x, yy, 470, rowH - 4, &fo) : pressed(-9999, 0, 1, 1, &fo);
+    const std::string &k = veh((int)i)["kind"].str();
+    bool two = veh((int)i)["params"]["kind"].str().size() > 0 && veh((int)i)["params"]["kind"].str() != "car";
+    gradient(x, yy, 470, rowH - 5, fo ? (two ? VIOLET : TEAL) : 0x1a2550, fo ? (two ? PINK : BLUE) : 0x1a2550, 10, fo ? 1 : .75f);
+    icon(kindIcon((int)i), x + 34, yy + 19.5f, 25, fo ? IM_COL32_WHITE : rgb(two ? 0xc9a4ff : 0x7fd9ea));
+    text(bold, 22, x + 58, yy + (ja ? 7 : 5), IM_COL32_WHITE, vname((int)i));
+    std::string c = veh((int)i)[ja ? "categoryJa" : "category"].str();
+    if (auto p = c.find(" ("); p != std::string::npos) c = c.substr(0, p);
+    text(body, 14, x + 450, yy + 11, fo ? IM_COL32_WHITE : rgb(MUTED), c, 1);
+    if (sel) dl()->AddCircleFilled({(x + 12) * S, (yy + 19) * S}, 4 * S, rgb(GOLD));
+    (void)k;
+    if (fo && !go1 && set.vehicle != (int)i && (moved || pad.down || pad.up)) pick = (int)i, dashAt = uiClock; // show it after a short pause
+    if (go1) {
+      pick = set.vehicle = (int)i, set.colour = 0;
+      makeDrive(-1, true);
+    }
+  }
+  dl()->PopClipRect();
+  float w = W / S;
+  const Json &v = veh(set.vehicle);
+  float px = 640, pw = std::min(620.f, w - px - 40), py = h - 266;
+  panel(px, py, pw, 232, 16, .8f);
+  text(heavy, 32, px + 24, py + 10, IM_COL32_WHITE, vname(set.vehicle));
+  text(body, 16, px + 24, py + 52, rgb(0xd9e2ff), v[ja ? "descriptionJa" : "description"].str(), 0, pw - 48);
+  std::string sp;
+  for (const char *k : {"engine", "power", "mass", "size"}) if (v["specs"].has(k)) sp += (sp.empty() ? "" : "  ·  ") + v["specs"][k].str();
+  float tw = size(bold, 16, sp).x / S;
+  text(bold, tw > pw - 48 ? 16 * (pw - 48) / tw : 16, px + 24, py + 106, rgb(GOLD), sp);
+  if (colours(px + 16, py + 128, pw - 32, t("Colour", "色"), paints(set.vehicle), set.colour, Ic::Paint)) showVehicle(false);
+  { // Paint shop
+    auto &c = SPRAY[spray];
+    bool f, mine1 = set.sprays >> spray & 1, can = set.money >= c.price, buy = pressed(px + 16, py + 180, pw - 32, 46, &f);
+    row(px + 16, py + 180, pw - 32, t("Paint shop", "塗装ショップ"), f, Ic::Yen);
+    if (f && pad.left) spray = (spray + SPRAYS - 1) % SPRAYS, moved = true;
+    if (f && pad.right) spray = (spray + 1) % SPRAYS, moved = true;
+    float rx = px + pw - 34;
+    dl()->AddCircleFilled({(px + 214) * S, (py + 203) * S}, 13 * S, rgb(c.hex)), dl()->AddCircle({(px + 214) * S, (py + 203) * S}, 14 * S, rgb(WHITE, .7f), 0, 1.5f * S);
+    text(bold, 18, px + 236, py + (ja ? 194 : 191), IM_COL32_WHITE, ui::t(c.name));
+    text(bold, 17, rx, py + (ja ? 194 : 192), rgb(mine1 ? GREEN : can ? GOLD : MUTED), mine1 ? std::string(t("Yours", "購入済み")) : yen(c.price) + t(can ? "  ·  buy" : "  ·  you have ", can ? "・買う" : "・所持金 ") + (can ? "" : yen(set.money)), 1);
+    if (buy && !mine1 && can) set.money -= c.price, set.sprays |= 1 << spray, set.colour = 99, sound.click(6), showVehicle(false), set.save();
+    else if (buy) spray = (spray + 1) % SPRAYS;
+  }
+  if (pad.back) set.save(), go(Screen::Main);
+}
+void Game::menuLessons() {
+  ui::page(4);
+  float w = W / S, h = H / S;
+  backdrop(640, t("LESSONS", "教習"), t("With your instructor beside you", "教官がとなりで教えます"));
+  float x = 50, y = 130, vis = h - 130 - 60, rowH = 46;
+  float want = 0, total = 0, at = 0;
+  std::string st;
+  for (size_t i = 0; i < lessons.size(); i++) {
+    if (lessons[i].stage != st) st = lessons[i].stage, total += 40;
+    if ((int)i == focused()) at = total;
+    total += rowH;
+  }
+  want = std::max(0.f, std::min(at - vis / 2, total - vis));
+  scroll += (want - scroll) * std::min(1.f, dt * 10);
+  dl()->PushClipRect({0, y * S}, {W, (y + vis) * S}, true);
+  st.clear();
+  float yy = y - scroll;
+  int start = -1;
+  for (size_t i = 0; i < lessons.size(); i++) {
+    auto &l = lessons[i];
+    uint32_t a = l.test() ? RED : l.challenge() ? VIOLET : l.stage == "第1段階" ? TEAL : BLUE, b = l.test() ? PINK : l.challenge() ? 0xd355ff : l.stage == "第1段階" ? BLUE : 0x59c2ff;
+    if (l.stage != st) {
+      st = l.stage;
+      std::string n = st == "第1段階" ? t("STAGE 1", "第1段階") : st == "第2段階" ? t("STAGE 2", "第2段階") : l.test() ? t("TEST", "検定") : t("CHALLENGES", "チャレンジ");
+      text(heavy, 22, x, yy + 6, rgb(a), n);
+      yy += 40;
+    }
+    bool fo, vis1 = yy > y - rowH && yy < y + vis;
+    if (vis1 ? pressed(x, yy, 550, rowH - 5, &fo) : pressed(-9999, 0, 1, 1, &fo)) start = (int)i;
+    gradient(x, yy, 550, rowH - 6, fo ? a : 0x1a2550, fo ? b : 0x1a2550, 10, fo ? 1 : .75f);
+    icon(l.test() ? Ic::Trophy : l.challenge() ? Ic::Flag : l.id == "rail" || l.id == "emergency" ? Ic::Warn : l.id == "road-night" ? Ic::Light : l.id == "road-rain" ? Ic::Rain : l.id == "intersections" ? Ic::Traffic : l.id == "speed" ? Ic::Gauge : l.id == "parallel" || l.id == "garage" ? Ic::Mirror : l.id.rfind("road", 0) == 0 || l.id == "loop" ? Ic::Route : Ic::Wheel, x + 32, yy + 20, 23, fo ? IM_COL32_WHITE : rgb(a));
+    text(bold, 21, x + 56, yy + (ja ? 9 : 6), IM_COL32_WHITE, ui::t(l.title));
+    int sc = best(l.id);
+    if (sc >= 0) text(bold, 19, x + 530, yy + (ja ? 10 : 8), rgb(GREEN), "✓ " + I(sc), 1);
+    yy += rowH;
+  }
+  dl()->PopClipRect();
+  int fi = std::min((int)lessons.size() - 1, focused());
+  auto &l = lessons[(size_t)fi];
+  float px = 720, pw = std::min(520.f, w - px - 40);
+  if (pw > 200) {
+    std::string s = ui::t(l.summary), in = ui::t(l.intro);
+    float hh = 330;
+    panel(px, h - hh - 40, pw, hh, 18, .84f);
+    float q = h - hh - 26;
+    q += text(heavy, 30, px + 26, q, IM_COL32_WHITE, ui::t(l.title), 0, pw - 52) + 8;
+    q += text(body, 17, px + 26, q, rgb(0xd9e2ff), s, 0, pw - 52) + 12;
+    text(bold, 17, px + 26, q, rgb(GOLD), l.challenge() ? t("Target time: ", "目標タイム：") + I(l.par) + " s" : l.test() ? std::string(t("You need ", "合格点：")) + I(l.pass) + t(" points", "点以上") : t("Pass by driving without repeated mistakes", "同じ違反を繰り返さなければ合格"));
+    text(body, 15, px + 26, q + 26, rgb(MUTED), t("Steps: ", "課題数：") + I(l.steps.size()) + (l.quiz ? std::string(t("   Questions afterwards: ", "   終了後の学科問題：")) + I(l.quiz) : ""));
+    { float kw = keycap(px + 26, h - 82, "Enter", 15); text(bold, 20, px + 36 + kw, h - 84, rgb(TEAL), t("Start the lesson", "教習を始める")); }
+  }
+  if (start >= 0) return startDrive(start);
+  if (pad.back) go(Screen::Main);
+}
+void Game::menuOptions() {
+  int &tab = optionsTab;
+  ui::page(50 + tab);
+  backdrop(700, t("OPTIONS", "設定"), t("Everything is kept for next time", "設定は次回も使われます"));
+  float x = 50, y = 200, w = 640, s = 54;
+  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}}, tab);
+  auto on = L({"Off", "On"}, {"オフ", "オン"});
+  if (tab == 0) {
+    if (choice(x, y, w, t("Language", "言語"), {"English", "日本語"}, set.ja, Ic::Globe)) ui::ja = set.ja;
+    if (choice(x, y += s, w, t("Picture quality", "画質"), L({"Fast", "Good", "Best"}, {"軽い", "標準", "最高"}), set.quality, Ic::Screen)) G.setQuality(set.quality);
+    if (choice(x, y += s, w, t("Full screen", "全画面"), L({"Window", "Full screen"}, {"ウインドウ", "全画面"}), set.fullscreen, Ic::Expand) && onFullscreen) onFullscreen(set.fullscreen);
+    choice(x, y += s, w, t("Starting camera", "最初のカメラ"), L({"Chase", "Driver’s eye", "Passenger", "Back seat", "Bonnet", "Bumper", "Kerb side", "Far chase", "Drone", "Cinematic", "Overhead"}, {"追跡", "運転席", "助手席", "後部座席", "ボンネット", "バンパー", "歩道側", "遠い追跡", "ドローン", "シネマ", "真上"}), set.camera, Ic::Camera);
+    choice(x, y += s, w, t("Map while driving", "運転中の地図"), on, set.map, Ic::Map);
+    slider(x, y += s, w, t("Width of the driver’s view", "運転席の視野の広さ"), set.wide, 0, 1, I(set.wide * 100) + "%", Ic::Mirror);
+    choice(x, y += s, w, t("Show pictures per second", "FPS を表示"), on, set.fps, Ic::Gauge);
+  } else if (tab == 1) {
+    slider(x, y, w, t("Volume", "音量"), set.volume, 0, 1, I(set.volume * 100) + "%", Ic::Volume);
+    slider(x, y += s, w, t("Instructor’s voice", "教官の声"), set.voice, 0, 1, I(set.voice * 100) + "%", Ic::Teacher);
+    slider(x, y += s, w, t("Menu music", "メニューの音楽"), set.music, 0, 1, I(set.music * 100) + "%", Ic::Volume);
+    choice(x, y += s, w, t("Engine sounds", "エンジン音"), on, set.engine, Ic::Engine);
+    choice(x, y += s, w, t("Signals, rain and people", "信号・雨・人の音"), on, set.effects, Ic::Rain);
+    choice(x, y += s, w, t("Beep over the speed limit", "速度超過の警告音"), on, set.chime, Ic::Bell);
+  } else if (tab == 3) {
+    std::vector<std::string> names = {ja ? "自動で認識" : "Recognise it"};
+    for (size_t i = 1; i < sim::wheelModels().size(); i++) names.push_back(sim::wheelModels()[i].name);
+    names.push_back(t("Another wheel", "その他のハンドル"));
+    const sim::RawPad *w1 = rig();
+    panel(x, y, w, 62, 12, .8f, w1 ? 0x0d4a3c : 0x2a3057);
+    icon(w1 ? Ic::Check : Ic::Wheel, x + 34, y + 31, 28, w1 ? rgb(GREEN) : rgb(MUTED));
+    text(bold, 20, x + 62, y + 7, IM_COL32_WHITE, w1 ? w1->name : std::string(t("No steering wheel found", "ハンドルが見つかりません")));
+    text(body, 15.5f, x + 62, y + 34, rgb(MUTED), !w1 ? t("Plug it in by USB and switch it on. Fanatec: choose PC mode on the base.", "USB で接続して電源を入れてください。Fanatec はベースを PC モードに。") : wheel.ready ? t("Connected and ready to drive", "接続済み・運転できます") : t("Connected. Set up the pedals below before you drive.", "接続済み。運転の前に下でペダルを登録してください。"));
+    y += 18;
+    int use = wheel.on;
+    if (choice(x, y += s, w, t("Use the steering wheel", "ハンドルを使う"), on, use, Ic::Wheel)) wheel.on = use, saveWheel();
+    int n = (int)sim::wheelModels().size(), at = wheel.model < 0 ? 0 : wheel.model == 0 ? n : wheel.model;
+    if (choice(x, y += s, w, t("Model", "機種"), names, at, Ic::Gear)) {
+      wheel.model = at == 0 ? -1 : at == n ? 0 : at;
+      int m = wheel.model >= 0 ? wheel.model : w1 ? sim::modelOf(*w1) : -1;
+      if (m >= 0) wheel.use(m);
+      saveWheel();
+    }
+    if (float v = 1.1f - wheel.range; slider(x, y += s, w, t("How quickly it steers", "ハンドルの効き"), v, .1f, .9f, I(100 / std::max(.05f, 1.1f - v)) + "%", Ic::Route) || v != 1.1f - wheel.range) wheel.range = 1.1f - v;
+    slider(x, y += s, w, t("Pull to the middle (Logitech)", "中央に戻る力（Logitech）"), wheel.force, 0, 1, I(wheel.force * 100) + "%", Ic::Shift);
+    y += s + 6;
+    if (button(x + 8, y, 624, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
+    y += 14;
+  } else {
+    if (choice(x, y, w, t("Instructor’s advice", "教官のアドバイス"), L({"Off", "In lessons", "Always"}, {"なし", "教習中だけ", "いつも"}), set.coach, Ic::Teacher) && d) d->set.coach = set.coach;
+    slider(x, y += s, w, t("Side mirrors: in / out", "ミラーの向き（内・外）"), set.mirrorYaw, -.2f, .2f, I(set.mirrorYaw * 57.3) + "°", Ic::Mirror);
+    slider(x, y += s, w, t("Side mirrors: down / up", "ミラーの向き（下・上）"), set.mirrorPitch, -.15f, .15f, I(set.mirrorPitch * 57.3) + "°", Ic::Mirror);
+    choice(x, y += s, w, t("Back camera in reverse", "後退時のバックカメラ"), on, set.back, Ic::Camera);
+    choice(x, y += s, w, t("Show the main keys while driving", "運転中に主なキーを表示"), on, set.keys, Ic::Keys);
+    text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("The instructor tells you what went wrong and how to do it right, and warns you before a red light, a stop sign or people at a crossing. In a test the instructor keeps quiet.", "教官は、まちがいと正しい運転を教えます。赤信号や一時停止、横断歩道の人の手前では先に注意します。検定中は話しません。"), 0, w - 12);
+    y += s * 1.8f;
+  }
+  y += s + 22;
+  if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) set.save(), saveWheel(), go(back == Screen::Paused ? Screen::Paused : Screen::Main);
+  if (button(x + 280, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
+}
+void Game::menuControls() {
+  bool over = screen == Screen::Drive;
+  float w = W / S, h = H / S;
+  if (over) panel(20, 20, w - 40, h - 40, 20, .94f), text(heavy, 34, 56, 36, IM_COL32_WHITE, t("CONTROLS", "操作方法"));
+  else ui::page(60 + keysTab), backdrop(w, t("CONTROLS", "操作方法"), t("Keyboard, controller or steering wheel", "キーボード・コントローラー・ハンドル"));
+  int tab = over ? (wheelUsed ? 2 : padUsed ? 1 : 0) : (keysTab = tabs(56, 132, {{Ic::Keys, t("Keyboard", "キーボード")}, {Ic::Shift, t("Controller", "コントローラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}}, keysTab));
+  struct Row { std::vector<const char *> k; Say s; };
+  struct Block { Ic i; uint32_t a, b; Say s; std::vector<Row> r; };
+  static const std::vector<Block> KEYS = {
+      {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"W", "↑"}, {"加速", "Accelerate"}}, {{"S", "↓"}, {"ブレーキ", "Brake"}}, {{"S", "↓"}, {"止まってから押し続けると後退", "Hold after stopping: reverse"}}, {{"A", "D", "←", "→"}, {"ハンドル", "Steer"}}, {{"Space"}, {"駐車ブレーキ", "Parking brake"}}, {{",", "."}, {"ギアを下げる・上げる", "Gear down · up"}}, {{"Backspace"}, {"後退の切り替え", "Reverse on / off"}}}},
+      {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"Q"}, {"左の合図", "Signal left"}}, {{"E"}, {"右の合図", "Signal right"}}, {{"L"}, {"ライト", "Headlights"}}, {{"K"}, {"ハイビーム", "High beam"}}, {{"U"}, {"ホーン・ベル", "Horn or bell"}}}},
+      {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"C"}, {"カメラを変える（11種類）", "Change the camera (11 views)"}}, {{"O"}, {"バックカメラ オン・オフ", "Back camera on / off"}}, {{"Z"}, {"左を見る", "Look left"}}, {{"X"}, {"右を見る", "Look right"}}, {{"G"}, {"後ろを見る", "Look behind"}}, {{"Mouse"}, {"ドラッグで見回す", "Drag to look around"}}}},
+      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"地図・消音", "Map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
+  static const std::vector<Block> PAD = {
+      {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"RT"}, {"加速", "Accelerate"}}, {{"LT"}, {"ブレーキ", "Brake"}}, {{"L stick"}, {"ハンドル", "Steer"}}, {{"A"}, {"駐車ブレーキ", "Parking brake"}}, {{"B"}, {"後退の切り替え", "Reverse on / off"}}}},
+      {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"LB"}, {"左の合図", "Signal left"}}, {{"RB"}, {"右の合図", "Signal right"}}, {{"↑", "↓"}, {"ライト", "Headlights"}}}},
+      {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"X"}, {"カメラを変える", "Change the camera"}}, {{"R stick"}, {"押すとバックカメラ", "Press: back camera"}}, {{"←"}, {"左を見る", "Look left"}}, {{"→"}, {"右を見る", "Look right"}}}},
+      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"Y"}, {"降りる・乗る", "Get out / in"}}, {{"Menu"}, {"メニュー", "Menu"}}}}};
+  float bw = std::min(620.f, (w - 134) / 2), gap = 22, x0 = 56, y0 = over ? 92 : 190, rh = 33;
+  auto block = [&](const Block &b, float x, float y, float hh) {
+    panel(x, y, bw, hh, 14, .72f, 0x141d45);
+    badge(b.i, x + 32, y + 27, 17, b.a, b.b);
+    text(heavy, 21, x + 58, y + (ja ? 14 : 12), IM_COL32_WHITE, ui::t(b.s));
+    float yy = y + 52;
+    for (auto &r : b.r) {
+      float kx = x + 18;
+      for (auto *k : r.k) kx += keycap(kx, yy, k, 15.5f) + 6;
+      text(body, 17.5f, x + 172, yy + (ja ? 3 : 1), rgb(0xe2e9ff), ui::t(r.s));
+      yy += rh;
+    }
+  };
+  if (tab < 2) {
+    auto &K = tab ? PAD : KEYS;
+    float h0 = 62 + rh * std::max(K[0].r.size(), K[1].r.size()), h1 = 62 + rh * std::max(K[2].r.size(), K[3].r.size());
+    float z = std::min(1.f, (h - y0 - (over ? 34 : 128)) / (h0 + h1 + gap));
+    rh *= z;
+    h0 = 62 + rh * std::max(K[0].r.size(), K[1].r.size()), h1 = 62 + rh * std::max(K[2].r.size(), K[3].r.size());
+    block(K[0], x0, y0, h0), block(K[1], x0 + bw + gap, y0, h0), block(K[2], x0, y0 + h0 + gap, h1), block(K[3], x0 + bw + gap, y0 + h0 + gap, h1);
+  } else {
+    const sim::RawPad *p = rig();
+    panel(x0, y0, bw * 2 + gap, 13 * rh + 66, 14, .72f, 0x141d45);
+    text(bold, 20, x0 + 22, y0 + 14, rgb(p ? GREEN : MUTED), p ? p->name : std::string(t("No steering wheel connected: these are the buttons it would use", "ハンドル未接続：接続したときのボタン")));
+    for (int i = 0; i < sim::ACTS; i++) {
+      float x = x0 + 22 + (i / 13) * (bw + gap), y = y0 + 52 + (i % 13) * rh;
+      keycap(x, y, wheelButton(wheel.bind[i]), 15.5f, wheel.bind[i] >= 0 ? 1 : .35f);
+      text(body, 17.5f, x + 150, y + (ja ? 3 : 1), rgb(0xe2e9ff), sim::actName((sim::Act)i, ja));
+    }
+  }
+  if (over) return;
+  if (button(68, h - 106, 220, 50, t("Back", "戻る"), BLUE) || pad.back) go(back == Screen::Paused ? Screen::Paused : Screen::Main);
+  if (tab == 2 && button(310, h - 106, 330, 50, t("Set up the wheel", "ハンドルを登録"), TEAL, Ic::Wheel)) optionsTab = 3, go(Screen::Wheel);
+}
+void Game::menuWheel() {
+  ui::page(13);
+  float w = W / S, h = H / S, x = 56, y = 140, lw = 430;
+  backdrop(w, t("STEERING WHEEL", "ハンドルの登録"), t("Pedals on the left, buttons on the right", "左でペダル、右でボタンを登録します"));
+  const sim::RawPad *p = rig();
+  panel(x, y, lw, 58, 12, .8f, p ? 0x0d4a3c : 0x2a3057);
+  text(bold, 19, x + 20, y + 6, IM_COL32_WHITE, p ? p->name : std::string(t("No steering wheel found", "ハンドルが見つかりません")));
+  text(body, 15, x + 20, y + 32, rgb(MUTED), p ? (wheel.ready ? t("Turn it and press the pedals to try it", "回したり踏んだりして試せます") : t("Set up the pedals first", "まずペダルを登録してください")) : t("Plug it in by USB and switch it on", "USB で接続して電源を入れてください"));
+  y += 78;
+  // Live: wheel and pedals
+  float cx = x + 92, cy = y + 88, a = -wheelNow.steer * 7.85f;
+  auto *l = dl();
+  l->AddCircle({cx * S, cy * S}, 74 * S, rgb(0x33427e), 64, 15 * S), l->AddCircle({cx * S, cy * S}, 74 * S, rgb(0x0b1230), 64, 9 * S);
+  for (float k : {0.f, 1.5708f, 3.1416f}) l->AddLine({(cx + std::cos(a + k) * 16) * S, (cy + std::sin(a + k) * 16) * S}, {(cx + std::cos(a + k) * 70) * S, (cy + std::sin(a + k) * 70) * S}, rgb(0x33427e), 13 * S);
+  l->AddCircleFilled({(cx + std::sin(a) * 74) * S, (cy - std::cos(a) * 74) * S}, 7 * S, rgb(RED));
+  l->AddCircleFilled({cx * S, cy * S}, 22 * S, rgb(0x33427e), 40), text(heavy, 20, cx, cy - 13, IM_COL32_WHITE, "道", .5f);
+  auto bar = [&](float bx, const char *n, float v, uint32_t c) {
+    l->AddRectFilled({bx * S, y * S}, {(bx + 54) * S, (y + 146) * S}, rgb(WHITE, .10f), 10 * S);
+    if (v > .01f) l->AddRectFilled({bx * S, (y + 146 - 146 * v) * S}, {(bx + 54) * S, (y + 146) * S}, rgb(c), 10 * S);
+    text(bold, 17, bx + 27, y + 62, IM_COL32_WHITE, I(v * 100) + "%", .5f), text(body, 15.5f, bx + 27, y + 152, rgb(MUTED), n, .5f);
+  };
+  bar(x + 220, t("Brake", "ブレーキ"), wheelNow.brake, RED), bar(x + 316, t("Accelerator", "アクセル"), wheelNow.gas, GREEN);
+  y += 196;
+  if (learning) {
+    static const Say T[4] = {{"ハンドルを左いっぱいに回して、そのまま止めてください", "Turn the wheel all the way to the left and hold it there"}, {"ハンドルをまっすぐに戻してください", "Bring the wheel back to the middle"}, {"アクセルをいっぱいに踏んで、離してください", "Press the accelerator all the way down, then let go"}, {"ブレーキをいっぱいに踏んで、離してください", "Press the brake all the way down, then let go"}};
+    int st = std::min(3, (int)learn.step);
+    panel(x, y, lw, 132, 14, .92f, 0x3a2a06);
+    text(bold, 17, x + 20, y + 12, rgb(GOLD), t("Step ", "手順 ") + I(st + 1) + " / 4");
+    text(bold, 22, x + 20, y + 40, IM_COL32_WHITE, ui::t(T[st]), 0, lw - 40);
+    if (button(x, y + 146, lw, 48, t("Cancel", "中止"), 0x5a6791) || pad.back) learning = false, pad.back = false;
+  } else {
+    if (button(x, y, lw, 60, t("SET UP STEERING AND PEDALS", "ハンドルとペダルを登録"), wheel.ready ? VIOLET : RED, Ic::Wheel) && p) learn.begin(p->key), learning = true, assign = -1;
+    if (button(x, y + 72, lw, 48, t("Use the usual buttons for this model", "この機種の標準ボタンに戻す"), 0x5a6791)) {
+      auto keep = wheel;
+      int m = wheel.model >= 0 ? wheel.model : p ? std::max(0, sim::modelOf(*p)) : 1;
+      wheel.use(m), wheel.steer = keep.steer, wheel.invert = keep.invert, wheel.range = keep.range, wheel.gas = keep.gas, wheel.brake = keep.brake, wheel.pedals = keep.pedals, wheel.ready = keep.ready, saveWheel();
+    }
+  }
+  // Buttons
+  float bx = x + lw + 36, bw = std::min(390.f, (w - bx - 60) / 2), by = 140, rh = std::min(44.f, (h - by - 150) / 13);
+  for (int i = 0; i < sim::ACTS; i++) {
+    float rx = bx + (i / 13) * (bw + 14), ry = by + (i % 13) * rh;
+    bool f, wait = assign == i, held = wheelNow.held[i];
+    if (pressed(rx, ry, bw, rh - 5, &f) && !learning) assign = wait ? -1 : i;
+    if (wait && keys[(int)Key::Reverse]) wheel.assign((sim::Act)i, -1), assign = -1, saveWheel(), wait = false;
+    l->AddRectFilled({rx * S, ry * S}, {(rx + bw) * S, (ry + rh - 5) * S}, wait ? rgb(0x8a5a00, .95f) : held ? rgb(0x0f7a58, .95f) : f ? rgb(0x2c3c7c, .95f) : rgb(0x141d42, .78f), 9 * S);
+    if (f) l->AddRectFilled({rx * S, ry * S}, {(rx + 5) * S, (ry + rh - 5) * S}, rgb(GOLD), 3 * S);
+    text(bold, 17, rx + 18, ry + (rh - 5) / 2 - (ja ? 9 : 11), IM_COL32_WHITE, sim::actName((sim::Act)i, ja));
+    text(bold, 16, rx + bw - 14, ry + (rh - 5) / 2 - (ja ? 9 : 10), wait ? rgb(GOLD) : wheel.bind[i] >= 0 ? rgb(0x9fe8dc) : rgb(MUTED, .7f), wait ? t("Press a button…", "ボタンを押す…") : wheelButton(wheel.bind[i]), 1);
+  }
+  text(body, 15.5f, bx, by + 13 * rh + 8, rgb(MUTED), assign >= 0 ? t("Press the button on your wheel now. Backspace: no button. Enter again: leave it as it is.", "ハンドルのボタンを押してください。Backspace：割り当てなし、もう一度 Enter：そのまま。") : t("Choose a line, then press the button on your wheel. In an automatic, paddles set to both do the signals; in a manual they change gear.", "行を選んでからハンドルのボタンを押します。同じパドルに合図とギアを割り当てると、AT では合図、MT では変速になります。"), 0, bw * 2 + 14);
+  if (button(68, h - 106, 220, 50, t("Done", "完了"), VIOLET, Ic::Check) || (pad.back && assign < 0)) learning = false, assign = -1, saveWheel(), optionsTab = 3, go(Screen::Options);
+  else if (pad.back) assign = -1;
+}
+void Game::menuCredits() {
+  ui::page(7);
+  backdrop(W / S, t("CREDITS", "クレジット"), t("Thank you to everyone who shares their work", "作品を公開してくださった皆さんに感謝します"));
+  static const std::string file = readFile(G.assets + "/credits.txt");
+  scroll = std::max(0.f, scroll - ImGui::GetIO().MouseWheel * 30 + (pad.down ? 60 : 0) - (pad.up ? 60 : 0));
+  dl()->PushClipRect({0, 130 * S}, {W, H - 120 * S}, true);
+  text(body, 16, 70, 140 - scroll, rgb(0xe2e9ff), file, 0, std::min(1100.f, W / S - 140));
+  dl()->PopClipRect();
+  if (button(68, H / S - 100, 220, 50, t("Back", "戻る"), BLUE) || pad.back) scroll = 0, go(Screen::Options);
+}
+void Game::menuPause() {
+  ui::page(8, true);
+  dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .45f));
+  backdrop(480, t("PAUSED", "一時停止"), d->set.lesson ? ui::t(d->set.lesson->title) : t("Free drive", "自由走行"));
+  float x = 56, y = 150, w0 = 400, hw = (w0 - 14) / 2;
+  if (card(x, y, w0, 122, Ic::Play, t("CONTINUE", "続ける"), t("Back to the road", "運転に戻る"), TEAL, BLUE, true) || pad.back) return go(Screen::Drive);
+  if (card(x, y += 136, w0, 84, Ic::Restart, t("RESTART", "やり直す"), t("From the beginning", "はじめから"), GOLD, 0xff7a2a)) return startDrive(lesson);
+  if (lesson < 0) { if (card(x, y += 98, w0, 84, Ic::Flag, t("FINISH", "運転を終える"), t("See your result", "結果を見る"), RED, PINK)) return go(Screen::Results); }
+  if (card(x, y += 98, hw, 84, Ic::Gear, t("OPTIONS", "設定"), t("Picture, sound", "画質・音"), VIOLET, 0xd355ff)) return go(Screen::Options);
+  if (card(x + hw + 14, y, hw, 84, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) return go(Screen::Controls);
+  if (card(x, y += 98, w0, 84, Ic::Home, t("MAIN MENU", "メニューへ"), t("Leave this drive", "運転をやめる"), 0x7a4a5e, 0xb0627a)) sound.hush(), makeDrive(-1, true), go(Screen::Main);
+}
+void Game::menuQuiz() {
+  ui::page(9);
+  float w = W / S, h = H / S, x = w / 2 - 380, y = h / 2 - 260;
+  dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .55f));
+  gradient(x, y, 760, 520, 0x111b4d, 0x2a1a5c, 22, .97f);
+  if (quizAt >= (int)quiz.size()) {
+    d->course.applyQuiz(quizWrong, (int)quiz.size());
+    return go(Screen::Results);
+  }
+  auto &q = quiz[(size_t)quizAt];
+  text(bold, 19, x + 40, y + 26, rgb(GOLD), t("Question ", "学科問題 ") + I(quizAt + 1) + " / " + I(quiz.size()));
+  text(body, 25, x + 40, y + 62, IM_COL32_WHITE, ui::t(q.q), 0, 680);
+  if (quizPick < 0) {
+    bool a = button(x + 60, y + 270, 290, 110, ja ? "○  正しい" : "TRUE", TEAL), b = button(x + 400, y + 270, 290, 110, ja ? "×  誤り" : "FALSE", RED);
+    if (pad.left) setFocus(0);
+    if (pad.right) setFocus(1);
+    if (a || b) quizPick = a ? 1 : 0, quizWrong += (quizPick == 1) != q.answer, sound.click((quizPick == 1) == q.answer ? 2 : 3), chose = false;
+  } else {
+    bool ok = (quizPick == 1) == q.answer;
+    text(heavy, 44, x + 40, y + 206, ok ? rgb(GREEN) : rgb(0xff7a6e), ok ? t("Correct!", "正解！") : t("Not quite", "不正解"));
+    text(body, 20, x + 40, y + 268, rgb(0xe2e9ff), ui::t(q.why), 0, 680);
+    if (button(x + 60, y + 430, 290, 58, t("Next", "次へ"), GOLD)) quizAt++, quizPick = -1;
+  }
+}
+void Game::menuResults() {
+  ui::page(10);
+  sim::Drive &q = *d;
+  float w = W / S, h = H / S, x = 60, y = 40;
+  dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .5f));
+  gradient(0, 0, w, h, 0x0f1846, 0x2b1656, 0, .82f);
+  bool lessonRun = q.set.lesson, ok = lessonRun ? q.course.status == 1 && !q.wrecked : !q.wrecked && q.penalties.empty();
+  slant(x - 14, y + 4, 540, 88, 20, ok ? TEAL : RED, ok ? BLUE : PINK);
+  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
+  if (lessonRun) {
+    if (ok && !saved) {
+      saved = true;
+      int b = best(q.set.lesson->id);
+      if (q.course.score > b) std::erase_if(set.done, [&](const std::string &s) { return s.rfind(q.set.lesson->id + ":", 0) == 0; }), set.done.push_back(q.set.lesson->id + ":" + I(q.course.score)), set.save();
+    }
+    text(bold, 26, x, y + 108, rgb(GOLD), ui::t(q.set.lesson->title));
+    text(heavy, 84, x + 730, y - 6, IM_COL32_WHITE, I(q.course.score), 1);
+    text(bold, 20, x + 738, y + 48, rgb(MUTED), t("points", "点"));
+    if (q.course.rank) text(heavy, 84, x + 900, y - 6, rgb(GOLD), std::string(1, q.course.rank), .5f);
+    if (!ok && !q.course.failReason.en.empty()) text(body, 18, x, y + 142, rgb(0xffc9c2), ui::t(q.course.failReason), 0, w - 120);
+    static const Say A[5] = {{"交通ルール", "Rules"}, {"速度", "Speed"}, {"車間・位置", "Distance"}, {"安全確認", "Observation"}, {"操作", "Control"}}, R[4] = {{"優", "Excellent"}, {"良", "Good"}, {"要練習", "Practise"}, {"再教習", "Repeat"}};
+    static const uint32_t C[4] = {GREEN, TEAL, GOLD, RED};
+    auto rv = q.course.review();
+    float bw = std::min(220.f, (w - 120 - 4 * 14) / 5), bx = x;
+    for (int i = 0; i < 5; i++, bx += bw + 14) {
+      panel(bx, y + 176, bw, 78, 12, .6f);
+      static const Ic AI[5] = {Ic::Traffic, Ic::Gauge, Ic::Car, Ic::Mirror, Ic::Wheel};
+      icon(AI[i], bx + bw - 28, y + 200, 26, rgb(C[rv.areas[i].rating], .9f));
+      text(bold, 17, bx + 16, y + 184, rgb(MUTED), ui::t(A[i]));
+      text(heavy, 27, bx + 16, y + 206, rgb(C[rv.areas[i].rating]), ui::t(R[rv.areas[i].rating]));
+      dl()->AddRectFilled({bx * S, (y + 250) * S}, {(bx + bw) * S, (y + 254) * S}, rgb(C[rv.areas[i].rating]), 2 * S);
+    }
+  } else {
+    float bx = x;
+    auto stat = [&](Ic i, const char *n, const std::string &v, uint32_t c) {
+      panel(bx, y + 130, 230, 92, 12, .6f), icon(i, bx + 200, y + 154, 28, rgb(c, .85f)), text(bold, 17, bx + 18, y + 139, rgb(MUTED), n), text(heavy, 38, bx + 18, y + 162, rgb(c), v), bx += 246;
+    };
+    stat(Ic::Route, t("Distance", "走行距離"), [&] { char b[32]; snprintf(b, sizeof b, "%.2f km", q.car.odometer / 1000); return std::string(b); }(), WHITE);
+    stat(Ic::Licence, t("Licence points", "違反点数"), I(q.points), q.points ? RED : GREEN);
+    stat(Ic::Yen, t("Fines", "反則金"), yen(q.fines), q.fines ? RED : GREEN);
+    if (w > 1330) stat(Ic::Heart, t("Earned", "かせいだお金"), yen(paidTotal), GOLD);
+    stat(Ic::Warn, t("Collisions", "衝突"), I(q.collisions), q.collisions ? RED : GREEN);
+  }
+  // What went wrong, and how to do it better
+  float ly = y + (lessonRun ? 276 : 246), lim = h - 120;
+  bool any = false;
+  auto item = [&](const std::string &a, const std::string &b, const std::string &right) {
+    if (ly > lim - 44) return;
+    any = true;
+    panel(x, ly, w - 120, 44, 10, .55f);
+    dl()->AddRectFilled({x * S, ly * S}, {(x + 6) * S, (ly + 44) * S}, rgb(RED), 3 * S);
+    icon(Ic::Warn, x + 28, ly + 21, 22, rgb(GOLD));
+    float aw = size(bold, 19, a).x / S, room = w - 120 - 230;
+    text(bold, 19, x + 50, ly + (ja ? 11 : 9), IM_COL32_WHITE, a);
+    if (aw + 30 < room) {
+      float tw = size(body, 15.5f, b).x / S, mx = room - aw - 30, px = tw > mx ? std::max(11.f, 15.5f * mx / tw) : 15.5f;
+      dl()->PushClipRect({x * S, ly * S}, {(x + 50 + room) * S, (ly + 44) * S}, true);
+      text(body, px, x + 70 + aw, ly + 13, rgb(0xcfd9f7), b);
+      dl()->PopClipRect();
+    }
+    text(bold, 19, w - 78, ly + (ja ? 11 : 9), rgb(GOLD), right, 1);
+    ly += 50;
+  };
+  if (lessonRun) {
+    std::vector<std::pair<std::string, std::pair<int, int>>> sum;
+    for (auto &x1 : q.course.deductions) {
+      std::string s = ui::t(x1.why);
+      auto it = std::find_if(sum.begin(), sum.end(), [&](auto &v) { return v.first == s; });
+      if (it == sum.end()) sum.push_back({s, {1, x1.points}});
+      else it->second.first++, it->second.second += x1.points;
+    }
+    for (auto &s : sum) item(s.first, s.second.first > 1 ? "× " + I(s.second.first) : "", "−" + I(s.second.second));
+  } else
+    for (auto &p : q.penalties) item(ui::t(p.name), ui::t(p.advice.en.empty() ? p.detail : p.advice), (p.points || p.fine ? I(p.points) + t(" pt", "点") : std::string()) + (p.fine > 0 ? " · " + yen(p.fine) : p.fine < 0 ? t(" · criminal", "・刑事") : ""));
+  if (!any) text(bold, 24, x, ly + 10, rgb(GREEN), t("No mistakes. Very well driven!", "減点なし。すばらしい運転です！"));
+  float by = h - 88;
+  if (button(x, by, 260, 56, t("Drive again", "もう一度"), TEAL, Ic::Restart)) return startDrive(lesson);
+  bool nextOk = lessonRun && ok && lesson + 1 < (int)lessons.size();
+  if (nextOk && button(x + 300, by, 260, 56, t("Next lesson", "次の教習"), GOLD, Ic::Play)) return startDrive(lesson + 1);
+  if (button(x + (nextOk ? 600 : 300), by, 260, 56, t("Menu", "メニュー"), 0x5a6791, Ic::Home) || pad.back) {
+    Screen to = lessonRun ? Screen::Lessons : Screen::Main;
+    sound.hush();
+    makeDrive(-1, true);
+    go(to);
+  }
+  if (pad.left) setFocus(std::max(0, focused() - 1));
+  if (pad.right) setFocus(std::min(count() - 1, focused() + 1));
+}

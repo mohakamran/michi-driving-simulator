@@ -11,6 +11,7 @@ import { RANK_COLOUR, loadChallengeRecords, saveChallengeRecord } from './challe
 import type { SimulationEngine } from '../../simulation/engine/SimulationEngine';
 import { useSimStore } from '../../stores/simStore';
 import { preloadSpeech } from './recordedVoice';
+import { playNote } from './uiSound';
 import { sentences, speak, stopSpeaking } from './voice';
 
 export type VoiceMode = 'auto' | 'ja' | 'en' | 'off';
@@ -32,6 +33,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
       const q = engine.instructorQueue;
       while (q.length) {
         const item = q.shift()!;
+        if (item.kind === 'warning') playNote('attention');
         const text = voice === 'en' ? item.say.en : item.say.ja;
         if (voice !== 'off' && text !== lastSpoken.current) {
           if (item.kind !== 'feedback') stopSpeaking();

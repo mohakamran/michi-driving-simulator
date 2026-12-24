@@ -78,7 +78,7 @@ function Hero() {
           </Link>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-white/25 pt-5">
-          <p className="text-white/85">{t('No account needed. Best on a computer or tablet.', 'アカウント不要。パソコンかタブレットがおすすめです。')}</p>
+          <p className="text-white/85">{t('No account needed. For computers and tablets.', 'アカウント不要。パソコンとタブレット用です。')}</p>
           <div role="radiogroup" aria-label={t('Try the light and weather', '時間帯と天気をためす')} className="no-scrollbar -mx-1 flex max-w-full gap-1 overflow-x-auto p-1">
             {skies.map(([s, icon, label]) => (
               <button

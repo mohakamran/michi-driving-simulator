@@ -6,6 +6,7 @@ import { PRODUCT_BY_ID } from '../../simulation/player/shops';
 import { StartupChecklist, type VoiceMode } from './Instructor';
 import { useLang } from '../../i18n';
 import { speak, stopSpeaking } from './voice';
+import { playNote } from './uiSound';
 
 const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
 
@@ -43,8 +44,9 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
       // Without an instructor on board the start-up routine still talks you through the steps.
       if (!engine.lesson)
         for (let q = engine.instructorQueue.shift(); q; q = engine.instructorQueue.shift()) {
+          if (q.kind === 'warning') playNote('attention');
           const text = voice === 'en' ? q.say.en : q.say.ja;
-          if (voice === 'off' || text === spoken.current) continue;
+          if (voice === 'off' || (text === spoken.current && q.kind !== 'warning')) continue;
           stopSpeaking();
           speak(text, voice === 'en' ? 'en' : 'ja');
           spoken.current = text;

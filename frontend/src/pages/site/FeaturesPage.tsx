@@ -60,7 +60,7 @@ export function FeaturesPage() {
         ['school', t('Driving school', '教習所')],
         ['learner', t('Learner report', '進度レポート')],
         ['research', t('Research data', '研究データ')],
-        ['devices', t('PC, tablet, phone and wheels', 'PC・タブレット・スマホ・ハンコン')],
+        ['devices', t('PC, tablet and wheels', 'PC・タブレット・ハンコン')],
         ['carla', t('MICHI vs CARLA', 'MICHI と CARLA の比較')],
         ['developers', t('Change the code', 'コードを変更する')],
       ],
@@ -469,11 +469,11 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="devices" title={t('PC, tablet, phone and steering wheels', 'PC・タブレット・スマホ・ハンコン')}>
+      <Feature id="devices" title={t('PC, tablet and steering wheels', 'PC・タブレット・ハンコン')}>
         <p>
           {t(
-            'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons); on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and USB steering wheels with pedals (Fanatec, Logitech G29, Thrustmaster and others) are supported: plug in and drive, a message helps if a driver is missing, and a guided set-up covers any other wheel. If it is slow, ',
-            'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になり、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・USBハンドル＆ペダル（Fanatec・Logitech G29・Thrustmaster など）に対応。つなぐだけで使え、ドライバーがないときは画面でお知らせし、その他の機種もガイド付きで設定できます。重い場合は',
+            'For a computer or a tablet; phones are not supported. A tablet shows a wheel and pedals on the screen; on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and USB steering wheels with pedals (Fanatec, Logitech G29, Thrustmaster and others) are supported: plug in and drive, a message helps if a driver is missing, and a guided set-up covers any other wheel. If it is slow, ',
+            'PCまたはタブレット用です（スマホは非対応）。タブレットでは画面にハンドルとペダルが表示され、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・USBハンドル＆ペダル（Fanatec・Logitech G29・Thrustmaster など）に対応。つなぐだけで使え、ドライバーがないときは画面でお知らせし、その他の機種もガイド付きで設定できます。重い場合は',
           )}
           <Link to="/install" className="text-accent underline">
             {t('install it on your computer', '自分のPCにインストール')}
@@ -517,7 +517,7 @@ export function FeaturesPage() {
               {(
                 [
                   [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
-                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac, tablet or phone, or as a Windows / Mac game that works offline', 'PC・Mac・タブレット・スマホのブラウザ、またはオフラインで動くWindows・Mac用ゲーム'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac or tablet, or as a Windows / Mac game that works offline', 'PC・Mac・タブレットのブラウザ、またはオフラインで動くWindows・Mac用ゲーム'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
                   [t('Engine', 'エンジン'), t('TypeScript + three.js (light, starts in seconds)', 'TypeScript + three.js（軽量、数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
                   [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
@@ -548,7 +548,7 @@ export function FeaturesPage() {
             <div className="font-semibold">{t('Choose MICHI when…', 'MICHI が向いているのは…')}</div>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>{t('you study people: drivers, riders, cyclists or pedestrians in Japan', '日本の運転者・ライダー・自転車・歩行者など「人」を研究する')}</li>
-              <li>{t('participants must run it on ordinary PCs, tablets or phones', '参加者が普通のPC・タブレット・スマホで使う')}</li>
+              <li>{t('participants must run it on ordinary PCs or tablets', '参加者が普通のPC・タブレットで使う')}</li>
               <li>{t('you need Japanese rules, fines and road culture out of the box', '日本のルール・反則金・道路文化がすぐに必要')}</li>
               <li>{t('you want ready-made CSV data without writing code', 'コードを書かずに CSV データがほしい')}</li>
             </ul>

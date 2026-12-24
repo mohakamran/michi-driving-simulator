@@ -4,7 +4,7 @@
  * very different voices, basic robotic ones and natural, neural ones, on the same computer. This picks the most natural voice installed, or the one chosen in
  * Settings → Sound, and speaks sentence by sentence with short pauses, like a person.
  */
-import { playRecorded, stopRecorded } from './recordedVoice';
+import { playRecorded, stopRecorded, voiceVolume } from './recordedVoice';
 
 export type SpeechLang = 'ja' | 'en';
 const KEY = (l: SpeechLang) => `michi.voiceName.${l}`;
@@ -145,6 +145,7 @@ function speakWithDevice(text: string, lang: SpeechLang, opts: SpeakOptions): vo
     if (v) u.voice = v;
     u.rate = opts.rate ?? (natural ? 1 : 0.95);
     if (pitch) u.pitch = pitch;
+    u.volume = voiceVolume;
     window.speechSynthesis.speak(u);
   }
 }

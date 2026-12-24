@@ -251,7 +251,7 @@ export class SimulationEngine {
   /** Instructor lines not yet consumed by the UI (speech / captions). */
   readonly instructorQueue: {
     say: Say;
-    kind: 'instruction' | 'feedback' | 'result';
+    kind: 'instruction' | 'feedback' | 'warning' | 'result';
   }[] = [];
   private lessonStep = -1;
   private lessonStatus = 'active';

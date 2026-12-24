@@ -218,12 +218,12 @@ export function ControlsPage() {
         <Table rows={foot} />
       </Box>
 
-      <Box title={t('Touch screen (tablet and phone)', 'タッチ操作（タブレット・スマホ）')}>
+      <Box title={t('Touch screen (tablet)', 'タッチ操作（タブレット）')}>
         <ul className="mt-2 list-disc space-y-2 pl-5 text-base leading-7 text-body">
           <li>{t('Steering wheel (bottom left): put a finger on it and turn; it springs back to centre when you let go.', 'ハンドル（左下）：指で回します。離すと中央に戻ります。')}</li>
           <li>{t('Pedals (bottom right): the tall one accelerates, the wide one brakes. Hold the brake at a standstill to go backwards.', 'ペダル（右下）：縦長がアクセル、横長がブレーキ。停止中にブレーキを長押しすると後退。')}</li>
           <li>{t('Buttons (bottom centre): ◀ ▶ indicators, gear down / up, 📯 horn (hold; a bell on a bicycle), 🎥 camera, 💡 lights, 📷 rear camera; “more” opens the parking brake, look left / right and look back over either shoulder.', 'ボタン（下中央）：◀ ▶ ウインカー、シフトダウン / アップ、📯 クラクション（長押し・自転車はベル）、🎥 視点、💡 ライト、📷 バックモニター。「その他」でサイドブレーキ、左右確認、左右の肩越し後方確認。')}</li>
-          <li>{t('A tablet or PC is best; on a phone use landscape.', 'タブレットかPCがおすすめ。スマホは横向きで。')}</li>
+          <li>{t('Hold the tablet sideways. Phones are not supported.', 'タブレットは横向きで。スマホには対応していません。')}</li>
         </ul>
       </Box>
 

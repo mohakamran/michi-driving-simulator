@@ -1,3 +1,4 @@
+import { teaching } from './coach';
 import { type LessonDef, type LessonStep, type Say, type Rank, rankFor } from './lessons';
 import type { CourseGeometry } from '../course/CourseGeometry';
 import type { MapDef, ParkingBayDef } from '../maps/types';
@@ -64,7 +65,7 @@ export class LessonSystem {
     readonly def: LessonDef,
     private readonly map: MapDef,
     private readonly courseGeo: CourseGeometry,
-    private readonly onSay: (s: Say, kind: 'instruction' | 'feedback' | 'result') => void,
+    private readonly onSay: (s: Say, kind: 'instruction' | 'feedback' | 'warning' | 'result') => void,
   ) {
     this.message = this.opening;
   }
@@ -111,9 +112,9 @@ export class LessonSystem {
   }
 
   // Numbers that change go in brackets: they are shown but not spoken, so every line has a recording.
-  private say(s: Say, kind: 'instruction' | 'feedback' | 'result') {
+  private say(s: Say, kind: 'instruction' | 'feedback' | 'warning' | 'result') {
     this.message = s;
-    this.messageKind = kind;
+    this.messageKind = kind === 'warning' ? 'feedback' : kind;
     this.onSay(s, kind);
   }
 
@@ -130,7 +131,9 @@ export class LessonSystem {
     const again: Say = this.def.challenge || times < 2 ? { ja: '', en: '' }
       : times < HABIT_AT ? { ja: 'これで2回目です。次は気をつけましょう。', en: ' That is the second time, so please watch it.' }
       : { ja: '何度も続いているので、この教習はもう一度練習しましょう。', en: ' This keeps happening, so we will practise this lesson once more.' };
-    if (speak) this.say({ ja: `${ja}${this.def.challenge ? `（${points}点減点）。` : `。${again.ja}`}`, en: `${en}${this.def.challenge ? ` (minus ${points})` : ''}.${again.en}` }, 'feedback');
+    // Name the mistake, then teach how to do it right. A test only names it.
+    const how = this.teach && !this.def.challenge && this.def.stage !== '検定' && times < HABIT_AT ? teaching(key, this.limitKmh)?.how : undefined;
+    if (speak) this.say({ ja: `${ja}${this.def.challenge ? `（${points}点減点）。` : `。${how?.ja ?? ''}${again.ja}`}`, en: `${en}${this.def.challenge ? ` (minus ${points})` : ''}.${how ? ` ${how.en}` : ''}${again.en}` }, 'warning');
     if (this.def.passScore >= 100 && this.status === 'active') this.fail(simTime, `${ja}（ノーミス失敗）`, `${en} (no-mistake run over)`);
     return d;
   }
@@ -148,7 +151,8 @@ export class LessonSystem {
     this.failReasonJa = ja;
     this.deductions.push({ simTime, points: this.score, ja: `${ja}（検定中止）`, en: `${en} (test stopped)` });
     this.score = 0;
-    this.say({ ja: `${ja}。ここで終了です。`, en: `${en}. The lesson ends here.` }, 'result');
+    const how = this.teach && this.def.stage !== '検定' ? teaching(this.faultKey, this.limitKmh)?.how : undefined;
+    this.say({ ja: `${ja}。${how?.ja ?? ''}ここで終了です。`, en: `${en}.${how ? ` ${how.en}` : ''} The lesson ends here.` }, 'result');
   }
 
   /** How the student drove, area by area. */
@@ -157,6 +161,9 @@ export class LessonSystem {
   }
 
   private faultKey = 'control';
+  /** Explain each mistake, not only name it (Options → Instructor). */
+  teach = true;
+  private limitKmh = 0;
   /** Faults that are still going on (over the limit, too close…) and when they were last counted. */
   private ongoing = new Map<string, { t: number; ja: string; en: string; points: number }>();
 
@@ -164,6 +171,7 @@ export class LessonSystem {
   onEvent(e: BehaviourEvent): Deduction | null {
     if (e.type.endsWith('_end')) this.ongoing.delete(e.type.replace(/_end$/, '_start'));
     this.faultKey = e.type;
+    if (e.type === 'speeding_start') this.limitKmh = Number(e.data.speed_limit_kmh);
     const d = this.judge(e);
     this.faultKey = 'control';
     if (d && e.type.endsWith('_start')) this.ongoing.set(e.type, { t: e.sim_time_s, ja: d.ja, en: d.en, points: d.points });

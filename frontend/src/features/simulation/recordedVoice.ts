@@ -20,10 +20,22 @@ const CALLERS = { female: ['jf_alpha', 'jf_gongitsune', 'jf_nezumi', 'jf_tebukur
 export const SORRY = 'すみません！';
 
 let ctx: AudioContext | null = null;
+let out: GainNode | null = null;
+/** Loudness of the instructor and everybody else who speaks, 0..1. */
+export let voiceVolume = 1;
+export function setVoiceVolume(v: number): void {
+  voiceVolume = Math.min(1, Math.max(0, v));
+  if (out && ctx) out.gain.setTargetAtTime(voiceVolume, ctx.currentTime, 0.05);
+}
 const buffers = new Map<string, Promise<AudioBuffer>>();
 function load(path: string): Promise<AudioBuffer> {
   ctx ??= new AudioContext();
   const c = ctx;
+  if (!out) {
+    out = c.createGain();
+    out.gain.value = voiceVolume;
+    out.connect(c.destination);
+  }
   let b = buffers.get(path);
   if (!b) {
     b = fetch(assetUrl(path))
@@ -86,7 +98,7 @@ export function playRecorded(parts: string[], lang: Lang, o: { rate?: number; pi
         const s = ctx.createBufferSource();
         s.buffer = buffer;
         s.playbackRate.value = speed;
-        s.connect(ctx.destination);
+        s.connect(out!);
         s.onended = () => playing.delete(s);
         playing.add(s);
         s.start(at);

@@ -24,7 +24,7 @@ html = html.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>\s*/g, (_, s) 
   scripts.push(s);
   return '';
 });
-html = html.replace(/\s+crossorigin(="[^"]*")?/g, '').replace(/href="\/favicon\.svg"/, 'href="./favicon.svg"');
+html = html.replace(/\s+crossorigin(="[^"]*")?/g, '').replace(/href="\/favicon\.png"/, 'href="./favicon.png"').replace(/href="\/img\/michi-badge\.png"/, 'href="./img/michi-badge.png"');
 // Browsers do not load models or recordings from file://, so they travel inside a script (src/utils/assetUrl.ts).
 const packed = {};
 for (const dir of ['vehicles', 'people', 'props', 'voice'])

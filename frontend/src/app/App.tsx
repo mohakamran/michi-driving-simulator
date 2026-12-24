@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LandingPage } from '../pages/LandingPage';
+import { PhonePage } from '../pages/PhonePage';
 import { useT } from '../i18n';
+import { thisDevice } from '../utils/device';
 
 // The 3-D simulator (Three.js) is loaded only when a drive starts.
 const DrivePage = lazy(() => import('../pages/DrivePage').then((m) => ({ default: m.DrivePage })));
@@ -70,9 +72,13 @@ export function App() {
         <Route
           path="/drive"
           element={
-            <Suspense fallback={<Loading />}>
-              <DrivePage />
-            </Suspense>
+            thisDevice() === 'phone' ? (
+              <PhonePage />
+            ) : (
+              <Suspense fallback={<Loading />}>
+                <DrivePage />
+              </Suspense>
+            )
           }
         />
         <Route path="/docs" element={page(<DocsPage />)} />

@@ -24,9 +24,15 @@ export interface SoundSettings {
   pedestrians: boolean;
   effects: boolean;
   siren: boolean;
+  /** The instructor teaches when a rule is broken, and warns before it is. */
+  coach: 'off' | 'lessons' | 'always';
+  /** A beep while over the speed limit. */
+  chime: boolean;
+  /** Loudness of the instructor 0..1. */
+  voiceVolume: number;
 }
 
-export const DEFAULT_SOUND: SoundSettings = { enabled: true, volume: 0.8, engine: true, signals: true, pedestrians: true, effects: true, siren: true };
+export const DEFAULT_SOUND: SoundSettings = { enabled: true, volume: 0.8, engine: true, signals: true, pedestrians: true, effects: true, siren: true, coach: 'always', chime: true, voiceVolume: 1 };
 
 export type WalkTone = 'cuckoo' | 'piyo';
 

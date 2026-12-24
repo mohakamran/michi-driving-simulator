@@ -38,6 +38,8 @@ import { EnvironmentRig, lightingFor } from './EnvironmentRig';
 import { SkidMarks } from './SkidMarks';
 import { BACK_H, BACK_W, backMonitor, computeGuides, makeBackCamera } from './BackMonitor';
 import { SituationRenderer } from '../../simulation/world/SituationRenderer';
+import { playNote } from './uiSound';
+import { Coach, type Line } from '../../simulation/lessons/coach';
 import { promptForConditions, promptForEvent } from './drivePrompts';
 import { envIntensity } from '../../simulation/scenarios/types';
 
@@ -442,6 +444,20 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       hidePointer(false);
     };
   }, []);
+  // The instructor: teaches when a rule is broken and warns before it is. Silent in tests and in studies
+  // that hide the feedback, where it would change the result.
+  const coach = useMemo(() => new Coach(engine), [engine]);
+  const coachOn = (level: 'lessons' | 'always') => {
+    const { sound } = useSettings.getState();
+    const measured = engine.skillTest || engine.hazardTest || engine.lesson?.def.stage === '検定' || engine.scenario.rules.feedback !== 'notice';
+    return !measured && (sound.coach === 'always' || sound.coach === level);
+  };
+  const teach = (say: Line, show = true) => {
+    engine.instructorQueue.push({ say, kind: 'warning' });
+    if (show) useSimStore.getState().pushPrompt({ key: 'coach', icon: '🧑‍🏫', tone: 'warn', ...say, durationMs: 6500 });
+  };
+  if (engine.lesson) engine.lesson.teach = useSettings.getState().sound.coach !== 'off';
+  const nextBeep = useRef(0);
   useEffect(() => {
     return engine.events.subscribe((e) => {
       const ui = useSimStore.getState();
@@ -472,7 +488,9 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           });
         }
       }
+      const line = coachOn('always') && !engine.lesson ? coach.advise(e.type, e.data) : null;
       const pr = promptForEvent(e);
+      if (line) teach(line, !pr);
       // Bicycles have no indicators and no following-distance rule (hand signals are not simulated).
       const carOnly = engine.params.kind === 'bicycle' && pr && (pr.key === 'signal' || pr.key === 'following');
       if (pr && !carOnly) ui.pushPrompt(pr);
@@ -1150,6 +1168,25 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
           collisions: m.collisions,
         });
         if (m.status !== 'active' && ui.phase === 'driving') ui.setPhase('mission_result');
+      }
+      if (ui.phase === 'driving') {
+        const warning = coachOn(engine.lesson ? 'lessons' : 'always') ? coach.look() : null;
+        if (warning) teach(warning);
+        const kmh = speedOf(engine.vehicle) * MS_TO_KMH;
+        const limit = engine.locate(engine.vehicle.pos).speedLimitKmh ?? Infinity;
+        const { chime } = useSettings.getState().sound;
+        // Still over the limit: say it again from time to time, and beep until the car slows down.
+        const over = !engine.walker && kmh > limit + 1;
+        if (over && kmh > limit + 5 && !engine.lesson && coachOn('always')) {
+          const line = coach.advise('speeding_start', { speed_limit_kmh: limit });
+          if (line) teach(line);
+        }
+        const now = performance.now();
+        if (!over || !chime || engine.params.kind === 'bicycle' || engine.scenario.rules.feedback !== 'notice') nextBeep.current = now + 400;
+        else if (now > nextBeep.current) {
+          nextBeep.current = now + 1300;
+          playNote('overspeed');
+        }
       }
       if (engine.lesson && engine.lesson.status !== 'active' && ui.phase === 'driving' && engine.instructorQueue.length === 0) {
         if (++lessonEndTicks.current > 25) ui.setPhase('lesson_result');

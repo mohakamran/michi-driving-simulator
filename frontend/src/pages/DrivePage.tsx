@@ -17,6 +17,7 @@ import { useSettings } from '../stores/settingsStore';
 import { VEHICLES_BY_ID } from '../simulation/vehicles/catalog';
 import { TouchControls, usePhoneLayout, useTouchDevice } from '../features/simulation/TouchControls';
 import { OnFootPanel } from '../features/simulation/OnFootPanel';
+import { setVoiceVolume } from '../features/simulation/recordedVoice';
 import { WheelBanner } from '../features/simulation/WheelBanner';
 import { KeyboardControls, type ControlAction } from '../simulation/controls/KeyboardControls';
 import { nextCamera } from '../simulation/cameras/CameraRig';
@@ -210,6 +211,8 @@ export function DrivePage() {
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
   const environment = useSimStore((s) => s.environment);
   const voice = useSettings((s) => s.voice);
+  const sound = useSettings((s) => s.sound);
+  useEffect(() => setVoiceVolume(sound.enabled ? sound.voiceVolume * Math.min(1, sound.volume * 1.25) : 0), [sound]);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   // A fresh engine whenever the session restarts or its configuration changes (garage only).

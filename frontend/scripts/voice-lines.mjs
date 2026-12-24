@@ -16,6 +16,9 @@ try {
 
   for (const l of LESSONS) for (const s of [l.intro, ...l.steps.map((x) => x.say)]) if (s) lines.push(s);
 
+  const { coachLines } = await vite.ssrLoadModule('/src/simulation/lessons/coach.ts');
+  lines.push(...coachLines());
+
   // The start-up routine: every step, and what is said when you accelerate too early.
   const r = new StartupRoutine((s) => lines.push(s));
   r.start();

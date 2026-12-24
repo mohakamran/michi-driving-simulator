@@ -13,7 +13,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 ## Highlights
 
 - **New in this release** —
-  - **New website and menus**: one look for both, light and dark, on phone, tablet and computer; new
+  - **New website and menus**: one look for both, light and dark; new
     tutorials, a reference generated from the code, and step-by-step pages for running and changing MICHI.
   - **Real vehicles and people**: 3-D models of Japanese-market cars, motorbikes and bicycles for you
     and for the traffic, drivers in the AI cars, and pedestrians of every age.
@@ -149,9 +149,8 @@ and rules. It runs entirely in the browser — no install, no back end.
   troubleshooting.
 - **Sound** — engine, signals (カッコー / ピヨピヨ), pedestrians and siren, all synthesised,
   each with its own switch.
-- **Phones and tablets** — on-screen steering wheel, pedals and buttons appear on touch
-  screens; phones get a minimal HUD (map behind 🗺, extra buttons behind ⋯), upright or
-  sideways. The desktop layout is unchanged.
+- **Tablets** — on-screen steering wheel, pedals and buttons appear on touch screens. Phones
+  are not supported: the screen is too small for the mirrors and signs.
 - **Following distance (車間距離)** — live gap vs. the guideline (speed − 15 m, doubled when
   wet); a warning when too close, and 車間距離不保持 (1 point, ¥6,000) for real tailgating.
 - **Curve mirrors (カーブミラー)** — live reflections in the roadside mirrors at blind
@@ -207,8 +206,8 @@ Taken from the current version with `frontend/scripts/screenshots.mjs`.
 
 ## Quick start (also: run it offline)
 
-**Recommended device: a desktop PC or laptop (best) or a tablet.** On a mobile phone the
-full 3-D simulator may lag, heat up or show missing details.
+**Recommended device: a desktop PC or laptop (best) or a tablet.** Mobile
+phones are not supported.
 
 If the online demo lags, loads slowly or gets stuck, run MICHI on your own computer —
 once installed it needs no internet. You need **Node.js 20.19 or newer** (LTS, from
@@ -281,6 +280,9 @@ React 19 · TypeScript · Vite · three.js / React Three Fiber · Zustand · Tai
 Vitest. The simulation core (`frontend/src/simulation`) is framework-free TypeScript:
 road network, vehicle dynamics, traffic, pedestrians, rules, lessons and telemetry.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+
+The next version of the game is being written in C++, for Windows and Mac: see [michi-cpp](michi-cpp/README.md) for
+the code and [docs/ONE-PRODUCT.md](docs/ONE-PRODUCT.md) for the plan.
 
 ## Notes
 

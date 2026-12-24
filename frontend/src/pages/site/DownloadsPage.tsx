@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { REPO_URL } from '../../components/Credit';
 import { Icon } from '../../components/Icon';
-import { Code } from '../../components/Code';
+import { thisDevice } from '../../utils/device';
 import { H2, SiteLayout, Table } from './SiteLayout';
 
 const LIVE = 'https://michi-driving-sim.vercel.app';
@@ -96,13 +96,52 @@ function OsTabs({ os, setOs }: { os: Os; setOs: (o: Os) => void }) {
   );
 }
 
+interface GetProps {
+  os: Os;
+  missing: (o: Os) => boolean;
+  appSize: (o: Os) => string;
+  setOs: (o: Os) => void;
+}
+
+/** The big button: the finished game for one system. */
+function GetButton({ os, missing, appSize, setOs }: GetProps) {
+  const t = useT();
+  const off = missing(os);
+  return (
+    <a
+      href={off ? undefined : appUrl(os)}
+      aria-disabled={off}
+      onClick={() => setOs(os)}
+      className={`group mt-5 inline-flex items-center gap-5 rounded-xl bg-sign px-8 py-5 text-left text-white transition-colors sm:px-12 ${off ? 'cursor-default opacity-70' : 'hover:bg-sign-bright'}`}
+    >
+      <Icon name="download" className="h-9 w-9 shrink-0 transition-transform group-hover:translate-y-1" />
+      <span>
+        <span className="block text-2xl font-bold">{t(`Download for ${APPS[os].name}`, `${APPS[os].name}版をダウンロード`)}</span>
+        <span className="mt-1 block">{off ? t('Being built: ready in a few minutes', '作成中です。数分後にお試しください') : `${APPS[os].file} · ${appSize(os)}`}</span>
+      </span>
+    </a>
+  );
+}
+
+function GetLink({ os, missing, appSize, setOs }: GetProps) {
+  const t = useT();
+  if (missing(os)) return <span>{t(`${APPS[os].name}: being built, ready in a few minutes`, `${APPS[os].name}版：作成中です`)}</span>;
+  return (
+    <a href={appUrl(os)} onClick={() => setOs(os)} className="font-semibold text-accent underline">
+      {t(`Download for ${APPS[os].name} (${appSize(os)})`, `${APPS[os].name}版をダウンロード（${appSize(os)}）`)}
+    </a>
+  );
+}
+
 /** Download the installers or the ready-to-play offline copy, with a step-by-step guide for non-technical players. */
 export function DownloadsPage() {
   const t = useT();
   const [info, setInfo] = useState<BuildInfo | null>(null);
   /** Sizes of the published installers by file name; null until known. */
   const [apps, setApps] = useState<Record<string, number> | null>(null);
-  const [os0] = useState<Os>(() => (typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? 'mac' : 'windows'));
+  const [device] = useState(thisDevice);
+  /** The system whose steps are shown first; on anything else than a computer we cannot know, so Windows. */
+  const os0: Os = device === 'mac' ? 'mac' : 'windows';
   const [os, setOs] = useState<Os>(os0);
   useEffect(() => {
     if (!VERSION_URL) return;
@@ -119,6 +158,8 @@ export function DownloadsPage() {
   }, []);
   const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 27 MB', '約27 MB');
   const date = info ? new Date(info.built).toLocaleDateString() : null;
+  const known = device === 'windows' || device === 'mac';
+  const other: Os = os0 === 'mac' ? 'windows' : 'mac';
   const win = os === 'windows';
   /** Known to be missing (the installers of a brand-new version take a few minutes to build). */
   const missing = (o: Os) => !!apps && !(APPS[o].file in apps);
@@ -133,39 +174,62 @@ export function DownloadsPage() {
         'ふつうのゲームと同じように、ダウンロードしてインストールするだけ。専用のウィンドウで動き、ブラウザもアカウントも、プレイ中のインターネットも不要です。',
       )}
     >
-      {/* The two installers, this visitor's own system first. */}
-      <section className="mt-6 grid gap-3 md:grid-cols-2" aria-label={t('MICHI for Windows and Mac', 'MICHI Windows版・Mac版')}>
-        {[os0, os0 === 'windows' ? 'mac' as const : 'windows' as const].map((o, i) => (
-          <a
-            key={o}
-            href={missing(o) ? undefined : appUrl(o)}
-            aria-disabled={missing(o)}
-            onClick={() => setOs(o)}
-            className={`group flex items-center justify-between gap-4 rounded-xl px-6 py-7 transition-colors sm:px-8 ${missing(o) ? 'cursor-default' : ''} ${i === 0 ? 'bg-sign text-white hover:bg-sign-bright' : 'bg-panel text-ink hover:bg-sign-soft'}`}
-          >
-            <span>
-              <span className="block text-2xl font-bold">{t(`Download for ${APPS[o].name}`, `${APPS[o].name}版をダウンロード`)}</span>
-              <span className="mt-1 block">{missing(o) ? t('Being built: ready in a few minutes', '作成中です。数分後にお試しください') : `${APPS[o].file} · ${appSize(o)}`}</span>
-            </span>
-            <Icon name="download" className="h-9 w-9 transition-transform group-hover:translate-y-1" />
-          </a>
-        ))}
+      {/* One big button for this visitor's own system; the other system stays one click away. */}
+      <section className="mt-6 rounded-2xl bg-panel px-6 py-10 text-center sm:px-10" aria-label={t('MICHI for Windows and Mac', 'MICHI Windows版・Mac版')}>
+        <img src="/img/michi-badge-512.png" alt="" width={144} height={144} className="mx-auto h-36 w-36 drop-shadow-xl" />
+        {known ? (
+          <>
+            <p className="mt-5 text-lg">{t(`You are on ${APPS[os0].name}. This is the game for you:`, `お使いのパソコンは${APPS[os0].name}です。こちらをどうぞ：`)}</p>
+            <GetButton os={os0} {...{ missing, appSize, setOs }} />
+            <p className="mt-6">
+              {t('On another computer?', '別のパソコン用は')} <GetLink os={other} {...{ missing, appSize, setOs }} />
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-8">
+              {device === 'phone'
+                ? t('MICHI is a game for computers and tablets, not for phones. Open this page on your Windows or Mac computer to download it.', 'MICHIはパソコンとタブレット用のゲームで、スマホでは遊べません。WindowsかMacのパソコンでこのページを開いてダウンロードしてください。')
+                : device === 'tablet'
+                  ? t('On a tablet there is nothing to download: play in the browser.', 'タブレットではダウンロード不要。ブラウザでそのまま遊べます。')
+                  : t('Which computer do you play on?', 'どのパソコンで遊びますか？')}
+            </p>
+            {device === 'tablet' && (
+              <Link to="/drive" className="mt-6 inline-block rounded-xl bg-sign px-10 py-5 text-xl font-bold text-white hover:bg-sign-bright">
+                {t('Play now', '今すぐ遊ぶ')}
+              </Link>
+            )}
+            {device === 'other' ? (
+              <div className="flex flex-wrap justify-center gap-x-4">
+                <GetButton os="windows" {...{ missing, appSize, setOs }} />
+                <GetButton os="mac" {...{ missing, appSize, setOs }} />
+              </div>
+            ) : (
+              <p className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2">
+                <GetLink os="windows" {...{ missing, appSize, setOs }} />
+                <GetLink os="mac" {...{ missing, appSize, setOs }} />
+              </p>
+            )}
+          </>
+        )}
       </section>
       <p className="mt-5 text-base leading-7">
         {t('Free. Both are rebuilt automatically every time MICHI is updated, so they always have the same features as the website.', '無料です。どちらもMICHIが更新されるたびに自動で作り直され、常にWeb版と同じ機能です。')}
         {info && ` v${info.version} · ${date} (${info.commit})`}
       </p>
-      <p className="mt-4 text-sm text-body">
-        {t('Nothing to install? You can also', 'インストールせずに')}{' '}
-        <Link to="/drive" className="font-semibold text-accent underline">
-          {t('play online right now', '今すぐオンラインで遊ぶ')}
-        </Link>{' '}
-        {t('or use the', 'か、')}{' '}
-        <a href="#steps" className="font-semibold text-accent underline">
-          {t('no-install zip', 'インストール不要のzip')}
-        </a>
-        {t(' (also for Linux and Chromebook).', '（Linux・Chromebookも可）を使えます。')}
-      </p>
+      {device !== 'phone' && (
+        <p className="mt-4 text-sm text-body">
+          {t('Nothing to install? You can also', 'インストールせずに')}{' '}
+          <Link to="/drive" className="font-semibold text-accent underline">
+            {t('play online right now', '今すぐオンラインで遊ぶ')}
+          </Link>{' '}
+          {t('or use the', 'か、')}{' '}
+          <a href="#steps" className="font-semibold text-accent underline">
+            {t('no-install zip', 'インストール不要のzip')}
+          </a>
+          {t(' (also for Linux and Chromebook).', '（Linux・Chromebookも可）を使えます。')}
+        </p>
+      )}
 
       <H2 id="which">{t('Which one is for me?', 'どれを選べばいい？')}</H2>
       <Table
@@ -174,7 +238,6 @@ export function DownloadsPage() {
           [t('Try it now', '今すぐ試す'), <Link to="/drive" className="font-semibold text-accent underline">{t('Play in the browser', 'ブラウザで遊ぶ')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
           [t('Play often, or on a slow connection', 'よく遊ぶ・回線が遅い'), t('The game for Windows or Mac', 'Windows・Mac用のゲーム'), t('Only to download', 'ダウンロード時のみ'), t('The game tells you', 'ゲームがお知らせ')],
           [t('Use a school or laboratory computer without installing', '学校や研究室のPCで、インストールせずに使う'), <a href="#steps" className="font-semibold text-accent underline">{t('The zip version', 'zip版')}</a>, t('Only to download', 'ダウンロード時のみ'), t('Download again', '再ダウンロード')],
-          [t('Change it, study it, contribute', '改造・研究・開発に参加'), <a href="#source" className="font-semibold text-accent underline">{t('The source code', 'ソースコード')}</a>, t('Only to install', '導入時のみ'), 'git pull'],
         ]}
       />
 
@@ -368,30 +431,6 @@ export function DownloadsPage() {
         </Step>
       </ol>
 
-      <H2 id="source">{t('The source code, for developers', 'ソースコード（開発者向け）')}</H2>
-      <p className="mt-4 text-base leading-7">
-        {t('MICHI is open source under the MIT licence: anybody may read, change, share and use the code, also at work, as long as the copyright notice stays. The 3-D models have licences of their own, listed in CREDITS.md; one of them, the Alphard minivan, may not be used commercially. With Node.js 20.19 or newer and Git, four commands start it:', 'MICHI は MIT ライセンスのオープンソースです。著作権表示を残せば、誰でも読み、変更し、共有し、仕事にも使えます。3Dモデルにはそれぞれのライセンスがあり（CREDITS.md に記載）、ミニバン「アルファード」のモデルは商用利用できません。Node.js 20.19以上と Git があれば、4つのコマンドで動きます：')}
-      </p>
-      <Code>{`git clone ${REPO_URL}.git
-cd michi-driving-simulator/frontend
-npm install
-npm run dev`}</Code>
-      <p className="text-base leading-7">{t('Then open http://localhost:5173 in Chrome or Edge.', '続いて Chrome か Edge で http://localhost:5173 を開きます。')}</p>
-      <ul className="mt-4 list-disc space-y-2 pl-6 text-base leading-7">
-        <li>
-          <Link to="/install" className="font-semibold text-accent underline">{t('Every step explained', '手順をくわしく')}</Link>
-          {t(', from an empty computer, for Windows, Mac and Linux', '：何も入っていないパソコンから。Windows・Mac・Linux')}
-        </li>
-        <li>
-          <Link to="/developers" className="font-semibold text-accent underline">{t('Developer guide', '開発者ガイド')}</Link>
-          {t(': how the code is built, and how to change it and send your change', '：コードの構成、変更のしかた、変更の送り方')}
-        </li>
-        <li>
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t('The project on GitHub', 'GitHubのプロジェクト')}</a>
-          {t(': code, issues and releases', '：コード・Issue・リリース')}
-        </li>
-      </ul>
-
       <H2 id="help">{t('Something not working?', 'うまくいかないとき')}</H2>
       <div className="mt-4 text-base leading-7">
         {(
@@ -408,17 +447,6 @@ npm run dev`}</Code>
           </details>
         ))}
       </div>
-      <p className="mt-6 text-sm text-body">
-        {t('Developers who want to change the code should use the', 'コードを変更したい開発者は')}{' '}
-        <Link to="/install" className="font-semibold text-accent underline">
-          {t('source-code install guide', 'ソースコードのインストール手順')}
-        </Link>{' '}
-        {t('and the', 'と')}{' '}
-        <Link to="/developers" className="font-semibold text-accent underline">
-          {t('developer guide', '開発者ガイド')}
-        </Link>
-        {t('.', 'をご覧ください。')}
-      </p>
     </SiteLayout>
   );
 }

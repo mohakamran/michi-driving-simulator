@@ -22,7 +22,7 @@ function Loading() {
   const t = useT();
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-slate-900 text-sm text-slate-300">
-      {t('Loading simulator…', 'シミュレーターを読み込み中…')}
+      {t('Loading the game…', 'ゲームを読み込み中…')}
     </div>
   );
 }

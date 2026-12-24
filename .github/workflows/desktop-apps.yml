@@ -1,7 +1,7 @@
 # Rebuilds the Windows and Mac apps from the same code as the website on every push to main, so all
 # three always have the same features. The files go to one rolling release ("desktop-latest"), which
-# the Downloads page links to. Run it by hand (Actions → Desktop apps → Run workflow) for a test build.
-name: Desktop apps
+# the Downloads page links to. Run it by hand (Actions → Desktop game → Run workflow) for a test build.
+name: Desktop game
 
 on:
   push:
@@ -84,6 +84,6 @@ jobs:
         with: { pattern: 'MICHI-*', merge-multiple: true }
       - run: |
           NOTES="MICHI for Windows and Mac, built from commit ${GITHUB_SHA::7}. Rebuilt on every update."
-          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --title "MICHI desktop apps" --notes "$NOTES"
+          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --target "$GITHUB_SHA" --title "MICHI: the game for Windows and Mac" --notes "$NOTES"
           gh release upload desktop-latest MICHI-* --clobber
-          gh release edit desktop-latest --notes "$NOTES"
+          gh release edit desktop-latest --title "MICHI: the game for Windows and Mac" --notes "$NOTES"

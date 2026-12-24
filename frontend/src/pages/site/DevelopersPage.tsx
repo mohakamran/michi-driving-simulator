@@ -38,7 +38,7 @@ export function DevelopersPage() {
     ['scripting', t('Look inside a running drive', '走行中の確認')],
     ['headless', t('Run without a screen', '画面なしで実行')],
     ['tests', t('Tests and checks', 'テストと確認')],
-    ['deploy', t('Website and desktop apps', 'サイトとデスクトップアプリ')],
+    ['deploy', t('Website and desktop game', 'サイトとデスクトップ版ゲーム')],
     ['stack', t('Technology', '使用技術')],
     ['contribute', t('Contributing', '貢献する')],
     ]],
@@ -94,8 +94,8 @@ export function DevelopersPage() {
         [t('Menu before a drive', '運転前のメニュー'), 'features/simulation/GarageMenu.tsx', t('Choices are saved in the setup store', '選択内容は保存されます')],
         [t('Speed, gauges, warnings on screen', '画面の速度・メーター・警告'), 'features/simulation/Hud.tsx', t('Reads stores/simStore.ts', 'stores/simStore.ts を読む')],
         [t('Website pages', 'サイトのページ'), 'pages/ , pages/site/', t('One file per page', '1ページ1ファイル')],
-        [t('Mac app', 'Macアプリ'), '../desktop/mac/', t('main.swift and build.sh (makes the .dmg)', 'main.swift と build.sh（.dmg を作成）')],
-        [t('Windows app', 'Windowsアプリ'), '../desktop/windows/', t('Program.cs and setup.iss (the installer)', 'Program.cs と setup.iss（インストーラー）')],
+        [t('Mac version', 'Mac版'), '../desktop/mac/', t('main.swift and build.sh (makes the .dmg)', 'main.swift と build.sh（.dmg を作成）')],
+        [t('Windows version', 'Windows版'), '../desktop/windows/', t('Program.cs and setup.iss (the installer)', 'Program.cs と setup.iss（インストーラー）')],
       ],
     ],
   ];
@@ -173,7 +173,7 @@ colors: [{ name: 'Matcha', hex: '#7d9b4e' }, { name: 'Sky silver', hex: '#c9d6e3
       </Step>
       <Step n={5} title={t('Check that nothing broke', '壊れていないか確認する')}>
         <Code>{`npm run typecheck\nnpm test`}</Code>
-        <p>{t('The first prints nothing when all is well; the second ends with “passed”. You have changed the simulator.', '1つ目は問題がなければ何も表示されず、2つ目は「passed」で終わります。これで変更は完了です。')}</p>
+        <p>{t('The first prints nothing when all is well; the second ends with “passed”. You have changed the game.', '1つ目は問題がなければ何も表示されず、2つ目は「passed」で終わります。これで変更は完了です。')}</p>
       </Step>
 
       <H2 id="pull-request">{t('Send your change to the project', '変更をプロジェクトに送る')}</H2>
@@ -290,7 +290,7 @@ colors: [{ name: 'Matcha', hex: '#7d9b4e' }, { name: 'Sky silver', hex: '#c9d6e3
 frontend/public/          models (vehicles, people, props), pictures, video
 frontend/scripts/         model optimiser, offline zip, screenless run
 frontend/tests/           Vitest tests
-desktop/                  Mac and Windows apps`}</Code>
+desktop/                  The game for Mac and Windows`}</Code>
 
       <H2 id="loop">{t('What happens in one simulation step', 'シミュレーションの1ステップ')}</H2>
       <P>{t('SimulationEngine.fixedStep() runs 120 times per simulated second, whatever the screen frame rate, so results are the same on a fast PC and a slow phone. In order:', 'SimulationEngine.fixedStep() は画面のフレームレートに関係なく、シミュレーション1秒あたり120回実行されます。速い PC でも遅いスマホでも結果は同じです。順番は：')}</P>
@@ -491,7 +491,7 @@ for (let i = 0; i < seconds * PHYSICS_HZ; i++) {
 
       <H2 id="deploy">{t('Deploy your own copy', '自分の環境に公開する')}</H2>
       <P>{t('npm run build produces a static folder (frontend/dist) that any static host can serve: Vercel, Netlify, GitHub Pages, a university web server or a lab PC with no internet. The live site is hosted on Vercel and rebuilds on every push.', 'npm run build で静的フォルダ（frontend/dist）ができ、どの静的ホスティングでも公開できます：Vercel・Netlify・GitHub Pages・大学のサーバー、ネットのない研究室の PC など。公開サイトは Vercel で、push のたびに自動でビルドされます。')}</P>
-      <P>{t('Every push to main also rebuilds the desktop apps (.github/workflows/desktop-apps.yml): MICHI-Mac.dmg and MICHI-Setup.exe. Each app starts once and must complete a self-test; only then does it replace the files on the Download page. To build the Mac app yourself:', 'main に push するたびに、デスクトップアプリ（MICHI-Mac.dmg と MICHI-Setup.exe）も自動で作り直されます（.github/workflows/desktop-apps.yml）。アプリを実際に起動して自己テストに通ったものだけが、ダウンロードページのファイルと入れ替わります。Macアプリを自分で作るには：')}</P>
+      <P>{t('Every push to main also rebuilds the desktop game (.github/workflows/desktop-apps.yml): MICHI-Mac.dmg and MICHI-Setup.exe. Each version starts once and must complete a self-test; only then does it replace the files on the Download page. To build the Mac version yourself:', 'main に push するたびに、デスクトップ版ゲーム（MICHI-Mac.dmg と MICHI-Setup.exe）も自動で作り直されます（.github/workflows/desktop-apps.yml）。ゲームを実際に起動して自己テストに通ったものだけが、ダウンロードページのファイルと入れ替わります。Mac版を自分で作るには：')}</P>
       <Code>{`cd frontend && npm run build && cd ..
 bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode command line tools)`}</Code>
       <P>

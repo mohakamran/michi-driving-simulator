@@ -540,13 +540,13 @@ export function DocsPage() {
         <Section id="offline" title={t('18. Slow or stuck? Run MICHI on your own computer', '18. 重い・止まる場合：自分のPCで動かす')}>
           <p>
             {t(
-              'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag. You can run exactly the same simulator on your own computer instead — once installed, it needs no internet.',
-              'オンライン版は3Dの街をまるごとブラウザに読み込むため、回線や古いPCでは重くなることがあります。同じシミュレーターを自分のPCで動かせます（インストール後はインターネット不要）。',
+              'The online version downloads the whole 3-D town to your browser, so a slow connection or an older computer can make it lag. You can run exactly the same game on your own computer instead — once installed, it needs no internet.',
+              'オンライン版は3Dの街をまるごとブラウザに読み込むため、回線や古いPCでは重くなることがあります。同じゲームを自分のPCで動かせます（インストール後はインターネット不要）。',
             )}
           </p>
           <p>
             <Link to="/downloads" className="font-semibold text-accent underline">
-              {t('Windows and Mac app →', 'Windows・Mac用アプリ →')}
+              {t('Get the game for Windows or Mac →', 'Windows・Mac用のゲーム →')}
             </Link>
           </p>
         </Section>
@@ -604,8 +604,8 @@ export function DocsPage() {
         <Section id="download" title={t('22. Download and play without the internet', '22. ダウンロードしてインターネットなしで遊ぶ')}>
           <p>
             {t(
-              'Install the app for Windows or Mac like any other game, or use the zip that needs no installation. The Download page lists what your computer needs and shows each step.',
-              'Windows・Mac用アプリをふつうのゲームのようにインストールするか、インストール不要のzipを使えます。必要な性能と手順はダウンロードページをご覧ください。',
+              'Install the game on Windows or Mac, or use the zip that needs no installation. The Download page lists what your computer needs and shows each step.',
+              'Windows・Macにゲームをインストールするか、インストール不要のzipを使えます。必要な性能と手順はダウンロードページをご覧ください。',
             )}
           </p>
           <p>

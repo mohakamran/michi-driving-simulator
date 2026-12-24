@@ -38,7 +38,7 @@ export const useLangStore = create<{ lang: Lang; setLang: (l: Lang) => void }>((
 function applyDocument(lang: Lang) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
-  document.title = lang === 'ja' ? 'MICHI 道 · 日本の運転シミュレーター' : 'MICHI 道 · Japanese Driving Simulator';
+  document.title = lang === 'ja' ? 'MICHI 道 · 日本を走る3Dドライブゲーム' : 'MICHI 道 · 3-D Japanese Driving Game';
 }
 applyDocument(initial);
 

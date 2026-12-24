@@ -263,8 +263,8 @@ function ConnectGuide() {
       'メーカーのソフトをインストールし、回転角を 900° に設定します（Logitech G HUB、Thrustmaster Control Panel、Fanatec App、MOZA Pit House、Simagic SimPro）。コンソールモードではなく PC モードで使います（Thrustmaster はベースの切替スイッチで PC / PS を選択）。',
     ],
     [
-      'Use the MICHI app for Mac or Windows, or open MICHI in Google Chrome or Microsoft Edge. Safari does not report most wheels; Firefox works for some.',
-      'Mac / Windows 版の MICHI アプリを使うか、Google Chrome または Microsoft Edge で開きます。Safari では多くのハンドルが認識されません。Firefox は一部のみ対応です。',
+      'Use the MICHI game for Mac or Windows, or open MICHI in Google Chrome or Microsoft Edge. Safari does not report most wheels; Firefox works for some.',
+      'Mac / Windows 版の MICHI を使うか、Google Chrome または Microsoft Edge で開きます。Safari では多くのハンドルが認識されません。Firefox は一部のみ対応です。',
     ],
     [
       'Press any button on the wheel or turn it a little. Browsers only reveal a controller after you use it once (a privacy rule), so it is normal for nothing to show until you do.',

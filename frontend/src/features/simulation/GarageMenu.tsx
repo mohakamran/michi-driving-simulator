@@ -606,7 +606,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                             key={v}
                             value={v}
                             current={voice}
-                            label={v === 'auto' ? t('Same as the app (English)', 'アプリと同じ（日本語）') : v === 'ja' ? '日本語' : v === 'en' ? 'English' : t('Off', 'オフ')}
+                            label={v === 'auto' ? t('Same as the game (English)', 'ゲームと同じ（日本語）') : v === 'ja' ? '日本語' : v === 'en' ? 'English' : t('Off', 'オフ')}
                             icon={v === 'off' ? 'mute' : 'sound'}
                             onPick={setVoice}
                           />

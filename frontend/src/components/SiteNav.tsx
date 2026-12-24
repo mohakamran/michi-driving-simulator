@@ -110,7 +110,7 @@ export function SiteFooter() {
   const t = useT();
   const groups: [string, Item[]][] = [
     [t('Learn', '学ぶ'), [['/docs', t('Guide', 'ガイド')], ['/tutorials', t('Tutorials', 'チュートリアル')], ['/controls', t('Controls', '操作方法')], ['/docs#lessons', t('Lessons', '教習')], ['/docs#police', t('Rules and fines', 'ルールと反則金')]]],
-    [t('Simulator', 'シミュレーター'), [['/features', t('Features', '機能')], ['/features#realvehicles', t('Vehicles', '乗り物')], ['/downloads', t('Download', 'ダウンロード')], ['/drive', t('Play online', 'オンラインで遊ぶ')]]],
+    [t('Game', 'ゲーム'), [['/features', t('Features', '機能')], ['/features#realvehicles', t('Vehicles', '乗り物')], ['/downloads', t('Download', 'ダウンロード')], ['/drive', t('Play online', 'オンラインで遊ぶ')]]],
     [t('Project', 'プロジェクト'), [['/developers', t('Developers', '開発者')], ['/install', t('Run from source code', 'ソースコードから動かす')], ['/reference', t('Reference', 'リファレンス')], ['/about', t('About', 'プロフィール')], ['/contact', t('Contact', 'お問い合わせ')]]],
   ];
   return (
@@ -119,7 +119,7 @@ export function SiteFooter() {
         <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[1.4fr_2fr]">
           <div>
             <Logo />
-            <p className="mt-5 max-w-sm leading-7 text-white/75">{t('A free Japanese driving simulator for learners, teachers and traffic researchers.', '学ぶ人、教える人、交通を研究する人のための、無料の日本の運転シミュレーター。')}</p>
+            <p className="mt-5 max-w-sm leading-7 text-white/75">{t('A free 3-D Japanese driving game for learners, teachers and traffic researchers.', '学ぶ人、教える人、交通を研究する人のための、無料の3Dドライブゲーム。舞台は日本の道路です。')}</p>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
               <Icon name="code" /> {t('Source code on GitHub', 'GitHubのソースコード')}
             </a>

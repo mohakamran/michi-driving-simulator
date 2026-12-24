@@ -12,7 +12,7 @@ import { ContentsLayout, Section, Table, type Contents } from './SiteLayout';
 const yen = (v: number | null | undefined) => (v === undefined ? '–' : v === null ? '※' : `¥${v.toLocaleString('ja-JP')}`);
 const mono = (s: ReactNode) => <code className="font-mono text-[0.85rem] text-ink">{s}</code>;
 
-/** Every vehicle, map, rule, setting and recorded value. The tables are read from the code the simulator runs on. */
+/** Every vehicle, map, rule, setting and recorded value. The tables are read from the code the game runs on. */
 export function ReferencePage() {
   const t = useT();
   const contents: Contents = [
@@ -48,8 +48,8 @@ export function ReferencePage() {
       image="/img/hero/rain.jpg"
       title={t('Reference', 'リファレンス')}
       intro={t(
-        'Every vehicle, map, rule, setting and recorded value. These tables are read from the code the simulator runs on, so they always match the version you are using.',
-        '車両・マップ・ルール・設定・記録項目の一覧です。表はシミュレーターのコードから直接作られるため、常にお使いの版と一致します。',
+        'Every vehicle, map, rule, setting and recorded value. These tables are read from the code the game runs on, so they always match the version you are using.',
+        '車両・マップ・ルール・設定・記録項目の一覧です。表はゲームのコードから直接作られるため、常にお使いの版と一致します。',
       )}
       contents={contents}
     >

@@ -53,7 +53,7 @@ const built = new Date().toISOString();
 writeFileSync(
   join(src, 'HOW TO PLAY.txt'),
   [
-    'MICHI - Japanese Driving Simulator (offline copy)',
+    'MICHI - 3-D Japanese Driving Game (offline copy)',
     '================================================',
     '',
     'No installation is needed.',

@@ -269,13 +269,13 @@ print(headway)`}</Code>
         <Table
           head={[t('Minutes', '時間（分）'), t('Activity', '活動')]}
           rows={[
-            ['0–10', t('Everybody opens the site or the app and takes the first lesson.', '全員がサイトかアプリを開き、最初の教習を受けます。')],
+            ['0–10', t('Everybody opens the game, online or installed, and takes the first lesson.', '全員がゲームを開き（オンラインでもインストール版でも可）、最初の教習を受けます。')],
             ['10–20', t('Rules manual (B): signs, right of way, level crossings.', 'ルール集（B）：標識・優先・踏切。')],
             ['20–35', t('“Test my driving”, 5 minutes, in the town. Everybody saves the PDF.', '市街地で「運転技能チェック」5分。全員がPDFを保存します。')],
             ['35–45', t('In pairs: which faults cost most points, and what would have happened on a real road?', '2人組で：減点が多かったのは何か。本当の道路なら何が起きたか。')],
           ]}
         />
-        <p>{t('On slow school networks, install the app or copy the offline zip to the computers beforehand.', '学校の回線が遅いときは、事前にアプリを入れるか、オフライン版の zip を配ってください。')} {guide('/downloads', 'Download', 'ダウンロード')}</p>
+        <p>{t('On slow school networks, install the game or copy the offline zip to the computers beforehand.', '学校の回線が遅いときは、事前にゲームを入れるか、オフライン版の zip を配ってください。')} {guide('/downloads', 'Download', 'ダウンロード')}</p>
       </Section>
     </ContentsLayout>
   );

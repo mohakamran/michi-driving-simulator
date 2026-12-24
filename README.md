@@ -1,11 +1,11 @@
-# MICHI 道 — Japanese Driving & Traffic-Behaviour Simulator
+# MICHI 道 — 3-D Japanese Driving Game & Traffic-Behaviour Simulator
 
-A browser-based 3-D driving simulator for road-safety education and traffic-psychology
+A free 3-D driving game and simulator for road-safety education and traffic-psychology
 research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
 and rules. It runs entirely in the browser — no install, no back end.
 
-**▶ Live demo: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
-**⬇ Windows and Mac apps: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
+**▶ Play online: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
+**⬇ The game for Windows and Mac: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
 **🎬 Release trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (recorded in the simulator with `frontend/trailer.html`).
 
 ![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
@@ -210,7 +210,7 @@ npm run preview    # http://localhost:4173
 ```
 
 The [install page](https://michi-driving-sim.vercel.app/install) explains every step for Windows, Mac and
-Linux from an empty computer, with answers to common problems, tablets, offline use and building the apps.
+Linux from an empty computer, with answers to common problems, tablets, offline use and building the game for Windows and Mac.
 
 Still slow? Set Graphics quality to Low in ⚙ Settings and lower traffic and pedestrians.
 

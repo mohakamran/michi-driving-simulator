@@ -13,7 +13,7 @@ Nobody pushes straight to `main`. Every change from a contributor goes through a
 4. Push the branch to your fork and open a **pull request** against `main`.
 5. The maintainer reviews it. Automated tests run once the maintainer allows
    them for your pull request. Only after approval is it merged — and only a merge to `main`
-   updates the live site and the Windows and Mac apps.
+   updates the live site and the game for Windows and Mac.
 
 Small, focused pull requests are reviewed fastest. For a large change (a new map, a new mode),
 please open an issue first so we can agree on the approach.

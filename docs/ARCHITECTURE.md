@@ -186,10 +186,10 @@ New telemetry columns: `indicator`, `lead_gap_m`, `lead_time_headway_s`,
   `world/shopRoom.ts` draw it. Errands are missions with an `errand` list (`missions/missions.ts`).
 - **Wheels (`controls/`)** — `wheelLink.ts` decides what to tell the player (ready, wrong mode, driver
   missing), `calibrate.ts` learns an unknown wheel, `pads.ts` merges browser gamepads with the devices
-  the desktop apps report.
+  the desktop game reports.
 - **Learner record (`features/results/learnerLog.ts`, `learnerPdf.ts`)** — one entry per finished drive in
   localStorage, and the PDF written from it.
-- **Desktop apps (`desktop/`)** — thin native windows around the same web build.
+- **Desktop game (`desktop/`)** — thin native windows around the same web build.
 
 ## 10. Known limitations
 

@@ -35,7 +35,7 @@ export function InstallPage() {
         ['fast', t('The fast version', '高速版')],
         ['device', t('Try it on a tablet', 'タブレットで試す')],
         ['offline', t('Without internet', 'インターネットなし')],
-        ['apps', t('Build the Windows and Mac apps', 'Windows・Mac版を作る')],
+        ['apps', t('Build the game for Windows and Mac', 'Windows・Mac版を作る')],
       ],
     ],
     [
@@ -64,7 +64,7 @@ export function InstallPage() {
     >
       <Section id="need" title={t('What you need', '必要なもの')}>
         <Tip>
-          <b>{t('Only want to drive?', '運転したいだけの方へ')}</b> {t('You do not need this page. Get the ready-made app for Windows or Mac.', 'このページは不要です。完成済みのWindows・Mac用アプリをどうぞ。')}{' '}
+          <b>{t('Only want to drive?', '運転したいだけの方へ')}</b> {t('You do not need this page. Get the ready-made game for Windows or Mac.', 'このページは不要です。完成済みのWindows・Mac用ゲームをどうぞ。')}{' '}
           <Link to="/downloads" className={A}>
             {t('Go to Download', 'ダウンロードへ')}
           </Link>
@@ -75,7 +75,7 @@ export function InstallPage() {
           rows={[
             ['Node.js', t('20.19 or newer, or 22.12 or newer', '20.19以上、または22.12以上'), t('Runs the development server and the tests. npm, which fetches the libraries, comes with it.', '開発サーバーとテストを動かします。ライブラリを取得する npm も付属します。')],
             ['Git', t('Any recent version', '最近のもの'), t('Downloads the code and lets you send changes back. You can do without it at first.', 'コードの取得と、変更の提案に使います。最初はなくても始められます。')],
-            [t('A browser', 'ブラウザ'), t('Chrome or Edge, up to date', '最新の Chrome か Edge'), t('Shows the simulator. Its graphics need WebGL 2.', 'シミュレーターの表示。WebGL 2 が必要です。')],
+            [t('A browser', 'ブラウザ'), t('Chrome or Edge, up to date', '最新の Chrome か Edge'), t('Shows the game. Its graphics need WebGL 2.', 'ゲームの表示。WebGL 2 が必要です。')],
             [t('Free space', '空き容量'), t('About 600 MB', '約600 MB'), t('Code and its history about 150 MB, libraries about 320 MB, plus what you build.', 'コードと履歴が約150 MB、ライブラリが約320 MB、ほかにビルドしたもの。')],
             [t('An editor', 'エディター'), t('Any; for example Visual Studio Code', '何でも可（例：Visual Studio Code）'), t('Only for changing the code.', 'コードを変更するときだけ。')],
           ]}
@@ -149,11 +149,11 @@ export function InstallPage() {
           code
           head={[t('Folder', 'フォルダー'), t('What is in it', '中身')]}
           rows={[
-            ['frontend/', t('The whole simulator and this website. Almost all work happens here.', 'シミュレーター本体とこのサイト。ほとんどの作業はここで行います。')],
+            ['frontend/', t('The whole game and this website. Almost all work happens here.', 'ゲーム本体とこのサイト。ほとんどの作業はここで行います。')],
             ['frontend/src/', t('The code', 'コード')],
             ['frontend/public/', t('3-D models, pictures and voices', '3Dモデル・画像・音声')],
             ['frontend/tests/', t('Automatic tests', '自動テスト')],
-            ['desktop/', t('The Windows and Mac apps around it', 'Windows・Mac用アプリ')],
+            ['desktop/', t('The game for Windows and Mac', 'Windows・Mac用のゲーム')],
             ['docs/', t('Notes on the design and the plans', '設計と計画のメモ')],
           ]}
         />
@@ -222,8 +222,8 @@ export function InstallPage() {
         <p>{t('Unpack it there and double-click “Play MICHI.html”.', 'コピー先で展開し、「Play MICHI.html」をダブルクリックします。')}</p>
       </Section>
 
-      <Section id="apps" title={t('Build the Windows and Mac apps', 'Windows・Mac版を作る')}>
-        <p>{t('The apps are a small window around the finished website. GitHub builds both on every update of main; to build one yourself, start in the frontend folder. Each app can only be built on its own system.', 'アプリは、完成したサイトを専用ウィンドウで動かすものです。main の更新ごとに GitHub が両方を作ります。自分で作るには frontend フォルダーから始めます。それぞれのOS上でだけ作れます。')}</p>
+      <Section id="apps" title={t('Build the game for Windows and Mac', 'Windows・Mac版を作る')}>
+        <p>{t('The Windows and Mac versions of the game run the finished website in their own window. GitHub builds both on every update of main; to build one yourself, start in the frontend folder. Each version can only be built on its own system.', 'Windows版とMac版は、完成したサイトを専用ウィンドウで動かすものです。main の更新ごとに GitHub が両方を作ります。自分で作るには frontend フォルダーから始めます。それぞれのOS上でだけ作れます。')}</p>
         <h3 className="pt-2 text-xl font-bold text-ink">Mac</h3>
         <p>{t('Needs Apple’s command line tools (xcode-select --install).', 'Apple のコマンドラインツールが必要です（xcode-select --install）。')}</p>
         <Code>{`npm run build\ncd ..\nbash desktop/mac/build.sh          # → desktop/out/MICHI-Mac.dmg`}</Code>

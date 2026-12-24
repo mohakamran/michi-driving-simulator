@@ -71,15 +71,15 @@ export function FeaturesPage() {
       contents={contents}
       title={t('Features', '機能')}
       intro={t(
-        'MICHI is a Japanese driving simulator that runs in your browser. Here is everything it can do — new features are added here with screenshots.',
-        'MICHI はブラウザで動く日本の運転シミュレーターです。できることをすべて紹介します（新機能もスクリーンショット付きで追加していきます）。',
+        'MICHI is a 3-D Japanese driving game that runs in your browser or on Windows and Mac. Here is everything it can do — new features are added here with screenshots.',
+        'MICHI は、ブラウザ・Windows・Macで動く日本の3Dドライブゲームです。できることをすべて紹介します（新機能もスクリーンショット付きで追加していきます）。',
       )}
     >
       <Section id="trailer" title={t('Release trailer', 'リリース映像')}>
         <p>
           {t(
-            'One minute recorded inside the simulator: car, motorbike, bicycle and e-bike, the driving school, the town by day, by night and in the rain.',
-            'シミュレーター内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
+            'One minute recorded inside the game: car, motorbike, bicycle and e-bike, the driving school, the town by day, by night and in the rain.',
+            'ゲーム内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
           )}
         </p>
         <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
@@ -90,7 +90,7 @@ export function FeaturesPage() {
       <Feature id="skilltest" title={t('Test my driving: a score out of 100 and a grade', '運転技能チェック：100点満点のスコアと評価')} img="/img/features/test-result.jpg" caption={t('A test result: score, grade, what it means, and every lost point.', 'テスト結果：点数・評価・判定と、減点の一覧。')}>
         <p>
           {t(
-            'Want to know whether you could drive in Japan? In the menu choose the driving school or the town, then “Test my driving” and 2 or 5 minutes, then any car, motorbike or bicycle. Drive normally: a countdown and your live score are shown at the top. Every mistake the simulator detects costs points from 100 — official violations by severity (5, 10 or 20), collisions (a pedestrian costs 35), near misses, no indicator, no shoulder check, following too closely, harsh braking and skids. Standing still is not a way to score: too little distance for the time also costs points.',
+            'Want to know whether you could drive in Japan? In the menu choose the driving school or the town, then “Test my driving” and 2 or 5 minutes, then any car, motorbike or bicycle. Drive normally: a countdown and your live score are shown at the top. Every mistake the game detects costs points from 100 — official violations by severity (5, 10 or 20), collisions (a pedestrian costs 35), near misses, no indicator, no shoulder check, following too closely, harsh braking and skids. Standing still is not a way to score: too little distance for the time also costs points.',
             '日本で運転できるか知りたいですか？メニューで教習所か街を選び、「運転技能チェック」と2分または5分を選んで、好きな車・バイク・自転車で走ります。上部に残り時間と現在のスコアが表示されます。シミュレーターが検出したミスごとに100点から減点：違反は重さにより5・10・20点、衝突（歩行者は35点）、歩行者への接近、合図なし、巻き込み確認なし、車間距離不足、急ブレーキ、スリップなど。止まっているだけでは高得点になりません（走行距離が短すぎると減点）。',
           )}
         </p>
@@ -240,7 +240,7 @@ export function FeaturesPage() {
                 <Td>{t('Speed limit', '最高速度')}</Td>
                 <Td>{t('As signed', '標識どおり')}</Td>
                 <Td>{t('250 cc and big bikes as signed; 原付 30 km/h everywhere', '250cc・大型は標識どおり、原付はどこでも30 km/h')}</Td>
-                <Td>{t('No speeding offence in the simulator', 'シミュレーター上は速度違反なし')}</Td>
+                <Td>{t('No speeding offence in the game', 'ゲーム上は速度違反なし')}</Td>
               </tr>
               <tr>
                 <Td>{t('Indicators, following distance', '合図・車間距離')}</Td>
@@ -501,7 +501,7 @@ export function FeaturesPage() {
               {(
                 [
                   [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
-                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac, tablet or phone, or as a Windows / Mac app that works offline', 'PC・Mac・タブレット・スマホのブラウザ、またはオフラインで動くWindows・Macアプリ'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac, tablet or phone, or as a Windows / Mac game that works offline', 'PC・Mac・タブレット・スマホのブラウザ、またはオフラインで動くWindows・Mac用ゲーム'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
                   [t('Engine', 'エンジン'), t('TypeScript + three.js (light, starts in seconds)', 'TypeScript + three.js（軽量、数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
                   [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],

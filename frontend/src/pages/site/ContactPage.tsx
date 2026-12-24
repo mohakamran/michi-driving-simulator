@@ -24,7 +24,7 @@ export function ContactPage() {
         {rows.map(([icon, label, value]) => (
           <a
             key={label}
-            href={value.includes('@') ? `mailto:${value}?subject=${encodeURIComponent('MICHI driving simulator')}` : value}
+            href={value.includes('@') ? `mailto:${value}?subject=${encodeURIComponent('MICHI driving game')}` : value}
             target={value.includes('@') ? undefined : '_blank'}
             rel="noreferrer"
             className="flex items-center gap-4 rounded-xl border border-line p-5 transition hover:border-accent/30 hover:bg-sign-soft"
@@ -38,7 +38,7 @@ export function ContactPage() {
         ))}
       </div>
       <p className="mt-8 text-base leading-7 text-body">
-        {t('Found a bug or have an idea for the simulator? You can also open an issue on GitHub: ', '不具合や改善のアイデアは GitHub の Issue でも受け付けています：')}
+        {t('Found a bug or have an idea for the game? You can also open an issue on GitHub: ', '不具合や改善のアイデアは GitHub の Issue でも受け付けています：')}
         <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-accent underline">
           {REPO_URL}/issues
         </a>

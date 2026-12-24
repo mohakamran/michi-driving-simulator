@@ -127,9 +127,9 @@ export function DownloadsPage() {
     <SiteLayout
       image="/img/hero/dusk.jpg"
       wide
-      title={t('Download MICHI', 'MICHI をダウンロード')}
+      title={t('Download the game', 'ゲームをダウンロード')}
       intro={t(
-        'Install MICHI like any other game: download, install, play. The app has its own window, needs no browser, no account and no internet while you play.',
+        'MICHI is a free 3-D driving game: download, install, play. It has its own window, needs no browser, no account and no internet while you play.',
         'ふつうのゲームと同じように、ダウンロードしてインストールするだけ。専用のウィンドウで動き、ブラウザもアカウントも、プレイ中のインターネットも不要です。',
       )}
     >
@@ -172,7 +172,7 @@ export function DownloadsPage() {
         head={[t('You want to…', 'したいこと'), t('Take', '選ぶもの'), t('Internet', 'インターネット'), t('Updates', '更新')]}
         rows={[
           [t('Try it now', '今すぐ試す'), <Link to="/drive" className="font-semibold text-accent underline">{t('Play in the browser', 'ブラウザで遊ぶ')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
-          [t('Play often, or on a slow connection', 'よく遊ぶ・回線が遅い'), t('Windows or Mac app', 'Windows・Mac用アプリ'), t('Only to download', 'ダウンロード時のみ'), t('The app tells you', 'アプリがお知らせ')],
+          [t('Play often, or on a slow connection', 'よく遊ぶ・回線が遅い'), t('The game for Windows or Mac', 'Windows・Mac用のゲーム'), t('Only to download', 'ダウンロード時のみ'), t('The game tells you', 'ゲームがお知らせ')],
           [t('Use a school or laboratory computer without installing', '学校や研究室のPCで、インストールせずに使う'), <a href="#steps" className="font-semibold text-accent underline">{t('The zip version', 'zip版')}</a>, t('Only to download', 'ダウンロード時のみ'), t('Download again', '再ダウンロード')],
           [t('Change it, study it, contribute', '改造・研究・開発に参加'), <a href="#source" className="font-semibold text-accent underline">{t('The source code', 'ソースコード')}</a>, t('Only to install', '導入時のみ'), 'git pull'],
         ]}
@@ -215,7 +215,7 @@ export function DownloadsPage() {
               </Mock>
             }
           >
-            <p>{t('Click “More info”, then “Run anyway”. Windows shows this for every program without a paid publisher certificate; MICHI is free and open source and does not have one.', '「詳細情報」→「実行」を押します。有料の発行元証明書がないアプリに必ず出る表示です。MICHIは無料のオープンソースのため、証明書を持っていません。')}</p>
+            <p>{t('Click “More info”, then “Run anyway”. Windows shows this for every program without a paid publisher certificate; MICHI is free and open source and does not have one.', '「詳細情報」→「実行」を押します。有料の発行元証明書がないソフトに必ず出る表示です。MICHIは無料のオープンソースのため、証明書を持っていません。')}</p>
           </Step>
           <Step
             n={3}

@@ -8,7 +8,7 @@
 AppId={{6D1C2B54-3F0E-4E0B-9C7A-4D4943484931}
 AppName=MICHI
 AppVersion={#AppVersion}
-AppVerName=MICHI - Japanese Driving Simulator
+AppVerName=MICHI - 3-D Japanese Driving Game
 AppPublisher=MICHI
 AppPublisherURL=https://michi-driving-sim.vercel.app
 AppUpdatesURL=https://michi-driving-sim.vercel.app/downloads

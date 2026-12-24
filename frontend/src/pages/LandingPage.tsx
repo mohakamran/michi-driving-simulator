@@ -64,8 +64,8 @@ function Hero() {
         <h1 className="display max-w-[11ch] text-[clamp(3rem,8.2vw,7rem)] leading-[0.98] font-bold">{t('Learn to drive in Japan.', '日本の運転を、ここで学ぶ。')}</h1>
         <p className="mt-6 max-w-lg text-lg leading-8 text-white/90">
           {t(
-            'A free 3-D simulator with real Japanese roads, rules and fines. Take lessons with an instructor, then drive in the town, the country and the big city.',
-            '日本の道路・ルール・反則金を再現した無料の3Dシミュレーター。教官と教習を受けたら、街・田舎・大都市へ。',
+            'A free 3-D driving game with real Japanese roads, rules and fines. Take lessons with an instructor, then drive in the town, the country and the big city.',
+            '日本の道路・ルール・反則金を再現した無料の3Dドライブゲーム。教官と教習を受けたら、街・田舎・大都市へ。',
           )}
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -74,7 +74,7 @@ function Hero() {
             <Icon name="arrow" className="h-5 w-5 transition-transform group-hover:translate-x-1" />
           </Link>
           <Link to="/downloads" className="rounded-md border border-white/60 bg-night/40 px-7 py-4 text-lg font-semibold transition-colors hover:border-white hover:bg-night/70">
-            {t('Get the Windows or Mac app', 'Windows・Mac版を入手')}
+            {t('Get the game for Windows or Mac', 'ゲームをダウンロード')}
           </Link>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-white/25 pt-5">
@@ -364,15 +364,15 @@ export function LandingPage() {
         <section className="relative isolate mt-24 overflow-hidden bg-sign text-white sm:mt-32">
           <div className={`${WRAP} grid items-center gap-x-14 gap-y-10 py-16 lg:grid-cols-[1fr_1.1fr] lg:py-20`}>
             <div>
-              <h2 className="display text-4xl font-bold sm:text-5xl">{t('Install it like a game', 'ゲームのようにインストール')}</h2>
+              <h2 className="display text-4xl font-bold sm:text-5xl">{t('Get the 3-D game', '3Dゲームを手に入れる')}</h2>
               <p className="mt-5 max-w-lg text-lg leading-8">
-                {t('An app for Windows and Mac that runs without the internet. Free, with no account.', 'インターネットなしで動くWindows・Mac用アプリです。無料で、アカウントも不要。')}
+                {t('The full game for Windows and Mac. It runs in its own window, without the internet. Free, with no account.', 'Windows・Mac用の完全版ゲームです。専用ウィンドウで、インターネットなしで動きます。無料で、アカウントも不要。')}
               </p>
               <Link to="/downloads" className="mt-8 inline-flex items-center gap-3 rounded-md bg-[#fff] px-7 py-4 text-lg font-semibold text-night transition-colors hover:bg-brand-100">
                 <Icon name="download" /> {t('Go to Download', 'ダウンロードへ')}
               </Link>
             </div>
-            {/* The app in its window. */}
+            {/* The game in its window. */}
             <div className="overflow-hidden rounded-xl bg-night shadow-2xl shadow-night/50" aria-hidden>
               <div className="flex h-9 items-center gap-2 px-4">
                 <span className="h-3 w-3 rounded-full bg-white/25" />

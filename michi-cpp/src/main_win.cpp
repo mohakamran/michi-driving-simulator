@@ -4,6 +4,7 @@
 #include "script.h"
 #include <windows.h>
 #include <windowsx.h>
+#include <objbase.h>
 #include <shellapi.h>
 #include <xinput.h>
 #include <utils/Panic.h>

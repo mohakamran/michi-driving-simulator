@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useEffect, useState } from 'react';
+import { findWheels } from './wheelPieces';
 
 /**
  * Realistic vehicle bodies downloaded from Sketchfab and Poly Pizza (CC-BY; authors credited in
@@ -413,7 +414,7 @@ function measure(parts: Part[], box: THREE.Box3): { zFront: number; zRear: numbe
   return { zFront, zRear, radius };
 }
 
-/** Split car parts into body and the four wheels (triangles inside each tyre's circle, outboard). */
+/** Split car parts into body and the four wheels, each about its own true centre. */
 function splitWheels(parts: Part[], box: THREE.Box3, m: { zFront: number; zRear: number; radius: number }) {
   const y0 = box.min.y;
   const xc = (box.min.x + box.max.x) / 2;
@@ -428,13 +429,20 @@ function splitWheels(parts: Part[], box: THREE.Box3, m: { zFront: number; zRear:
   const body: Part[] = [];
   const wheelParts: Part[][] = [[], [], [], []];
   const tmp = new THREE.Vector3();
-  for (const p of parts) {
+  const v = new THREE.Vector3();
+  // Cars here have a wheelbase of about 2.55 m, which gives the model's scale.
+  const found = findWheels(
+    parts.map((p) => ({ positions: p.geometry.attributes.position.array, group: `${p.material.uuid}|${p.interior}` })),
+    { xc, y0, zFront: m.zFront, zRear: m.zRear, unit: (m.zFront - m.zRear) / 2.55 },
+  );
+  for (const [pi, p] of parts.entries()) {
     const pos = p.geometry.attributes.position;
     const n = pos.count / 3;
-    const owner = new Int8Array(n).fill(-1);
-    for (let t = 0; t < n; t++) {
+    const owner = found?.owner[pi] ?? new Int8Array(n).fill(-1);
+    // Models whose tyres are one piece with something else: by distance from the measured centre.
+    for (let t = 0; !found && t < n; t++) {
       tmp.set(0, 0, 0);
-      for (let k = 0; k < 3; k++) tmp.add(new THREE.Vector3().fromBufferAttribute(pos, t * 3 + k));
+      for (let k = 0; k < 3; k++) tmp.add(v.fromBufferAttribute(pos, t * 3 + k));
       tmp.multiplyScalar(1 / 3);
       const side = tmp.x - xc;
       if (Math.abs(side) < 0.45 * hw) continue;
@@ -452,6 +460,11 @@ function splitWheels(parts: Part[], box: THREE.Box3, m: { zFront: number; zRear:
     }
   }
   const wheels = wheelParts.map((list, w) => {
+    if (found) {
+      const hub = new THREE.Vector3(...found.wheels[w].hub);
+      for (const q of list) q.geometry.translate(-hub.x, -hub.y, -hub.z);
+      return { hub, parts: list };
+    }
     const b = new THREE.Box3();
     for (const q of list) {
       q.geometry.computeBoundingBox();

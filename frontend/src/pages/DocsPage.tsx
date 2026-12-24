@@ -638,8 +638,8 @@ export function DocsPage() {
         <Section id="models" title={t('23. Vehicles you can drive', '23. 運転できる乗り物')}>
           <p>
             {t(
-              'Most cars, motorbikes and two of the bicycles are realistic 3D models of real Japanese vehicles — a Prius, a Crown taxi, a Wagon R, a Carry kei truck, an Alphard, a Vino scooter, a Ninja and a Hayabusa — used by you and by the AI traffic, and parked along the streets. The original ママチャリ and e-bike are still there: the Bicycles tab has both the originals and the new Momo Step-through and Share E-Bike, and the AI cyclists ride a mix of all of them.',
-              '車・バイクの多くと自転車2台は、実在する日本の乗り物の3Dモデルです（プリウス、クラウン タクシー、ワゴンR、キャリイ、アルファード、ビーノ、ニンジャ、ハヤブサ）。自分の車にも、AIの交通や路上駐車の車にも使われています。従来のママチャリと電動アシスト自転車もそのまま選べ、自転車のタブには新しい「もも シティサイクル」と「シェアサイクル 電動アシスト」も加わりました。AIの自転車はこれらを混ぜて走ります。',
+              'Most cars, motorbikes and two of the bicycles are realistic 3D models of real Japanese vehicles — a Prius, a Crown taxi, a Wagon R, a Carry kei truck, an Alphard, a Vino scooter, a Ninja and a Hayabusa — used by you and by the AI traffic, and parked along the streets. The original ママチャリ and e-bike are still there: the Bicycles tab has both the originals and the new Momo Step-through and Share E-Bike, and the AI cyclists ride a mix of all of them. Each car turns and steers its own wheels, tyre and rim together, about their true centre; the brakes and wheel arches stay still.',
+              '車・バイクの多くと自転車2台は、実在する日本の乗り物の3Dモデルです（プリウス、クラウン タクシー、ワゴンR、キャリイ、アルファード、ビーノ、ニンジャ、ハヤブサ）。自分の車にも、AIの交通や路上駐車の車にも使われています。従来のママチャリと電動アシスト自転車もそのまま選べ、自転車のタブには新しい「もも シティサイクル」と「シェアサイクル 電動アシスト」も加わりました。AIの自転車はこれらを混ぜて走ります。車のタイヤとホイールは正しい中心で一体で回り、ブレーキとホイールアーチは動きません。',
             )}
           </p>
           <p>

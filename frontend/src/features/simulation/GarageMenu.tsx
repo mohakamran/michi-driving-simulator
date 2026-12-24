@@ -8,7 +8,7 @@ import { loadMissionRecords } from './missionRecords';
 import { isDaylight, envDarkness, envIntensity, envStreetLights, type Density, type EnvironmentConfig } from '../../simulation/scenarios/types';
 import { useSettings, type Quality } from '../../stores/settingsStore';
 import { CarPreview } from './CarPreview';
-import { kindOf } from '../../simulation/vehicles/vehicleModel';
+import { kindOf } from '../../simulation/vehicles/catalog';
 
 type VehicleCat = 'car' | 'motorbike' | 'bicycle';
 const catOf = (m: VehicleModel): VehicleCat => (kindOf(m) === 'bicycle' ? 'bicycle' : kindOf(m) === 'car' ? 'car' : 'motorbike');

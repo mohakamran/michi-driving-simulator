@@ -6,8 +6,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { COURSE } from '../features/simulation/lessonProgress';
 import { MAP_LIST } from '../simulation/maps/registry';
 import { MISSIONS } from '../simulation/missions/missions';
-import { VEHICLE_MODELS } from '../simulation/vehicles/catalog';
-import { kindOf } from '../simulation/vehicles/vehicleModel';
+import { kindOf, VEHICLE_MODELS } from '../simulation/vehicles/catalog';
 import { SiteFrame } from './site/SiteLayout';
 
 /** Picture and one-line character of each map; name and order come from the map registry. */

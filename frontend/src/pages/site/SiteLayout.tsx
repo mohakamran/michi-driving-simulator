@@ -201,7 +201,7 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 export function Figure({ src, alt, caption }: { src: string; alt: string; caption?: string }) {
   return (
     <figure className="my-8">
-      <img src={src} alt={alt} loading="lazy" className="w-full rounded-lg" />
+      <img src={src} alt={alt} loading="lazy" className="aspect-video w-full rounded-lg" />
       {caption && <figcaption className="mt-3 text-[0.95rem] leading-6 text-muted">{caption}</figcaption>}
     </figure>
   );

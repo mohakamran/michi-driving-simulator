@@ -2,10 +2,8 @@ import type { VehicleKind } from './params';
 import type { RealId } from './realVehicles';
 import { buildBikeModel, REAL_FOR_BIKE } from './bikeModel';
 import { buildCarModel, REAL_FOR_STYLE, type CarModel } from './carModel';
-import type { VehicleModel } from './catalog';
+import { kindOf, type VehicleModel } from './catalog';
 
-/** Kind of a catalogue vehicle ('car' unless it is a two-wheeler). */
-export const kindOf = (m: VehicleModel) => m.params.kind ?? 'car';
 export const isTwoWheeler = (m: VehicleModel) => kindOf(m) !== 'car';
 
 /** Which downloaded model a catalogue vehicle uses, if any (its detailed copy is loaded on demand). */

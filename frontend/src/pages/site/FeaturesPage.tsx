@@ -82,7 +82,7 @@ export function FeaturesPage() {
             'シミュレーター内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
           )}
         </p>
-        <video className="w-full rounded-lg bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
+        <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
           <source src="/video/michi-release.mp4" type="video/mp4" />
         </video>
       </Section>

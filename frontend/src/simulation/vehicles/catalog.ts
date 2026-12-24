@@ -728,3 +728,6 @@ export const VEHICLE_MODELS: VehicleModel[] = [
 ];
 
 export const VEHICLES_BY_ID: Record<string, VehicleModel> = Object.fromEntries(VEHICLE_MODELS.map((m) => [m.id, m]));
+
+/** Kind of a catalogue vehicle ('car' unless it is a two-wheeler). */
+export const kindOf = (m: VehicleModel) => m.params.kind ?? 'car';

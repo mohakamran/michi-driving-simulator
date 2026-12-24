@@ -294,6 +294,11 @@ export function DocsPage() {
             <li>{t('Walk back to the car and get in. The start-up steps appear: look round, seatbelt, brake, engine, gear, parking brake, signal. Enter does them for you.', '車に戻って乗ります。発進手順（周囲の確認・シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・合図）が表示されます。Enter で自動でもできます。')}</li>
             <li>{t('Bring the shopping to the address on the panel before the time runs out.', '制限時間内に、パネルに表示された届け先まで運びましょう。')}</li>
           </ol>
+          <ul>
+            <li>{t('You can get out only at 0 km/h. This is the same for every car, motorbike and bicycle: while it is still rolling, F does nothing except tell you to stop.', '降りられるのは 0 km/h のときだけです。車・バイク・自転車すべて同じで、少しでも動いている間は F を押しても停止を促すだけです。')}</li>
+            <li>{t('Your vehicle stays exactly where you left it, with the parking brake on and out of reverse.', '車両は駐車ブレーキがかかり、バックギアも解除された状態で、止めた場所から動きません。')}</li>
+            <li>{t('When you get back in, you have the same view as before. On foot, C changes only the walking view.', '再び乗ると、降りる前と同じ視点に戻ります。徒歩中の C は徒歩の視点だけを切り替えます。')}</li>
+          </ul>
           <p>{t('You can also get out near any shop in a free drive. In lessons with the instructor, in driving tests and in the reaction test you stay in the car.', '自由走行でも店の近くで車を降りられます。教官との教習・運転技能チェック・反応テストの間は降りられません。')}</p>
         </Section>
 

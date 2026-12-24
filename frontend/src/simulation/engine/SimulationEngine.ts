@@ -99,6 +99,12 @@ export interface Pose {
 export type Indicator = 'left' | 'right' | null;
 
 /**
+ * Standing still with the brakes on and nobody driving. The gear is named on purpose: from the keyboard a
+ * brake held at a standstill means "reverse", and a car left like that would drive away backwards.
+ */
+const PARKED = { throttle: 0, brake: 1, steer: 0, handbrake: true, gearRequest: 'D' } as const;
+
+/**
  * The simulation core. Owns all simulation state and advances it with a fixed
  * time-step that is independent of the rendering frame rate. It has no
  * dependency on React, Three.js or the DOM, so it runs headless in tests.
@@ -538,7 +544,11 @@ export class SimulationEngine {
   stayReason(): { en: string; ja: string } | null {
     if (this.lesson) return { en: 'You are in a lesson: stay in the car with your instructor.', ja: '教習中は車から降りられません。教官と一緒に続けましょう。' };
     if (this.skillTest || this.hazardTest) return { en: 'You cannot leave the vehicle during a test.', ja: '試験中は車から降りられません。' };
-    if (speedOf(this.vehicle) > 0.3) return { en: 'Stop completely before you get out.', ja: '完全に停止してから降りましょう。' };
+    // Strict, for every vehicle: 0 km/h, and nothing driving it on. Rolling slowly is still moving.
+    if (speedOf(this.vehicle) > 0.01 || this.vehicle.appliedDrive > 0.05)
+      return (this.params.kind ?? 'car') === 'car'
+        ? { en: 'The car is still moving. Stop completely (0 km/h), then press F to get out.', ja: 'まだ動いています。完全に停止（0 km/h）してから F で降りましょう。' }
+        : { en: 'You are still moving. Stop completely (0 km/h), then press F to get off.', ja: 'まだ動いています。完全に停止（0 km/h）してから F で降りましょう。' };
     if (this.location.kind === 'intersection' || this.location.kind === 'course') return { en: 'Not here: park at the kerb or in a car park first.', ja: 'ここでは降りられません。路肩か駐車場に止めましょう。' };
     if (this.wrecked) return { en: 'The car is wrecked.', ja: '車が大破しています。' };
     return null;
@@ -595,6 +605,7 @@ export class SimulationEngine {
       this.setIndicator(null);
       this.setHorn(false);
       v.vx = v.vy = v.yawRate = 0;
+      this.park();
       this.startup = null;
       this.walker = new OnFoot(at, v.yaw, this.shops);
       this.walker.bag = this.shopping;
@@ -627,6 +638,8 @@ export class SimulationEngine {
         this.shopping = w.bag;
         this.walker = null;
         this.shaper.reset();
+        this.park();
+        this.heldOver = this.raw.up || this.raw.down;
         this.emit('vehicle_entered', { bought: this.shopping.length });
         // Back at the wheel: the same routine as on the first day, from looking round to pulling away.
         if ((this.params.kind ?? 'car') === 'car') {
@@ -641,6 +654,16 @@ export class SimulationEngine {
     return null;
   }
   private shopping: OnFoot['bag'] = [];
+  /** Just got in: a walking key may still be held down. */
+  private heldOver = false;
+
+  /** Out of reverse, for a car, a motorbike or a bicycle left standing (and when its rider comes back). */
+  private park(): void {
+    const v = this.vehicle;
+    v.gear = 'D';
+    v.mtGear = 1;
+    v.reverseHold = 0;
+  }
 
   /** Skip the start-up routine: the car is made ready to pull away. */
   autoStart(): void {
@@ -1063,7 +1086,7 @@ export class SimulationEngine {
     const keys = raw.up || raw.down || raw.left || raw.right || raw.handbrake;
     let input = analog && !(keys && analog.throttle < 0.03 && analog.brake < 0.03) ? analog : this.shaper.step(raw, dt);
     // A wrecked car cannot be driven: it rolls to a stop.
-    if (this.wrecked) input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    if (this.wrecked) input = { ...PARKED };
     // On-screen wheel (touch): analog steering, pedals stay on the shaped digital input.
     if (!this.analog && TOUCH_STEER.steer !== null) input = { ...input, steer: TOUCH_STEER.steer };
     const su = this.startup;
@@ -1093,7 +1116,12 @@ export class SimulationEngine {
       const w = this.walker;
       const pedals = analog === inp;
       w.step(dt, pedals ? inp.throttle : raw.up ? 1 : raw.down ? -1 : 0, raw.left ? 1 : raw.right ? -1 : pedals || TOUCH_STEER.steer !== null ? inp.steer : 0, raw.handbrake, this.solidNear);
-      input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+      input = { ...PARKED };
+    } else if (this.heldOver) {
+      // The key that walked the player to the vehicle must not drive it off: let go of it first.
+      if (raw.up || raw.down) {
+        if (!su?.holdsCar) input = { ...PARKED };
+      } else this.heldOver = false;
     }
     this.lastInput = input;
     const ground = this.groundHeight(v.pos);

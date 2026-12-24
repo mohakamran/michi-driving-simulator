@@ -728,13 +728,15 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     rig.lookTarget = headTarget();
     const onFoot = engine.walker;
     if (wasOnFoot.current && !onFoot) rig.snap();
+    // Getting out of a view from inside, look through one's own eyes; from outside, watch from behind.
+    if (!wasOnFoot.current && onFoot) useSimStore.getState().setFootEyes(rig.inside);
     wasOnFoot.current = !!onFoot;
     if (rig.mode !== ui.cameraMode) {
       rig.mode = ui.cameraMode;
       rig.snap();
     }
     if (!onFoot) rig.update(camera, { x, y: v.height, z, yaw, pitch: v.pitch, roll: v.roll, speed: speedOf(v), direction: v.gear === 'D' ? 1 : -1, axLong: v.axLong, ayLat: v.ayLat }, delta);
-    const shopLight = foot.update(engine, camera, rig.inside, alpha, delta, rig.lookTarget);
+    const shopLight = foot.update(engine, camera, wasOnFoot.current && useSimStore.getState().footEyes, alpha, delta, rig.lookTarget);
     if (shopLight)
       lampLights.slice(0, 2).forEach((l, i) => {
         l.position.set(shopLight.x, shopLight.y, shopLight.z + (i ? 2.4 : -2.4));

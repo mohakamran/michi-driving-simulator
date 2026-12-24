@@ -82,7 +82,7 @@ export function DevelopersPage() {
         [t('Written questions', '学科の問題'), 'simulation/lessons/quiz.ts', t('Add a row: Japanese, English, answer, reason', '1行追加：日本語・英語・答え・理由')],
         [t('Missions', 'ミッション'), 'simulation/missions/missions.ts', t('Destination, time limit, reward; errand = shopping list and where to bring it', '目的地・制限時間・報酬。errand＝買い物リストと届け先')],
         [t('Shops and products', '店と商品'), 'simulation/player/shops.ts', t('PRODUCTS, and which building is a shop. The room is drawn in world/shopRoom.ts', 'PRODUCTS と店になる建物。店内の描画は world/shopRoom.ts')],
-        [t('Getting out and walking', '降車と徒歩'), 'simulation/player/OnFoot.ts', t('Walking, basket, till. stayReason() in the engine decides when you must stay in the car', '歩行・かご・レジ。降りられない条件はエンジンの stayReason()')],
+        [t('Getting out and walking', '降車と徒歩'), 'simulation/player/OnFoot.ts', t('Walking, basket, till. stayReason() in the engine decides when you must stay in the car (always above 0 km/h), and a vehicle left standing gets the PARKED input', '歩行・かご・レジ。降りられない条件はエンジンの stayReason()（0 km/h でなければ常に不可）。止めた車両には PARKED の入力を与える')],
         [t('Reaction-test hazards', '反応テストの危険'), 'simulation/skilltest/hazardTest.ts', t('Add to HazardKind, start it in tryStart', 'HazardKind に追加し、tryStart で開始')],
       ],
     ],

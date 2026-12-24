@@ -140,7 +140,7 @@ export function ControlsPage() {
   ];
 
   const foot: Row[] = [
-    ['F', t('Stop first, then get out. On foot the same key does what the button on screen says: go into a shop, take something, pay, leave, get back in', '停止してから車を降りる。徒歩中は画面のボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
+    ['F', t('Stop completely (0 km/h), then get out or off. On foot the same key does what the button on screen says: go into a shop, take something, pay, leave, get back in', '完全に停止（0 km/h）してから降りる。徒歩中は画面のボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
     ['W · S', t('Walk forward / back', '前へ・後ろへ歩く')],
     ['A · D', t('Turn left / right', '左・右を向く')],
     ['Space', t('Run (outside the shop)', '走る（店の外）')],

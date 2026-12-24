@@ -145,6 +145,9 @@ interface SimUiState {
   toggleMap: () => void;
   setPhase: (p: SessionPhase) => void;
   setCameraMode: (m: CameraMode) => void;
+  /** On foot: through one's own eyes, or from behind. Apart from cameraMode, so the car's view is kept. */
+  footEyes: boolean;
+  setFootEyes: (on: boolean) => void;
   toggleDebug: () => void;
   setHud: (h: HudSnapshot) => void;
   pushEvent: (e: BehaviourEvent) => void;
@@ -230,6 +233,8 @@ export const useSimStore = create<SimUiState>((set) => ({
   toggleMap: () => set((s) => ({ mapExpanded: !s.mapExpanded })),
   setPhase: (phase) => set({ phase }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
+  footEyes: false,
+  setFootEyes: (footEyes) => set({ footEyes }),
   toggleDebug: () => set((s) => ({ showDebug: !s.showDebug })),
   setHud: (hud) => set({ hud }),
   pushEvent: (e) => set((s) => ({ recentEvents: [e, ...s.recentEvents].slice(0, 12) })),

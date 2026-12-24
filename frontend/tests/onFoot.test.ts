@@ -3,6 +3,7 @@ import { PHYSICS_HZ, SimulationEngine } from '../src/simulation/engine/Simulatio
 import { MISSIONS } from '../src/simulation/missions/missions';
 import { FREE_DRIVE, type ScenarioConfig } from '../src/simulation/scenarios/types';
 import { SHELVES, SPOTS, TILL } from '../src/simulation/player/shops';
+import { VEHICLE_MODELS } from '../src/simulation/vehicles/catalog';
 import type { Vec2 } from '../src/utils/math';
 
 const quiet = (x: Partial<ScenarioConfig> = {}): ScenarioConfig => ({ ...FREE_DRIVE, traffic: { ...FREE_DRIVE.traffic, density: 'none' }, pedestrians: { ...FREE_DRIVE.pedestrians, density: 'none' }, ...x });
@@ -122,4 +123,78 @@ describe('staying in the car', () => {
     expect(e.interact()).not.toBeNull();
     expect(e.walker).toBeNull();
   });
+});
+
+describe('a vehicle left standing', () => {
+  for (const vehicleId of ['compact-rhd', 'motorcycle', 'scooter', 'bicycle', 'ebike'])
+    for (const transmission of ['AT', 'MT'] as const)
+      for (const reverse of [false, true])
+        it(`${vehicleId} ${transmission}${reverse ? ', left in reverse' : ''}: stays where it was, and does not back away with its rider`, () => {
+          const e = new SimulationEngine(quiet({ vehicleId } as Partial<ScenarioConfig>));
+          const v = e.vehicle;
+          v.transmission = transmission;
+          if (reverse) {
+            v.gear = 'R';
+            v.mtGear = -1;
+          }
+          run(e, 0.5);
+          expect(e.interact()).toBeNull();
+          const at = { ...v.pos };
+          const still = () => Math.hypot(v.pos.x - at.x, v.pos.z - at.z);
+          run(e, 5);
+          // Walking about, forwards and backwards, moves the person only.
+          e.setControls({ ...IDLE, down: true });
+          run(e, 3);
+          e.setControls({ ...IDLE, up: true });
+          run(e, 3);
+          expect(still()).toBeLessThan(0.02);
+          expect(v.gear).toBe('D');
+          // Back in, with a walking key still held: nothing moves until it is let go.
+          e.walker!.pos = { x: v.pos.x - Math.cos(v.yaw) * -1.3, z: v.pos.z + Math.sin(v.yaw) * -1.3 };
+          for (let k = 0; k < 8 && e.footAction()?.kind !== 'get_in'; k++) e.walker!.pos = { x: v.pos.x + Math.cos(k) * 1.3, z: v.pos.z + Math.sin(k) * 1.3 };
+          expect(e.footAction()?.kind).toBe('get_in');
+          e.setControls({ ...IDLE, down: true });
+          e.interact();
+          e.autoStart();
+          run(e, 3);
+          expect(still()).toBeLessThan(0.02);
+          e.setControls(IDLE);
+          run(e, 0.3);
+          e.setControls({ ...IDLE, up: true });
+          run(e, 3);
+          expect(v.vx).toBeGreaterThan(1);
+        });
+});
+
+describe('getting out only at 0 km/h', () => {
+  for (const { id } of VEHICLE_MODELS)
+    it(`${id}: F does nothing while moving, however slowly, and works once stopped`, () => {
+      const e = new SimulationEngine(quiet({ vehicleId: id }));
+      const v = e.vehicle;
+      run(e, 0.5);
+      const kerb = { ...v.pos };
+      for (const speed of [12, 3, 0.5, 0.1, -0.1, -1]) {
+        v.vx = speed;
+        expect(e.interact()?.en).toContain('0 km/h');
+        expect(e.walker).toBeNull();
+        expect(v.vx).toBe(speed);
+      }
+      // Pulling away, then coasting and braking to a stop with the real keys.
+      v.vx = 0;
+      e.setControls({ ...IDLE, up: true });
+      run(e, 2);
+      expect(e.interact()).not.toBeNull();
+      e.setControls({ ...IDLE, down: true });
+      for (let i = 0; i < 10 * PHYSICS_HZ && v.vx > 0; i++) {
+        expect(e.interact()).not.toBeNull();
+        e.fixedStep();
+      }
+      e.setControls(IDLE);
+      run(e, 0.5);
+      expect(Math.abs(v.vx)).toBe(0);
+      Object.assign(v.pos, kerb); // the test drive may have ended in a junction, where nobody may get out
+      run(e, 0.1);
+      expect(e.interact()).toBeNull();
+      expect(e.walker).not.toBeNull();
+    });
 });

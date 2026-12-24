@@ -8,7 +8,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 **⬇ The game for Windows and Mac: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
 **🎬 Release trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (recorded in the simulator with `frontend/trailer.html`).
 
-![Driver's view in the town](docs/screenshots/town-cockpit.jpg)
+![Driver's view in the town](frontend/public/img/town-cockpit.jpg)
 
 ## Highlights
 
@@ -168,25 +168,42 @@ Alphard is CC BY-NC-SA, so no commercial use). Authors and licences are listed o
 [About page](https://michi-driving-sim.vercel.app/about) and in
 [CREDITS.md](CREDITS.md). Roads, buildings and sounds are generated in code.
 
+## The four maps
+
+Rivers and bridges on every map, and traffic lights at the junctions. The road map is the game's own (press **M** while driving).
+
+| Map | On the road | From the air | Road map |
+| --- | --- | --- | --- |
+| **桜ヶ丘 Driving school**<br>The training course and campus, with a small town and a river around them | ![桜ヶ丘 Driving school on the road](frontend/public/img/maps/school.jpg) | ![桜ヶ丘 Driving school from the air](docs/screenshots/air-school.jpg) | ![桜ヶ丘 Driving school road map](docs/screenshots/plan-school.jpg) |
+| **桜ヶ丘 Town**<br>Homes, shops, offices, a hospital, two rivers and their bridges | ![桜ヶ丘 Town on the road](frontend/public/img/maps/town.jpg) | ![桜ヶ丘 Town from the air](docs/screenshots/air-town.jpg) | ![桜ヶ丘 Town road map](docs/screenshots/plan-town.jpg) |
+| **Mega city**<br>Wide avenues between skyscrapers, a river and a canal | ![Mega city on the road](frontend/public/img/maps/mega-city.jpg) | ![Mega city from the air](docs/screenshots/air-mega-city.jpg) | ![Mega city road map](docs/screenshots/plan-mega-city.jpg) |
+| **Countryside**<br>Rice fields, hamlets, rivers, hills and a mountain road | ![Countryside on the road](frontend/public/img/maps/countryside.jpg) | ![Countryside from the air](docs/screenshots/air-countryside.jpg) | ![Countryside road map](docs/screenshots/plan-countryside.jpg) |
+
 ## Screenshots
 
-| Choose a car, motorbike or bicycle | Riding the city bicycle |
-| --- | --- |
-| ![Vehicle picker](frontend/public/img/features/vehicle-picker.jpg) | ![Bicycle](frontend/public/img/features/bicycle-ride.jpg) |
-| **AI cyclist in traffic** | **Cycling slowly on the pavement among pedestrians** |
-| ![AI cyclist](frontend/public/img/features/ai-cyclists.jpg) | ![Pedestrians](frontend/public/img/features/pedestrians.jpg) |
-| **Electric-assist bicycle** | **Battery empty: recharge or pedal on** |
-| ![E-bike](frontend/public/img/features/ebike-picker.jpg) | ![Battery empty](frontend/public/img/features/ebike-battery-empty.jpg) |
-| **Big motorbikes: 1000 cc sports and 1300 cc cruiser** | **E-bike battery gauge while riding** |
-| ![Big bikes](frontend/public/img/features/heavy-bikes.jpg) | ![E-bike ride](frontend/public/img/features/ebike-ride.jpg) |
+Taken from the current version with `frontend/scripts/screenshots.mjs`.
 
-| Driving-school course | Driver's view at the school |
+| Driver’s view in the town | Driver’s view at the school |
 | --- | --- |
-| ![Driving school](docs/screenshots/school-course.jpg) | ![School cockpit](docs/screenshots/school-cockpit.jpg) |
-| **Garage: choose your car** | **Town streets** |
-| ![Garage](docs/screenshots/garage.jpg) | ![Town](docs/screenshots/town-street.jpg) |
-| **Mission complete: reward breakdown** | **Results dashboard** |
-| ![Mission complete](docs/screenshots/mission-complete.jpg) | ![Results](docs/screenshots/results.jpg) |
+| ![Driver’s view in the town](frontend/public/img/town-cockpit.jpg) | ![Driver’s view at the school](docs/screenshots/school-cockpit.jpg) |
+| **Driving-school course** | **A mission: destination, countdown and navigation** |
+| ![Driving-school course](frontend/public/img/school-course.jpg) | ![A mission: destination, countdown and navigation](frontend/public/img/guide/7-mission.jpg) |
+| **Choose a car, motorbike or bicycle** | **Choose the place** |
+| ![Choose a car, motorbike or bicycle](frontend/public/img/features/vehicle-picker.jpg) | ![Choose the place](frontend/public/img/guide/1-place.jpg) |
+| **Big motorbike** | **Motorbike rider’s view** |
+| ![Big motorbike](frontend/public/img/features/heavy-bikes.jpg) | ![Motorbike rider’s view](frontend/public/img/features/motorbike-rider-view.jpg) |
+| **City bicycle** | **Bicycle rider’s view** |
+| ![City bicycle](frontend/public/img/features/bicycle-ride.jpg) | ![Bicycle rider’s view](frontend/public/img/features/bicycle-rider-view.jpg) |
+| **E-bike with battery gauge** | **E-bike battery empty: recharge or pedal on** |
+| ![E-bike with battery gauge](frontend/public/img/features/ebike-ride.jpg) | ![E-bike battery empty: recharge or pedal on](frontend/public/img/features/ebike-battery-empty.jpg) |
+| **AI cyclist in traffic** | **Pedestrians** |
+| ![AI cyclist in traffic](frontend/public/img/features/ai-cyclists.jpg) | ![Pedestrians](frontend/public/img/features/pedestrians.jpg) |
+| **River and bridges in the town** | **Roadworks: somewhere else in every drive** |
+| ![River and bridges in the town](frontend/public/img/features/river-bridge.jpg) | ![Roadworks: somewhere else in every drive](frontend/public/img/features/roadworks.jpg) |
+| **Get out and shop** | **Hospital and its car park** |
+| ![Get out and shop](frontend/public/img/features/shop.jpg) | ![Hospital and its car park](frontend/public/img/features/hospital-parking.jpg) |
+| **Mission complete: reward breakdown** | **Results after a drive** |
+| ![Mission complete: reward breakdown](frontend/public/img/guide/8-mission-done.jpg) | ![Results after a drive](frontend/public/img/guide/9-results.jpg) |
 
 ## Quick start (also: run it offline)
 
@@ -250,7 +267,7 @@ npm run dev        # http://localhost:5173
 | T / Y | Time of day / weather (clear → rain → snow → fog) |
 | B · V · H | Rules manual · violations · key help |
 | N | Mute |
-| F | Get out when stopped (not in lessons or tests) · on foot: enter a shop, take, pay, get back in |
+| F | Get out or off, only at 0 km/h (not in lessons or tests) · on foot: enter a shop, take, pay, get back in |
 | On foot | W / S walk · A / D turn · Space run · C view |
 | F · I · Shift | Start-up routine: seatbelt · engine (brake held) · P → D |
 | Enter | Do the pre-drive checklist for me (lessons) |

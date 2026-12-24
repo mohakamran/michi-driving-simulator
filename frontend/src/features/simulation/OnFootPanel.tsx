@@ -79,10 +79,9 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
       );
     // At a standstill: near a shop, or where the errand wants you to get out.
     const v = engine.vehicle;
-    const still = Math.hypot(v.vx, v.vy) < 0.3;
     const shopNear = engine.shops.some((s) => Math.hypot(s.door.x - v.pos.x, s.door.z - v.pos.z) < 40);
     const shopping = engine.mission?.stage === 'shop';
-    if (engine.stayReason() || !still || engine.simTime < 4 || (!shopNear && !shopping)) return shopping ? <p className={`${bottom} rounded-lg bg-slate-950/80 px-4 py-2 text-sm text-white`}>{t('Park in the car park, then press F to get out.', '駐車場に止めて、F キーで車を降りましょう。')}</p> : null;
+    if (engine.stayReason() || engine.simTime < 4 || (!shopNear && !shopping)) return shopping ? <p className={`${bottom} rounded-lg bg-slate-950/80 px-4 py-2 text-sm text-white`}>{t('Park in the car park and stop completely, then press F to get out.', '駐車場に入れて完全に停止し、F キーで車を降りましょう。')}</p> : null;
     return (
       <button type="button" onClick={onAct} className={`${bottom} ${button}`}>
         <Key>F</Key> {engine.params.kind && engine.params.kind !== 'car' ? t('Get off', '降りる') : t('Get out', '車を降りる')}

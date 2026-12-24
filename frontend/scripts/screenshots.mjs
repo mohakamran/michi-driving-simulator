@@ -10,6 +10,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '../public/img');
+/** `readme/…` pictures are only for the README: kept out of the website and the downloads. */
+const README = path.resolve(import.meta.dirname, '../../docs/screenshots');
+const fileOf = (name) => (name.startsWith('readme/') ? path.join(README, `${name.slice(7)}.jpg`) : path.join(ROOT, `${name}.jpg`));
 const BASE = process.env.BASE ?? 'http://localhost:5173';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PI = Math.PI;
@@ -38,7 +41,18 @@ const SHOTS = {
   'maps/countryside': { setup: { mapId: 'jp-country-01', vehicleId: 'kei-wagon' }, at: [141.3, 116.7, 0], view: '[[139.3, 2, 107.2], [143.3, 2.2, 136.7], 52]' },
   'maps/mega-city': { setup: { mapId: 'jp-city-01', vehicleId: 'hybrid' }, at: [-90, -4.875, PI / 2], view: '[[-97.5, 1.4, 0.5], [-68, 7, -20], 58]' },
   'maps/school': { setup: { mapId: SCHOOL }, view: '[[150, 24, 44], [84, 0, -34], 50]' },
+  // From the air, for the map table in the README.
+  'readme/air-school': { setup: { mapId: SCHOOL }, view: '[[-190, 170, 330], [5, 0, 10], 50]' },
+  'readme/air-town': { view: '[[-190, 170, 330], [5, 0, 10], 50]' },
+  'readme/air-mega-city': { setup: { mapId: 'jp-city-01' }, view: '[[-140, 260, 520], [110, 0, 40], 50]' },
+  'readme/air-countryside': { setup: { mapId: 'jp-country-01' }, view: '[[-210, 210, 380], [60, 0, -60], 52]' },
+  // `plan`: the whole of the game's own map (M).
+  'readme/plan-school': { setup: { mapId: SCHOOL }, plan: true },
+  'readme/plan-town': { plan: true },
+  'readme/plan-mega-city': { setup: { mapId: 'jp-city-01' }, plan: true },
+  'readme/plan-countryside': { setup: { mapId: 'jp-country-01' }, plan: true },
   'town-cockpit': { cam: 'driver', at: [-62, -4.875, PI / 2], speed: 9 },
+  'readme/school-cockpit': { setup: { mapId: SCHOOL }, cam: 'driver', speed: 6, wait: 3 },
   'school-course': { setup: { mapId: SCHOOL }, cam: 'chase', speed: 6, wait: 3 },
   'guide/1-place': { menu: 0 },
   'guide/2-mode': { menu: 1, setup: { mapId: SCHOOL } },
@@ -143,19 +157,25 @@ try {
       await z((s.wait ?? 2.2) * 1000);
       if (s.after) await js(`clearInterval(window.__hold);${s.after}`);
     }
+    if (s.plan) {
+      const data = await js(`const { mapBase } = await import('/src/features/simulation/Minimap.tsx'); const b = mapBase(e); const c = document.createElement('canvas'); c.width = 960; c.height = Math.round((960 * b.height) / b.width); const g = c.getContext('2d'); g.fillStyle = '#2f3a2f'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88).split(',')[1];`);
+      fs.writeFileSync(fileOf(name), Buffer.from(data, 'base64'));
+      console.log(name);
+      continue;
+    }
     if (s.near) await js(`const p=${s.near};window.__p=p;Object.assign(e.vehicle.pos,{x:p.x-Math.sin(p.yaw)*22,z:p.z-Math.cos(p.yaw)*22});await z(1500);`);
     const view = s.near ? `(()=>{const p=window.__p,f=[Math.sin(p.yaw),Math.cos(p.yaw)];return [[p.x+f[0]*${s.dist}-f[1]*2,1.75,p.z+f[1]*${s.dist}+f[0]*2],[p.x,1.05,p.z],52]})()` : s.view;
     if (view) {
       await js(`await window.__sheet('shot-${name.replace('/', '-')}', [${view}], 1, 0.8);`);
-      fs.mkdirSync(path.dirname(path.join(ROOT, name)), { recursive: true });
+      fs.mkdirSync(path.dirname(fileOf(name)), { recursive: true });
       const made = path.join(ROOT, `../video/dev-shot-${name.replace('/', '-')}.jpg`);
-      fs.renameSync(made, path.join(ROOT, `${name}.jpg`));
+      fs.renameSync(made, fileOf(name));
       console.log(name);
       continue;
     }
     if (s.clean) await js(`const big=[...document.querySelectorAll('canvas')].sort((a,b)=>b.width*b.height-a.width*a.height)[0];const st=document.createElement('style');st.textContent='body *{visibility:hidden!important}.shot-view{visibility:visible!important}';document.head.append(st);big.classList.add('shot-view');await z(200);`);
     const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
-    const file = path.join(ROOT, `${name}.jpg`);
+    const file = fileOf(name);
     fs.writeFileSync(file, Buffer.from(result.data, 'base64'));
     console.log(name, `${Math.round(fs.statSync(file).size / 1024)} kB`);
   }

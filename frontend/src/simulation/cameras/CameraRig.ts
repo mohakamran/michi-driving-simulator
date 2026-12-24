@@ -54,6 +54,7 @@ export class CameraRig {
   private smoothYaw = 0;
   private smoothHeight = 0;
   private initialised = false;
+  private snapping = false;
   private readonly look = new THREE.Vector3();
   private readonly tmpEuler = new THREE.Euler();
   private readonly tmpQuat = new THREE.Quaternion();
@@ -93,14 +94,19 @@ export class CameraRig {
     return this.mode === 'driver' || SEATS.includes(this.mode);
   }
 
+  /** Jump straight to the view (also its zoom and head position) instead of gliding there. */
   snap(): void {
     this.initialised = false;
+    this.snapping = true;
   }
 
   update(cam: THREE.PerspectiveCamera, t: CameraTarget, dt: number): void {
     if (!this.initialised) {
       this.smoothYaw = t.yaw;
       this.smoothHeight = t.y;
+      this.lookYaw = this.lookTarget.yaw;
+      this.lookPitch = this.lookTarget.pitch;
+      this.head.set(0, 0, 0);
       this.initialised = true;
     }
     const k = 1 - Math.exp(-dt * 4.5);
@@ -234,9 +240,10 @@ export class CameraRig {
       cam.near = 1;
     }
     cam.updateProjectionMatrix();
+    this.snapping = false;
   }
 
   private setFov(cam: THREE.PerspectiveCamera, fov: number) {
-    cam.fov += (fov - cam.fov) * 0.1;
+    cam.fov += (fov - cam.fov) * (this.snapping ? 1 : 0.1);
   }
 }

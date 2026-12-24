@@ -255,6 +255,8 @@ export function DrivePage() {
 
   const cycleCamera = useCallback(() => {
     const s = useSimStore.getState();
+    // On foot the key switches the walker's view only: the vehicle keeps the view it was left with.
+    if (engine.walker) return s.setFootEyes(!s.footEyes);
     s.setCameraMode(nextCamera(s.cameraMode, (engine.params.kind ?? 'car') === 'car'));
   }, [engine]);
 

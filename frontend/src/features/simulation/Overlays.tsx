@@ -43,7 +43,7 @@ export const controls = (t: T): [string, string][] => [
   [t('Mouse drag', 'マウスドラッグ'), t('Look around in the driver view', '運転席から見回す')],
   ['B', t('Rules manual (traffic rules, fines, police)', '交通ルール手帳（ルール・反則金・警察）')],
   ['N', t('Mute / unmute all sound', '音のオン / オフ')],
-  ['F', t('Get out of the vehicle (stopped, free drive and missions only) · on foot: enter a shop, take, pay, get back in', '車を降りる（停止中・自由走行とミッションのみ）· 徒歩中：店に入る・取る・支払う・車に乗る')],
+  ['F', t('Get out of the vehicle (only at 0 km/h, free drive and missions only) · on foot: enter a shop, take, pay, get back in', '車を降りる（0 km/h のとき・自由走行とミッションのみ）· 徒歩中：店に入る・取る・支払う・車に乗る')],
   [t('On foot', '徒歩'), t('W / S walk · A / D turn · Space run · C view', 'W / S 歩く · A / D 向きを変える · スペース 走る · C 視点')],
   ['F · I · Shift', t('Starting the car (lessons, and after getting back in): seatbelt · engine (brake held) · P → D', '発進準備（教習、乗り直したとき）：シートベルト · エンジン（ブレーキを踏んで） · P → D')],
   ['Enter', t('Starting the car: do it all for me (skip the checklist)', '発進準備：自動で行う（手順を省略）')],

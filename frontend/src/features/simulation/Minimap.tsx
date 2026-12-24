@@ -10,7 +10,7 @@ const ASPECT_COLOUR: Record<string, string> = { green: '#14d39a', yellow: '#ffb3
 
 const bases = new WeakMap<SimulationEngine, HTMLCanvasElement>();
 /** The static map (roads, blocks, buildings), drawn once per engine: also used by the car's navigation screen. */
-function mapBase(engine: SimulationEngine): HTMLCanvasElement {
+export function mapBase(engine: SimulationEngine): HTMLCanvasElement {
   let c = bases.get(engine);
   if (!c) bases.set(engine, (c = renderBase(engine)));
   return c;

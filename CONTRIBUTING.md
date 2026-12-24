@@ -36,6 +36,9 @@ npm test           # unit and integration tests (Vitest)
 npm run build      # type-check, production build and the offline zip
 ```
 
+For the C++ game (`michi-cpp/`), run `michi-cpp/tests/run.sh`. GitHub then builds and plays the Mac and the Windows game
+from your change; you do not need both computers. See [One change, every version](docs/ONE-PRODUCT.md).
+
 ## Guidelines
 
 - **TypeScript, no new dependencies** unless discussed first — the simulator is self-contained.

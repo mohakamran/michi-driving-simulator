@@ -48,7 +48,7 @@ async function badge(){const g=new T.Group(),R=.86;
   return g})}
 function word(){const g=new T.Group(),k=.0105,ox=-michiW/2;michi.forEach(c=>{const sh=shapes(c,k,ox,-36);g.add(ex(sh,.10,.03,chrome,.03));const back=ex(sh,.10,.055,M(0xd3141f,{roughness:.25}),-.06);g.add(back)});return g}
 const cam=new T.PerspectiveCamera(24,W/H,.1,50);
-const g=mode=='word'?word():await badge(); s.add(g); g.rotation.set(mode=='word'?-.10:-.06,mode=='word'?.10:.14,0);
-cam.position.set(0,0,mode=='word'?3.45:5.05);cam.lookAt(0,0,0);
+const g=mode=='word'?word():await badge(); s.add(g); g.rotation.set(mode=='word'?-.10:-.06,mode=='word'?-.03:.14,0);
+cam.position.set(0,0,mode=='word'?3.9:5.05);cam.lookAt(0,0,0);
 r.render(s,cam);r.render(s,cam);document.title='done';
 </script>

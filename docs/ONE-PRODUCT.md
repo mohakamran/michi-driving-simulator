@@ -1,6 +1,22 @@
 # One product: MICHI in C++
 
-A plan, not yet carried out. Written 25 December 2026.
+A plan, being carried out. Written 25 December 2026.
+
+## One change, every version
+
+A change to the C++ game is written once. `.github/workflows/game.yml` takes it to every desktop system:
+
+1. **rules**: the simulation is checked. If a check fails, nothing is built.
+2. **mac** and **windows**: the same code is built on both. Each game is then played by a script, which must drive the car
+   and take the pictures. The pictures can be looked at on the run's page.
+3. **publish**: only from `main`, and only when both work, the two installers go into one release. Mac and Windows can
+   therefore never offer different versions.
+
+Changed a map, model, sky or voice? Run `michi-cpp/tools/put-assets.sh` and commit `assets.version` with your change.
+
+**The browser version is not part of this yet.** It is a separate program in TypeScript, so a change in C++ does not reach
+it, and a change there does not reach the desktop games. Step 6 below closes that gap by building the C++ game for the
+browser too, as one more job in the same workflow.
 
 ## What each version is for
 
@@ -18,7 +34,7 @@ the browser version.
 ## Where the C++ game stands
 
 - About 7,800 lines. The simulation (`src/sim`) has no graphics and nothing from the Mac in it, so Windows can use it as it is.
-- Made for the Mac only: the window, the sound, the USB wheels, the dashboard drawing and the picture loading. Windows needs its own of each.
+- Window, sound, USB wheels, instrument drawing and picture loading exist once for each system (`*_mac.mm`, `*_win.cpp`). Everything else is shared.
 - The maps and vehicles are still exported from the browser version. That has to turn round, or developers cannot change a map without it.
 - The Mac game is 141 MB to download and 471 MB unpacked: maps and vehicles 309, light and sky 123, surfaces 19, voice 10.
 - Only in the browser version today: experiments, PDF reports, missions, skill tests, shops.
@@ -49,6 +65,6 @@ the browser version.
 
 ## What needs a decision from the owner
 
-- Putting the C++ code into the public repository.
-- Downloading Filament for Windows (873.6 MB) on GitHub's machine, not on this computer.
-- Later, for step 6: downloading Emscripten and the Filament source.
+- For step 6: downloading Emscripten and the Filament source, on GitHub's machine. Filament's ready-made web package is for
+  JavaScript only, so the engine has to be compiled for C++ in the browser.
+- When the Download page changes over to the C++ game.

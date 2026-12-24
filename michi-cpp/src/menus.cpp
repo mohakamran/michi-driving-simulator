@@ -12,7 +12,7 @@ static void logo(float x, float y, float s) { // the chrome badge and name, rend
     if (Texture *tx = G.texture(f, false)) dl()->AddImage((ImTextureID)(intptr_t)tx, {px * S, py * S}, {(px + pw) * S, (py + ph) * S});
   };
   pic("logo/badge.png", x - 8 * s, y - 14 * s, 116 * s, 116 * s);
-  pic("logo/word.png", x + 116 * s, y - 14 * s, 262 * s, 262 * s * 310 / 900);
+  pic("logo/word.png", x + 130 * s, y - 2 * s, 250 * s, 250 * s * 269 / 900); // a clear space between badge and name
 }
 static std::string wheelButton(int b) {
   static const char *H4[] = {"Hat ↑", "Hat →", "Hat ↓", "Hat ←"};
@@ -46,7 +46,7 @@ void Game::drawLoading() {
   float w = W / S, h = H / S;
   gradient(0, 0, w, h, 0x101a55, 0x3b1552);
   petals();
-  logo(w / 2 - 170, h / 2 - 110, 1.25f);
+  logo(w / 2 - 232, h / 2 - 110, 1.25f);
   const char *en[] = {"Opening the school gate…", "Building the course…", "Calling the other drivers…", "Washing your car…", "Switching on the signals…"}, *jp[] = {"教習所の門を開けています…", "コースを作っています…", "ほかの車を呼んでいます…", "あなたの車を洗っています…", "信号をつけています…"};
   bool going = goingTo >= 0;
   int k = going ? std::min(goingTick, 4) : std::min(stage, 4);
@@ -65,7 +65,7 @@ void Game::menuMain() {
   ui::page(1, true);
   backdrop(540, "", "");
   logo(56, 44, .94f);
-  text(bold, 20, 172, 122, rgb(0xffd4de), t("DRIVE IN JAPAN", "日本を走るドライビングゲーム"));
+  text(bold, 20, 179, 121, rgb(0xffd4de), t("DRIVE IN JAPAN", "日本を走るドライビングゲーム"));
   float x = 56, y = 168, w0 = 474;
   if (card(x, y, w0, 146, Ic::Wheel, t("PLAY", "あそぶ"), t("Four maps: school, town, countryside, city", "教習所・街・田舎・大都市の4つのマップ"), RED, PINK, true)) go(Screen::Maps);
   y += 162;

@@ -1,7 +1,8 @@
 # MICHI C++ — the 3-D game for the desktop
 
 The game, written in C++ with a modern graphics engine: four maps (driving school, town, countryside, big city).
-It runs on the Mac today. Windows is planned: see `../docs/ONE-PRODUCT.md`. The website keeps the browser version, for research.
+One code for Mac and Windows; the Windows version is new and has not been tried on a player's computer yet. The website keeps
+the browser version, for research. How a change reaches every system: `../docs/ONE-PRODUCT.md`.
 
 ![Browser version on the left, C++ version on the right](docs/compare.jpg)
 
@@ -49,10 +50,13 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 3. `tools/get-assets.sh` fetches the maps, models, skies and voices (about 140 MB).
 4. `./build.sh`, then `mac/package.sh`.
 
+On Windows: the Windows package of Filament, Visual Studio 2022 with clang, then the build commands in
+`../.github/workflows/game.yml`. You need no Windows computer to change the game: GitHub builds and plays both versions.
+
 | Folder | Holds |
 | --- | --- |
 | `src/sim` | The simulation, 120 steps a second: vehicles, traffic, people, rules, lessons. No graphics. |
-| `src` | Picture, sound, menus and the Mac window |
+| `src` | Picture, sound and menus, shared. `*_mac.mm` and `*_win.cpp` hold what each system needs of its own |
 | `shaders/gen.py` | All materials |
 | `tools/logo` | Makes the badge and name (`logo.html` in a browser) |
 | `assets` | Map, models, surfaces, skies, voices |
@@ -61,5 +65,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 | `tools/record-voice.py` | Records new sentences of the instructor |
 | `tests/run.sh` | Checks of the simulation |
 | `tests/play.sh` | Plays a script without a window and takes pictures |
+| `tests/look.sh` | The check run on every system: drives, opens the menus, keeps the pictures |
+| `tools/put-assets.sh` | Publishes changed maps, models, skies or voices |
 
 Makers and licences of everything used: `assets/credits.txt`, also under Options → Credits. The minivan model may only be used non-commercially.

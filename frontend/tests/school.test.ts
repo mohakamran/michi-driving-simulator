@@ -31,7 +31,7 @@ describe('driving-school map', () => {
       expect(k === 'road' || k === 'intersection', `${ob.tag} at ${ob.shape.center.x},${ob.shape.center.z}`).toBe(false);
     }
     const e = new SimulationEngine({ ...SCHOOL, traffic: { ...SCHOOL.traffic, density: 'low' } });
-    expect(e.traffic.agents.length).toBe(8);
+    expect(e.traffic.agents.length).toBe(13);
     expect(e.laneGraph.lanes.every((l) => l.next.length > 0)).toBe(true);
   });
 
@@ -51,12 +51,12 @@ describe('driving-school map', () => {
   it('keeps every course apart from the roads, the canal and the other courses', () => {
     const net = new RoadNetwork(DRIVING_SCHOOL_MAP);
     const c = new CourseGeometry(DRIVING_SCHOOL_MAP);
-    const river = DRIVING_SCHOOL_MAP.river!;
+    const canal = DRIVING_SCHOOL_MAP.rivers![0];
     for (const { def, line } of c.pieces) {
       for (let s = 12; s < line.length - 12; s += 1) {
         const p = samplePolyline(line, s);
         const clear = def.width / 2 + 3; // at least 3 m of grass on both sides
-        expect(Math.abs(p.x - river.x) - river.width / 2, `${def.id} and the canal`).toBeGreaterThan(clear);
+        expect(Math.abs(p.x - canal.at) - canal.width / 2, `${def.id} and the canal`).toBeGreaterThan(clear);
         for (const r of net.roads) {
           const alongX = Math.abs(r.dir.x) > 0.5;
           const inside = alongX ? p.x > Math.min(r.start.x, r.end.x) && p.x < Math.max(r.start.x, r.end.x) : p.z > Math.min(r.start.z, r.end.z) && p.z < Math.max(r.start.z, r.end.z);

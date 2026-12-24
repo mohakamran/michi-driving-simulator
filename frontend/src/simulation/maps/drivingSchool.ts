@@ -1,23 +1,23 @@
+import { corner, flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 import type { Vec2 } from '../../utils/math';
 
 /**
- * Map 2 — driving-school course (場内コース) laid out like a standard Japanese
- * 指定自動車教習所: an outer loop (外周), a signalised crossroads and a
- * stop-controlled crossroads, a level crossing (踏切), and the skill elements
- * S字, 連続S字 (four bends), 狭いS字 (narrow), 大曲線 (wide curve), クランク, 坂道 (hill start), 縦列駐車 and 方向変換, and a canal crossed
- * on bridges. The town around the
- * fenced campus is generic Japanese housing.
+ * Map 2: driving-school course (場内コース) laid out like a standard Japanese 指定自動車教習所, with the small
+ * town round it: an outer loop (外周), signalised crossroads, junctions with flashing signals and 止まれ, a level
+ * crossing (踏切), the skill elements S字, 連続S字 (four bends), 狭いS字 (narrow), 大曲線 (wide curve), クランク,
+ * 坂道 (hill start), 縦列駐車 and 方向変換, and a canal crossed on bridges. Four gates lead out to the town.
  *
- * Layout (north = −Z):
+ * The course (north = −Z); the town roads are at x = −250, 200, 280 and z = ±180:
  *
- *   A ───── N1 ─────── N0 ─────────── B        z = −90
+ *                    ↑ north gate
+ *   A ───── N1(点) ── N0(点) ─────────── B        z = −90
  *   │       │(踏切)     │  S字   クランク  │
  *   │ 坂道   │          │                 │
- *   Wm(信)─ Y(止) ──── X(信号) ─────── Em(信)    z = 0
+ * ← Wm(信)─ Y(信) ──── X(信号) ─────── Em(信) →    z = 0
  *   │  校舎  │          │  縦列 / 方向変換   │
- *   D ───── S1(信) ──── S0 ─────────── C        z = +90
- *  x=−130  −60          0                130
+ *   D ───── S1(信) ──── S0(点) ───────── C        z = +90
+ *  x=−130  −60          0 ↓ south gate   130
  */
 const course = (id: string, name: string, from: string, to: string, limit: number): RoadDef => ({
   id,
@@ -68,27 +68,52 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   id: 'jp-school-01',
   kind: 'school',
   name: 'Driving-school course (場内コース)',
-  // A canal crosses the course: the outer loop and the centre road cross it on bridges (橋).
-  river: { x: -38, width: 9, name: 'Course canal', nameJa: '教習所の水路' },
+  trafficScale: 1.6,
+  pedestrianScale: 1.4,
+  // A canal crosses the course: the outer loop and the centre road cross it on bridges (橋). Beyond the fence
+  // run the Nogawa river and a stream that flows into it.
+  rivers: [
+    { axis: 'z', at: -38, width: 9, name: 'Course canal', nameJa: '教習所の水路' },
+    { axis: 'z', at: -190, width: 16, name: 'Nogawa River', nameJa: '野川' },
+    { axis: 'x', at: 138, width: 8, from: -182, name: 'Hotaru Stream', nameJa: 'ほたる川' },
+  ],
   // Wide junction mouths, and sweeping bends on the outer loop.
   junctionFlare: 3,
   bendRadius: 18,
-  bounds: { min: { x: -175, z: -135 }, max: { x: 175, z: 135 } },
+  bounds: { min: { x: -330, z: -250 }, max: { x: 350, z: 250 } },
   campus: { min: { x: -137, z: -97 }, max: { x: 137, z: 97 } },
   intersections: [
     { id: 'X', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['cw', 'ce'], signalTiming: { greenA: 22, greenB: 16, yellow: 3, allRed: 2, offset: 0, rightArrow: 5 }, crosswalks: true },
     { id: 'Y', position: { x: -60, z: 0 }, control: 'signal', signalGroupA: ['cww', 'cw'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 10 }, crosswalks: true },
-    { id: 'N0', position: { x: 0, z: -90 }, control: 'stop', stopRoads: ['xn'] },
-    { id: 'S0', position: { x: 0, z: 90 }, control: 'stop', stopRoads: ['xs'] },
-    { id: 'N1', position: { x: -60, z: -90 }, control: 'stop', stopRoads: ['yn'] },
-    // Signalised T-junctions on the outer loop (信号交差点), each with pedestrian crossings.
+    // 点滅信号: flashing red with 止まれ for the side roads, flashing yellow for the loop.
+    flashing('N0', 0, -90, ['xn', 'gate_n']),
+    flashing('S0', 0, 90, ['xs', 'gate_s']),
+    flashing('N1', -60, -90, ['yn']),
+    // Signalised junctions on the outer loop (信号交差点), each with pedestrian crossings.
     { id: 'S1', position: { x: -60, z: 90 }, control: 'signal', signalGroupA: ['o_s1', 'o_s2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 7 }, crosswalks: true },
     { id: 'Wm', position: { x: -130, z: 0 }, control: 'signal', signalGroupA: ['o_w1', 'o_w2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 15 }, crosswalks: true },
     { id: 'Em', position: { x: 130, z: 0 }, control: 'signal', signalGroupA: ['o_e1', 'o_e2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 3 }, crosswalks: true },
-    { id: 'A', position: { x: -130, z: -90 }, control: 'none' },
-    { id: 'B', position: { x: 130, z: -90 }, control: 'none' },
-    { id: 'C', position: { x: 130, z: 90 }, control: 'none' },
-    { id: 'D', position: { x: -130, z: 90 }, control: 'none' },
+    // The sweeping corners of the loop: lights for the pedestrian crossing.
+    corner('A', -130, -90, ['o_n1', 'o_w1'], 20),
+    corner('B', 130, -90, ['o_n3', 'o_e1'], 5),
+    corner('C', 130, 90, ['o_e2', 'o_s3'], 30),
+    corner('D', -130, 90, ['o_s1', 'o_w2'], 12),
+    // The town round the school.
+    corner('TNW', -250, -180, ['t_n1', 't_w1'], 8),
+    signal('TN', 0, -180, ['t_n1', 't_n2'], 20, 14, 4),
+    signal('TN2', 200, -180, ['t_n2', 't_n3'], 20, 14, 11),
+    corner('TNE', 280, -180, ['t_n3', 't_f1'], 22),
+    signal('TW', -250, 0, ['t_w1', 't_w2'], 20, 14, 17),
+    signal('TE1', 200, -90, ['t_e1', 't_e2'], 18, 12, 2),
+    signal('TE2', 200, 0, ['gate_e', 't_m'], 20, 16, 9, 5),
+    signal('TE3', 200, 90, ['t_e3', 't_e4'], 18, 12, 14),
+    signal('TF1', 280, -90, ['t_f1', 't_f2'], 18, 12, 6),
+    signal('TF2', 280, 0, ['t_f2', 't_f3'], 18, 12, 19),
+    signal('TF3', 280, 90, ['t_f3', 't_f4'], 18, 12, 25),
+    corner('TSW', -250, 180, ['t_s1', 't_w2'], 15),
+    signal('TS', 0, 180, ['t_s1', 't_s2'], 20, 14, 1),
+    signal('TS2', 200, 180, ['t_s2', 't_s3'], 20, 14, 13),
+    corner('TSE', 280, 180, ['t_s3', 't_f4'], 28),
   ],
   roads: [
     // Outer loop (外周), 40 km/h.
@@ -110,6 +135,30 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     course('ys', '西通り West road', 'Y', 'S1', 30),
     course('xn', '北通り North road', 'N0', 'X', 30),
     course('xs', '南通り South road', 'X', 'S0', 30),
+    // Through the four gates to the town.
+    course('gate_n', '北門通り North gate road', 'TN', 'N0', 30),
+    course('gate_s', '南門通り South gate road', 'S0', 'TS', 30),
+    course('gate_w', '西門通り West gate road', 'TW', 'Wm', 40),
+    course('gate_e', '東門通り East gate road', 'Em', 'TE2', 40),
+    course('t_n1', '北町通り Kitamachi Street', 'TNW', 'TN', 40),
+    course('t_n2', '北町通り Kitamachi Street', 'TN', 'TN2', 40),
+    course('t_n3', '北町通り Kitamachi Street', 'TN2', 'TNE', 40),
+    course('t_s1', '南町通り Minamimachi Street', 'TSW', 'TS', 40),
+    course('t_s2', '南町通り Minamimachi Street', 'TS', 'TS2', 40),
+    course('t_s3', '南町通り Minamimachi Street', 'TS2', 'TSE', 40),
+    course('t_w1', '川西通り Kawanishi Street', 'TNW', 'TW', 40),
+    course('t_w2', '川西通り Kawanishi Street', 'TW', 'TSW', 40),
+    course('t_e1', '東町通り Higashimachi Street', 'TN2', 'TE1', 40),
+    course('t_e2', '東町通り Higashimachi Street', 'TE1', 'TE2', 40),
+    course('t_e3', '東町通り Higashimachi Street', 'TE2', 'TE3', 40),
+    course('t_e4', '東町通り Higashimachi Street', 'TE3', 'TS2', 40),
+    course('t_f1', '山手通り Yamate Street', 'TNE', 'TF1', 40),
+    course('t_f2', '山手通り Yamate Street', 'TF1', 'TF2', 40),
+    course('t_f3', '山手通り Yamate Street', 'TF2', 'TF3', 40),
+    course('t_f4', '山手通り Yamate Street', 'TF3', 'TSE', 40),
+    course('t_m', '東門通り East gate road', 'TE2', 'TF2', 30),
+    course('t_l1', '桜小路 Sakura Lane', 'TE1', 'TF1', 30),
+    course('t_l2', '柳小路 Yanagi Lane', 'TE3', 'TF3', 30),
   ],
   midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 32, width: 4 }],
   railCrossings: [{ id: 'rail1', roadId: 'yn', s: 45, width: 6 }],
@@ -147,6 +196,9 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   reserved: [
     { id: 'school_building', min: { x: -125, z: 10 }, max: { x: -66, z: 84 } },
     { id: 'practice_lot', min: { x: 6, z: 6 }, max: { x: 124, z: 84 } },
+    { id: 'lecture_hall', min: { x: -32, z: 38 }, max: { x: -8, z: 82 } },
+    { id: 'workshop', min: { x: 8, z: -60 }, max: { x: 28, z: -26 } },
+    { id: 'canteen', min: { x: 108, z: -72 }, max: { x: 122, z: -28 } },
   ],
   zones: [],
   places: [
@@ -157,6 +209,10 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     { id: 'curve_entry', name: 'Wide curve entry', nameJa: '大曲線入口', position: { x: -24, z: -1.75 }, roadId: 'cw' },
     { id: 'slalom_entry', name: 'Four-bend S-curve entry', nameJa: '連続S字入口', position: { x: 63, z: -1.75 }, roadId: 'ce' },
     { id: 'narrow_entry', name: 'Narrow S-curve entry', nameJa: '狭いS字入口', position: { x: -84, z: -1.75 }, roadId: 'cww' },
+    { id: 'north_town', name: 'Kitamachi (north town)', nameJa: '北町', position: { x: 100, z: -178.25 }, roadId: 't_n2' },
+    { id: 'east_town', name: 'Higashimachi (east town)', nameJa: '東町', position: { x: 201.75, z: -45 }, roadId: 't_e2' },
+    { id: 'south_town', name: 'Minamimachi (south town)', nameJa: '南町', position: { x: 90, z: 178.25 }, roadId: 't_s2' },
+    { id: 'west_bank', name: 'Nogawa west bank', nameJa: '野川の西岸', position: { x: -248.25, z: 60 }, roadId: 't_w2' },
     { id: 'bridge', name: 'Canal bridge', nameJa: '水路の橋', position: { x: -38, z: 1.75 }, roadId: 'cw' },
   ],
   spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },

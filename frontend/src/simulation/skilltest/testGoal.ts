@@ -105,7 +105,7 @@ export function pickTestGoal(ctx: {
         return [{ place: { id: 'test_goal', name: b.en, nameJa: b.ja, position: rp.position, roadId: rp.roadId }, en: b.en, ja: b.ja, bay: b.bay, spot: b.spot }];
       })
     : [];
-  const kind: TestGoalKind = parkCands.length && rng.next() < 0.45 ? 'park' : 'point';
+  let kind: TestGoalKind = parkCands.length && rng.next() < 0.45 ? 'park' : 'point';
 
   // Named places (buildings) and random roadside points on every road.
   const pointCands = (): Cand[] => {
@@ -133,13 +133,18 @@ export function pickTestGoal(ctx: {
   for (let i = 0; i < nLegs; i++) {
     const last = i === nLegs - 1;
     const want = (ideal - total) / (nLegs - i);
-    const cands = last && kind === 'park' ? parkCands : pointCands();
-    const scored = cands
+    const plan = (cands: Cand[]) => cands
       .filter((c) => used.every((u) => Math.hypot(u.x - c.place.position.x, u.z - c.place.position.z) > 50))
       .map((c) => ({ c, m: navigator.plan(from.position, from.yaw, c.place)?.remainingM ?? null }))
       .filter((x): x is { c: Cand; m: number } => x.m !== null && x.m > 40);
+    let scored = last && kind === 'park' ? plan(parkCands) : plan(pointCands());
+    // No car park close enough for the time of the test: end at a place instead.
+    if (last && kind === 'park' && !scored.some((x) => x.m <= want * 1.5)) {
+      kind = 'point';
+      scored = plan(pointCands());
+    }
     if (!scored.length) break;
-    const fit = scored.filter((x) => x.m >= want * 0.7 && x.m <= want * 1.3);
+    const fit = scored.filter((x) => x.m >= want * 0.7 && x.m <= want * 1.2);
     const chosen = fit.length ? pick(fit) : scored.reduce((a, b) => (Math.abs(a.m - want) <= Math.abs(b.m - want) ? a : b));
     const n = legs.length + 1;
     const isGoal = last;

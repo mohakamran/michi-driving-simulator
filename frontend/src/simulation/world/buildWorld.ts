@@ -1,10 +1,10 @@
-import { animalSign, bigScreen, buildRailway, citySkyline, greenhouse, scarecrow, skyTower } from './mapProps';
+import { animalSign, bigScreen, buildMountains, buildRailway, citySkyline, greenhouse, scarecrow, skyTower, tunnelHill } from './mapProps';
 import { PedestrianSystem } from '../pedestrians/PedestrianSystem';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SimulationEngine } from '../engine/SimulationEngine';
-import { CURB_HEIGHT, leftOf } from '../maps/RoadNetwork';
-import type { Prop, WorldLayout } from './layout';
+import { CURB_HEIGHT, leftOf, WORLD_REACH } from '../maps/RoadNetwork';
+import type { Prop, Rect, WorldLayout } from './layout';
 import {
   QuadBatch,
   buildAsphalt,
@@ -12,8 +12,8 @@ import {
   buildBuildings,
   buildLinearProps,
   buildMarkings,
-  buildRiver,
-  riverBand,
+  buildRivers,
+  cutRects,
 } from './geometryBuilders';
 import {
   asphaltTexture,
@@ -67,7 +67,7 @@ import {
   buildPhoneBooth,
 } from './japaneseProps';
 import { batchStatic } from './staticBatch';
-import type { SignalAspect, SignalController } from '../traffic-lights/SignalController';
+import { FlashingSignal, type SignalAspect, type SignalController } from '../traffic-lights/SignalController';
 import { yawFromDir } from '../../utils/math';
 
 /** Lawns and plots lie just under the yards, lanes and fields drawn on them: always behind, or they flicker through from afar. */
@@ -111,7 +111,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
 
   // ── Ground & surfaces ──────────────────────────────────────────────────
   const groundTex = lotTexture().clone();
-  groundTex.repeat.set(160, 160);
+  groundTex.repeat.set(WORLD_REACH / 5, WORLD_REACH / 5);
   groundTex.needsUpdate = true;
   /** Ground materials that turn white under snow: [material, its texture, its colour]. */
   const snowMats: [THREE.MeshStandardMaterial, THREE.Texture | null, THREE.Color][] = [];
@@ -119,8 +119,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
     snowMats.push([m, m.map, m.color.clone()]);
     return m;
   };
-  const band = riverBand(net);
-  const ground = new THREE.Mesh(track(band ? groundWithGap(band.x0, band.x1) : new THREE.PlaneGeometry(1600, 1600)), snowy(track(std({ map: groundTex, color: '#8c9a72' }))));
+  const ground = new THREE.Mesh(track(groundAround(net.rivers)), snowy(track(std({ map: groundTex, color: '#8c9a72', polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 40 }))));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.03;
   ground.receiveShadow = opts.shadows;
@@ -137,7 +136,7 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
   const rural = isSchool || style === 'country';
   if (rural) {
     // 教習所: plain concrete footpaths and mown lawns inside the course, farmland around it.
-    ground.material = snowy(track(std({ map: groundTex, color: '#7f9a62' })));
+    ground.material = snowy(track(std({ map: groundTex, color: '#7f9a62', polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 40 })));
     // Country roads have a trodden grass verge instead of a paved footway.
     mesh(blocks.paving, snowy(track(std(style === 'country' ? { map: lotTexture(), color: '#8d9a62' } : { map: concreteTexture() }))));
     const lawnTex = grassTexture().clone();
@@ -152,7 +151,6 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
     }
     if (!paddy.empty) mesh(paddy.build(), snowy(track(std({ map: paddyTexture(), roughness: 0.55 }))));
     if (!field.empty) mesh(field.build(), snowy(track(std({ map: fieldTexture() }))));
-    root.add(buildDistantHills(engine.map.bounds));
     if (engine.map.railZ !== undefined) root.add(buildRailway(engine.map, net, opts.shadows));
   } else {
     mesh(blocks.paving, snowy(track(std({ map: pavingTexture() }))));
@@ -161,12 +159,12 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
   }
   // 川: the river (town) or canal (school course), its stone embankments and the bridge decks.
-  const river = buildRiver(net);
+  const river = buildRivers(net);
   if (river) {
     const water = mesh(river.water, track(std({ color: '#3f6266', roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 })));
     water.receiveShadow = false;
     mesh(river.banks, track(std({ color: '#8f8a7e', roughness: 0.95 })));
-    mesh(river.decks, track(std({ color: '#b3afa5', roughness: 0.85 })), true, opts.shadows);
+    if (river.decks) mesh(river.decks, track(std({ color: '#b3afa5', roughness: 0.85 })), true, opts.shadows);
   }
   const grass = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
@@ -182,8 +180,15 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
       ? net.blocks.map((b) => ({ minX: b.min.x + b.sidewalk.minX, maxX: b.max.x - b.sidewalk.maxX, minZ: b.min.z + b.sidewalk.minZ, maxZ: b.max.z - b.sidewalk.maxZ }))
       : layout.groundAreas.filter((a) => a.kind === 'park_grass');
     if (lawns.length) {
-      const bare = [...layout.groundAreas.filter((a) => a.kind !== 'park_grass'), ...layout.buildings.map((b) => ({ minX: b.minX - 0.3, maxX: b.maxX + 0.3, minZ: b.minZ - 0.3, maxZ: b.maxZ + 0.3 }))];
-      lawn = buildGrass(net, lawns, bare, (x, z) => !!engine.course.locate({ x, z })?.paved || net.locate({ x, z }).kind !== 'offroad', opts.grass, rural ? '#7f9f52' : '#7c9a55');
+      // Rounded corners and the course elements: the only paved shapes that are not rectangles along a block.
+      const around = (pts: { x: number; z: number }[], m: number): Rect => ({ minX: Math.min(...pts.map((q) => q.x)) - m, maxX: Math.max(...pts.map((q) => q.x)) + m, minZ: Math.min(...pts.map((q) => q.z)) - m, maxZ: Math.max(...pts.map((q) => q.z)) + m });
+      const odd = [...net.corners.map((c) => around([c.centre], (c.outer ? Math.max(c.outer.x, c.outer.z) : c.r) + c.walk)), ...(engine.map.coursePieces ?? []).map((c) => around(c.points, c.width + 4))];
+      const hills = layout.props.filter((q) => q.kind === 'tunnel').map((q): Rect => {
+        const [hx, hz] = Math.abs(Math.sin(q.yaw)) > 0.5 ? [q.length! / 2, 45] : [45, q.length! / 2];
+        return { minX: q.pos.x - hx, maxX: q.pos.x + hx, minZ: q.pos.z - hz, maxZ: q.pos.z + hz };
+      });
+      const bare: Rect[] = [...net.rivers, ...hills, ...layout.groundAreas.filter((a) => a.kind !== 'park_grass'), ...layout.buildings.map((b) => ({ minX: b.minX - 0.3, maxX: b.maxX + 0.3, minZ: b.minZ - 0.3, maxZ: b.maxZ + 0.3 }))];
+      lawn = buildGrass(net, lawns, bare, odd, (x, z) => !!engine.course.locate({ x, z })?.paved || net.locate({ x, z }).kind !== 'offroad', opts.grass, rural ? '#7f9f52' : '#7c9a55');
       root.add(lawn.mesh);
       disposables.push(lawn);
     }
@@ -470,6 +475,16 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
           });
         }
         break;
+      case 'tunnel':
+        for (const p of props) {
+          const { group, light } = tunnelHill(p, opts.shadows);
+          nightMats.push([light, 2.2, 2.6]);
+          root.add(group);
+        }
+        break;
+      case 'gatepost':
+        instanced([{ geometry: track(new THREE.BoxGeometry(0.8, 1.9, 0.8).translate(0, 0.95, 0)), material: track(std({ color: '#8d8678', roughness: 0.9 })), local: new THREE.Matrix4() }], props);
+        break;
       case 'greenhouse':
         for (const p of props) root.add(greenhouse(p, opts.shadows));
         break;
@@ -591,8 +606,6 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
   }
 
   // ── Distant hills (horizon) ────────────────────────────────────────────
-  const hillMat = track(std({ color: '#55704a', roughness: 1, flatShading: true }));
-  const hillGeo = track(new THREE.ConeGeometry(1, 1, 7));
   // 航空障害灯: red obstacle lights on every building over 60 m.
   const high = layout.buildings.filter((b) => b.height > 60);
   if (high.length) {
@@ -603,21 +616,13 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
     root.add(im);
   }
   if (style === 'city') root.add(citySkyline(engine.map.bounds));
-  // The country map is wider than the hills' usual ring, and has its own.
-  for (let i = 0; i < (style === 'city' || style === 'country' ? 0 : 28); i++) {
-    const a = (i / 28) * Math.PI * 2;
-    const r = 520 + ((i * 37) % 9) * 22;
-    const h = 40 + ((i * 53) % 7) * 14;
-    const m = new THREE.Mesh(hillGeo, hillMat);
-    m.scale.set(150 + ((i * 29) % 5) * 30, h, 150);
-    m.position.set(Math.cos(a) * r, h / 2 - 5, Math.sin(a) * r);
-    root.add(m);
-  }
+  // 山: wooded mountains round every map (behind the towers in the city).
+  root.add(buildMountains(engine.map));
 
   // ── Traffic signals ────────────────────────────────────────────────────
   const lampSets: {
     key: string;
-    ctrl: SignalController;
+    ctrl: SignalController | FlashingSignal;
     group: 'A' | 'B';
     mats: Record<SignalAspect, THREE.MeshStandardMaterial>;
   }[] = [];
@@ -637,10 +642,10 @@ export function buildWorld(engine: SimulationEngine, opts: { shadows: boolean; /
   const lampMats = new Map<string, Record<SignalAspect, THREE.MeshStandardMaterial>>();
   // Right-turn arrow lamps (one material per junction group) and the unlit straight-ahead arrow.
   const arrowMats = new Map<string, THREE.MeshStandardMaterial>();
-  const arrowSets: { ctrl: SignalController; group: 'A' | 'B'; mat: THREE.MeshStandardMaterial }[] = [];
+  const arrowSets: { ctrl: SignalController | FlashingSignal; group: 'A' | 'B'; mat: THREE.MeshStandardMaterial }[] = [];
   const arrowOff = track(std({ color: '#10241f', map: arrowLampTexture('up'), emissive: '#00d39a', emissiveIntensity: 0 }));
   for (const p of layout.props.filter((x) => x.kind === 'traffic_signal')) {
-    const ctrl = engine.signals.get(p.intersectionId!);
+    const ctrl = engine.signals.get(p.intersectionId!) ?? (net.map.intersections.some((i) => i.id === p.intersectionId && i.flashing) ? new FlashingSignal() : undefined);
     if (!ctrl || !p.signalGroup) continue;
     const key = `${p.intersectionId}:${p.signalGroup}`;
     let mats = lampMats.get(key);
@@ -1430,41 +1435,15 @@ function buildTrafficSignal(
   };
   // One overhead head above the lanes (Japanese signals have no pole-mounted repeater).
   head(5.45, arm, 1);
+  // Lamps, glows and hoods are too small for their shadow to be seen, and there are hundreds of them.
   g.traverse((o) => {
-    o.castShadow = shadows;
+    const geo = (o as THREE.Mesh).geometry;
+    o.castShadow = shadows && !!geo && geo !== lampGeo && geo !== haloGeo && geo !== visorGeo && geo !== backGeo;
   });
   return g;
 }
 
 export type { WorldLayout };
-
-/** Low wooded hills on the horizon (門司 sits between mountains and the strait). */
-function buildDistantHills(bounds: { min: { x: number; z: number }; max: { x: number; z: number } }): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: '#4f6a4a', roughness: 1, flatShading: true });
-  const far = new THREE.MeshStandardMaterial({ color: '#6f8a86', roughness: 1, flatShading: true });
-  const cx = (bounds.min.x + bounds.max.x) / 2;
-  const cz = (bounds.min.z + bounds.max.z) / 2;
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2 + Math.sin(i * 7.1) * 0.12;
-    const wide = Math.max(1, Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2 / 262);
-    const ring = (i % 2 ? 520 : 390) * wide;
-    const h = 40 + ((i * 37) % 70);
-    const r = 120 + ((i * 53) % 110);
-    const geo = new THREE.ConeGeometry(r, h, 9, 3);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    for (let k = 0; k < pos.count; k++) {
-      const y = pos.getY(k);
-      if (y < h / 2 - 1) pos.setX(k, pos.getX(k) * (1 + 0.15 * Math.sin(k * 1.7)));
-    }
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, i % 2 ? far : mat);
-    m.position.set(cx + Math.cos(a) * ring, h / 2 - 6, cz + Math.sin(a) * ring);
-    m.scale.y = 0.75;
-    g.add(m);
-  }
-  return g;
-}
 
 /** 安全標語: a white board on two posts with a driving-school safety slogan. */
 const SLOGANS = [
@@ -1603,15 +1582,16 @@ function tobidashiTexture(): THREE.Texture {
   return t;
 }
 
-/** 1600 × 1600 ground plane with a north–south gap for a river (UVs as for the full plane). */
-function groundWithGap(x0: number, x1: number): THREE.BufferGeometry {
-  const part = (a: number, b: number) => {
-    const g = new THREE.PlaneGeometry(b - a, 1600);
-    g.translate((a + b) / 2, 0, 0);
-    const pos = g.attributes.position;
-    const uv = g.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 800) / 1600, (pos.getY(i) + 800) / 1600);
-    return g;
-  };
-  return mergeGeometries([part(-800, x0), part(x1, 800)])!;
+/** The ground beyond and beneath everything, open where a river runs (UVs as for one plane). */
+function groundAround(rivers: Rect[]): THREE.BufferGeometry {
+  const R = WORLD_REACH;
+  return mergeGeometries(
+    cutRects({ minX: -R, maxX: R, minZ: -R, maxZ: R }, rivers).map((r) => {
+      const g = new THREE.PlaneGeometry(r.maxX - r.minX, r.maxZ - r.minZ);
+      g.translate((r.minX + r.maxX) / 2, -(r.minZ + r.maxZ) / 2, 0);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) g.attributes.uv.setXY(i, (pos.getX(i) + R) / (2 * R), (pos.getY(i) + R) / (2 * R));
+      return g;
+    }),
+  )!;
 }

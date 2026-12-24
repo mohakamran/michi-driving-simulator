@@ -1,3 +1,4 @@
+import { corner, flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 
 /**
@@ -19,7 +20,10 @@ import type { MapDef, RoadDef } from './types';
  * Phase 3 adds two Zone-30 streets: Kaede (x = −100, stop-controlled
  * crossroads with Main Road) and Momiji (x = +62, second signalised junction).
  *
- * The outer ring forms a connected driving loop (880 m). Main Road is a
+ * Outside the ring lie the outer districts: roads at x = ±250 and z = ±190, the Higashi river (x = 200) with the
+ * Momiji stream flowing into it, and wooded mountains all round.
+ *
+ * The inner ring forms a connected driving loop (880 m). Main Road is a
  * 4-lane arterial (50 km/h); the ring is 2-lane (40 km/h); the central street
  * is a residential "Zone 30" street (30 km/h).
  */
@@ -68,10 +72,16 @@ const residential = (id: string, from: string, to: string, name = 'Hinode-chō S
 export const JAPANESE_URBAN_MAP: MapDef = {
   id: 'jp-urban-01',
   name: 'Japanese Urban Neighbourhood (Sakuragaoka)',
-  bounds: { min: { x: -210, z: -170 }, max: { x: 210, z: 170 } },
+  trafficScale: 1.5,
+  pedestrianScale: 1.4,
+  bounds: { min: { x: -320, z: -255 }, max: { x: 320, z: 255 } },
   junctionFlare: 2,
   bendRadius: 9,
-  river: { x: -132, width: 10, name: 'Sakura River', nameJa: '桜川' },
+  rivers: [
+    { axis: 'z', at: -132, width: 10, name: 'Sakura River', nameJa: '桜川' },
+    { axis: 'z', at: 200, width: 14, name: 'Higashi River', nameJa: '東川' },
+    { axis: 'x', at: 55, width: 8, from: 207, name: 'Momiji Stream', nameJa: 'もみじ川' },
+  ],
   intersections: [
     {
       id: 'C',
@@ -90,7 +100,8 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       crosswalks: true,
     },
     // Signals are everywhere on Japanese main roads: every junction on Main Road and both ends of
-    // Central Avenue are signalised (with a loose green wave along Main Road); quiet Zone 30 streets keep 止まれ.
+    // Central Avenue are signalised (with a loose green wave along Main Road). By the primary school, Momiji Street has flashing
+    // signals (点滅信号) with 止まれ.
     {
       id: 'WM',
       position: { x: -100, z: 0 },
@@ -131,7 +142,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       id: 'W',
       position: { x: -150, z: 0 },
       control: 'signal',
-      signalGroupA: ['main_w'],
+      signalGroupA: ['main_ww', 'main_w'],
       signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 8 },
       crosswalks: true,
     },
@@ -139,44 +150,43 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       id: 'E',
       position: { x: 150, z: 0 },
       control: 'signal',
-      signalGroupA: ['main_e'],
+      signalGroupA: ['main_e', 'main_ee'],
       signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 3 },
       crosswalks: true,
     },
-    {
-      id: 'NWm',
-      position: { x: -100, z: -110 },
-      control: 'stop',
-      stopRoads: ['nis_n'],
-    },
-    {
-      id: 'SWm',
-      position: { x: -100, z: 110 },
-      control: 'stop',
-      stopRoads: ['nis_s'],
-    },
-    {
-      id: 'NEm',
-      position: { x: 62, z: -110 },
-      control: 'stop',
-      stopRoads: ['hig_n'],
-    },
-    {
-      id: 'SEm',
-      position: { x: 62, z: 110 },
-      control: 'stop',
-      stopRoads: ['hig_s'],
-    },
-    { id: 'NW', position: { x: -150, z: -110 }, control: 'none' },
-    { id: 'NE', position: { x: 150, z: -110 }, control: 'none' },
-    { id: 'SW', position: { x: -150, z: 110 }, control: 'none' },
-    { id: 'SE', position: { x: 150, z: 110 }, control: 'none' },
+    signal('NWm', -100, -110, ['ring_nw', 'ring_nw2'], 20, 12, 16),
+    signal('SWm', -100, 110, ['ring_sw', 'ring_sw2'], 20, 12, 21),
+    flashing('NEm', 62, -110, ['hig_n']),
+    signal('SEm', 62, 110, ['ring_se3', 'ring_se2'], 20, 12, 2),
+    signal('Nq', 120, -110, ['ring_ne2', 'ring_ne3'], 20, 12, 10),
+    signal('Sq', 33, 110, ['ring_se', 'ring_se3'], 20, 12, 24),
+    signal('NW', -150, -110, ['link_nw', 'ring_nw'], 18, 16, 6),
+    signal('NE', 150, -110, ['ring_ne3', 'link_ne'], 18, 14, 19),
+    signal('SW', -150, 110, ['link_sw', 'ring_sw'], 18, 16, 13),
+    signal('SE', 150, 110, ['ring_se2', 'link_se'], 18, 14, 27),
+    // Outer districts.
+    corner('ONW', -250, -190, ['out_n1', 'out_w1'], 4),
+    signal('ONw', -150, -190, ['out_n1', 'out_n2'], 20, 12, 8),
+    signal('ONq', 120, -190, ['out_n2', 'out_n3'], 20, 12, 15),
+    corner('ONE', 250, -190, ['out_n3', 'out_e1'], 22),
+    signal('NWW', -250, -110, ['out_w1', 'out_w2'], 18, 14, 0),
+    signal('WW', -250, 0, ['out_w2', 'out_w3'], 18, 16, 12),
+    signal('SWW', -250, 110, ['out_w3', 'out_w4'], 18, 14, 20),
+    signal('NEE', 250, -110, ['out_e1', 'out_e2'], 18, 14, 7),
+    signal('EE', 250, 0, ['out_e2', 'out_e3'], 18, 16, 16),
+    signal('SEE', 250, 110, ['out_e3', 'out_e4'], 18, 14, 25),
+    corner('OSW', -250, 190, ['out_s1', 'out_w4'], 9),
+    signal('OSw', -150, 190, ['out_s1', 'out_s2'], 20, 12, 18),
+    signal('OSq', 33, 190, ['out_s2', 'out_s3'], 20, 12, 5),
+    corner('OSE', 250, 190, ['out_s3', 'out_e4'], 30),
   ],
   roads: [
+    arterial('main_ww', 'WW', 'W'),
     arterial('main_w', 'W', 'WM'),
     arterial('main_wc', 'WM', 'C'),
     arterial('main_ec', 'C', 'EM'),
     arterial('main_e', 'EM', 'E'),
+    arterial('main_ee', 'E', 'EE'),
     residential('cen_n', 'N', 'C'),
     residential('cen_s', 'C', 'S'),
     residential('nis_n', 'NWm', 'WM', 'Kaede Street (Zone 30)'),
@@ -186,15 +196,40 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     ring('ring_nw', 'Kita-dōri (North)', 'NW', 'NWm'),
     ring('ring_nw2', 'Kita-dōri (North)', 'NWm', 'N'),
     ring('ring_ne', 'Kita-dōri (North)', 'N', 'NEm'),
-    ring('ring_ne2', 'Kita-dōri (North)', 'NEm', 'NE'),
+    ring('ring_ne2', 'Kita-dōri (North)', 'NEm', 'Nq'),
+    ring('ring_ne3', 'Kita-dōri (North)', 'Nq', 'NE'),
     ring('ring_sw', 'Minami-dōri (South)', 'SW', 'SWm'),
     ring('ring_sw2', 'Minami-dōri (South)', 'SWm', 'S'),
-    ring('ring_se', 'Minami-dōri (South)', 'S', 'SEm'),
+    ring('ring_se', 'Minami-dōri (South)', 'S', 'Sq'),
+    ring('ring_se3', 'Minami-dōri (South)', 'Sq', 'SEm'),
     ring('ring_se2', 'Minami-dōri (South)', 'SEm', 'SE'),
     ring('ring_wn', 'Nishi-dōri (West)', 'NW', 'W'),
     ring('ring_ws', 'Nishi-dōri (West)', 'W', 'SW'),
     ring('ring_en', 'Higashi-dōri (East)', 'NE', 'E'),
     ring('ring_es', 'Higashi-dōri (East)', 'E', 'SE'),
+    // Outer districts.
+    ring('out_n1', 'Yamate-dōri (Hillside)', 'ONW', 'ONw'),
+    ring('out_n2', 'Yamate-dōri (Hillside)', 'ONw', 'ONq'),
+    ring('out_n3', 'Yamate-dōri (Hillside)', 'ONq', 'ONE'),
+    ring('out_e1', 'Kawahigashi-dōri (East bank)', 'ONE', 'NEE'),
+    ring('out_e2', 'Kawahigashi-dōri (East bank)', 'NEE', 'EE'),
+    ring('out_e3', 'Kawahigashi-dōri (East bank)', 'EE', 'SEE'),
+    ring('out_e4', 'Kawahigashi-dōri (East bank)', 'SEE', 'OSE'),
+    ring('out_s1', 'Tanbo-dōri (Paddy road)', 'OSW', 'OSw'),
+    ring('out_s2', 'Tanbo-dōri (Paddy road)', 'OSw', 'OSq'),
+    ring('out_s3', 'Tanbo-dōri (Paddy road)', 'OSq', 'OSE'),
+    ring('out_w1', 'Kawanishi-dōri (West bank)', 'ONW', 'NWW'),
+    ring('out_w2', 'Kawanishi-dōri (West bank)', 'NWW', 'WW'),
+    ring('out_w3', 'Kawanishi-dōri (West bank)', 'WW', 'SWW'),
+    ring('out_w4', 'Kawanishi-dōri (West bank)', 'SWW', 'OSW'),
+    ring('link_nw', 'Kita-dōri (North)', 'NWW', 'NW'),
+    ring('link_sw', 'Minami-dōri (South)', 'SWW', 'SW'),
+    ring('link_ne', 'Kita-dōri (North)', 'NE', 'NEE'),
+    ring('link_se', 'Minami-dōri (South)', 'SE', 'SEE'),
+    ring('link_n', 'Nishi-dōri (West)', 'ONw', 'NW'),
+    ring('link_s', 'Nishi-dōri (West)', 'SW', 'OSw'),
+    residential('sak_n', 'ONq', 'Nq', 'Sakamichi Street (Zone 30)'),
+    residential('sak_s', 'Sq', 'OSq', 'Mizuho Street (Zone 30)'),
   ],
   midblockCrosswalks: [
     { id: 'xw_main_w', roadId: 'main_w', s: 26, width: 4, pushButton: true },
@@ -242,6 +277,9 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     { id: 'warehouse', name: 'KURA WAREHOUSE (warehouse store)', nameJa: '倉庫市場 KURA', position: { x: 106, z: 111.625 }, roadId: 'ring_se2' },
     { id: 'university', name: 'Sakuragaoka University', nameJa: '桜ヶ丘大学', position: { x: -50, z: -111.625 }, roadId: 'ring_nw2' },
     { id: 'hospital', name: 'Sakuragaoka General Hospital', nameJa: '桜ヶ丘総合病院', position: { x: -50, z: 111.625 }, roadId: 'ring_sw2' },
+    { id: 'hillside', name: 'Yamate hillside (north)', nameJa: '山手（北の丘）', position: { x: 60, z: -191.625 }, roadId: 'out_n2' },
+    { id: 'east_bank', name: 'Kawahigashi (east bank)', nameJa: '川東', position: { x: 248.375, z: -60 }, roadId: 'out_e2' },
+    { id: 'paddies', name: 'Tanbo-dōri (south)', nameJa: '田んぼ通り', position: { x: 90, z: 191.625 }, roadId: 'out_s3' },
     { id: 'west_gate', name: 'Nishi-dōri (south-west)', nameJa: '西通り', position: { x: -151.625, z: 60 }, roadId: 'ring_ws' },
   ],
   // Spawn on Main Road, eastbound (−Z side, left-hand traffic), heading east.

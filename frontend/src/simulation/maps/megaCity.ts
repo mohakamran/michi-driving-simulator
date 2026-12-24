@@ -1,16 +1,18 @@
+import { corner as cornerLights } from './junctions';
 import type { IntersectionDef, MapDef, RoadDef, RoadKind } from './types';
 
 /**
  * Map 3: "Minato Chuo", a fictional Japanese city centre: wide avenues between glass towers, signals at
  * every junction, buses, taxis and crowds.
  *
- * A grid of five avenues by five streets (north = −Z, east = +X). Change X / Z to stretch the city;
+ * A grid of seven avenues by six streets (north = −Z, east = +X), with the wide Minato river between the centre
+ * and the Mukōjima district, and a canal in the south. Add to the end of X / Z to stretch the city;
  * roads and junctions are generated from them.
  */
-const X = [-240, -120, 0, 120, 240];
-const Z = [-200, -100, 0, 100, 200];
-const X_NAMES = ['Hama-dōri', 'Kawabata-dōri', 'Chūō-dōri (Central Avenue)', 'Ginkgo Street', 'Kaigan-dōri'];
-const Z_NAMES = ['Kita-dōri', 'Honchō Street', 'Minato-dōri (Grand Avenue)', 'Eki-mae Street', 'Minami-dōri'];
+const X = [-240, -120, 0, 120, 240, 360, 480];
+const Z = [-200, -100, 0, 100, 200, 300];
+const X_NAMES = ['Hama-dōri', 'Kawabata-dōri', 'Chūō-dōri (Central Avenue)', 'Ginkgo Street', 'Kaigan-dōri', 'Mukōjima Street', 'Wangan-dōri (Bay Avenue)'];
+const Z_NAMES = ['Kita-dōri', 'Honchō Street', 'Minato-dōri (Grand Avenue)', 'Eki-mae Street', 'Minami-dōri', 'Unga Street'];
 
 const node = (xi: number, zi: number) => `n${xi}${zi}`;
 /** The even lines of the grid are avenues, the odd ones narrower streets. */
@@ -37,7 +39,7 @@ Z.forEach((z, zi) => {
     if (zi + 1 < Z.length) roads.push(road(`v${xi}${zi}`, X_NAMES[xi], node(xi, zi), node(xi, zi + 1), kindOf(xi), xi % 2 ? 1 : 2));
     const corner = (xi === 0 || xi === X.length - 1) && (zi === 0 || zi === Z.length - 1);
     if (corner) {
-      intersections.push({ id: node(xi, zi), position: { x, z }, control: 'none' });
+      intersections.push(cornerLights(node(xi, zi), x, z, [`h${zi}${xi ? xi - 1 : 0}`, `v${xi}${zi ? zi - 1 : 0}`], xi * 7 + zi * 3));
       return;
     }
     const big = xi % 2 === 0 && zi % 2 === 0;
@@ -57,10 +59,14 @@ export const MEGA_CITY_MAP: MapDef = {
   id: 'jp-city-01',
   style: 'city',
   name: 'City centre (Minato Chuo)',
-  trafficScale: 2.4,
+  trafficScale: 2.8,
   pedestrianScale: 1.6,
   heavyShare: 0.14,
-  bounds: { min: { x: -310, z: -270 }, max: { x: 310, z: 270 } },
+  bounds: { min: { x: -310, z: -270 }, max: { x: 550, z: 370 } },
+  rivers: [
+    { axis: 'z', at: 300, width: 28, name: 'Minato River', nameJa: 'みなと川' },
+    { axis: 'x', at: 250, width: 10, to: 286, name: 'Unga Canal', nameJa: '運河' },
+  ],
   junctionFlare: 2,
   bendRadius: 9,
   intersections,
@@ -78,6 +84,9 @@ export const MEGA_CITY_MAP: MapDef = {
     { id: 'city_parking', name: 'Central car park', nameJa: '中央駐車場', position: { x: 176, z: 8.125 }, roadId: 'h23' },
     { id: 'business', name: 'Business district (north)', nameJa: 'ビジネス街（北）', position: { x: 60, z: -195.125 }, roadId: 'h02' },
     { id: 'harbour', name: 'Kaigan-dōri (harbour side)', nameJa: '海岸通り', position: { x: 244.875, z: 50 }, roadId: 'v42' },
+    { id: 'mukojima', name: 'Mukōjima district', nameJa: '向島', position: { x: 420, z: -98.375 }, roadId: 'h15' },
+    { id: 'great_bridge', name: 'Minato Bridge', nameJa: 'みなと大橋', position: { x: 300, z: -8.125 }, roadId: 'h24' },
+    { id: 'canal', name: 'Canal side', nameJa: '運河沿い', position: { x: 60, z: 298.375 }, roadId: 'h52' },
     { id: 'old_town', name: 'Honchō Street', nameJa: '本町通り', position: { x: -180, z: -98.375 }, roadId: 'h10' },
     { id: 'south', name: 'Minami-dōri', nameJa: '南通り', position: { x: -60, z: 195.125 }, roadId: 'h41' },
   ],

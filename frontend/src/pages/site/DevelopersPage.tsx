@@ -27,6 +27,7 @@ export function DevelopersPage() {
     ['vehicle', t('Add a vehicle', '車両を追加')],
     ['models', t('Add a 3-D model', '3Dモデルを追加')],
     ['map', t('Add or change a map', 'マップの追加・変更')],
+    ['situation', t('Add a road situation', '道路の状況を追加')],
     ['lesson', t('Add a lesson', '教習を追加')],
     ['traffic', t('Tune traffic and pedestrians', '交通・歩行者の調整')],
     ['rules', t('Add a rule or fine', 'ルール・反則金の追加')],
@@ -378,6 +379,17 @@ export const MY_TOWN: MapDef = {
 // maps/registry.ts — add it to MAPS and MAP_LIST and it shows in the menu`}</Code>
       <P>{t('Signal timing can be overridden per experiment without touching the map (signalTimingOverrides in the scenario). Roads must currently be straight and parallel to the X or Z axis.', '信号のタイミングはマップを変えずに実験ごとに変更できます（シナリオの signalTimingOverrides）。現在、道路はまっすぐで X 軸または Z 軸に平行である必要があります。')}</P>
 
+      <P>{t('Rivers, tunnels and hills are data too: add rivers (which way they run, where and how wide) and tunnels to the map. Wherever a road crosses a river it gets a bridge with railings, and buildings, trees and grass keep clear. A junction without full signals can get a flashing light (flashing), and a bend gets one from corner() in maps/junctions.ts. tests/maps.test.ts checks that every junction and bend has a light, every place can be reached and no building stands in a road or a river.', '川・トンネル・丘もデータです。マップに rivers（向き・位置・幅）と tunnels を追加すると、道路が川を渡る所には欄干つきの橋ができ、建物・木・草はよけて配置されます。信号のない交差点には点滅信号（flashing）を、曲がり角には maps/junctions.ts の corner() で信号をつけられます。tests/maps.test.ts が、すべての交差点と曲がり角に信号があること、すべての場所へ行けること、道路や川の上に建物がないことを確認します。')}</P>
+
+      <H2 id="situation">{t('Add a road situation', '道路の状況を追加する')}</H2>
+      <P>{t('Roadworks, animals, ambulances and the rest live in situations/SituationSystem.ts. They are drawn from the seed of the drive, so a new drive has new ones and a given seed always has the same.', '道路工事・動物・救急車などは situations/SituationSystem.ts にあります。走行のシードから決まるため、毎回新しくなり、同じシードなら同じ状況が再現されます。')}</P>
+      <ol className="mt-3 list-decimal space-y-1 pl-6 text-base leading-7 text-body">
+        <li>{t('Add its name to SituationKind and its words (what to do, how it went) to SITUATION_TEXT in situations/texts.ts, in English and Japanese.', 'SituationKind に名前を、situations/texts.ts の SITUATION_TEXT に文章（どうするか・結果）を日英で追加します。')}</li>
+        <li>{t('Something that stands on the road: place it in placeSites() and give it a shape in boxes(). Something that happens: start it in tryStart() and decide the outcome in judge().', '道路に置くもの：placeSites() で配置し、boxes() に形を書きます。走行中に起こるもの：tryStart() で開始し、judge() で結果を判定します。')}</li>
+        <li>{t('Draw it in world/SituationRenderer.ts.', 'world/SituationRenderer.ts で描画します。')}</li>
+        <li>{t('Run npx vitest run tests/situations.test.ts. The events situation_start and situation_result are recorded by themselves.', 'npx vitest run tests/situations.test.ts を実行します。situation_start と situation_result のイベントは自動で記録されます。')}</li>
+      </ol>
+
       <H2 id="lesson">{t('Add a lesson', '教習を追加する')}</H2>
       <P>{t('Lessons are entries in LESSONS in lessons/lessons.ts and open in the order of that list. Copy the one closest to yours: it holds the title, the map, the pass score, what the instructor says before and during the drive (Japanese and English), and the steps with the place to reach and what is checked there. Then add three questions under the same id in lessons/quiz.ts. The tests in tests/lessons.test.ts check that every lesson can be started and finished.', '教習は lessons/lessons.ts の LESSONS の項目で、並び順に開きます。近いものをコピーしてください。題名・マップ・合格点・教官の言葉（日本語と英語）・手順（行き先と確認すること）が入っています。次に lessons/quiz.ts の同じ id に問題を3つ追加します。tests/lessons.test.ts がすべての教習を確認します。')}</P>
 
@@ -434,7 +446,7 @@ export class FastCycleMonitor implements Monitor {
         {t('One ScenarioConfig (', '1つの ScenarioConfig（')}<C>scenarios/types.ts</C>
         {t(') describes a whole drive: map, vehicle, gearbox, random seed, duration, telemetry rate, thresholds (what counts as hard braking or speeding), signal timing, start position, time of day, weather, traffic and pedestrian density, rules and police. The same seed gives the same traffic, so every participant can face identical conditions.', '）が1回の走行全体を表します：マップ・車両・変速機・乱数シード・時間・記録頻度・しきい値（急ブレーキや速度超過の基準）・信号タイミング・開始位置・時間帯・天気・交通量・歩行者密度・ルール・警察。同じシードなら同じ交通になるので、すべての参加者に同一条件を出せます。')}
       </P>
-      <P>{t('Timed missions (destination, deadline, rules) are in missions/missions.ts, and driving-school lessons with their scoring in lessons/lessons.ts.', '時間制限付きミッション（目的地・期限・ルール）は missions/missions.ts、教習所の課題と採点は lessons/lessons.ts にあります。')}</P>
+      <P>{t('Timed missions (destination, deadline, rules) are in missions/missions.ts, the surprise mission (its jobs and special rules) in missions/randomMission.ts, and driving-school lessons with their scoring in lessons/lessons.ts.', '時間制限付きミッション（目的地・期限・ルール）は missions/missions.ts、おまかせミッション（仕事と特別ルール）は missions/randomMission.ts、教習所の課題と採点は lessons/lessons.ts にあります。')}</P>
 
       <Code>{`import { FREE_DRIVE, type ScenarioConfig } from './simulation/scenarios/types';
 

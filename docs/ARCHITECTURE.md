@@ -184,6 +184,13 @@ New telemetry columns: `indicator`, `lead_gap_m`, `lead_time_headway_s`,
   `interact()` runs the action key; `stayReason()` keeps the driver in the car in lessons, tests and
   while moving. Getting back in starts a new `StartupRoutine`. `world/FootRenderer.ts` and
   `world/shopRoom.ts` draw it. Errands are missions with an `errand` list (`missions/missions.ts`).
+- **Road situations (`situations/`)** — `SituationSystem` places roadworks, broken-down cars, cargo and slippery
+  patches along the kerb lanes at the start and starts live ones (child, animal, braking leader, ambulance) while
+  driving, all from `spawnSeed`. AI traffic goes round what stands on the road (`setObstructions`) and pulls over for the
+  siren. `texts.ts` holds the words, `world/SituationRenderer.ts` draws them, and each ends in a `situation_result` event.
+- **Surprise mission (`missions/randomMission.ts`)** — a `MissionDef` built from the seed; the engine picks the start
+  and a deadline that fits the route.
+- **Map helpers (`maps/junctions.ts`)** — signals, flashing lights and corner lights; `rivers` and `tunnels` in `MapDef`.
 - **Wheels (`controls/`)** — `wheelLink.ts` decides what to tell the player (ready, wrong mode, driver
   missing), `calibrate.ts` learns an unknown wheel, `pads.ts` merges browser gamepads with the devices
   the desktop game reports.

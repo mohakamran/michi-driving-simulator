@@ -61,7 +61,14 @@ export class PenaltySystem {
         code = 'no_lights';
         detail = tr('headlights must be on at night, in tunnels and in poor visibility', '夜間・トンネル・視界不良時は前照灯をつけてください');
         break;
+      case 'situation_result':
+        if (e.data.situation === 'ambulance' && e.data.outcome === 'blocked') {
+          code = 'emergency_obstruction';
+          detail = tr('pull over to the left and stop until the ambulance has passed', '左に寄って止まり、救急車が通り過ぎるまで待ちましょう');
+        }
+        break;
       case 'wrong_side_start':
+        if (e.data.avoiding) break;
         code = 'lane_division';
         break;
       case 'off_road_start':

@@ -57,6 +57,27 @@ export interface HazardFrame {
   lead: { gap: number; headway: number; agent: TrafficAgent } | null;
 }
 
+/**
+ * Where a child can stand on the pavement and run out from, on a clear stretch of the road being
+ * driven; null when there is none here. Straight into the driver's own line, so there is a real conflict.
+ */
+export function childSpot(network: RoadNetwork, f: { pos: Vec2; yaw: number; vx: number }, leadGap: number | null): { kerb: Vec2; out: Vec2; ball: Vec2 } | null {
+  const loc = network.locate(f.pos);
+  if (loc.kind !== 'road' || !loc.roadId || !loc.side) return null;
+  const r = network.road(loc.roadId);
+  const side = loc.side === 'with' ? 1 : -1;
+  const along = { x: r.dir.x * side, z: r.dir.z * side };
+  if (Math.sin(f.yaw) * along.x + Math.cos(f.yaw) * along.z < 0.95) return null;
+  const start = side === 1 ? r.start : r.end;
+  const s = (f.pos.x - start.x) * along.x + (f.pos.z - start.z) * along.z;
+  const ahead = Math.max(42, Math.min(65, f.vx * 4.5));
+  if (s + ahead > r.length - 14 || (leadGap !== null && leadGap < ahead + 6)) return null; // no vehicle in between
+  const left = { x: along.z, z: -along.x };
+  const at = (d: number, t: number): Vec2 => ({ x: start.x + along.x * d + left.x * t, z: start.z + along.z * d + left.z * t });
+  const lateral = (f.pos.x - start.x) * left.x + (f.pos.z - start.z) * left.z;
+  return { kerb: at(s + ahead, r.halfWidth + 0.7), out: at(s + ahead, lateral), ball: at(s + ahead + 0.3, r.halfWidth + 0.2) };
+}
+
 export class HazardTest {
   readonly records: HazardRecord[] = [];
   status: 'active' | 'done' = 'active';
@@ -153,26 +174,13 @@ export class HazardTest {
 
   /** Put a child on the pavement well ahead, on a clear stretch of the road being driven. */
   private arm(f: HazardFrame): void {
-    const loc = this.network.locate(f.pos);
-    if (loc.kind !== 'road' || !loc.roadId || !loc.side) return;
-    const r = this.network.road(loc.roadId);
-    const side = loc.side === 'with' ? 1 : -1;
-    const along = { x: r.dir.x * side, z: r.dir.z * side };
-    if (Math.sin(f.yaw) * along.x + Math.cos(f.yaw) * along.z < 0.95) return;
-    const start = side === 1 ? r.start : r.end;
-    const s = (f.pos.x - start.x) * along.x + (f.pos.z - start.z) * along.z;
-    const ahead = Math.max(42, Math.min(65, f.vx * 4.5));
-    if (s + ahead > r.length - 14 || (f.lead && f.lead.gap < ahead + 6)) return; // no vehicle in between
-    const left = { x: along.z, z: -along.x };
-    const at = (d: number, t: number): Vec2 => ({ x: start.x + along.x * d + left.x * t, z: start.z + along.z * d + left.z * t });
-    const kerb = at(s + ahead, r.halfWidth + 0.7);
-    // Straight ahead of the driver's own line, so there is a real conflict.
-    const lateral = (f.pos.x - start.x) * left.x + (f.pos.z - start.z) * left.z;
-    const out = at(s + ahead, lateral);
+    const c = childSpot(this.network, f, f.lead?.gap ?? null);
+    if (!c) return;
+    const { kerb, out } = c;
     const ped = this.peds.stageChild(kerb, out, f.pos);
     if (ped === null) return;
     this.armed = { ped, stop: kerb, out, until: f.simTime + 14 };
-    this.ball = at(s + ahead + 0.3, r.halfWidth + 0.2);
+    this.ball = c.ball;
   }
 
   private disarm(): void {

@@ -72,6 +72,7 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
     [t('Pedestrian encounters', '歩行者との遭遇'), String(s.pedestrian_encounters)],
     [t('Failures to yield to pedestrians', '歩行者妨害'), String(s.pedestrian_yield_violations)],
     [t('Pedestrian near misses', '歩行者ヒヤリ'), String(s.pedestrian_near_misses)],
+    [t('Road situations handled well', '道路の状況への対応（良好 / 遭遇）'), `${s.situations_handled} / ${s.situations}`],
     [t('Destinations reached', '目的地到着'), String(s.destinations_reached)],
     [t('Vehicle resets', 'リセット回数'), String(s.vehicle_resets)],
     [t('Mean |longitudinal accel.|', '平均 前後加速度'), `${s.mean_abs_accel_long_mps2.toFixed(2)} m/s²`],

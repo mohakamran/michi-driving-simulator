@@ -1,3 +1,4 @@
+import { SITUATION_TEXT } from '../simulation/situations/texts';
 import { COURSE } from '../features/simulation/lessonProgress';
 import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
@@ -81,8 +82,8 @@ export function DocsPage() {
           <Step n={1} title={t('Choose a place', '場所を選ぶ')}>
             <p>
               {t(
-                'The driving school (教習所) is a closed course for lessons, challenges and parking. Sakuragaoka (桜ヶ丘) is a town with shops, schools and mixed traffic. Midorisato (みどり里) is a farming valley with quiet, narrow roads. Minato Chuo (みなと中央) is a big city with skyscrapers, wide avenues and crowds. New drivers should start at the school.',
-                '教習所は教習・チャレンジ・駐車のための場内コース。桜ヶ丘は商店や学校のある街、みどり里は静かで細い道の田園、みなと中央は高層ビルと広い大通りの大都市です。はじめての方は教習所がおすすめです。',
+                'The driving school (教習所) is a course for lessons, challenges and parking, with a campus and a small town around it. Sakuragaoka (桜ヶ丘) is a town with shops, schools and mixed traffic, a hillside and rivers. Midorisato (みどり里) is a farming valley with quiet, narrow roads and a mountain road through a tunnel. Minato Chuo (みなと中央) is a big city with skyscrapers, wide avenues and a long bridge to the Mukōjima district. New drivers should start at the school.',
+                '教習所は教習・チャレンジ・駐車のためのコースで、校舎や寮、まわりには小さな町があります。桜ヶ丘は商店や学校、丘と川のある街、みどり里は静かで細い道とトンネルのある山道の田園、みなと中央は高層ビルと広い大通り、向島へ渡る大きな橋のある大都市です。はじめての方は教習所がおすすめです。',
             )}
             </p>
             <Shot
@@ -95,8 +96,8 @@ export function DocsPage() {
           <Step n={2} title={t('Choose what to do', '何をするか選ぶ')}>
             <p>
               {t(
-                'Free practice lets you drive with no score. At the school you can also take a lesson with the instructor, a timed challenge or a parking challenge. Every map has timed missions further down the list. Here you also switch pedestrians and other cars on or off and choose the instructor’s voice (Japanese, English or off).',
-                '「自由練習」は採点なしで自由に走れます。教習所では教官との教習、タイム計測のチャレンジ、駐車チャレンジも選べます。どのマップにも、リストの下に時間制限つきミッションがあります。ここで歩行者・他の車のオン/オフと、教官の音声（日本語・英語・オフ）も選べます。',
+                'Free practice lets you drive with no score. At the school you can also take a lesson with the instructor, a timed challenge or a parking challenge. Every map has timed missions, and a surprise mission that is different every time. Here you also switch pedestrians and other cars on or off and choose the instructor’s voice (Japanese, English or off).',
+                '「自由練習」は採点なしで自由に走れます。教習所では教官との教習、タイム計測のチャレンジ、駐車チャレンジも選べます。どのマップにも時間制限つきミッションと、毎回内容が変わる「おまかせミッション」があります。ここで歩行者・他の車のオン/オフと、教官の音声（日本語・英語・オフ）も選べます。',
               )}
             </p>
             <Shot
@@ -123,8 +124,8 @@ export function DocsPage() {
           <Step n={4} title={t('Set the conditions', '条件を決める')}>
             <p>
               {t(
-                'Choose the time of day, weather, traffic and pedestrians. Rain lowers grip and fog lowers visibility, so brake earlier. Beginners should pick day, clear and light traffic. You can also change the time with T and the weather with Y while driving.',
-                '時間帯・天気・交通量・歩行者を選びます。雨は滑りやすく、霧は見通しが悪くなるので、早めにブレーキを。はじめは「昼・晴れ・交通量少なめ」がおすすめです。運転中も T で時間帯、Y で天気を変えられます。',
+                'Choose the time of day, weather, traffic and pedestrians. Rain lowers grip and fog lowers visibility, so brake earlier. Beginners should pick day, clear and light traffic. You can also change the time with T and the weather with Y while driving. “Road situations” sets how often something unexpected happens: none, some or many.',
+                '時間帯・天気・交通量・歩行者を選びます。雨は滑りやすく、霧は見通しが悪くなるので、早めにブレーキを。はじめは「昼・晴れ・交通量少なめ」がおすすめです。運転中も T で時間帯、Y で天気を変えられます。「道路の状況」では、予想外の出来事の多さ（なし・少し・多め）を選べます。',
               )}
             </p>
             <Shot
@@ -270,6 +271,21 @@ export function DocsPage() {
             alt={t('Mission complete panel with the reward breakdown', '報酬の内訳を表示したミッション完了パネル')}
             caption={t('Mission complete — the reward is broken down into arrival, time and clean-run bonus.', 'ミッション完了 — 報酬は到着・残り時間・無違反ボーナスの内訳で表示されます。')}
           />
+          <h3 className="font-semibold text-ink">{t('Surprise mission: a new one every time', 'おまかせミッション：毎回ちがう内容')}</h3>
+          <p>
+            {t(
+              'The first card in the mission list draws everything at random: the job, the start and destination, time of day, weather, traffic and one special rule, such as “one red light and it is over”. Press Restart and you get another one. The time limit always fits the route.',
+              'ミッション一覧の最初のカードでは、仕事・出発地と目的地・時間帯・天気・交通量・特別ルール（「信号無視をしたら終了」など）がすべてランダムに決まります。「やり直す」を押すと別の内容になります。制限時間は必ずルートに合わせて決まります。',
+            )}
+          </p>
+          <h3 className="font-semibold text-ink">{t('Road situations: what can happen, and what to do', '道路の状況：何が起こるか、どうするか')}</h3>
+          <p>{t('They appear in free drives and missions, in different places every time. A short message tells you what is ahead, and another how you handled it.', '自由走行とミッションで、毎回ちがう場所に現れます。この先の状況と、対応の良し悪しが短いメッセージで表示されます。')}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {Object.entries(SITUATION_TEXT).map(([k, s]) => (
+              <li key={k}><strong>{t(s.en, s.ja)}</strong>{t(': ', '：')}{t(s.start.en, s.start.ja)}</li>
+            ))}
+          </ul>
+          <p>{t('Lessons, “Test my driving” and the reaction test have none, so scores stay comparable. The results page shows how many you met and handled well.', '教習・運転技能チェック・反応テストでは、採点を公平にするため発生しません。結果画面に、遭遇した数とうまく対応できた数が表示されます。')}</p>
           <h3 className="font-semibold text-ink">{t('Errands: get out, shop, drive back', '買い出し：車を降りて買い物し、戻る')}</h3>
           <ol className="list-decimal space-y-1 pl-5">
             <li>{t('Drive to the shop, park in its car park and press F (or the button on screen) to get out.', '店まで運転し、駐車場に止めて F（または画面のボタン）で車を降ります。')}</li>

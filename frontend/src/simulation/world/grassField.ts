@@ -18,7 +18,8 @@ export interface GrassField {
   dispose(): void;
 }
 
-function lawnMask(net: RoadNetwork, lawns: Rect[], bare: Rect[], paved: (x: number, z: number) => boolean): { tex: THREE.DataTexture; b: Rect; near(x: number, z: number): boolean } {
+/** `odd`: the places where a lawn may be cut by something that is not a rectangle; only there every spot is looked at. */
+function lawnMask(net: RoadNetwork, lawns: Rect[], bare: Rect[], odd: Rect[], paved: (x: number, z: number) => boolean): { tex: THREE.DataTexture; b: Rect; near(x: number, z: number): boolean } {
   const { min, max } = net.map.bounds;
   const b: Rect = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z };
   const [w, h] = [b.maxX - b.minX, b.maxZ - b.minZ];
@@ -33,7 +34,12 @@ function lawnMask(net: RoadNetwork, lawns: Rect[], bare: Rect[], paved: (x: numb
   };
   for (const r of lawns) fill(r, 255);
   for (const r of bare) fill(r, 0);
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) if (data[z * nx + x] && paved(b.minX + (x + 0.5) * res, b.minZ + (z + 0.5) * res)) data[z * nx + x] = 0;
+  for (const r of odd) {
+    const x1 = Math.min(nx, Math.ceil((r.maxX - b.minX) / res));
+    const z1 = Math.min(nz, Math.ceil((r.maxZ - b.minZ) / res));
+    for (let z = Math.max(0, Math.floor((r.minZ - b.minZ) / res)); z < z1; z++)
+      for (let x = Math.max(0, Math.floor((r.minX - b.minX) / res)); x < x1; x++) if (data[z * nx + x] && paved(b.minX + (x + 0.5) * res, b.minZ + (z + 0.5) * res)) data[z * nx + x] = 0;
+  }
   const tex = new THREE.DataTexture(data, nx, nz, THREE.RedFormat);
   tex.unpackAlignment = 1;
   tex.needsUpdate = true;
@@ -50,8 +56,8 @@ function lawnMask(net: RoadNetwork, lawns: Rect[], bare: Rect[], paved: (x: numb
   return { near, tex, b: { minX: b.minX, minZ: b.minZ, maxX: b.minX + nx * res, maxZ: b.minZ + nz * res } };
 }
 
-export function buildGrass(net: RoadNetwork, lawns: Rect[], bare: Rect[], paved: (x: number, z: number) => boolean, tufts: number, tint: string): GrassField {
-  const { tex, b, near } = lawnMask(net, lawns, bare, paved);
+export function buildGrass(net: RoadNetwork, lawns: Rect[], bare: Rect[], odd: Rect[], paved: (x: number, z: number) => boolean, tufts: number, tint: string): GrassField {
+  const { tex, b, near } = lawnMask(net, lawns, bare, odd, paved);
   // A tuft: six narrow blades leaning outwards.
   const pos: number[] = [];
   const bend: number[] = [];

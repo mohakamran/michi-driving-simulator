@@ -11,10 +11,10 @@ import { SiteFrame } from './site/SiteLayout';
 
 /** Picture and one-line character of each map; name and order come from the map registry. */
 const MAP_CARDS: Record<string, { img: string; tag: [string, string]; body: [string, string] }> = {
-  'jp-school-01': { img: '/img/maps/school.jpg', tag: ['Start here', 'はじめての方に'], body: ['A closed course with S-curve, crank, hill, level crossing and parking bays.', 'S字・クランク・坂道・踏切・駐車がそろった場内コース。'] },
-  'jp-urban-01': { img: '/img/maps/town.jpg', tag: ['Everyday driving', '日常の運転'], body: ['Shops, schools, a hospital and a river. Watch for cyclists and children.', '商店・学校・病院・川のある街。自転車と子どもに注意。'] },
-  'jp-country-01': { img: '/img/maps/countryside.jpg', tag: ['Quiet roads', '静かな道'], body: ['Rice fields, farmhouses and narrow lanes with little traffic.', '田んぼと農家、交通量の少ない細い道。'] },
-  'jp-city-01': { img: '/img/maps/mega-city.jpg', tag: ['Busy', '交通量が多い'], body: ['Skyscrapers, wide avenues, buses and crowds at every crossing.', '高層ビル、広い大通り、バス、横断歩道の人混み。'] },
+  'jp-school-01': { img: '/img/maps/school.jpg', tag: ['Start here', 'はじめての方に'], body: ['S-curve, crank, hill, level crossing and parking bays, with a campus and a small town around the course.', 'S字・クランク・坂道・踏切・駐車がそろったコース。校舎や寮、まわりには小さな町も。'] },
+  'jp-urban-01': { img: '/img/maps/town.jpg', tag: ['Everyday driving', '日常の運転'], body: ['Shops, schools, a hospital, two rivers with bridges and homes on the hillside. Watch for cyclists and children.', '商店・学校・病院、橋のかかる2本の川、丘の住宅地。自転車と子どもに注意。'] },
+  'jp-country-01': { img: '/img/maps/countryside.jpg', tag: ['Quiet roads', '静かな道'], body: ['Rice fields, farmhouses, rivers and a mountain road with a tunnel.', '田んぼと農家、川、そしてトンネルのある山道。'] },
+  'jp-city-01': { img: '/img/maps/mega-city.jpg', tag: ['Busy', '交通量が多い'], body: ['Skyscrapers, wide avenues, buses and crowds, a canal and a long bridge to the next district.', '高層ビル、広い大通り、バスと人混み、運河、隣の街へ渡る大きな橋。'] },
 };
 
 type Sky = 'day' | 'dusk' | 'night' | 'rain' | 'snow';
@@ -136,7 +136,7 @@ function Ways() {
       who: t('Practise, or just enjoy the roads', '練習にも、気分転換にも'),
       points: [
         t('Four Japanese maps, day or night, rain or snow', '日本の4つのマップ。昼夜・雨・雪も選べます'),
-        t(`${MISSIONS.length} timed missions, parking challenges and a reaction test`, `${MISSIONS.length}のミッション、駐車チャレンジ、反応テスト`),
+        t(`${MISSIONS.length} timed missions, a surprise mission that is new every time, parking challenges and a reaction test`, `${MISSIONS.length}のミッション、毎回変わるおまかせミッション、駐車チャレンジ、反応テスト`),
         t('Real fine amounts for every mistake', '違反には実際と同じ反則金'),
       ],
       to: '/features',

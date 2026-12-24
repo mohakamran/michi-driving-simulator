@@ -52,6 +52,11 @@ export interface IntersectionDef {
   stopRoads?: string[];
   /** Draw zebra crossings on every arm (signalised intersections). */
   crosswalks?: boolean;
+  /**
+   * 点滅信号: lights that only flash. Arms in `stopRoads` see flashing red (stop, look, then go: the same as 止まれ),
+   * all others flashing yellow (go on with care). For `control: 'stop'`, or 'none' on a plain bend.
+   */
+  flashing?: boolean;
 }
 
 export interface MidblockCrosswalkDef {
@@ -127,6 +132,27 @@ export interface ParkingBayDef {
   width: number;
 }
 
+/** A straight river. `axis` is the way it flows: 'z' = north–south, 'x' = east–west. */
+export interface RiverDef {
+  axis: 'x' | 'z';
+  /** Its middle line: an x for a north–south river, a z for an east–west one. */
+  at: number;
+  width: number;
+  /** Where it starts and ends along its axis (default: far beyond the map). End it at another river's bank to let it flow in. */
+  from?: number;
+  to?: number;
+  name: string;
+  nameJa: string;
+}
+
+/** A tunnel (トンネル) on a straight road, from `s0` to `s1` metres after the road's `from` junction. */
+export interface TunnelDef {
+  roadId: string;
+  s0: number;
+  s1: number;
+  nameJa: string;
+}
+
 export interface MapDef {
   /** 'urban' street network or 'school' (enclosed driving-school course). */
   kind?: 'urban' | 'school';
@@ -160,8 +186,10 @@ export interface MapDef {
   junctionFlare?: number;
   /** Radius (m) of the inner kerb where a road simply bends (two arms at a right angle). Default: as at junctions. */
   bendRadius?: number;
-  /** A north–south river (canal with stone embankments) crossing the town; roads cross it on bridges. */
-  river?: { x: number; width: number; name: string; nameJa: string };
+  /** Rivers and canals with stone embankments; every road that meets one crosses it on a bridge. */
+  rivers?: RiverDef[];
+  /** Hills with a road tunnel through them. */
+  tunnels?: TunnelDef[];
   intersections: IntersectionDef[];
   roads: RoadDef[];
   midblockCrosswalks: MidblockCrosswalkDef[];

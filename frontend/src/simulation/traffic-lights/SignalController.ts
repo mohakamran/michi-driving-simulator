@@ -86,3 +86,14 @@ export class SignalController {
     return Infinity;
   }
 }
+
+/** 点滅信号: lights that only flash, once a second: yellow for group A, red for group B. */
+export class FlashingSignal {
+  readonly hasArrow = false;
+  aspect(group: SignalGroup, t: number): SignalAspect | 'off' {
+    return t % 1 < 0.5 ? (group === 'A' ? 'yellow' : 'red') : 'off';
+  }
+  rightArrow(): boolean {
+    return false;
+  }
+}

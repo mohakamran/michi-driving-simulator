@@ -15,7 +15,9 @@ export type ObstacleTag =
   | 'parked_vehicle'
   | 'tree'
   | 'wall'
-  | 'street_furniture';
+  | 'street_furniture'
+  | 'roadworks'
+  | 'cargo';
 
 export interface OBB {
   kind: 'obb';

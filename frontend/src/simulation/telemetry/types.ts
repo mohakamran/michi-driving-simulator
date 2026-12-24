@@ -130,6 +130,8 @@ export type BehaviourEventType =
   | 'hazard_onset'
   | 'hazard_response'
   | 'hazard_test_complete'
+  | 'situation_start'
+  | 'situation_result'
   | 'mission_failed'
   | 'pedestrian_knocked_down'
   | 'police_dispatched'

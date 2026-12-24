@@ -50,6 +50,7 @@ export function FeaturesPage() {
         ['town', t('Four Japanese maps', '日本の4つのマップ')],
         ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
         ['weather', t('Time and weather', '時間帯と天気')],
+        ['situations', t('Road situations', '道路の状況')],
         ['errands', t('Get out and shop', '車を降りて買い物')],
       ],
     ],
@@ -363,13 +364,13 @@ export function FeaturesPage() {
       <Feature id="town" title={t('Four Japanese maps', '日本の4つのマップ')} img="/img/maps/mega-city.jpg" caption={t('Minato Chuo, the big city.', '大都市「みなと中央」。')}>
         <p>
           {t(
-            'Besides the driving school there is Sakuragaoka, an everyday town; Midorisato, a farming valley with rice fields, farmhouses and light traffic; and Minato Chuo, a city of skyscrapers and multi-lane avenues with buses and crowds. Streets have real-looking homes, cherry trees, grass, vending machines, post boxes and phone booths.',
-            '教習所のほかに、日常の街「桜ヶ丘」、田んぼと農家が広がる交通量の少ない「みどり里」、高層ビルと多車線の大通りにバスと人があふれる「みなと中央」。住宅・桜・草・自動販売機・郵便ポスト・公衆電話も本物らしく並びます。',
+            'Besides the driving school there is Sakuragaoka, an everyday town with a hillside to the north and rice fields to the south; Midorisato, a farming valley with rivers, farmhouses, light traffic and a mountain road through a tunnel; and Minato Chuo, a city of skyscrapers and multi-lane avenues with buses, crowds, a canal and a long bridge to the Mukōjima district. Every junction and every sharp corner has a light: full signals, or a flashing one where it is quiet. Streets have real-looking homes, cherry trees, grass, vending machines, post boxes and phone booths.',
+            '教習所のほかに、北に丘、南に田んぼのある日常の街「桜ヶ丘」、川と農家、トンネルを抜ける山道があり交通量の少ない「みどり里」、高層ビルと多車線の大通りにバスと人があふれ、運河と向島へ渡る大きな橋のある「みなと中央」。すべての交差点と急な曲がり角に信号があります（静かな場所は点滅信号）。住宅・桜・草・自動販売機・郵便ポスト・公衆電話も本物らしく並びます。',
           )}
         </p>
         <p>
           {t(
-            'In town: left-hand traffic with signals, push-button crossings, 止まれ, Zone 30 and school zones, a level crossing, curve mirrors, a river with bridges, a shrine, a convenience store, a school and a clinic you can drive to with the map.',
+            'In town: left-hand traffic with a light at every junction, push-button crossings, 止まれ, Zone 30 and school zones, a level crossing, curve mirrors, two rivers with bridges, a shrine, a convenience store, a school and a clinic you can drive to with the map.',
             '街には：左側通行、信号、押しボタン式横断歩道、止まれ、ゾーン30・スクールゾーン、踏切、カーブミラー、橋のかかる川、神社、コンビニ、学校、医院など。地図で目的地を選んで走れます。',
           )}
         </p>
@@ -387,8 +388,23 @@ export function FeaturesPage() {
       <Feature id="school" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/features/school-campus.jpg" alt={t('Driving-school course', '教習所コース')} caption={t('The driving school from above: the canal with bridges, sakura trees and flower beds, the curves and the open practice area.', '上から見た教習所：橋のかかる水路、桜並木と花壇、カーブ、広い練習エリア。')}>
         <p>
           {t(
-            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor in the seat beside you, plus timed missions with rewards and four extra S-curve challenges. The full course has 22 lessons from starting the engine to the final test. Each opens when you pass the one before, and you pass on how you drive: keep repeating a mistake and you take the lesson again. The course now has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
-            '教習所コースで S字・クランク・坂道発進・踏切・駐車。隣に座る教官が指導します。報酬つきのタイムミッションと、S字の追加チャレンジ4つもあります。教習は発進から卒業検定まで全22課。合格すると次の課が開き、同じミスをくり返すともう一度受けることになります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
+            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor in the seat beside you, plus timed missions with rewards and four extra S-curve challenges. The full course has 22 lessons from starting the engine to the final test. Each opens when you pass the one before, and you pass on how you drive: keep repeating a mistake and you take the lesson again. The school stands in its own small town, with lecture hall, dormitory, workshop, canteen, streets on all sides and the Nogawa river. The course has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
+            '教習所コースで S字・クランク・坂道発進・踏切・駐車。隣に座る教官が指導します。報酬つきのタイムミッションと、S字の追加チャレンジ4つもあります。教習は発進から卒業検定まで全22課。合格すると次の課が開き、同じミスをくり返すともう一度受けることになります。教習所のまわりには小さな町と野川が広がり、講義棟・寮・整備工場・食堂もあります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="situations" title={t('Never the same drive twice', '同じ走行は二度とない')} img="/img/features/roadworks.jpg" alt={t('Roadworks with cones ahead', '前方の道路工事とコーン')} caption={t('Roadworks ahead: slow down, check behind you, signal and pass.', 'この先、道路工事。減速、後方確認、合図をして通過。')}>
+        <p>
+          {t(
+            'Roadworks, broken-down cars, fallen cargo, puddles, ice and sand, a child after a ball, sudden braking ahead, cats, tanuki and deer, and ambulances that need to get past. They turn up in new places in every free drive and mission. A short message says what to do, and afterwards how you handled it. Other drivers react too: they go round the cones and pull over for the siren. You choose none, some or many.',
+            '道路工事、故障車、落下物、水たまり・凍結・砂、ボールを追う子ども、前の車の急ブレーキ、猫・タヌキ・シカ、道をゆずるべき救急車。自由走行とミッションのたびに、ちがう場所で現れます。どうすればよいか、うまく対応できたかを短いメッセージで伝えます。他の車もコーンをよけ、サイレンが聞こえれば道をゆずります。多さは「なし・少し・多め」から選べます。',
+          )}
+        </p>
+        <p>
+          {t(
+            'The surprise mission goes further: a new job, route, time of day, weather, traffic and special rule every time you press Start.',
+            '「おまかせミッション」では、仕事・ルート・時間帯・天気・交通量・特別ルールが毎回変わります。',
           )}
         </p>
       </Feature>

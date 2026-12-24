@@ -146,10 +146,10 @@ export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): T
   };
   inst(new THREE.BoxGeometry(0.22, 0.08, 2), std({ color: '#5a4a3a' }), sleepers, 0.24, 0, false);
   inst(new THREE.CylinderGeometry(0.1, 0.12, 7, 7), std({ color: '#6d6458' }), posts, 3.5, 2.6, shadows);
-  // River bridge: steel girders either side of the track.
-  if (map.river) {
-    const w = map.river.width + 4;
-    for (const o of [-1.9, 1.9]) add(root, new THREE.BoxGeometry(w, 1.1, 0.25).translate(map.river.x, 0.45, z + o), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
+  // River bridges: steel girders either side of the track.
+  for (const v of net.rivers) {
+    if (v.def.axis !== 'z') continue;
+    for (const o of [-1.9, 1.9]) add(root, new THREE.BoxGeometry(v.def.width + 4, 1.1, 0.25).translate(v.def.at, 0.45, z + o), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
   }
   return root;
 }
@@ -243,14 +243,128 @@ export function citySkyline(b: MapDef['bounds']): THREE.InstancedMesh {
   const n = 170;
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), std({ color: '#ffffff', roughness: 0.6 }), n);
   const c = new THREE.Color();
-  const base = Math.hypot(b.max.x, b.max.z);
+  const cx = (b.min.x + b.max.x) / 2;
+  const cz = (b.min.z + b.max.z) / 2;
+  const base = Math.hypot(b.max.x - cx, b.max.z - cz);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rng.range(-0.02, 0.02);
     const r = base + 25 + rng.range(0, 210);
     const h = rng.range(25, 130) + (rng.chance(0.15) ? 70 : 0);
-    im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, -1, Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(rng.range(18, 42), h, rng.range(18, 42))));
+    im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * r, -1, cz + Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(rng.range(18, 42), h, rng.range(18, 42))));
     im.setColorAt(i, c.set(rng.pick(['#8fa1b0', '#9fb0bd', '#7f909f', '#adb8bf', '#94a3a8'])));
   }
   im.computeBoundingSphere();
   return im;
+}
+
+// ── Mountains ────────────────────────────────────────────────────────────
+
+/** 山: wooded foothills with higher ridges behind them, all round the map; the rivers come out between them. */
+export function buildMountains(map: MapDef): THREE.Mesh {
+  const rng = new SeededRandom(map.dressingSeed + 5);
+  const { min, max } = map.bounds;
+  const parts: THREE.BufferGeometry[] = [];
+  const colour = new THREE.Color();
+  const peak = (x: number, z: number, r: number, h: number, far: boolean) => {
+    const g = new THREE.ConeGeometry(r, h, 18, 9, true).toNonIndexed();
+    g.deleteAttribute('uv');
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const col = new Float32Array(pos.count * 3);
+    const phase = rng.range(0, 20);
+    for (let i = 0; i < pos.count; i++) {
+      const a = Math.atan2(pos.getZ(i), pos.getX(i));
+      // Rounding can put the foot a hair below 0, and a negative number has no 1.7th power.
+      const t = Math.max(0, pos.getY(i) / h + 0.5);
+      // Ridges run down from the top; the foot is broad and the summit rounded.
+      const ridge = 1 + 0.16 * Math.sin(a * 5 + phase) * (1 - t) + 0.09 * Math.sin(a * 11 + phase * 2 + t * 6);
+      const y = Math.pow(Math.sin((t * Math.PI) / 2), 1.7) * h * (0.93 + 0.07 * Math.sin(a * 3 + phase + t * 9));
+      pos.setXYZ(i, pos.getX(i) * ridge, y, pos.getZ(i) * ridge);
+    }
+    for (let i = 0; i < pos.count; i += 3) {
+      const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+      const n = rng.range(-0.025, 0.025);
+      if (y > 175) colour.set('#eef3f6');
+      else if (y > 140) colour.set('#8d938f').offsetHSL(0, 0, n);
+      else colour.set(far ? '#5f7d70' : rng.chance(0.12) ? '#7d8a4c' : '#4d6c42').offsetHSL(0, 0, n);
+      for (let k = 0; k < 3; k++) colour.toArray(col, (i + k) * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    parts.push(g.translate(x, -3, z));
+  };
+  const row = (step: number, r0: number, r1: number, h0: number, h1: number, gap: number, far: boolean) => {
+    const w = max.x - min.x;
+    const d = max.z - min.z;
+    const total = 2 * (w + d);
+    for (let u = 0; u < total; u += step) {
+      const r = rng.range(r0, r1);
+      const out = r * 1.25 + gap + rng.range(0, 30);
+      const [x, z] = u < w ? [min.x + u, min.z - out] : u < w + d ? [max.x + out, min.z + u - w] : u < 2 * w + d ? [max.x - (u - w - d), max.z + out] : [min.x - out, max.z - (u - 2 * w - d)];
+      const inValley = !far && (map.rivers ?? []).some((v) => Math.abs((v.axis === 'z' ? x : z) - v.at) < r * 0.9 + v.width);
+      if (!inValley) peak(x, z, r, rng.range(h0, h1), far);
+    }
+  };
+  if (map.style !== 'city') row(62, 62, 125, 26, 78, 8, false);
+  row(map.style === 'city' ? 150 : 170, 130, 210, 120, 215, map.style === 'city' ? 320 : 130, true);
+  const m = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+  m.name = 'mountains';
+  return m;
+}
+
+/** A wooded hill over a road, with a lined tunnel, concrete portals and a name plate. `p.span` = width between the walls. */
+export function tunnelHill(p: Prop, shadows: boolean): { group: THREE.Group; light: THREE.MeshStandardMaterial } {
+  const g = new THREE.Group();
+  g.position.set(p.pos.x, 0, p.pos.z);
+  g.rotation.y = p.yaw;
+  const L = p.length ?? 80;
+  const w = (p.span ?? 12) / 2;
+  const WALL = 2.4;
+  /** The tunnel's opening, walked from the right foot over the top to the left foot. */
+  const arch = (o: number) => Array.from({ length: 21 }, (_, i) => new THREE.Vector2(Math.cos((i / 20) * Math.PI) * (w + o), WALL + Math.sin((i / 20) * Math.PI) * (w + o)));
+  const extrude = (pts: THREE.Vector2[], len: number) => new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+  const grass = std({ color: '#5b7a45', roughness: 1, flatShading: true });
+  // 法面: the hill rises in steps from the portals, like the terraced slopes above real ones.
+  for (const [height, half, len] of [[13, 44, L], [19, 33, L - 14], [25, 22, L - 30], [30, 12, L - 48]]) {
+    const top = [-1, -0.82, -0.6, -0.3, 0, 0.3, 0.6, 0.82, 1].map((k) => new THREE.Vector2(k * half, height * (1 - Math.pow(Math.abs(k), 3)) - (Math.abs(k) === 1 ? 0.5 : 0)));
+    add(g, extrude([...top, new THREE.Vector2(w, -0.5), ...arch(0), new THREE.Vector2(-w, -0.5)], len), grass, shadows);
+  }
+  const concrete = std({ color: '#a9a69c', roughness: 0.95, side: THREE.DoubleSide });
+  const ring = [new THREE.Vector2(w + 1.3, -0.2), ...arch(1.3), new THREE.Vector2(-w - 1.3, -0.2), new THREE.Vector2(-w, -0.2), ...arch(0).reverse(), new THREE.Vector2(w, -0.2)];
+  const thin = [new THREE.Vector2(w, -0.2), ...arch(0), new THREE.Vector2(-w, -0.2), new THREE.Vector2(-w + 0.12, -0.2), ...arch(-0.12).reverse(), new THREE.Vector2(w - 0.12, -0.2)];
+  add(g, extrude(thin, L), concrete);
+  const light = std({ color: '#fff1d0', emissive: '#ffc46b', emissiveIntensity: 2.2 });
+  const lamps: THREE.BufferGeometry[] = [];
+  for (let z = -L / 2 + 6; z < L / 2; z += 9) for (const s of [-1, 1]) lamps.push(new THREE.BoxGeometry(0.25, 0.12, 1.6).rotateZ(s * 0.9).translate(s * w * 0.74, WALL + w * 0.64, z));
+  add(g, mergeGeometries(lamps)!, light);
+  const name = p.text?.[0] ?? 'トンネル';
+  const plate = std({
+    map: canvasTex(512, 96, (c) => {
+      c.fillStyle = '#2b2f31';
+      c.fillRect(0, 0, 512, 96);
+      c.fillStyle = '#e9e4d2';
+      c.font = `bold 60px ${FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(name, 256, 50, 480);
+    }),
+  });
+  for (const s of [-1, 1]) {
+    add(g, extrude(ring, 1.4).translate(0, 0, s * (L / 2 + 0.4)), concrete, shadows);
+    const pl = add(g, new THREE.PlaneGeometry(4.6, 0.86), plate);
+    pl.position.set(0, WALL + w + 0.66, s * (L / 2 + 1.12));
+    if (s < 0) pl.rotation.y = Math.PI;
+  }
+  // Cedars on the slopes.
+  const rng = new SeededRandom(11);
+  const trees: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 150; i++) {
+    const x = rng.range(-42, 42);
+    const z = rng.range(-L / 2 + 3, L / 2 - 3);
+    let y = 0;
+    for (const [height, half, len] of [[13, 44, L], [19, 33, L - 14], [25, 22, L - 30], [30, 12, L - 48]]) if (Math.abs(x) < half && Math.abs(z) < len / 2 - 1) y = Math.max(y, height * (1 - Math.pow(Math.abs(x) / half, 3)) - 1.4);
+    const h = rng.range(5, 9);
+    trees.push(new THREE.ConeGeometry(rng.range(1.5, 2.4), h, 7).translate(x, y + h / 2, z));
+  }
+  add(g, mergeGeometries(trees)!, std({ color: '#35563a', roughness: 1, flatShading: true }), shadows);
+  return { group: g, light };
 }

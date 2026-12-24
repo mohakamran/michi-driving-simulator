@@ -280,7 +280,7 @@ export class PedestrianSystem {
       if (ends.length !== 2) continue;
       let signal: CrossingLink['signal'] = null;
       if (!c.midblock) {
-        const ap = this.network.approaches.find((a) => a.roadId === c.roadId && a.control === 'signal');
+        const ap = this.network.approaches.find((a) => a.roadId === c.roadId && a.intersectionId === c.intersectionId && a.control === 'signal');
         if (ap?.signalGroup) signal = { intersectionId: ap.intersectionId, group: ap.signalGroup === 'A' ? 'B' : 'A' };
       } else if (c.pushButton) {
         // 押しボタン式信号: the pedestrian phase is group B of the crossing's own controller.

@@ -1,6 +1,8 @@
 import type { BehaviourEvent } from '../../simulation/telemetry/types';
 import type { EnvironmentConfig } from '../../simulation/scenarios/types';
 import { envDarkness, envIntensity } from '../../simulation/scenarios/types';
+import { SITUATION_TEXT, outcomeText } from '../../simulation/situations/texts';
+import type { SituationKind, SituationOutcome } from '../../simulation/situations/SituationSystem';
 import type { DrivePrompt } from '../../stores/simStore';
 
 type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
@@ -10,6 +12,15 @@ type PromptIn = Omit<DrivePrompt, 'id' | 'shownAt' | 'durationMs'> & {
 /** A prompt for a driving event (null = nothing to show). Shown in free drives, missions and lessons alike. */
 export function promptForEvent(e: BehaviourEvent): PromptIn | null {
   switch (e.type) {
+    case 'situation_start': {
+      const x = SITUATION_TEXT[e.data.situation as SituationKind];
+      return { key: 'situation', icon: x.icon, tone: 'warn', ...x.start, durationMs: 7000 };
+    }
+    case 'situation_result': {
+      const kind = e.data.situation as SituationKind;
+      const good = e.data.outcome === 'good';
+      return { key: 'situation', icon: good ? '👍' : SITUATION_TEXT[kind].icon, tone: good ? 'info' : 'warn', ...outcomeText(kind, e.data.outcome as SituationOutcome), durationMs: 5500 };
+    }
     case 'battery_low':
       return { key: 'battery', icon: '🔋', tone: 'warn', en: 'Battery at 20 %. Stop and press J to swap in a charged battery, or the assist will stop soon.', ja: 'バッテリー残り20%。止まって J で交換しないと、まもなくアシストが止まります。' };
     case 'battery_charge_start':

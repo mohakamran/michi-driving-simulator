@@ -64,8 +64,8 @@ describe('AI traffic', () => {
   it('spawns the configured number of vehicles deterministically', () => {
     const a = new SimulationEngine(scenario());
     const b = new SimulationEngine(scenario());
-    // 26 cars on the road, plus some parked at the hospital / university / warehouse car parks.
-    expect(a.traffic.agents.filter((x) => !x.park).length).toBe(26);
+    // 26 × the map's trafficScale on the road, plus some parked at the hospital / university / warehouse car parks.
+    expect(a.traffic.agents.filter((x) => !x.park).length).toBe(39);
     for (let i = 0; i < 1200; i++) {
       a.fixedStep();
       b.fixedStep();
@@ -114,8 +114,8 @@ describe('AI traffic', () => {
     }
     expect(redRuns).toBe(0);
     expect(speedSum / n).toBeGreaterThan(3); // traffic flows (> ~11 km/h average incl. stops)
-    // Overlap samples across 26 cars × 1800 checks; a handful at merges is tolerated.
-    expect(overlaps).toBeLessThan(20);
+    // Overlap samples across 39 cars × 1800 checks; a handful at merges is tolerated.
+    expect(overlaps).toBeLessThan(30);
   });
 
   it('comes to a full stop at 止まれ lines before entering', () => {

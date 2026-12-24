@@ -72,6 +72,8 @@ export interface TrafficAgent {
   lateral: number;
   /** Where `lateral` is heading (smoothed). */
   lateralTarget: number;
+  /** Motorbikes: their usual place in the lane. */
+  keepLeft?: number;
   /** Two-wheelers: own top speed (m/s) and lean angle (rad) for drawing. */
   vmax?: number;
   lean: number;
@@ -86,6 +88,8 @@ export interface TrafficAgent {
   park?: ParkState;
   /** Lane on which this agent last decided whether to stop at a car park (decided once per lane). */
   parkChecked?: number;
+  /** Broken down at the kerb: hazard lights on, never moves. */
+  hazardLights?: boolean;
   /** Reversing (white reversing lamps). */
   reversing?: boolean;
 }
@@ -147,6 +151,8 @@ export interface TrafficContext {
   crosswalkBusy: (id: string) => boolean;
   /** Points to stop for (e.g. a fallen pedestrian in the road). */
   hazards?: Vec2[];
+  /** An ambulance on call: drivers near it pull over to the left and stop. */
+  siren?: PathPose | null;
   /** Where pedestrians are (cyclists on the pavement give way to them). */
   walkers?: Vec2[];
 }
@@ -300,12 +306,15 @@ export class TrafficSystem {
   /** Offset from the lane centre for a cyclist on this element (pavement, strip or lane). */
   private bikeLateral(a: TrafficAgent, el: PathElement): number {
     if (el.kind !== 'lane') return 1.0; // through junctions: near the edge of the carriageway
+    // Come off the pavement in good time before turning left, or the path is wider than the turn.
+    if (a.planned !== null && el.length - a.s < 16 && this.graph.el(a.planned).turn === 'left') return Math.min(1.0, (this.graph.network.road(el.roadId!).def.laneWidth) / 2 - 0.45);
     const road = this.graph.network.roads.find((r) => r.def.id === el.roadId);
     if (!road) return 1.0;
     const { laneWidth, shoulderWidth, sidewalkWidth } = road.def;
     if (a.ridesOn === 'pavement' && sidewalkWidth >= 2) return laneWidth / 2 + shoulderWidth + Math.min(1.0, sidewalkWidth / 3); // roadway side of the pavement
-    if ((a.ridesOn === 'strip' || a.ridesOn === 'pavement') && shoulderWidth >= 0.6) return laneWidth / 2 + shoulderWidth / 2;
-    return Math.min(1.0, laneWidth / 2 - 0.45);
+    if ((a.ridesOn === 'strip' || a.ridesOn === 'pavement') && shoulderWidth >= 0.6 && !this.obstruction(a, el)) return laneWidth / 2 + shoulderWidth / 2;
+    const ob = this.obstruction(a, el);
+    return ob ? ob.inner - 0.55 : Math.min(1.0, laneWidth / 2 - 0.45);
   }
 
   /** Small fleets can come out without a bus or truck by chance: turn a few cars with room around them into them. */
@@ -371,6 +380,31 @@ export class TrafficSystem {
       if (r <= 0) return opts[i].id;
     }
     return opts[opts.length - 1].id;
+  }
+
+  private obstructions = new Map<number, { s0: number; s1: number; inner: number }[]>();
+  /** Things that close the kerb side of a lane from `s0` to `s1`; `inner` = their edge, sideways from the lane centre. */
+  setObstructions(list: { el: number; s0: number; s1: number; inner: number }[]): void {
+    this.obstructions.clear();
+    for (const o of list) this.obstructions.set(o.el, [...(this.obstructions.get(o.el) ?? []), o]);
+  }
+  private obstruction(a: TrafficAgent, el: PathElement) {
+    const half = a.length / 2;
+    return this.obstructions.get(el.id)?.find((o) => a.s + half > o.s0 - 14 && a.s - half < o.s1 + 1);
+  }
+
+  /** A broken-down car standing at the kerb (故障車). */
+  addBrokenDown(pose: PathPose): TrafficAgent {
+    const style = this.rng.pick(['hatch', 'sedan', 'kei', 'wagon', 'minivan'] as CarStyle[]);
+    const dims = CAR_STYLE_DIMS[style];
+    const a: TrafficAgent = {
+      id: this.agents.length, style, color: this.rng.pick(COLORS), length: dims.length, width: dims.width, profile: DRIVER_PROFILES.normal,
+      el: 0, s: 0, v: 0, acc: 0, planned: null, pose: { ...pose }, prev: { ...pose }, braking: false, indicator: null, stunned: 0,
+      stopTimer: 0, stopCleared: false, yellowDecision: null, railCleared: null, railTimer: 0, lateral: 0, lateralTarget: 0, lean: 0, elev: 0,
+      hazardLights: true, park: { phase: 'parked', spot: -1, path: null, d: 0, reverse: 0, wait: Infinity },
+    };
+    this.agents.push(a);
+    return a;
   }
 
   private fleetSchool = false;
@@ -500,6 +534,7 @@ export class TrafficSystem {
   /** Drive agents that are using a car park (kinematic, slow, giving way to anyone in front). */
   private updateParking(a: TrafficAgent, dt: number, ctx: TrafficContext): void {
     const pk = a.park!;
+    if (a.hazardLights) return;
     const sp = this.spots[pk.spot];
     if (pk.phase === 'parked') {
       a.v = 0;
@@ -790,6 +825,33 @@ export class TrafficSystem {
         if (ahead < 0 || ahead > 10 || side > 1.6) continue;
         if (side < 0.8) consider(ahead - half - 0.6, a.v);
         else acc = Math.min(acc, this.idm(a, 1.4, 50, 0)); // pass slowly
+      }
+    }
+
+    // 2a') Something closes the kerb side of the lane: slow down and pass it with room to spare.
+    const ob = el.kind === 'lane' && !isTwoWheel(a.style) ? this.obstruction(a, el) : undefined;
+    if (ob) {
+      a.lateralTarget = Math.max(-1.45, Math.min(passing ? a.lateralTarget : 0, ob.inner - a.width / 2 - 0.25));
+      passing = true;
+      acc = Math.min(acc, this.idm(a, Math.min(v0, 30 / 3.6), 200, 0));
+    }
+
+    if (isTwoWheel(a.style) && a.style !== 'bicycle') {
+      const o = el.kind === 'lane' ? this.obstruction(a, el) : undefined;
+      a.keepLeft ??= a.lateral;
+      a.lateralTarget = o ? Math.min(a.keepLeft, o.inner - a.width / 2 - 0.3) : a.keepLeft;
+    }
+
+    // 2a'') An ambulance is coming: pull over to the left and stop until it has gone by (not inside a junction).
+    if (ctx.siren && el.kind === 'lane' && el.length - a.s - half > 5) {
+      const q = ctx.siren;
+      const dx = a.pose.x - q.x;
+      const dz = a.pose.z - q.z;
+      const ahead = dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw);
+      if (ahead > -6 && ahead < 75 && Math.abs(dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw)) < 10 && Math.abs(Math.cos(a.pose.yaw - q.yaw)) > 0.8) {
+        if (!ob && !isTwoWheel(a.style)) a.lateralTarget = 0.6;
+        passing = true;
+        acc = Math.min(acc, a.v > 2.5 ? -2 : a.lateral > 0.4 || isTwoWheel(a.style) || ob ? -3 : acc);
       }
     }
 

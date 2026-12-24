@@ -7,6 +7,7 @@ import { SimulationEngine, SIMULATION_VERSION, PHYSICS_HZ } from '../simulation/
 import { FREE_DRIVE, envDarkness, envIntensity, envStreetLights, type EnvironmentConfig, type ScenarioConfig, type TimeOfDay, type Weather } from '../simulation/scenarios/types';
 import { DEFAULT_POLICE, NO_POLICE } from '../simulation/police/PoliceSystem';
 import { MISSIONS_BY_ID } from '../simulation/missions/missions';
+import { randomMission } from '../simulation/missions/randomMission';
 import { COURSE, currentLesson, isOpen } from '../features/simulation/lessonProgress';
 import { LESSONS_BY_ID } from '../simulation/lessons/lessons';
 import { DRIVING_SCHOOL_MAP } from '../simulation/maps/drivingSchool';
@@ -51,6 +52,7 @@ const DEFAULT_SETUP: DriveSetup = {
   pedestrians: FREE_DRIVE.pedestrians.density,
   environment: FREE_DRIVE.environment,
   penaltyFeedback: FREE_DRIVE.rules.feedback === 'notice',
+  situations: 'some',
 };
 
 function loadSetup(): DriveSetup {
@@ -63,6 +65,7 @@ function loadSetup(): DriveSetup {
       if (!MAPS[s.mapId]) s.mapId = DEFAULT_SETUP.mapId;
       const okMode =
         s.mode === 'free' ||
+        s.mode === 'random' ||
         (s.mode.startsWith('mission:') && MISSIONS_BY_ID[s.mode.slice(8)]?.mapId === s.mapId) ||
         (s.mode.startsWith('lesson:') && LESSONS_BY_ID[s.mode.slice(7)] && s.mapId === DRIVING_SCHOOL_MAP.id) ||
         (s.mode === 'hazard' && s.mapId !== DRIVING_SCHOOL_MAP.id) ||
@@ -96,6 +99,8 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       id: `test-${test}min`,
       name: `${tr('Test my driving', '運転技能チェック')} · ${test} ${tr('min', '分')}`,
       skillTest: { durationS: test * 60 },
+      // Everybody is tested on the same thing: driving, without surprises.
+      situations: 'none',
       police: setup.mapId === DRIVING_SCHOOL_MAP.id ? NO_POLICE : DEFAULT_POLICE,
       allowEnvironmentChange: false,
     };
@@ -109,13 +114,16 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       id: 'hazard-reaction',
       name: tr('Reaction test', '危険反応テスト'),
       hazardTest: true,
+      situations: 'none',
       traffic: { ...practice.traffic, density: some(practice.traffic.density) },
       pedestrians: { ...practice.pedestrians, density: some(practice.pedestrians.density) },
       police: NO_POLICE,
       allowEnvironmentChange: false,
     };
   }
-  const mission = setup.mode.startsWith('mission:') ? MISSIONS_BY_ID[setup.mode.slice(8)] : undefined;
+  const mission = setup.mode === 'random' ? randomMission(setup.mapId, spawnSeed) : setup.mode.startsWith('mission:') ? MISSIONS_BY_ID[setup.mode.slice(8)] : undefined;
+  // 'none' in the menu also switches them off in missions; otherwise a mission may ask for more.
+  const situations = setup.situations === 'none' ? 'none' : (mission?.situations ?? setup.situations ?? 'some');
   const lesson = setup.mode.startsWith('lesson:') ? LESSONS_BY_ID[setup.mode.slice(7)] : undefined;
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
   if (school) {
@@ -136,6 +144,9 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
       police: NO_POLICE,
       spawnMode: lesson ? 'fixed' : 'random',
       spawnSeed,
+      // Lessons keep the same traffic every time; everything else is new in each drive.
+      seed: lesson ? FREE_DRIVE.seed : spawnSeed,
+      situations: lesson ? 'none' : situations,
       lessonId: lesson?.id,
       allowEnvironmentChange: !lesson,
     };
@@ -164,6 +175,8 @@ function scenarioFrom(setup: DriveSetup, spawnSeed: number): ScenarioConfig {
     // A different random start every session; the seed is logged so it can be replayed.
     spawnMode: 'random',
     spawnSeed,
+    seed: spawnSeed,
+    situations,
     name: tr('Free drive', '自由走行'),
   };
   if (!mission) return base;

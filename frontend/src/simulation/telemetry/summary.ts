@@ -34,6 +34,9 @@ export interface SessionSummary {
   pedestrian_collisions: number;
   vehicle_collisions: number;
   destinations_reached: number;
+  /** Road situations met (roadworks, animals, ambulances…) and how many were handled well. */
+  situations: number;
+  situations_handled: number;
   skids: number;
   abs_activations: number;
   signal_reminders: number;
@@ -107,6 +110,8 @@ export function summarise(samples: TelemetrySample[], events: BehaviourEvent[]):
     pedestrian_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'pedestrian').length,
     vehicle_collisions: events.filter((e) => e.type === 'collision' && e.data.obstacle_type === 'vehicle').length,
     destinations_reached: count('destination_reached'),
+    situations: count('situation_result'),
+    situations_handled: events.filter((e) => e.type === 'situation_result' && e.data.outcome === 'good').length,
     skids: count('skid_start'),
     abs_activations: count('abs_activation'),
     signal_reminders: count('signal_reminder'),

@@ -227,10 +227,10 @@ export class TrafficRenderer {
               mesh.setColorAt(i, a.braking ? LIGHT_COLORS.tailBrake : night > 0.3 ? LIGHT_COLORS.tailNight : LIGHT_COLORS.tailOff);
               break;
             case 'blinkL':
-              mesh.setColorAt(i, a.indicator === 'left' && blink ? LIGHT_COLORS.blinkOn : LIGHT_COLORS.blinkOff);
+              mesh.setColorAt(i, (a.indicator === 'left' || a.hazardLights) && blink ? LIGHT_COLORS.blinkOn : LIGHT_COLORS.blinkOff);
               break;
             case 'blinkR':
-              mesh.setColorAt(i, a.indicator === 'right' && blink ? LIGHT_COLORS.blinkOn : LIGHT_COLORS.blinkOff);
+              mesh.setColorAt(i, (a.indicator === 'right' || a.hazardLights) && blink ? LIGHT_COLORS.blinkOn : LIGHT_COLORS.blinkOff);
               break;
           }
         }

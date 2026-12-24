@@ -1,6 +1,7 @@
 import { tr } from '../../i18n';
 import type { Vec2 } from '../../utils/math';
 import type { Density, EnvironmentConfig } from '../scenarios/types';
+import type { SituationLevel } from '../situations/SituationSystem';
 
 /**
  * Timed driving missions: reach a destination before an in-game deadline
@@ -27,6 +28,8 @@ export interface MissionDef {
   environment: EnvironmentConfig;
   traffic: Density;
   pedestrians: Density;
+  /** Road situations on the way (default: a few). */
+  situations?: SituationLevel;
   rules: {
     maxPenaltyPoints?: number;
     failOnCollision?: boolean;
@@ -259,6 +262,87 @@ export const MISSIONS: MissionDef[] = [
     traffic: 'low',
     pedestrians: 'low',
     rules: { maxPenaltyPoints: 3, failOnRedLight: true, failOnPedestrianCollision: true },
+  },
+  // ── The outer districts: rivers, bridges, the hills. Road situations on the way differ every time. ──
+  {
+    id: 'town-snow-hill', mapId: TOWN, baseReward: 180, situations: 'many',
+    title: 'Snow on the hill', titleJa: '雪の山手',
+    brief: 'It snowed overnight. Take a customer up to the Yamate hillside. Brake early: everything takes longer on snow.',
+    briefJa: '夜のうちに雪が積もりました。お客さまを山手までお送りしましょう。雪道ではすべて早めに。',
+    destinationId: 'hillside', startClock: '07:30:00', timeLimitS: 300,
+    spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'morning', weather: 'snow' }, traffic: 'low', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'town-piano', mapId: TOWN, baseReward: 190, situations: 'many',
+    title: 'Piano across the river', titleJa: '川向こうへピアノ',
+    brief: 'A piano is going to Kawahigashi, over the bridge. Not one scrape, and watch out for roadworks.',
+    briefJa: 'ピアノを橋の向こうの川東まで運びます。接触は厳禁。道路工事にも注意しましょう。',
+    destinationId: 'east_bank', startClock: '13:10:00', timeLimitS: 300,
+    spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'day', weather: 'clear' }, traffic: 'medium', pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 3, failOnCollision: true, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'country-tunnel', mapId: COUNTRY, baseReward: 190, situations: 'many',
+    title: 'Through the tunnel', titleJa: 'トンネルを抜けて',
+    brief: 'Take the mountain road at dusk, through the Midori Tunnel. Headlights on, and expect deer.',
+    briefJa: '夕暮れの山道を、みどりトンネルを抜けて進みます。ライトを点け、シカの飛び出しに注意。',
+    destinationId: 'mountain_road', startClock: '17:20:00', timeLimitS: 300,
+    spawn: { position: { x: -120, z: -1.625 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'dusk', weather: 'clear' }, traffic: 'low', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'country-doctor', mapId: COUNTRY, baseReward: 210, situations: 'many',
+    title: 'Night call to Higashi', titleJa: '東集落へ夜の往診',
+    brief: 'You are the village doctor. A patient in the east hamlet needs you: it is dark, wet and there are few street lamps.',
+    briefJa: '村の医師として、東集落の患者さんのもとへ。雨の夜道で、街灯もわずかです。',
+    destinationId: 'east_hamlet', startClock: '21:15:00', timeLimitS: 360,
+    spawn: { position: { x: -120, z: -1.625 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'night', weather: 'rain' }, traffic: 'low', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'city-island', mapId: CITY, baseReward: 200, situations: 'many',
+    title: 'Over the Minato Bridge', titleJa: 'みなと大橋を渡って',
+    brief: 'A taxi passenger for Mukōjima, on the far side of the river. Keep out of the way of ambulances.',
+    briefJa: 'お客さまを川の向こうの向島まで。救急車が来たら必ず道をゆずりましょう。',
+    destinationId: 'mukojima', startClock: '15:05:00', timeLimitS: 330,
+    spawn: { position: { x: -90, z: -8.125 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'afternoon', weather: 'clear' }, traffic: 'high', pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 3, failOnRedLight: true, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'city-canal', mapId: CITY, baseReward: 210, situations: 'many',
+    title: 'Canal side in the fog', titleJa: '霧の運河',
+    brief: 'The fish market opens before dawn and the fog is thick. Get the ice to the canal side.',
+    briefJa: '夜明け前の魚市場は霧の中。運河沿いまで氷を届けましょう。',
+    destinationId: 'canal', startClock: '04:30:00', timeLimitS: 330,
+    spawn: { position: { x: -90, z: -8.125 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'night', weather: 'fog' }, traffic: 'medium', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'school-town', mapId: SCHOOL, baseReward: 150, situations: 'many',
+    title: 'First trip into town', titleJa: 'はじめての町',
+    brief: 'Leave the course and drive to Kitamachi, the streets north of the school. Anything can happen on a real road.',
+    briefJa: 'コースを出て、教習所の北にある北町まで走りましょう。実際の道路では何が起こるかわかりません。',
+    destinationId: 'north_town', startClock: '14:00:00', timeLimitS: 300,
+    spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'afternoon', weather: 'clear' }, traffic: 'low', pedestrians: 'medium',
+    rules: { maxPenaltyPoints: 3, failOnPedestrianCollision: true },
+  },
+  {
+    id: 'school-river', mapId: SCHOOL, baseReward: 170, situations: 'many',
+    title: 'Over the Nogawa', titleJa: '野川を渡って',
+    brief: 'Cross the river to the west bank in light rain. Slow down before the bridges and before any wet patch.',
+    briefJa: '小雨の中、川を渡って西岸まで。橋や水たまりの手前では減速しましょう。',
+    destinationId: 'west_bank', startClock: '16:40:00', timeLimitS: 300,
+    spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },
+    environment: { timeOfDay: 'dusk', weather: 'rain' }, traffic: 'low', pedestrians: 'low',
+    rules: { maxPenaltyPoints: 2, failOnPedestrianCollision: true },
   },
 ];
 

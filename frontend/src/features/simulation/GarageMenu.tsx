@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
 import { silhouettePath } from '../../simulation/vehicles/carModel';
+import type { SituationLevel } from '../../simulation/situations/SituationSystem';
 import { missionsForMap, type MissionDef } from '../../simulation/missions/missions';
 import { loadMissionRecords } from './missionRecords';
 import { isDaylight, envDarkness, envIntensity, envStreetLights, type Density, type EnvironmentConfig } from '../../simulation/scenarios/types';
@@ -38,7 +39,7 @@ import { Credit, SHOW_CREDIT } from '../../components/Credit';
 
 export interface DriveSetup {
   mapId: string;
-  /** 'free', 'mission:<id>' (town) or 'lesson:<id>' (driving school). */
+  /** 'free', 'random' (surprise mission), 'mission:<id>' (town) or 'lesson:<id>' (driving school). */
   mode: string;
   vehicleId: string;
   /** Gearbox: automatic (AT, default) or manual (MT). */
@@ -48,6 +49,8 @@ export interface DriveSetup {
   pedestrians: Density;
   environment: EnvironmentConfig;
   penaltyFeedback: boolean;
+  /** Roadworks, animals, ambulances…: none, some (default) or many. */
+  situations?: SituationLevel;
 }
 
 type Step = 'map' | 'mode' | 'car' | 'conditions' | 'ready';
@@ -260,7 +263,7 @@ function Silhouette({ model, color }: { model: VehicleModel; color: string }) {
 }
 
 /** Timed missions for one map, with the reward rules and the player's bests. */
-function MissionList({ mapId, current, onPick, bare }: { mapId: string; current: string; onPick: (id: string) => void; bare?: boolean }) {
+function MissionList({ mapId, current, onPick, bare }: { mapId: string; current: string; /** A mission's id, or null for the surprise mission. */ onPick: (id: string | null) => void; bare?: boolean }) {
   const t = useT();
   const rec = useMemo(() => loadMissionRecords(), []);
   return (
@@ -273,6 +276,16 @@ function MissionList({ mapId, current, onPick, bare }: { mapId: string; current:
         )}
         {rec.completed > 0 && <span className="ml-1 text-warn">{t(`Total earned: ${rec.total} pts.`, `累計: ${rec.total} pt`)}</span>}
       </p>
+      <button type="button" onClick={() => onPick(null)} aria-pressed={current === 'random'} data-testid="surprise-card" className={`${card(current === 'random')} mb-3 w-full p-4`}>
+        <div className="flex items-center gap-2 text-lg font-bold text-ink"><Icon name="flag" className="h-5 w-5 text-accent" /> {t('Surprise mission', 'おまかせミッション')}</div>
+        <p className="mt-1 text-sm leading-5 text-body">
+          {t(
+            'A new job every time: the destination, start, time of day, weather, traffic and special rule are drawn at random, with plenty of road situations on the way.',
+            '毎回ちがう仕事に挑戦。目的地・出発地・時間帯・天気・交通量・特別ルールをランダムに決定。途中でさまざまな状況が起こります。',
+          )}
+        </p>
+        {rec.best.surprise !== undefined && <span className="mt-2 inline-block rounded bg-warn-soft px-2 py-0.5 text-xs text-warn">{t(`best ${rec.best.surprise} pts`, `ベスト ${rec.best.surprise} pt`)}</span>}
+      </button>
       <div className="grid gap-3 sm:grid-cols-2">
         {missionsForMap(mapId).map((m) => (
           <MissionCard key={m.id} m={m} best={rec.best[m.id]} selected={current === `mission:${m.id}`} onPick={() => onPick(m.id)} />
@@ -377,7 +390,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const lesson = setup.mode.startsWith('lesson:') ? (LESSONS.find((l) => `lesson:${l.id}` === setup.mode) ?? null) : null;
   // Category tab for the school list; opens on the category of the current choice.
   const [schoolTab, setSchoolTab] = useState<SchoolTab>(() =>
-    setup.mode.startsWith('mission:') ? 'missions' : lesson?.parking ? 'parking' : lesson?.challenge ? 'challenges' : 'lessons',
+    setup.mode.startsWith('mission:') || setup.mode === 'random' ? 'missions' : lesson?.parking ? 'parking' : lesson?.challenge ? 'challenges' : 'lessons',
   );
   const voice = useSettings((s) => s.voice);
   const setVoice = useSettings((s) => s.setVoice);
@@ -400,9 +413,14 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
     localStorage.setItem(SEEN_KEY, '1');
     onStart();
   };
+  const surprise = setup.mode === 'random';
+  const situations = setup.situations ?? 'some';
+  const situationsLabel = { none: t('none', 'なし'), some: t('some', '少し'), many: t('many', '多め') }[situations];
   const testMin = setup.mode.startsWith('test:') ? Number(setup.mode.slice(5)) : null;
   const hazard = setup.mode === 'hazard';
-  const activity = hazard
+  const activity = surprise
+    ? t('Surprise mission', 'おまかせミッション')
+    : hazard
     ? t('Reaction test', '危険反応テスト')
     : testMin
     ? `${t('Test my driving', '運転技能チェック')} · ${t(`${testMin} min`, `${testMin}分`)}`
@@ -416,10 +434,12 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   const env = mission?.environment ?? setup.environment;
   const traffic = mission?.traffic ?? setup.traffic;
   const peds = mission?.pedestrians ?? setup.pedestrians;
-  const conditionsText = school
+  const conditionsText = surprise
+    ? `${t('time, weather and traffic: a surprise', '時間帯・天気・交通量：おまかせ')} · ${t('road situations', '道路の状況')} ${situations === 'none' ? situationsLabel : t('many', '多め')}`
+    : school
     ? `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[setup.pedestrians]} · ${t('other cars', '他の車')} ${DENSITY_LABEL[setup.traffic]}`
     : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]} · ${t('traffic', '交通量')} ${DENSITY_LABEL[traffic]} · ${t('pedestrians', '歩行者')} ${DENSITY_LABEL[peds]}`;
-  const startLabel = testMin || hazard ? t('Start the test', 'テスト開始') : lesson ? t('Start lesson', '教習を開始') : mission ? t('Start mission', 'ミッション開始') : t('Start driving', '運転をはじめる');
+  const startLabel = testMin || hazard ? t('Start the test', 'テスト開始') : lesson ? t('Start lesson', '教習を開始') : mission || surprise ? t('Start mission', 'ミッション開始') : t('Start driving', '運転をはじめる');
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-page text-ink">
@@ -488,17 +508,17 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 const info: Record<string, { en: string; ja: string; tagEn: string; tagJa: string; img: string; points: [string, string][] }> = {
                   'jp-country-01': {
                     en: 'Countryside', ja: '田舎', tagEn: 'Light traffic', tagJa: '交通量少なめ', img: '/img/maps/countryside.jpg',
-                    points: [['Rice fields, a river, hamlets and a roadside station', '田んぼ・川・集落・道の駅'], ['Real level crossings: always stop', '踏切では必ず一時停止'], ['Narrow lanes with no centre line: 30 km/h', '中央線のない生活道路は30 km/h']],
+                    points: [['Rice fields, rivers, hamlets and a mountain road with a tunnel', '田んぼ・川・集落・トンネルのある山道'], ['Real level crossings: always stop', '踏切では必ず一時停止'], ['Narrow lanes with no centre line: 30 km/h', '中央線のない生活道路は30 km/h']],
                   },
                   'jp-city-01': {
                     en: 'Mega city', ja: '大都市', tagEn: 'For confident drivers', tagJa: '慣れた人向け', img: '/img/maps/mega-city.jpg',
-                    points: [['Skyscrapers, a station and a broadcast tower', '超高層ビル・駅・電波塔'], ['Avenues with up to three lanes each way and turn arrows', '片側最大3車線の大通りと右折矢印'], ['Heavy traffic: buses, taxis and crowds', 'バス・タクシー・人混みで交通量が多い']],
+                    points: [['Skyscrapers, a station, a canal and a long bridge', '超高層ビル・駅・運河・大きな橋'], ['Avenues with up to three lanes each way and turn arrows', '片側最大3車線の大通りと右折矢印'], ['Heavy traffic: buses, taxis and crowds', 'バス・タクシー・人混みで交通量が多い']],
                   },
                 };
                 const mi = info[m.id];
                 const points = mi ? mi.points.map(([a, b]) => t(a, b)) : isSchool
-                  ? [t('Lessons with an instructor, scored out of 100', '教官による教習（100点満点で採点）'), t('S-curve, crank, hill start, level crossing, parking', 'S字・クランク・坂道発進・踏切・駐車'), t('Calm: optional pedestrians and student cars', '落ち着いた環境：歩行者と教習車は選択可')]
-                  : [t('Real-life traffic, pedestrians and signals', '実際に近い交通・歩行者・信号'), t('Missions with deadlines', '制限時間つきのミッション'), t('Fines, demerit points and police', '反則金・違反点数・警察')];
+                  ? [t('Lessons with an instructor, scored out of 100', '教官による教習（100点満点で採点）'), t('S-curve, crank, hill start, level crossing, parking', 'S字・クランク・坂道発進・踏切・駐車'), t('A campus, and a small town to explore around it', '校舎や寮、まわりには走れる小さな町')]
+                  : [t('Real-life traffic, pedestrians and signals', '実際に近い交通・歩行者・信号'), t('Two rivers, a hillside and rice fields', '2本の川、丘の住宅地、田んぼ'), t('Fines, demerit points and police', '反則金・違反点数・警察')];
                 return (
                   <button
                     key={m.id}
@@ -624,10 +644,10 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     {schoolTab === 'lessons' && <LessonList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
                     {schoolTab === 'challenges' && <ChallengeList current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
                     {schoolTab === 'parking' && <ChallengeList parking current={setup.mode} onPick={(id) => set({ mode: `lesson:${id}` })} />}
-                    {schoolTab === 'missions' && <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} bare />}
+                    {schoolTab === 'missions' && <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: id ? `mission:${id}` : 'random' })} bare />}
                   </>
                 ) : (
-                  <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: `mission:${id}` })} bare />
+                  <MissionList mapId={setup.mapId} current={setup.mode} onPick={(id) => set({ mode: id ? `mission:${id}` : 'random' })} bare />
                 )}
               </div>
             </div>
@@ -769,7 +789,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
             <div className="rounded-xl border border-line bg-panel p-6">
               <Group label={t('Time of day', '時間帯')}>
                 {(['morning', 'day', 'afternoon', 'dusk', 'night'] as const).map((d) => (
-                  <Option key={d} value={d} current={env.timeOfDay} icon={({ morning: 'sunrise', day: 'sun', afternoon: 'cloudsun', dusk: 'sunset', night: 'moon' } as const)[d]} label={TIME_LABEL[d]} disabled={!!mission} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
+                  <Option key={d} value={d} current={env.timeOfDay} icon={({ morning: 'sunrise', day: 'sun', afternoon: 'cloudsun', dusk: 'sunset', night: 'moon' } as const)[d]} label={TIME_LABEL[d]} disabled={!!mission || surprise} onPick={(timeOfDay) => set({ environment: { ...setup.environment, timeOfDay } })} />
                 ))}
               </Group>
               {!isDaylight(env.timeOfDay) && (
@@ -779,7 +799,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   valueText={levelLabel(t, envDarkness(env), 'dark')}
                   left={t('Lighter', '明るめ')}
                   right={t('Pitch dark', '真っ暗')}
-                  disabled={!!mission}
+                  disabled={!!mission || surprise}
                   onChange={(darkness) => set({ environment: { ...setup.environment, darkness } })}
                 />
               )}
@@ -790,7 +810,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   valueText={lightsLabel(t, envStreetLights(env))}
                   left={t('Off', '消灯')}
                   right={t('Bright', '明るい')}
-                  disabled={!!mission}
+                  disabled={!!mission || surprise}
                   onChange={(streetLights) => set({ environment: { ...setup.environment, streetLights } })}
                 />
               )}
@@ -802,7 +822,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                     current={env.weather}
                     icon={({ clear: 'sun', rain: 'rain', snow: 'snow', fog: 'fog' } as const)[w]}
                     label={WEATHER_LABEL[w]}
-                    disabled={!!mission}
+                    disabled={!!mission || surprise}
                     onPick={(weather) => set({ environment: { ...setup.environment, weather } })}
                   />
                 ))}
@@ -814,7 +834,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                   valueText={levelLabel(t, envIntensity(env), 'weather')}
                   left={env.weather === 'fog' ? t('Thin', '薄い') : t('Light', '小雨・小雪')}
                   right={env.weather === 'fog' ? t('Thick', '濃い') : t('Heavy', '大雨・大雪')}
-                  disabled={!!mission}
+                  disabled={!!mission || surprise}
                   onChange={(intensity) => set({ environment: { ...setup.environment, intensity } })}
                 />
               )}
@@ -825,9 +845,16 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
                 </div>
               ) : (
                 <>
-                  <DensityControl t={t} value={traffic} icon="car" label={t('Traffic (other cars)', '交通量（他の車）')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('Cars, taxis, buses and trucks on the roads', '道路を走る乗用車・タクシー・バス・トラック')} disabled={!!mission} onChange={(d) => set({ traffic: d })} />
-                  <DensityControl t={t} value={peds} icon="person" label={t('Pedestrians', '歩行者')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('People on the pavements and crossings', '歩道や横断歩道を歩く人')} disabled={!!mission} onChange={(d) => set({ pedestrians: d })} />
+                  <DensityControl t={t} value={traffic} icon="car" label={t('Traffic (other cars)', '交通量（他の車）')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('Cars, taxis, buses and trucks on the roads', '道路を走る乗用車・タクシー・バス・トラック')} disabled={!!mission || surprise} onChange={(d) => set({ traffic: d })} />
+                  <DensityControl t={t} value={peds} icon="person" label={t('Pedestrians', '歩行者')} hint={mission ? t('Set by the mission', 'ミッションで決まっています') : t('People on the pavements and crossings', '歩道や横断歩道を歩く人')} disabled={!!mission || surprise} onChange={(d) => set({ pedestrians: d })} />
                 </>
+              )}
+              {!lesson && !testMin && !hazard && (
+                <Group label={t('Road situations', '道路の状況')} hint={t('Roadworks, broken-down cars, fallen cargo, slippery patches, children, animals, ambulances. Different every time.', '道路工事・故障車・落下物・すべる路面・子ども・動物・救急車など。毎回ちがいます。')}>
+                  {(['none', 'some', 'many'] as const).map((v) => (
+                    <Option key={v} value={v} current={situations} label={{ none: t('None', 'なし'), some: t('Some', '少し'), many: t('Many', '多め') }[v]} onPick={(x) => set({ situations: x })} />
+                  ))}
+                </Group>
               )}
               <Group label={t('Violation pop-ups', '違反の通知')} hint={t('Violations are always recorded.', '違反は常に記録されます。')}>
                 <Option value="on" current={setup.penaltyFeedback ? 'on' : 'off'} label={t('Show', '表示')} onPick={() => set({ penaltyFeedback: true })} />
@@ -931,7 +958,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
               <Credit className="mr-2 text-warn" />·{' '}
             </>
           )}
-          {nameOf(mapDef)} · {activity} · {nameOf(model)} · {TIME_LABEL[env.timeOfDay]} · {WEATHER_LABEL[env.weather]}
+          {nameOf(mapDef)} · {activity} · {nameOf(model)} · {surprise ? t('conditions: a surprise', '条件はおまかせ') : `${TIME_LABEL[env.timeOfDay]} · ${WEATHER_LABEL[env.weather]}`}
         </div>
 
         <div className="flex items-center gap-2">

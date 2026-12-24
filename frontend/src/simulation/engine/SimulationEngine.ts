@@ -1,4 +1,5 @@
 import { SkillTest, scoreDrive, type GoalOutcome, type TestEndReason, type TestResult } from '../skilltest/skillTest';
+import { SituationSystem } from '../situations/SituationSystem';
 import { HazardTest } from '../skilltest/hazardTest';
 import { ParkingJudge, pickTestGoal, type BayOption, type TestGoal } from '../skilltest/testGoal';
 import { RoadNetwork, type LocationInfo } from '../maps/RoadNetwork';
@@ -224,6 +225,8 @@ export class SimulationEngine {
   readonly skillTest: SkillTest | null;
   /** Reaction test (sudden hazards), when the scenario asks for it. */
   readonly hazardTest: HazardTest | null;
+  /** Roadworks, animals, ambulances… (null when the scenario has none). */
+  readonly situations: SituationSystem | null;
   /** The test's random goal: a place to drive to, or a bay to park in. */
   testGoal: TestGoal | null = null;
   private parkJudge: ParkingJudge | null = null;
@@ -352,8 +355,8 @@ export class SimulationEngine {
       const back = missionDef.errand && map.places.find((p) => p.id === missionDef!.errand!.returnTo);
       const route = (plan?.remainingM ?? 300) + (back ? (this.navigator.plan(missionDest.position, spawn.yaw, back)?.remainingM ?? 300) : 0);
       const avg = map.kind === 'school' ? 5 : 6.5;
-      // An errand adds parking, shopping on foot and the start-up routine.
-      const limit = Math.min(back ? 600 : 420, Math.max(90, Math.ceil((route / avg + 30 + (back ? 180 : 0)) / 10) * 10));
+      // Many road situations cost time too. An errand adds parking, shopping on foot and the start-up routine.
+      const limit = Math.min(back ? 780 : 540, Math.max(90, Math.ceil((route / avg + 30 + (back ? 180 : 0) + (scenario.situations === 'many' ? route / 25 : 0)) / 10) * 10));
       missionDef = { ...missionDef, spawn, timeLimitS: limit };
     }
     this.mission = missionDef ? new MissionTracker(missionDef) : null;
@@ -362,6 +365,10 @@ export class SimulationEngine {
     this.hazardTest = scenario.hazardTest
       ? new HazardTest(scenario.spawnSeed ?? scenario.seed, this.network, this.pedestrians, (type, data) => this.emit(type, data))
       : null;
+    this.situations =
+      scenario.situations && scenario.situations !== 'none'
+        ? new SituationSystem(scenario.situations, scenario.spawnSeed ?? scenario.seed, this.network, this.layout, this.laneGraph.lanes, this.pedestrians, this.traffic, spawn.position, this.environment.weather, (type, data) => this.emit(type, data))
+        : null;
     this.lesson = lessonDef
       ? new LessonSystem(lessonDef, map, this.course, (say, kind) => this.instructorQueue.push({ say, kind }))
       : null;
@@ -1090,7 +1097,7 @@ export class SimulationEngine {
     }
     this.lastInput = input;
     const ground = this.groundHeight(v.pos);
-    const friction = weatherFriction(this.environment);
+    const friction = weatherFriction(this.environment) * (this.situations?.grip(v.pos) ?? 1);
     const grade = this.course.gradeAt(v.pos, v.yaw);
     v.slope = grade;
     stepVehicle(v, input, this.battery ? this.assisted(input, dt) : p, dt, ground, friction, grade);
@@ -1121,7 +1128,8 @@ export class SimulationEngine {
       },
       crosswalkBusy: (id) => this.pedestrians.crosswalkBusy(id),
       walkers: [...this.pedestrians.peds.filter((p) => !aboveRoad(p)).map((p) => p.pose), ...(this.walker && !this.walker.shop ? [{ ...this.walker.pos, yaw: this.walker.yaw }] : [])],
-      hazards: this.police.unit ? [...this.pedestrianHazards(), { x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : this.pedestrianHazards(),
+      hazards: [...this.pedestrianHazards(), ...(this.police.unit ? [{ x: this.police.unit.pose.x, z: this.police.unit.pose.z }] : []), ...(this.situations?.hazards() ?? [])],
+      siren: this.situations?.ambulance?.pose ?? null,
     });
     this.police.recordTrail(v.pos);
     for (const pe of this.police.update(dt, { pos: v.pos, speed: playerSpeed }, (pose) => this.blockedAhead(pose))) this.emit(pe.type, pe.data);
@@ -1152,6 +1160,10 @@ export class SimulationEngine {
     this.hazardTest?.update({
       simTime: this.simTime, dt, pos: v.pos, yaw: v.yaw, vx: v.vx, front: this.frontPoint(),
       throttle: input.throttle, brake: input.brake, steer: input.steer, lead: this.lead,
+    });
+    this.situations?.update({
+      simTime: this.simTime, dt, pos: v.pos, yaw: v.yaw, vx: v.vx, front: this.frontPoint(), brake: input.brake, steer: input.steer,
+      halfWidth: p.width / 2, length: p.length, speedLimitKmh: this.location.speedLimitKmh, lead: this.lead,
     });
     const frame: MonitorFrame = {
       simTime: this.simTime,
@@ -1376,6 +1388,7 @@ export class SimulationEngine {
       this.collisionCount += 1;
       this.lastCollisionTime = this.simTime;
       this.hazardTest?.onCollision(String(data.obstacle_type));
+      this.situations?.onCollision(String(data.obstacle_type), this.vehicle.pos);
       const pe = data.obstacle_type === 'police_vehicle' ? this.police.onContact() : this.police.onCollision(String(data.obstacle_type), impactSpeed * MS_TO_KMH);
       this.emit('collision', {
         ...data,
@@ -1439,7 +1452,31 @@ export class SimulationEngine {
           this.registerImpact('police', closing, speedBefore, c.point, { obstacle_id: 'police', obstacle_type: 'police_vehicle' });
         }
       }
+      const amb = this.situations?.ambulanceBox();
+      if (amb && Math.abs(amb.center.x - box.center.x) < 7 && Math.abs(amb.center.z - box.center.z) < 7) {
+        const c = collide(this.bodyBox(), amb);
+        if (c) {
+          any = true;
+          const speedBefore = speedOf(v);
+          const u = this.situations!.ambulance!;
+          const af = forwardFromYaw(amb.yaw);
+          const { impactSpeed } = resolveStaticContact(v, c, this.params);
+          const closing = Math.max(0, impactSpeed + dot({ x: af.x * u.v, z: af.z * u.v }, c.normal));
+          u.v = 0;
+          this.registerImpact('ambulance', closing, speedBefore, c.point, { obstacle_id: 'ambulance', obstacle_type: 'ambulance' });
+        }
+      }
       if (!any) break;
+    }
+    // A small animal gets a fright and runs off; the car feels a light knock.
+    const an = this.situations?.animal;
+    if (an && !an.touched) {
+      const b = this.bodyBox();
+      const q = closestPointOnOBB(an.pos, b);
+      if (Math.hypot(q.x - an.pos.x, q.z - an.pos.z) < 0.3 && speedOf(v) > 0.5) {
+        an.touched = true;
+        this.registerImpact('animal', Math.min(2, speedOf(v)), speedOf(v), an.pos, { obstacle_id: 'animal', obstacle_type: 'animal' });
+      }
     }
     // Pedestrians: impulse exchange between the car (rigid body) and the pedestrian (point mass).
     const box = this.bodyBox();
@@ -1601,6 +1638,8 @@ export class SimulationEngine {
   }
 
   private emit(type: BehaviourEventType, data: Record<string, EventValue>): void {
+    // Going round roadworks or making way for an ambulance: crossing the centre line is allowed.
+    if (type === 'wrong_side_start' && this.situations?.avoiding(this.vehicle.pos)) data = { ...data, avoiding: true };
     const e = this.events.emit(type, round(this.simTime, 6), this.step, this.vehicle.pos, speedOf(this.vehicle), data);
     if (this.mission && !type.startsWith('mission_') && this.mission.onEvent(type, data)) this.emitMissionEnd();
     if (this.lesson && !type.startsWith('lesson_')) {

@@ -27,6 +27,7 @@ export type RuleCode =
   | 'railroad_stop'
   | 'no_lights'
   | 'dimming'
+  | 'emergency_obstruction'
   | 'injury_accident'
   | 'cycle_sidewalk';
 
@@ -92,6 +93,7 @@ export const RULES: Record<RuleCode, RuleDef> = {
     fineJpy: 9000,
   },
   dimming: { code: 'dimming', nameJa: '減光等義務違反', nameEn: 'Did not dip the high beam for an oncoming car', points: 1, fineJpy: 6000 },
+  emergency_obstruction: { code: 'emergency_obstruction', nameJa: '緊急車妨害等違反', nameEn: 'Did not make way for an emergency vehicle', points: 1, fineJpy: 6000 },
   injury_accident: {
     code: 'injury_accident',
     nameJa: '人身事故（安全運転義務違反＋付加点数）',
@@ -161,12 +163,12 @@ export const FINES_BY_CLASS: Record<'motorcycle' | 'scooter' | 'bicycle', Partia
   motorcycle: {
     signal_disregard: 7000, stop_sign: 6000, pedestrian_obstruction: 7000, lane_division: 7000, sidewalk_driving: 7000,
     following_distance: 6000, signal_failure: 6000, safe_driving: 7000, speeding_lt15: 7000, speeding_15_19: 9000,
-    speeding_20_24: 12000, speeding_25_29: 15000, speeding_30_plus: null, railroad_stop: 7000, no_lights: 6000, dimming: 6000, injury_accident: null,
+    speeding_20_24: 12000, speeding_25_29: 15000, speeding_30_plus: null, railroad_stop: 7000, no_lights: 6000, dimming: 6000, emergency_obstruction: 6000, injury_accident: null,
   },
   scooter: {
     signal_disregard: 6000, stop_sign: 5000, pedestrian_obstruction: 6000, lane_division: 6000, sidewalk_driving: 6000,
     following_distance: 5000, signal_failure: 5000, safe_driving: 6000, speeding_lt15: 6000, speeding_15_19: 7000,
-    speeding_20_24: 10000, speeding_25_29: 12000, speeding_30_plus: null, railroad_stop: 6000, no_lights: 5000, dimming: 5000, injury_accident: null,
+    speeding_20_24: 10000, speeding_25_29: 12000, speeding_30_plus: null, railroad_stop: 6000, no_lights: 5000, dimming: 5000, emergency_obstruction: 5000, injury_accident: null,
   },
   bicycle: {
     signal_disregard: 6000, stop_sign: 5000, pedestrian_obstruction: 6000, lane_division: 6000, cycle_sidewalk: 3000, railroad_stop: 6000, no_lights: 5000, injury_accident: null,
@@ -189,6 +191,7 @@ export const RULE_ADVICE: Record<RuleCode, { law: string; lawEn: string; en: str
   signal_failure: { law: '道路交通法 第53条', lawEn: 'Road Traffic Act, Art. 53', en: 'Indicate 30 m before a turn and 3 seconds before changing lane.', ja: '右左折は30m手前、進路変更は3秒前に合図を出します。' },
   safe_driving: { law: '道路交通法 第70条', lawEn: 'Road Traffic Act, Art. 70', en: 'Choose a speed that lets you stop in the road you can see. After any crash, stop and report it.', ja: '見える範囲で止まれる速度で走ります。事故のときは必ず停止し、警察に届け出ます。' },
   dimming: { law: '道路交通法 第52条', lawEn: 'Road Traffic Act, Art. 52', en: 'Dip to low beam when a vehicle comes towards you or is just ahead.', ja: '対向車や前の車があるときはロービームに切り替えます。' },
+  emergency_obstruction: { law: '道路交通法 第40条', lawEn: 'Road Traffic Act, Art. 40', en: 'When you hear a siren, pull over to the left and let it pass. At a junction, clear the junction first, then stop on the left.', ja: 'サイレンが聞こえたら道路の左側に寄って進路を譲ります。交差点の近くでは、交差点を避けて左に寄り、一時停止します。' },
   no_lights: { law: '道路交通法 第52条', lawEn: 'Road Traffic Act, Art. 52', en: 'Switch the headlights on from sunset, in tunnels and in fog.', ja: '日没後やトンネル、霧の中では前照灯をつけます。' },
   railroad_stop: { law: '道路交通法 第33条', lawEn: 'Road Traffic Act, Art. 33', en: 'Stop before every railway crossing, look both ways and listen, then go.', ja: '踏切の直前では必ず止まり、左右と音を確かめてから渡ります。' },
   injury_accident: { law: '自動車運転死傷処罰法 第5条', lawEn: 'Act on Punishment of Acts Inflicting Death or Injury by Driving, Art. 5', en: 'Stop at once, help the injured person, call 119 and 110.', ja: '直ちに停止し、負傷者を救護して、119番と110番に通報します。' },

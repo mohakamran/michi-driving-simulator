@@ -70,6 +70,9 @@ export type PropKind =
   | 'school_zone_sign'
   | 'koban_lamp'
   | 'net_fence'
+  | 'gatepost'
+  /** Hill with a road tunnel: `length` along the road, `span` between its walls. */
+  | 'tunnel'
   | 'bay_pole'
   | 'rail_gate'
   | 'school_sign_board'
@@ -197,21 +200,21 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const cableRuns: WorldLayout['cableRuns'] = [];
   const reserved: Rect[] = map.reserved.map((r) => ({ minX: r.min.x, maxX: r.max.x, minZ: r.min.z, maxZ: r.max.z }));
   // 川: nothing is built in the river or on its banks.
-  const river = map.river ? { x0: map.river.x - map.river.width / 2, x1: map.river.x + map.river.width / 2 } : null;
-  if (river) reserved.push({ minX: river.x0 - 1.5, maxX: river.x1 + 1.5, minZ: map.bounds.min.z, maxZ: map.bounds.max.z });
+  const rivers = network.rivers;
+  for (const v of rivers) reserved.push({ minX: v.minX - 1.5, maxX: v.maxX + 1.5, minZ: v.minZ - 1.5, maxZ: v.maxZ + 1.5 });
   // 線路: the railway keeps its strip clear.
   if (map.railZ !== undefined) reserved.push({ minX: map.bounds.min.x, maxX: map.bounds.max.x, minZ: map.railZ - 4, maxZ: map.railZ + 4 });
-  const inRiver = (p: Vec2) => !!river && p.x > river.x0 - 0.3 && p.x < river.x1 + 0.3 && network.locate(p).kind === 'offroad';
+  const inRiver = (p: Vec2) => rivers.some((v) => pointInRect(p, v, 0.3)) && network.locate(p).kind === 'offroad';
   let nextBuildingId = 1;
   // Separate stream for street dressing added later, so the base town keeps its layout.
   const dress = new SeededRandom(seed * 31 + 7);
   const style = map.kind === 'school' ? 'school' : (map.style ?? 'town');
   const inVillage = (x: number, z: number) => (map.villages ?? []).some((v) => Math.hypot(x - v.x, z - v.z) < v.r);
-  let konbiniBudget = map.kind === 'school' ? 0 : style === 'country' ? 1 : 2;
+  let konbiniBudget = style === 'country' ? 1 : 2;
   // Landmarks in town: one general hospital, two bank branches (with ATM corners), a few office
   // towers on the main roads, and public phone booths (公衆電話) along the shopping streets.
   let hospitalBudget = style === 'town' ? 1 : 0;
-  let bankBudget = style === 'school' || style === 'country' ? 0 : 2;
+  let bankBudget = style === 'country' ? 0 : style === 'school' ? 1 : 2;
   let phoneBudget = map.kind === 'school' ? 0 : style === 'country' ? 2 : 9;
   const konbiniBrands = ['AOZORA STATION', 'MINORI 24'];
   const nameCount = new Map<string, number>();
@@ -306,6 +309,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         break;
       case 'net_fence':
         addBox('guardrail', p.pos, (p.length ?? 2) / 2, 0.06, p.yaw);
+        break;
+      case 'gatepost':
+        addBox('wall', p.pos, 0.4, 0.4, p.yaw);
         break;
       case 'phone_booth':
         addBox('street_furniture', p.pos, 0.55, 0.55, p.yaw);
@@ -436,6 +442,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
   const isSchool = map.kind === 'school';
   const campus = map.campus;
+  /** Inside the driving school's fence. */
+  const onCampus = (p: Vec2, margin = 0) => !!campus && pointInRect(p, { minX: campus.min.x, maxX: campus.max.x, minZ: campus.min.z, maxZ: campus.max.z }, margin);
 
   // ── Feature sites ──────────────────────────────────────────────────────
   if (isSchool) {
@@ -468,20 +476,20 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
     // Speed-limit signs for both directions (left kerb, facing oncoming driver). Lanes without a centre
     // line have none: the legal limit of 30 km/h applies there.
-    if (r.def.centreLine !== 'none') addProp({
+    if (r.def.centreLine !== 'none' && r.length > 40) addProp({
       kind: 'speed_sign',
       pos: roadPoint(r, s0 + 18, curb + 0.5),
       yaw: yawFromDir(scale(r.dir, -1)),
       value: r.def.speedLimitKmh,
     });
-    if (r.def.centreLine !== 'none') addProp({
+    if (r.def.centreLine !== 'none' && r.length > 40) addProp({
       kind: 'speed_sign',
       pos: roadPoint(r, s1 - 18, -(curb + 0.5)),
       yaw: yawFromDir(r.dir),
       value: r.def.speedLimitKmh,
     });
 
-    if (isSchool) {
+    if (isSchool && onCampus(r.start, 1) && onCampus(r.end, 1)) {
       // Course roads: a light every ~60 m, alternating kerbs, nothing else at the roadside.
       for (let s = s0 + 8, k = 0; s < s1 - 6; s += 30, k++) {
         for (const side of [k % 2 ? 1 : -1]) {
@@ -574,9 +582,23 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   }
 
   // ── Intersection control hardware ─────────────────────────────────────
+  const signalHead = (ix: RoadNetwork['intersections'][number], road: RoadGeometry, inbound: Vec2, crossing: boolean, group: 'A' | 'B') => {
+    const left = leftOf(inbound);
+    const boxHalf = Math.abs(inbound.x) > 0.5 ? ix.halfX : ix.halfZ;
+    // At a crossroads on the far side; at a plain corner (nothing beyond) just past the crossing.
+    const along = ix.arms.size === 2 ? -boxHalf + (crossing ? 0.5 : -1) : boxHalf + 1.8;
+    addProp({
+      kind: 'traffic_signal',
+      // Left kerb (left-hand traffic), arm reaching over the inbound lanes.
+      pos: add(add(ix.def.position, scale(inbound, along)), scale(left, road.halfWidth + 1.0)),
+      yaw: yawFromDir(scale(left, -1)),
+      armLength: road.halfWidth / 2 + 1.6,
+      intersectionId: ix.def.id,
+      signalGroup: group,
+    });
+  };
   for (const a of network.approaches) {
     const road = network.road(a.roadId);
-    const ix = network.intersection(a.intersectionId);
     const left = leftOf(a.inboundDir);
     const roadCentreAtLine = add(a.stopLineCenter, scale(left, -a.stopLineHalfSpan));
     if (a.control === 'stop') {
@@ -585,23 +607,12 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         pos: add(add(roadCentreAtLine, scale(left, road.halfWidth + 0.6)), scale(a.inboundDir, -0.3)),
         yaw: yawFromDir(scale(a.inboundDir, -1)),
       });
-    } else if (a.control === 'signal') {
-      const alongX = Math.abs(a.inboundDir.x) > 0.5;
-      const boxHalf = alongX ? ix.halfX : ix.halfZ;
-      // Far-side, left corner (left-hand traffic), arm reaching over the inbound lanes.
-      const base = add(
-        add(ix.def.position, scale(a.inboundDir, boxHalf + 1.8)),
-        scale(left, road.halfWidth + 1.0),
-      );
-      addProp({
-        kind: 'traffic_signal',
-        pos: base,
-        yaw: yawFromDir(scale(left, -1)),
-        armLength: road.halfWidth / 2 + 1.6,
-        intersectionId: a.intersectionId,
-        signalGroup: a.signalGroup,
-      });
-    }
+    } else if (a.control === 'signal') signalHead(network.intersection(a.intersectionId), road, a.inboundDir, true, a.signalGroup!);
+  }
+  // 点滅信号: group B (the arms with 止まれ) flashes red, group A yellow.
+  for (const ix of network.intersections) {
+    if (!ix.def.flashing) continue;
+    for (const r of ix.roads) signalHead(ix, r, r.def.to === ix.def.id ? r.dir : scale(r.dir, -1), false, ix.def.stopRoads?.includes(r.def.id) ? 'B' : 'A');
   }
   // 押しボタン式信号: a vehicle signal head just beyond the crossing, over each direction's lanes.
   for (const a of network.crossingApproaches) {
@@ -629,35 +640,56 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   }
 
   // ── Buildings along every road-facing block edge, then interior fill ──
-  // (School maps: only the town outside the fenced campus.)
   for (const b of network.blocks) {
-    if (isSchool) continue; // the school has lawns inside and farmland outside (see buildDrivingSchool)
-    fillBlock(b);
+    if (!isSchool) {
+      fillBlock(b);
+      continue;
+    }
+    // The school keeps its lawns inside the fence; the little town starts outside it.
+    const t = outsideCampus(b);
+    if (t) fillBlock(t);
   }
 
   if (isSchool) dressSchoolInfield();
-  else dressStreetFronts();
+  dressStreetFronts();
   if (style === 'city') cityScreens();
 
-  // ── River: railings along both banks, concrete parapets on the bridges ──
-  if (river) {
+  // ── Rivers: railings along both banks, concrete parapets on the bridges ──
+  for (const v of rivers) {
+    const ns = v.def.axis === 'z';
+    const others = rivers.filter((o) => o !== v);
     for (const b of network.blocks) {
-      if (!(river.x0 < b.max.x && river.x1 > b.min.x)) continue;
-      const z0 = b.min.z + b.sidewalk.minZ;
-      const z1 = b.max.z - b.sidewalk.maxZ;
-      if (z1 - z0 < 1) continue;
-      for (const x of [river.x0 - 0.35, river.x1 + 0.35]) addProp({ kind: 'fence', pos: { x, z: (z0 + z1) / 2 }, yaw: 0, length: z1 - z0 });
-    }
-    for (const r of network.roads) {
-      if (Math.abs(r.dir.x) < 0.5) continue;
-      const xa = Math.min(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
-      const xb = Math.max(r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength);
-      if (xa > river.x0 || xb < river.x1) continue;
-      const off = r.halfWidth + r.def.sidewalkWidth - 0.15;
-      for (const side of [1, -1]) {
-        addProp({ kind: 'wall', variant: 2, pos: { x: (river.x0 + river.x1) / 2, z: r.fullStart.z + side * off }, yaw: Math.PI / 2, length: river.x1 - river.x0 + 1.4 });
+      const inner = { minX: b.min.x + b.sidewalk.minX, maxX: b.max.x - b.sidewalk.maxX, minZ: b.min.z + b.sidewalk.minZ, maxZ: b.max.z - b.sidewalk.maxZ };
+      for (const q of ns ? [v.minX - 0.35, v.maxX + 0.35] : [v.minZ - 0.35, v.maxZ + 0.35]) {
+        if (ns ? q < b.min.x || q > b.max.x : q < b.min.z || q > b.max.z) continue;
+        // One railing per stretch between the mouths of other rivers.
+        const stops = others.filter((o) => (ns ? q > o.minX - 1 && q < o.maxX + 1 : q > o.minZ - 1 && q < o.maxZ + 1)).map((o) => (ns ? [o.minZ, o.maxZ] : [o.minX, o.maxX])).sort((x, y) => x[0] - y[0]);
+        let from = ns ? Math.max(inner.minZ, v.minZ) : Math.max(inner.minX, v.minX);
+        const end = ns ? Math.min(inner.maxZ, v.maxZ) : Math.min(inner.maxX, v.maxX);
+        for (const [a, z] of [...stops, [end, end]]) {
+          const to = Math.min(a, end);
+          if (to - from >= 1) addProp({ kind: 'fence', pos: ns ? { x: q, z: (from + to) / 2 } : { x: (from + to) / 2, z: q }, yaw: ns ? 0 : Math.PI / 2, length: to - from });
+          from = Math.max(from, z);
+        }
       }
     }
+    for (const r of network.bridges(v)) {
+      const off = r.halfWidth + r.def.sidewalkWidth - 0.15;
+      for (const side of [1, -1]) {
+        addProp({
+          kind: 'wall', variant: 2, length: v.def.width + 1.4, yaw: ns ? Math.PI / 2 : 0,
+          pos: ns ? { x: v.def.at, z: r.fullStart.z + side * off } : { x: r.fullStart.x + side * off, z: v.def.at },
+        });
+      }
+    }
+  }
+
+  // ── トンネル: solid walls behind the footways; the hill itself is drawn by mapProps ──
+  for (const t of map.tunnels ?? []) {
+    const r = network.road(t.roadId);
+    const mid = (t.s0 + t.s1) / 2;
+    addProp({ kind: 'tunnel', pos: roadPoint(r, mid, 0), yaw: yawFromDir(r.dir), length: t.s1 - t.s0, span: 2 * (r.halfWidth + r.def.sidewalkWidth), text: [t.nameJa] });
+    for (const side of [1, -1]) addBox('wall', roadPoint(r, mid, side * (r.halfWidth + r.def.sidewalkWidth)), (t.s1 - t.s0) / 2, 0.3, yawFromDir(r.dir));
   }
 
   // ── Map boundary walls ─────────────────────────────────────────────────
@@ -673,6 +705,23 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles, parkingBays };
 
   // ────────────────────────────────────────────────────────────────────────
+  /** The part of a block that lies outside the driving school's fence (null: none). */
+  function outsideCampus(b: Block): Block | null {
+    const c = { minX: campus!.min.x - 2, maxX: campus!.max.x + 2, minZ: campus!.min.z - 2, maxZ: campus!.max.z + 2 };
+    const t: Block = { ...b, min: { ...b.min }, max: { ...b.max }, sidewalk: { ...b.sidewalk }, edgeKind: { ...b.edgeKind } };
+    const cut = (side: keyof Block['edgeKind']) => {
+      t.sidewalk[side] = 0;
+      t.edgeKind[side] = null;
+    };
+    if (b.max.x <= c.minX || b.min.x >= c.maxX || b.max.z <= c.minZ || b.min.z >= c.maxZ) return t;
+    if (b.min.x < c.minX) (t.max.x = c.minX), cut('maxX');
+    else if (b.max.x > c.maxX) (t.min.x = c.maxX), cut('minX');
+    else if (b.min.z < c.minZ) (t.max.z = c.minZ), cut('maxZ');
+    else if (b.max.z > c.maxZ) (t.min.z = c.maxZ), cut('minZ');
+    else return null;
+    return t;
+  }
+
   function fillBlock(b: Block): void {
     const inner: Rect = {
       minX: b.min.x + b.sidewalk.minX,
@@ -681,6 +730,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       maxZ: b.max.z - b.sidewalk.maxZ,
     };
     if (inner.maxX - inner.minX < 8 || inner.maxZ - inner.minZ < 8) return;
+    /** On the edge of the map: a row of houses along the road, open country behind. */
+    const outskirts = style !== 'city' && style !== 'country' && (b.min.x <= map.bounds.min.x || b.max.x >= map.bounds.max.x || b.min.z <= map.bounds.min.z || b.max.z >= map.bounds.max.z);
     const edges: { facing: Facing; kind: RoadKind | null }[] = [
       { facing: '-z', kind: b.edgeKind.minZ },
       { facing: '+z', kind: b.edgeKind.maxZ },
@@ -727,7 +778,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     const margin = 16;
     for (let x = inner.minX + margin; x < inner.maxX - margin; x += 13) {
       for (let z = inner.minZ + margin; z < inner.maxZ - margin; z += 13) {
-        if (!rng.chance(style === 'country' ? 0.4 : 0.78)) continue;
+        if (!rng.chance(style === 'country' ? 0.4 : outskirts ? 0.12 : 0.78)) continue;
         if (style === 'country' && !inVillage(x, z)) continue;
         const spec = pickBuilding(style === 'city' ? 'collector' : 'residential');
         const w = style === 'city' ? spec.width : Math.min(spec.width, 11);
@@ -739,7 +790,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         if (tryPlace(rect, inner, spec, facing) && style !== 'city' && rng.chance(0.3)) gardenTree(rect, facing, inner);
       }
     }
-    if (style === 'country') farmland(inner);
+    if (style === 'country' || outskirts) farmland(inner);
   }
 
   function nearestFacing(r: Rect, inner: Rect, b: Block): Facing {
@@ -796,6 +847,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     if (!rectInside(rect, inner)) return false;
     if (reserved.some((rr) => rectsOverlap(rect, rr, 1.0))) return false;
     if (buildings.some((bb) => rectsOverlap(rect, bb, 1.2))) return false;
+    // A wide bend cuts the corner off a block.
+    if (map.bendRadius && [rect.minX, rect.maxX].some((x) => [rect.minZ, rect.maxZ].some((z) => network.locate({ x, z }).kind !== 'offroad'))) return false;
     const glass = style === 'city' && spec.special === 'tower' && rng.chance(0.75);
     const floorH = glass ? 3.6 : spec.type === 'house' ? 2.9 : spec.type === 'shop' ? 3.2 : 3.0;
     let wall: string;
@@ -1195,6 +1248,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     let board = 0;
     let vendingPairs = 0;
     for (const b of network.blocks) {
+      if (!onCampus({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2 })) continue;
       const x0 = b.min.x + b.sidewalk.minX + 1.1;
       const x1 = b.max.x - b.sidewalk.maxX - 1.1;
       const z0 = b.min.z + b.sidewalk.minZ + 1.1;
@@ -1400,20 +1454,47 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         s0 += seg;
       }
     }
-    // Perimeter fence (with the town beyond), leaving the outer loop inside.
-    const W2 = c.max.x - c.min.x;
-    const H2 = c.max.z - c.min.z;
-    addProp({ kind: 'net_fence', pos: { x: (c.min.x + c.max.x) / 2, z: c.min.z }, yaw: Math.PI / 2, length: W2 });
-    addProp({ kind: 'net_fence', pos: { x: (c.min.x + c.max.x) / 2, z: c.max.z }, yaw: Math.PI / 2, length: W2 });
-    addProp({ kind: 'net_fence', pos: { x: c.min.x, z: (c.min.z + c.max.z) / 2 }, yaw: 0, length: H2 });
-    addProp({ kind: 'net_fence', pos: { x: c.max.x, z: (c.min.z + c.max.z) / 2 }, yaw: 0, length: H2 });
+    // Perimeter fence with the town beyond; it opens where a road leaves through a gate.
+    const fenceSide = (alongX: boolean, at: number, lo: number, hi: number) => {
+      const gates = network.roads
+        .filter((r) => (Math.abs(r.dir.x) > 0.5) !== alongX)
+        .filter((r) => {
+          const [a, z] = alongX ? [r.fullStart.z, r.fullStart.z + r.dir.z * r.fullLength] : [r.fullStart.x, r.fullStart.x + r.dir.x * r.fullLength];
+          return Math.min(a, z) < at && Math.max(a, z) > at;
+        })
+        .map((r) => ({ u: alongX ? r.fullStart.x : r.fullStart.z, half: r.halfWidth + r.def.sidewalkWidth }))
+        .filter((g) => g.u > lo && g.u < hi)
+        .sort((p, q) => p.u - q.u);
+      let from = lo;
+      for (const g of [...gates, { u: hi, half: 0 }]) {
+        const to = g.u - g.half;
+        const pt = (u: number, v: number): Vec2 => (alongX ? { x: u, z: v } : { x: v, z: u });
+        addProp({ kind: 'net_fence', pos: pt((from + to) / 2, at), yaw: alongX ? Math.PI / 2 : 0, length: to - from });
+        // 校門: a stone gatepost on either side.
+        if (g.half) for (const u of [g.u - g.half - 0.5, g.u + g.half + 0.5]) addProp({ kind: 'gatepost', pos: pt(u, at), yaw: 0 });
+        from = g.u + g.half;
+      }
+    };
+    fenceSide(true, c.min.z, c.min.x, c.max.x);
+    fenceSide(true, c.max.z, c.min.x, c.max.x);
+    fenceSide(false, c.min.x, c.min.z, c.max.z);
+    fenceSide(false, c.max.x, c.min.z, c.max.z);
+
+    // 学科教室棟 (lecture hall), 二輪教習・整備棟 (workshop) and 食堂・待合室 (canteen and waiting room).
+    const wing = (b: Rect & { floors: number; height: number; facing: Facing; wallColor: string; roofColor: string; signText: string; signColor: string; glass?: boolean }) => addBuilding({ type: 'office', roof: 'flat', ...b });
+    wing({ minX: -30, maxX: -10, minZ: 42, maxZ: 56, floors: 3, height: 10.6, facing: '+x', wallColor: '#e9e4d8', roofColor: '#7d8188', signText: '学科教室棟 LECTURE HALL', signColor: '#0d4a8f' });
+    wing({ minX: -30, maxX: -12, minZ: 64, maxZ: 80, floors: 4, height: 13.4, facing: '+x', wallColor: '#d9dfe3', roofColor: '#6f757b', signText: '合宿寮 DORMITORY', signColor: '#2f6b3f' });
+    wing({ minX: 10, maxX: 24, minZ: -58, maxZ: -30, floors: 1, height: 5.2, facing: '-x', wallColor: '#c4ccd2', roofColor: '#4f5a63', signText: '教習車 整備工場 WORKSHOP', signColor: '#8f3a1d' });
+    wing({ minX: 111, maxX: 121, minZ: -68, maxZ: -32, floors: 2, height: 7.4, facing: '+x', wallColor: '#efe6d2', roofColor: '#7a5a46', signText: '食堂・待合室 CANTEEN', signColor: '#a3431f' });
+    for (const [x, z, yaw] of [[-8.6, 46, Math.PI / 2], [-8.6, 52, Math.PI / 2], [122.4, -44, Math.PI / 2], [122.4, -56, Math.PI / 2]] as [number, number, number][]) if (!blocked({ x, z }, 0.6) && network.locate({ x, z }).kind === 'offroad') addProp({ kind: 'bench', pos: { x, z }, yaw });
+    parkBikes(-9.2, 60, Math.PI / 2, [0, 1, 0, 2, 3]);
 
     // 校舎 (school building), student car park and entrance plaza.
     addBuilding({
-      minX: -122,
-      maxX: -82,
+      minX: -117,
+      maxX: -79,
       minZ: 52,
-      maxZ: 80,
+      maxZ: 78,
       type: 'school',
       floors: 3,
       height: 11.4,
@@ -1511,6 +1592,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
     // 番号標識: every junction carries a numbered board (instructors direct students by number).
     network.intersections.forEach((ix, i) => {
+      if (!onCampus(ix.def.position)) return;
       for (const a of network.approaches.filter((x) => x.intersectionId === ix.def.id)) {
         const road = network.road(a.roadId);
         const l = leftOf(a.inboundDir);
@@ -1528,60 +1610,6 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       }
     }
 
-    // Outside the fence: rice paddies and fields with a few farmhouses (a typical edge-of-town 教習所).
-    const fence = { minX: c.min.x - 2, maxX: c.max.x + 2, minZ: c.min.z - 2, maxZ: c.max.z + 2 };
-    const { min: bmin, max: bmax } = map.bounds;
-    const strips: Rect[] = [
-      { minX: bmin.x, maxX: bmax.x, minZ: bmin.z, maxZ: fence.minZ },
-      { minX: bmin.x, maxX: bmax.x, minZ: fence.maxZ, maxZ: bmax.z },
-      { minX: bmin.x, maxX: fence.minX, minZ: fence.minZ, maxZ: fence.maxZ },
-      { minX: fence.maxX, maxX: bmax.x, minZ: fence.minZ, maxZ: fence.maxZ },
-    ];
-    for (const st of strips) {
-      // Divide each strip into ~30 m plots separated by 1.5 m farm paths (あぜ道).
-      const nx = Math.max(1, Math.round((st.maxX - st.minX) / 32));
-      const nz = Math.max(1, Math.round((st.maxZ - st.minZ) / 32));
-      const dx = (st.maxX - st.minX) / nx;
-      const dz = (st.maxZ - st.minZ) / nz;
-      for (let i = 0; i < nx; i++) {
-        for (let j = 0; j < nz; j++) {
-          const plot = { minX: st.minX + i * dx + 0.75, maxX: st.minX + (i + 1) * dx - 0.75, minZ: st.minZ + j * dz + 0.75, maxZ: st.minZ + (j + 1) * dz - 0.75 };
-          if (plot.maxX - plot.minX < 4 || plot.maxZ - plot.minZ < 4) continue;
-          const roll = rng.next();
-          if (roll < 0.08 && plot.maxX - plot.minX > 14 && plot.maxZ - plot.minZ > 14) {
-            // Farmhouse with a shed.
-            const cx = (plot.minX + plot.maxX) / 2;
-            const cz = (plot.minZ + plot.maxZ) / 2;
-            addBuilding({
-              minX: cx - 6,
-              maxX: cx + 6,
-              minZ: cz - 4.5,
-              maxZ: cz + 4.5,
-              type: 'house',
-              floors: 2,
-              height: 6.6,
-              facing: cz > 0 ? '-z' : '+z',
-              wallColor: rng.pick(['#e9e2d2', '#d8ccb4', '#efe9dd']),
-              roofColor: rng.pick(['#3b4045', '#5a4134', '#2d3d55']),
-              roof: 'gable',
-            });
-            addProp({
-              kind: 'farmhouse_shed',
-              pos: { x: cx + 9, z: cz },
-              yaw: 0,
-            });
-            addProp({
-              kind: 'garden_tree',
-              pos: { x: cx - 9, z: cz + 2 },
-              yaw: rng.range(0, 6),
-              variant: rng.int(0, 2),
-            });
-          } else {
-            groundAreas.push({ kind: roll < 0.7 ? 'paddy' : 'field', ...plot });
-          }
-        }
-      }
-    }
   }
 
   /** City centre: station and plaza, the broadcast tower in its park, a public car park, LED screens. */
@@ -1669,7 +1697,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       }
     }
     // 動物注意: wildlife warnings on the long stretches.
-    for (const [id, s] of [['r_n1', 60], ['r_n3', 150], ['r_s1', 120], ['r_e1', 90], ['nat_e', 80]] as [string, number][]) {
+    for (const [id, s] of [['r_n1', 60], ['r_n4', 60], ['r_s1', 70], ['r_e1', 90], ['nat_e', 80], ['yama_1', 50], ['yama_2', 60], ['yama_2', 380]] as [string, number][]) {
       const r = network.road(id);
       addProp({ kind: 'animal_sign', pos: roadPoint(r, s, r.halfWidth + 0.5), yaw: yawFromDir(scale(r.dir, -1)) });
     }
@@ -1833,6 +1861,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   /** Large town sites outside the ring road: a warehouse store, a university and a general hospital. */
   function buildTownSites(): void {
     if (!map.reserved?.some((r) => r.id === 'warehouse')) return;
+    // Bus stops on both sides of the outer roads.
+    for (const r of network.roads) {
+      if (!r.def.id.startsWith('out_') || r.length < 90) continue;
+      for (const side of [1, -1]) addProp({ kind: 'bus_stop', pos: roadPoint(r, r.fullLength * (side > 0 ? 0.6 : 0.4), side * (r.halfWidth + 2.75)), yaw: yawFromDir(scale(r.left, -side)) });
+    }
     // KURA WAREHOUSE (fictional members-only warehouse store), south-east, off Minami-dōri.
     addBuilding({
       minX: 78, maxX: 138, minZ: 141, maxZ: 165,

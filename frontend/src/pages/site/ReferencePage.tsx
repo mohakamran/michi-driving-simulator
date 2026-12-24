@@ -65,11 +65,11 @@ export function ReferencePage() {
       <Section id="maps" title={t('Maps', 'マップ')}>
         <Table
           code
-          head={['id', t('Name', '名前'), t('Size', '広さ'), t('Roads', '道路'), t('Junctions', '交差点'), t('With signals', '信号あり'), t('Speed limits', '制限速度')]}
+          head={['id', t('Name', '名前'), t('Size', '広さ'), t('Roads', '道路'), t('Junctions', '交差点'), t('With signals', '信号あり'), t('Rivers', '川'), t('Speed limits', '制限速度')]}
           rows={MAP_LIST.map((m) => {
             const d = MAPS[m.id];
             const lim = [...new Set(d.roads.map((r) => r.speedLimitKmh))].sort((a, b) => a - b);
-            return [m.id, t(m.name, m.nameJa), `${Math.round(d.bounds.max.x - d.bounds.min.x)} × ${Math.round(d.bounds.max.z - d.bounds.min.z)} m`, d.roads.length, d.intersections.length, d.intersections.filter((i) => i.control === 'signal').length, `${lim.join(', ')} km/h`];
+            return [m.id, t(m.name, m.nameJa), `${Math.round(d.bounds.max.x - d.bounds.min.x)} × ${Math.round(d.bounds.max.z - d.bounds.min.z)} m`, d.roads.length, d.intersections.length, t(`${d.intersections.filter((i) => i.control === 'signal').length} + ${d.intersections.filter((i) => i.control !== 'signal' && i.flashing).length} flashing`, `${d.intersections.filter((i) => i.control === 'signal').length} + 点滅 ${d.intersections.filter((i) => i.control !== 'signal' && i.flashing).length}`), d.rivers?.length ?? 0, `${lim.join(', ')} km/h`];
           })}
         />
       </Section>
@@ -130,6 +130,7 @@ export function ReferencePage() {
             ['traffic.profileMix', mono(Object.values(S.traffic.profileMix).join(' / ')), t('Shares of conservative, normal and aggressive drivers', '慎重・普通・攻撃的な運転者の割合')],
             ['pedestrians.density', mono(S.pedestrians.density), Object.entries(PEDESTRIAN_COUNTS).map(([k, n]) => `${k} ${n}`).join(', ') + t(' people', ' 人')],
             ['pedestrians.crossingProbability', mono(S.pedestrians.crossingProbability), t('Chance that a person who reaches a crossing uses it, 0 to 1', '横断歩道に来た人が渡る確率 0〜1')],
+            ['situations', mono('none'), t('Roadworks, broken-down cars, fallen cargo, slippery patches, children, animals, ambulances: none, some or many. Placed from spawnSeed, so the same seed gives the same ones.', '道路工事・故障車・落下物・すべる路面・子ども・動物・救急車：none・some・many。spawnSeed で決まり、同じ値なら同じ状況になります。')],
             ['spawnMode', mono('fixed'), t('fixed, or random with spawnSeed', 'fixed、または random（spawnSeed で指定）')],
             ['rules.penaltiesEnabled', mono(String(S.rules.penaltiesEnabled)), t('Count points and fines', '点数と反則金を数える')],
             ['rules.feedback', mono(S.rules.feedback), t('notice shows each violation to the driver; none hides it but still records it', 'notice は違反を画面に表示、none は表示せず記録のみ')],

@@ -107,6 +107,7 @@ const ADVICE: Record<string, Advice> = {
   'p:safe_driving': () => ['Leave more room around poles, walls and kerbs; slow down before tight turns.', '電柱・壁・縁石との間隔を広めにとり、狭い曲がり角の前では減速しましょう。'],
   'p:no_lights': () => ['Turn the headlights on at dusk, in rain and in tunnels — being seen matters as much as seeing.', '夕方・雨・トンネルではライトを点けましょう。見えることと同じくらい、見られることが大切です。'],
   headlights_off_in_dark: () => ['Turn the headlights on at dusk, in rain and in tunnels — being seen matters as much as seeing.', '夕方・雨・トンネルではライトを点けましょう。見えることと同じくらい、見られることが大切です。'],
+  'p:emergency_obstruction': () => ['When you hear a siren, signal left, move over and stop until the ambulance has passed, but never inside a junction.', 'サイレンが聞こえたら左の合図を出し、左に寄って止まり、緊急車両を通しましょう。交差点の中では止まりません。'],
   'p:dimming': () => ['Dip the high beam as soon as you see an oncoming vehicle or a car ahead.', '対向車や前の車が見えたら、すぐにハイビームを下げましょう。'],
   high_beam_glare: () => ['Dip the high beam as soon as you see an oncoming vehicle or a car ahead.', '対向車や前の車が見えたら、すぐにハイビームを下げましょう。'],
   goal_missed: () => ['Follow the route on the map and the arrow ahead; plan the next turn early so you are in the right lane in time.', '地図と前方の矢印に従い、次の曲がり角を早めに確認して、余裕を持って正しい車線に入りましょう。'],

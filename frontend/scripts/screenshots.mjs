@@ -62,6 +62,8 @@ const SHOTS = {
   // `view`: [from, to, field of view], or code that returns one.
   'features/hospital-parking': { view: '[[-6, 24, 92], [-52, 2, 132], 50]' },
   'features/river-bridge': { view: '[[-131, 10, 36], [-132, 0, -6], 55]' },
+  // Road situations differ in every drive: go to where this drive has the roadworks.
+  'features/roadworks': { setup: { mapId: 'jp-city-01', situations: 'many', traffic: 'low' }, cam: 'chase', speed: 1.5, clean: true, run: "const s = e.situations.sites.find((q) => q.kind === 'roadworks'); if (!s) throw new Error('no roadworks this time: run it again'); Object.assign(e.vehicle.pos, e.situations.at(s.lane, s.s0 - 16, s.inner - 1.1)); e.vehicle.yaw = s.yaw;" },
   'features/school-campus': { setup: { mapId: SCHOOL }, view: '[[120, 62, 130], [0, 0, 5], 50]' },
   // `near`: code giving somebody's pose; the car waits a little way off and the picture is taken from in front.
   'features/pedestrians': { setup: { pedestrians: 'high' }, near: '(() => { const all = e.pedestrians.peds.map((a) => a.pose); const n = (a) => all.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) < 8).length; return all.sort((a, b) => n(b) - n(a))[0]; })()', dist: 6 },

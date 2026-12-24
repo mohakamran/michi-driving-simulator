@@ -1,6 +1,7 @@
 import type { Vec2 } from '../../utils/math';
 import type { SignalTiming } from '../maps/types';
 import type { MissionDef } from '../missions/missions';
+import type { SituationLevel } from '../situations/SituationSystem';
 import type { PoliceConfig } from '../police/PoliceSystem';
 
 /**
@@ -64,6 +65,8 @@ export interface ScenarioConfig {
   skillTest?: { durationS: number; goal?: boolean };
   /** Reaction test: sudden hazards during an ordinary drive (see skilltest/hazardTest.ts). */
   hazardTest?: boolean;
+  /** Roadworks, broken-down cars, animals, ambulances… different in every drive (see situations/). Default none. */
+  situations?: SituationLevel;
   /** Whether the participant may change time of day / weather during the drive (practice only). */
   allowEnvironmentChange: boolean;
 }

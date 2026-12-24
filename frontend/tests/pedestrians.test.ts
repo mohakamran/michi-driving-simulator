@@ -14,7 +14,7 @@ describe('pedestrians', () => {
   it('links every crosswalk to sidewalk paths on both sides', () => {
     const e = new SimulationEngine(scenario);
     expect(e.pedestrians.links.length).toBe(e.network.crosswalks.length);
-    expect(e.pedestrians.peds.length).toBe(48);
+    expect(e.pedestrians.peds.length).toBe(67); // 48 × the map's pedestrianScale
   });
 
   it('starts crossing signalised crosswalks only on a walk signal (except deliberate risk-takers), and crossings happen', () => {

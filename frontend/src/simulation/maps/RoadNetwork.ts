@@ -1,4 +1,4 @@
-import type { IntersectionControl, IntersectionDef, MapDef, MidblockCrosswalkDef, RoadDef, RoadKind } from './types';
+import type { IntersectionControl, IntersectionDef, MapDef, RiverDef, MidblockCrosswalkDef, RoadDef, RoadKind } from './types';
 import { type Vec2, add, dot, scale, sub } from '../../utils/math';
 
 /** Left-perpendicular of a direction for LEFT-HAND traffic geometry: left(d) = (d.z, −d.x). */
@@ -72,6 +72,25 @@ export function cornerArc(c: KerbCorner, rx: number, rz = rx, n = 14): Vec2[] {
   });
 }
 
+export interface River {
+  def: RiverDef;
+  /** The strip of water. */
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** How far the ground reaches in every direction (m). */
+export const WORLD_REACH = 1100;
+
+export const riversOf = (map: MapDef): River[] =>
+  (map.rivers ?? []).map((def) => {
+    const [a, b] = [def.from ?? -WORLD_REACH, def.to ?? WORLD_REACH];
+    const [p, q] = [def.at - def.width / 2, def.at + def.width / 2];
+    return def.axis === 'z' ? { def, minX: p, maxX: q, minZ: a, maxZ: b } : { def, minX: a, maxX: b, minZ: p, maxZ: q };
+  });
+
 export interface Approach {
   id: string;
   intersectionId: string;
@@ -93,6 +112,8 @@ export interface Approach {
 
 export interface CrosswalkGeometry {
   id: string;
+  /** Junction the crossing belongs to (null: between junctions). */
+  intersectionId: string | null;
   roadId: string;
   center: Vec2;
   /** Direction along the road. Bars of the zebra are parallel to this. */
@@ -156,11 +177,13 @@ export class RoadNetwork {
    */
   readonly crossingApproaches: Approach[] = [];
   readonly blocks: Block[] = [];
+  readonly rivers: River[];
   private roadById = new Map<string, RoadGeometry>();
   private ixById = new Map<string, IntersectionGeometry>();
 
   constructor(map: MapDef) {
     this.map = map;
+    this.rivers = riversOf(map);
     const ixDefs = new Map(map.intersections.map((i) => [i.id, i]));
 
     // Intersection box extents: half-width of perpendicular roads.
@@ -237,6 +260,21 @@ export class RoadNetwork {
     this.buildBlocks();
   }
 
+  /** Roads that cross a river, on a bridge. */
+  bridges(river: River): RoadGeometry[] {
+    const across = river.def.axis === 'z' ? 'x' : 'z';
+    const [lo, hi] = across === 'x' ? [river.minX, river.maxX] : [river.minZ, river.maxZ];
+    const [u0, u1] = across === 'x' ? [river.minZ, river.maxZ] : [river.minX, river.maxX];
+    const along = across === 'x' ? 'z' : 'x';
+    return this.roads.filter((r) => {
+      if (Math.abs(r.dir[across]) < 0.5) return false;
+      const a = r.fullStart[across];
+      const b = a + r.dir[across] * r.fullLength;
+      const u = r.fullStart[along];
+      return Math.min(a, b) <= lo && Math.max(a, b) >= hi && u > u0 && u < u1;
+    });
+  }
+
   road(id: string): RoadGeometry {
     const r = this.roadById.get(id);
     if (!r) throw new Error(`Unknown road ${id}`);
@@ -289,6 +327,7 @@ export class RoadNetwork {
         if (hasCrosswalk) {
           this.crosswalks.push({
             id: `xw_${def.id}_${road.def.id}`,
+            intersectionId: def.id,
             roadId: road.def.id,
             center: sub(boxEdgeCenter, scale(inboundDir, CROSSWALK_GAP + CROSSWALK_WIDTH / 2)),
             roadDir: road.dir,
@@ -306,6 +345,7 @@ export class RoadNetwork {
     const road = this.road(mc.roadId);
     this.crosswalks.push({
       id: mc.id,
+      intersectionId: null,
       roadId: road.def.id,
       center: add(road.fullStart, scale(road.dir, mc.s)),
       roadDir: road.dir,

@@ -72,6 +72,9 @@ function renderBase(engine: SimulationEngine): HTMLCanvasElement {
     g.fillStyle = '#4a4e4c';
     g.fillRect(X(b.min.x + s.minX), Z(b.min.z + s.minZ), (b.max.x - b.min.x - s.minX - s.maxX) * PX_PER_M, (b.max.z - b.min.z - s.minZ - s.maxZ) * PX_PER_M);
   }
+  // Rivers run under the roads, which are drawn on top of them further down.
+  g.fillStyle = '#3f7ea6';
+  for (const v of engine.network.rivers) g.fillRect(X(Math.max(v.minX, min.x)), Z(Math.max(v.minZ, min.z)), (Math.min(v.maxX, max.x) - Math.max(v.minX, min.x)) * PX_PER_M, (Math.min(v.maxZ, max.z) - Math.max(v.minZ, min.z)) * PX_PER_M);
   for (const z of engine.map.zones ?? []) {
     g.fillStyle = 'rgba(245,196,0,0.12)';
     g.fillRect(X(z.min.x), Z(z.min.z), (z.max.x - z.min.x) * PX_PER_M, (z.max.z - z.min.z) * PX_PER_M);
@@ -272,6 +275,24 @@ export function Minimap({ engine }: { engine: SimulationEngine }) {
         g.fillStyle = a.braking ? '#ff8a80' : '#f5f5f5';
         g.fillRect(-a.width / 2, -a.length / 2, a.width, a.length);
         g.restore();
+      }
+
+      // What you have been told about: roadworks, a broken-down car, an ambulance…
+      for (const q of engine.situations?.sites ?? []) {
+        if (!q.told) continue;
+        g.fillStyle = '#ff8a1f';
+        g.beginPath();
+        g.moveTo(q.pos.x, q.pos.z - 6 * px * dpr);
+        g.lineTo(q.pos.x + 5.5 * px * dpr, q.pos.z + 4 * px * dpr);
+        g.lineTo(q.pos.x - 5.5 * px * dpr, q.pos.z + 4 * px * dpr);
+        g.fill();
+      }
+      const am = engine.situations?.ambulance;
+      if (am) {
+        g.fillStyle = Math.floor(t / 250) % 2 ? '#ff2a1a' : '#ffffff';
+        g.beginPath();
+        g.arc(am.pose.x, am.pose.z, 4.5 * px * dpr, 0, Math.PI * 2);
+        g.fill();
       }
 
       // Patrol car (flashing red/blue).

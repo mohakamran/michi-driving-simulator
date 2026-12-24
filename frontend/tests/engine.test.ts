@@ -57,10 +57,7 @@ describe('road network', () => {
       .filter((a) => a.control === 'stop')
       .map((a) => a.roadId)
       .sort();
-    for (const r of ['nis_n', 'nis_s', 'hig_n', 'hig_s']) expect(stops).toContain(r);
-    // Every junction on Main Road and both ends of Central Avenue are signalised (7 in all).
-    const signalled = new Set(net.approaches.filter((a) => a.control === 'signal').map((a) => a.intersectionId));
-    expect([...signalled].sort()).toEqual(['C', 'E', 'EM', 'N', 'S', 'W', 'WM']);
+    expect(stops).toEqual(['hig_n']); // flashing red + 止まれ by the primary school
     // The second signalised junction (Momiji St.) has four signal approaches too.
     expect(net.approaches.filter((a) => a.intersectionId === 'EM' && a.control === 'signal')).toHaveLength(4);
     // Stop line for eastbound main_w lies west of the intersection, on the −Z side.

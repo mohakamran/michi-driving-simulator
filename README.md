@@ -17,7 +17,10 @@ and rules. It runs entirely in the browser — no install, no back end.
     tutorials, a reference generated from the code, and step-by-step pages for running and changing MICHI.
   - **Real vehicles and people**: 3-D models of Japanese-market cars, motorbikes and bicycles for you
     and for the traffic, drivers in the AI cars, and pedestrians of every age.
-  - **Four maps**: driving school, town, a mega city of skyscrapers and a quiet countryside.
+  - **Four larger maps**: driving school with a campus and a small town around it, town, a mega city of skyscrapers and a quiet
+    countryside, with rivers, bridges, hills, a mountain road with a tunnel, and a light at every junction and corner.
+  - **Every drive is different**: roadworks, broken-down cars, fallen cargo, slippery patches, children, animals, sudden braking
+    and ambulances in new places each time, and a surprise mission with a new job, route, weather and special rule.
   - **A full driving course**: 22 lessons in two stages, from getting in to the graduation test. The
     instructor judges how you drove; a lesson opens when the one before it is passed, and a fault that
     keeps coming back means taking the lesson again.
@@ -61,13 +64,13 @@ and rules. It runs entirely in the browser — no install, no back end.
     vending machines (自販機) on every street, 公衆電話 phone booths, 〒 post boxes, a 交番,
     ramen and soba shops with noren and lanterns, vertical shop signs, AC units and
     rooftop water tanks, a shrine, a school zone, AI traffic and pedestrians.
-  - **Mega city** — wide avenues between skyscrapers, with dense traffic.
-  - **Countryside** — narrow roads, fields, hamlets and a 道の駅 roadside station.
+  - **Mega city** — wide avenues between skyscrapers, with dense traffic, a canal and a bridge to 向島.
+  - **Countryside** — narrow roads, fields, rivers, hamlets, a mountain road with a tunnel and a 道の駅 roadside station.
 - **Lessons with an instructor** — spoken instructions (Japanese or English) and
   deduction scoring from 100 points (pass ≥ 70), like a 技能検定. The first lesson and the
   skill test start parked with the engine off: 乗車前の確認 — look round, seatbelt (F), brake,
   engine (I, brake held), P → D (Shift), parking brake (Space), signal and shoulder check.
-- **Timed missions on every map** — fifteen missions, each with a destination, an in-game deadline and a live countdown. Arriving on
+- **Timed missions on every map** — twenty-three missions and a random surprise mission, each with a destination, an in-game deadline and a live countdown. Arriving on
   time earns reward points: a time bonus for time left and a clean-run bonus for no
   violations and no collisions; every violation and collision costs points. Personal bests
   and a running total are kept in the browser.
@@ -155,7 +158,7 @@ and rules. It runs entirely in the browser — no install, no back end.
   junctions, with a warning when a car is coming.
 - **Damage** — each hit fills the damage bar; at 100 % the car is out of action and the
   drive ends with Restart / Menu / Summary.
-- **Town** — 桜川 river with three bridges, more and taller office towers, wider lanes and
+- **Town** — two rivers with bridges, hillside homes and rice fields, more and taller office towers, wider lanes and
   junction mouths for realistic turns.
 - **Cameras** — chase, driver's eye (fixed realistic field of view, both door mirrors in
   view), bonnet, bumper, far chase, cinematic orbit and overhead; mirrors redraw every frame.

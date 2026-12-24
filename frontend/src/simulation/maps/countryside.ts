@@ -1,14 +1,17 @@
+import { flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 
 /**
- * Map 4: "Midorisato", a fictional farming valley with light traffic (north = −Z, east = +X):
+ * Map 4: "Midorisato", a fictional farming valley under the mountains, with light traffic (north = −Z, east = +X):
  *
- *   NW ─────────NA────────────NB───────────────────────NE     prefectural ring road, 40 km/h
- *   │    river   │ farm lane   │ village street        │
- *   W ══════════ A ═══════════ B ══════════ C ═════════ E     national road, 50 km/h
- *   │    river                 │ village    │ farm lane │
- *   ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┼─ ─ railway ┼ ─ ─ ─ ─ ─ ┼    level crossings (踏切): always stop
- *   SW ────────────────────────SB───────────SC──────────SE
+ *   MW ────────MA ──────── (tunnel) ───────────ME ────MEE    mountain road, 40 km/h
+ *   │    river  │ ~~~~~~~~~~ stream ~~~~~~~~~~~~│       │
+ *   NW ─────────NA────────────NB─────────NC────NE ─────NEE   prefectural ring road, 40 km/h
+ *   │    river  │ farm lane   │ village  │      │ river │
+ *   W ══════════ A ═══════════ B ═══════ C ════ E ═════ EE   national road, 50 km/h
+ *   │    river  │             │ village  │ farm │ river │
+ *   ┼ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ┼─ railway ┼ ─ ─ ─┼ ─ ─ ─ ┼    level crossings (踏切): always stop
+ *   SW ─────────SA────────────SB─────────SC────SE ─────SEE
  *
  * The farm lanes have no centre line and no speed sign: since 1 September 2026 the legal limit there is 30 km/h.
  */
@@ -29,36 +32,52 @@ export const COUNTRYSIDE_MAP: MapDef = {
   id: 'jp-country-01',
   style: 'country',
   name: 'Countryside (Midorisato)',
-  trafficScale: 0.5,
+  trafficScale: 0.75,
   pedestrianScale: 0.45,
   heavyShare: 0.3,
-  bounds: { min: { x: -350, z: -250 }, max: { x: 350, z: 250 } },
+  bounds: { min: { x: -365, z: -400 }, max: { x: 495, z: 260 } },
   junctionFlare: 1.5,
   bendRadius: 9,
-  river: { x: -230, width: 14, name: 'Midori River', nameJa: 'みどり川' },
+  rivers: [
+    { axis: 'z', at: -230, width: 14, name: 'Midori River', nameJa: 'みどり川' },
+    { axis: 'z', at: 365, width: 11, name: 'Ayu River', nameJa: '鮎川' },
+    { axis: 'x', at: -262, width: 9, from: -223, to: 359.5, name: 'Tanigawa Stream', nameJa: '谷川' },
+  ],
+  tunnels: [{ roadId: 'yama_2', s0: 170, s1: 290, nameJa: 'みどりトンネル' }],
   railZ: RAIL_Z,
   villages: [
     { x: 0, z: 25, r: 78 },
     { x: 0, z: -200, r: 45 },
     { x: 140, z: 200, r: 50 },
+    { x: 400, z: 40, r: 60 },
   ],
   intersections: [
     {
       id: 'B', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['nat_ab', 'nat_bc'],
       signalTiming: { greenA: 28, greenB: 14, yellow: 3, allRed: 2, offset: 0 }, crosswalks: true,
     },
-    { id: 'W', position: { x: -300, z: 0 }, control: 'stop', stopRoads: ['nat_w'] },
-    { id: 'A', position: { x: -160, z: 0 }, control: 'stop', stopRoads: ['farm_a'] },
-    { id: 'C', position: { x: 140, z: 0 }, control: 'stop', stopRoads: ['farm_c'] },
-    { id: 'E', position: { x: 300, z: 0 }, control: 'stop', stopRoads: ['nat_e'] },
-    { id: 'NA', position: { x: -160, z: -200 }, control: 'stop', stopRoads: ['farm_a'] },
-    { id: 'NB', position: { x: 0, z: -200 }, control: 'stop', stopRoads: ['vil_n'] },
-    { id: 'SB', position: { x: 0, z: 200 }, control: 'stop', stopRoads: ['vil_s'] },
-    { id: 'SC', position: { x: 140, z: 200 }, control: 'stop', stopRoads: ['farm_c'] },
-    { id: 'NW', position: { x: -300, z: -200 }, control: 'none' },
-    { id: 'NE', position: { x: 300, z: -200 }, control: 'none' },
-    { id: 'SW', position: { x: -300, z: 200 }, control: 'none' },
-    { id: 'SE', position: { x: 300, z: 200 }, control: 'none' },
+    signal('W', -300, 0, ['r_w1', 'r_w2'], 20, 14, 8),
+    signal('A', -160, 0, ['nat_w', 'nat_ab'], 26, 12, 14),
+    signal('C', 140, 0, ['nat_bc', 'nat_e'], 26, 12, 6),
+    signal('E', 300, 0, ['nat_e', 'nat_ee'], 24, 16, 20),
+    signal('EE', 430, 0, ['r_f2', 'r_f3'], 20, 14, 3),
+    flashing('NA', -160, -200, ['farm_a', 'r_m2']),
+    signal('NB', 0, -200, ['r_n2', 'r_n3'], 22, 12, 10),
+    flashing('NC', 140, -200, ['farm_c2']),
+    signal('NE', 300, -200, ['r_n4', 'r_n5'], 20, 16, 17),
+    signal('NEE', 430, -200, ['r_f1', 'r_f2'], 20, 12, 5),
+    flashing('SA', -160, 200, ['farm_a2']),
+    signal('SB', 0, 200, ['r_s4', 'r_s2'], 22, 12, 1),
+    flashing('SC', 140, 200, ['farm_c']),
+    signal('SE', 300, 200, ['r_s3', 'r_s5'], 20, 14, 12),
+    signal('NW', -300, -200, ['r_m1', 'r_w1'], 20, 14, 24),
+    signal('MA', -160, -330, ['yama_1', 'yama_2'], 22, 12, 7),
+    signal('ME', 300, -330, ['yama_2', 'yama_3'], 22, 12, 18),
+    // Lonely bends: flashing yellow, take care.
+    flashing('MW', -300, -330),
+    flashing('MEE', 430, -330),
+    flashing('SW', -300, 200),
+    flashing('SEE', 430, 200),
   ],
   roads: [
     national('nat_w', 'W', 'A'),
@@ -67,14 +86,31 @@ export const COUNTRYSIDE_MAP: MapDef = {
     national('nat_e', 'C', 'E'),
     ring('r_n1', 'NW', 'NA'),
     ring('r_n2', 'NA', 'NB'),
-    ring('r_n3', 'NB', 'NE'),
-    ring('r_s1', 'SW', 'SB'),
+    ring('r_n3', 'NB', 'NC'),
+    ring('r_n4', 'NC', 'NE'),
+    ring('r_n5', 'NE', 'NEE'),
+    ring('r_s1', 'SW', 'SA'),
+    ring('r_s4', 'SA', 'SB'),
     ring('r_s2', 'SB', 'SC'),
     ring('r_s3', 'SC', 'SE'),
     ring('r_w1', 'NW', 'W'),
     ring('r_w2', 'W', 'SW'),
     ring('r_e1', 'NE', 'E'),
     ring('r_e2', 'E', 'SE'),
+    national('nat_ee', 'E', 'EE'),
+    ring('r_s5', 'SE', 'SEE'),
+    ring('r_f1', 'MEE', 'NEE'),
+    ring('r_f2', 'NEE', 'EE'),
+    ring('r_f3', 'EE', 'SEE'),
+    // Yamamichi: the mountain road, with the tunnel.
+    { ...ring('yama_1', 'MW', 'MA'), name: 'Yama-dōri (mountain road)' },
+    { ...ring('yama_2', 'MA', 'ME'), name: 'Yama-dōri (mountain road)' },
+    { ...ring('yama_3', 'ME', 'MEE'), name: 'Yama-dōri (mountain road)' },
+    ring('r_m1', 'MW', 'NW'),
+    lane('r_m2', 'MA', 'NA', 'Tanigawa Lane (valley road)'),
+    ring('r_m3', 'ME', 'NE'),
+    lane('farm_a2', 'A', 'SA', 'Tanbo Lane (farm road)'),
+    lane('farm_c2', 'NC', 'C', 'Kajuen Lane (orchard road)'),
     lane('farm_a', 'NA', 'A', 'Tanbo Lane (farm road)'),
     lane('vil_n', 'NB', 'B', 'Yamamichi (village lane)'),
     lane('vil_s', 'B', 'SB', 'Mura no Michi (village street)'),
@@ -85,12 +121,15 @@ export const COUNTRYSIDE_MAP: MapDef = {
     { id: 'rail_v', roadId: 'vil_s', s: RAIL_Z, width: 6 },
     { id: 'rail_c', roadId: 'farm_c', s: RAIL_Z, width: 6 },
     { id: 'rail_e', roadId: 'r_e2', s: RAIL_Z, width: 6 },
+    { id: 'rail_a', roadId: 'farm_a2', s: RAIL_Z, width: 6 },
+    { id: 'rail_f', roadId: 'r_f3', s: RAIL_Z, width: 6 },
   ],
   midblockCrosswalks: [],
   reserved: [
     { id: 'michi_no_eki', min: { x: 20, z: 6.5 }, max: { x: 104, z: 62 } },
     { id: 'shrine', min: { x: -62, z: -62 }, max: { x: -12, z: -8 } },
     { id: 'greenhouses', min: { x: -150, z: 10 }, max: { x: -94, z: 58 } },
+    { id: 'tunnel_hill', min: { x: 2, z: -378 }, max: { x: 138, z: -282 } },
   ],
   zones: [],
   places: [
@@ -99,6 +138,8 @@ export const COUNTRYSIDE_MAP: MapDef = {
     { id: 'greenhouses', name: 'Strawberry greenhouses', nameJa: 'いちごハウス', position: { x: -122, z: 1.625 }, roadId: 'nat_ab' },
     { id: 'north_hamlet', name: 'Kita hamlet', nameJa: '北集落', position: { x: 30, z: -198.5 }, roadId: 'r_n3' },
     { id: 'south_hamlet', name: 'Minami hamlet', nameJa: '南集落', position: { x: 180, z: 198.5 }, roadId: 'r_s3' },
+    { id: 'mountain_road', name: 'Mountain road (Midori Tunnel)', nameJa: '山道（みどりトンネル）', position: { x: 180, z: -331.5 }, roadId: 'yama_2' },
+    { id: 'east_hamlet', name: 'Higashi hamlet', nameJa: '東集落', position: { x: 428.5, z: 50 }, roadId: 'r_f3' },
     { id: 'river_bridge', name: 'Midori River bridge', nameJa: 'みどり川橋', position: { x: -210, z: -1.625 }, roadId: 'nat_w' },
   ],
   spawn: { position: { x: -120, z: -1.625 }, yaw: Math.PI / 2 },

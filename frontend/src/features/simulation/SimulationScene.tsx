@@ -37,6 +37,7 @@ import { MS_TO_KMH, lerp, wrapAngle } from '../../utils/math';
 import { EnvironmentRig, lightingFor } from './EnvironmentRig';
 import { SkidMarks } from './SkidMarks';
 import { BACK_H, BACK_W, backMonitor, computeGuides, makeBackCamera } from './BackMonitor';
+import { SituationRenderer } from '../../simulation/world/SituationRenderer';
 import { promptForConditions, promptForEvent } from './drivePrompts';
 import { envIntensity } from '../../simulation/scenarios/types';
 
@@ -89,6 +90,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
   const peds = useMemo(() => new CrowdRenderer(engine.pedestrians, profile.shadows), [engine, profile.shadows]);
   const foot = useMemo(() => new FootRenderer(profile.shadows), [profile.shadows]);
   const police = useMemo(() => new PoliceRenderer(engine.police), [engine]);
+  const situations = useMemo(() => (engine.situations ? new SituationRenderer(engine.situations, profile.shadows) : null), [engine, profile.shadows]);
+  useEffect(() => () => situations?.dispose(), [situations]);
   const sound = useMemo(() => new SoundSystem(), []);
   useEffect(() => () => sound.dispose(), [sound]);
   useEffect(() => {
@@ -642,7 +645,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       beacon.colMat.opacity = 0.16 + pulse * 0.16;
       beacon.ring.scale.setScalar(1 + pulse * 0.15);
     }
-    const bp = engine.hazardTest?.ball;
+    const bp = engine.hazardTest?.ball ?? engine.situations?.ball;
     ball.visible = !!bp;
     if (bp) {
       const y = engine.groundHeight(bp) + 0.13;
@@ -660,6 +663,8 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     peds.rain = ui.environment.weather === 'rain' || ui.environment.weather === 'snow';
     peds.update(alpha, delta, { ...view, range: view.range / 2 });
     police.update(alpha, engine.simTime, preset.night);
+    situations?.update(alpha, engine.simTime, preset.night);
+    const am = engine.situations?.ambulance;
     const pu = engine.police.unit;
     const sirenVol = pu && engine.police.sirenOn ? Math.max(0, 1 - Math.hypot(pu.pose.x - x, pu.pose.z - z) / 160) : 0;
 
@@ -681,6 +686,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
     sf.blink = engine.indicator ? blink : null;
     sf.rain = ui.environment.weather === 'rain';
     sf.siren = sirenVol;
+    sf.ambulance = am ? Math.max(0, 1 - Math.hypot(am.pose.x - x, am.pose.z - z) / 190) : 0;
     sf.walk.length = 0;
     for (const w of walkLinks) {
       if (Math.abs(w.x - x) > 75 || Math.abs(w.z - z) > 75) continue;
@@ -1176,6 +1182,7 @@ export function SimulationScene({ engine, onAction }: { engine: SimulationEngine
       <primitive object={peds.root} />
       <primitive object={foot.root} />
       <primitive object={police.root} />
+      {situations && <primitive object={situations.root} />}
       <primitive object={car.root} />
       <primitive object={beacon.g} />
       <primitive object={skids.mesh} />

@@ -58,6 +58,8 @@ export interface SoundFrame {
   cars: { id: number; x: number; z: number; v: number; vx: number; vz: number; accel: number; engine: EngineId }[];
   /** Siren loudness 0..1 (distance-based), 0 = off. */
   siren: number;
+  /** Loudness of an ambulance's two-tone siren (ピーポー) 0..1. */
+  ambulance?: number;
   /** Impact speeds (m/s) of collisions since the last frame. */
   impacts: number[];
   /** Horn held: a car's two-tone horn, a motorbike's lighter horn, or a bicycle bell. */
@@ -100,6 +102,8 @@ export class SoundSystem {
   private murmurFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
   private sirenGain!: GainNode;
+  private peepoOsc!: OscillatorNode;
+  private peepoGain!: GainNode;
   private hornA!: OscillatorNode;
   private hornB!: OscillatorNode;
   private hornGain!: GainNode;
@@ -197,6 +201,13 @@ export class SoundSystem {
       this.sirenGain.gain.value = 0;
       this.sirenOsc.connect(sf).connect(this.sirenGain).connect(this.bus.siren);
       this.sirenOsc.start();
+      // Ambulance ピーポー: 960 Hz and 770 Hz in turn, 0.65 s each (switched in update()).
+      this.peepoOsc = ctx.createOscillator();
+      this.peepoOsc.type = 'triangle';
+      this.peepoGain = ctx.createGain();
+      this.peepoGain.gain.value = 0;
+      this.peepoOsc.connect(this.peepoGain).connect(this.bus.siren);
+      this.peepoOsc.start();
       lfo.start();
 
       // Horn: two square-wave reeds (Japanese cars use a ~400 / 500 Hz pair, a major third apart),
@@ -420,6 +431,8 @@ export class SoundSystem {
 
     // --- Siren.
     this.set(this.sirenGain.gain, clamp01(f.siren) * 0.12, 0.1);
+    this.set(this.peepoGain.gain, clamp01(f.ambulance ?? 0) ** 1.5 * 0.16, 0.1);
+    if ((f.ambulance ?? 0) > 0) this.peepoOsc.frequency.setTargetAtTime(Math.floor(now / 0.65) % 2 ? 770 : 960, now, 0.012);
     this.updateHorn(f.horn ?? null, now);
   }
 

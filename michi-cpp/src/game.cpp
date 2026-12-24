@@ -712,8 +712,9 @@ void Game::frame(float dt, float w, float h, float scale) {
   io.MouseWheel = 0;
   ImGui::Render();
   G.uiDraw(ImGui::GetDrawData());
-  bool showMirrors = inside() && !q.walking && live && G.quality > 0;
-  mine.aimMirrors(showMirrors && (cam() == 1 || cam() == 2) && (G.quality == 2 || tick % 2 == 0), G.quality == 2 ? tick : tick / 2, set.mirrorYaw, set.mirrorPitch);
+  bool showMirrors = inside() && !q.walking && live;
+  int every = G.quality == 2 ? 1 : G.quality == 1 ? 2 : 4;
+  mine.aimMirrors(showMirrors && (cam() == 1 || cam() == 2), tick % every == 0, tick / every, set.mirrorYaw, set.mirrorPitch);
   tick++;
   bool drawn = G.frame(uiClock, eye, mine.mirrors, shot.empty() ? nullptr : &shot);
   static double since = nowSeconds();

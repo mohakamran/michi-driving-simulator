@@ -18,7 +18,7 @@ void savePixels(const std::string &path, uint8_t *px, uint32_t w, uint32_t h); /
 /** A small 2-D canvas for the instruments: y goes down, angles are clockwise from the right. */
 struct Paint {
   Paint(std::vector<uint8_t> &px, int W, int H, bool mirrorX);
-  ~Paint(); // the picture is in px from here on
+  ~Paint();
   void finish(); // the picture is complete in px: call before using it
   void col(uint32_t rgb, float a = 1);
   void rect(double x, double y, double W, double H);

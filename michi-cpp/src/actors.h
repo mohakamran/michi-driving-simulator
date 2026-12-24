@@ -76,7 +76,7 @@ struct MyVehicle {
   void dash(const DashState &s);
   mat4f bodyMatrix() const { return bodyM; }
   std::vector<Mirror *> mirrors; // rear, left, right as the driver sees them
-  void aimMirrors(bool on, int tick, float yawTrim, float pitchTrim);
+  void aimMirrors(bool on, bool due, int tick, float yawTrim, float pitchTrim);
 
 private:
   struct Part { Entity e; int group; bool cast; };

@@ -93,7 +93,7 @@ struct Mirror {
   RenderTarget *rt = nullptr;
   Texture *color = nullptr, *depth = nullptr;
   uint32_t w = 0, h = 0;
-  bool on = false;
+  bool on = false, seen = false; // seen: there is a picture in it
 };
 
 struct Env {

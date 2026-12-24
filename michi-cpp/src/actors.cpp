@@ -281,8 +281,9 @@ void MyVehicle::load(const std::string &vid, float3 paint, bool lhd, bool lesson
         for (auto &m : pack->meshes)
           if (std::find(m.mats.begin(), m.mats.end(), i) != m.mats.end())
             for (int n = m.node; n >= 0; n = nj[(size_t)n]["parent"].i(-1)) turned |= n == interior;
+      bool gl = G.engine->getBackend() == Engine::Backend::OPENGL; // there a drawn picture starts at the bottom
       mi->setParameter("uvA", turned ? float4(-1, 0, 1, 0) : float4(1, 0, 0, 0));
-      mi->setParameter("uvB", float4(0, 1, 0, 0));
+      mi->setParameter("uvB", gl ? float4(0, -1, 1, 0) : float4(0, 1, 0, 0));
     }
   }
   for (int i = 0; i < 2; i++) {
@@ -416,14 +417,16 @@ void MyVehicle::update(const Frame &f) {
     lm.setIntensity(li, k * (f.lights == 2 ? 52000 : 30000) * (night > 0.9f ? 1.f : 8.f) * (bike && i ? 0 : 1));
   }
 }
-void MyVehicle::aimMirrors(bool on, int tick, float yawTrim, float pitchTrim) {
+/** One mirror after another, when a new picture is due; one that has none yet gets it at once. */
+void MyVehicle::aimMirrors(bool on, bool due, int tick, float yawTrim, float pitchTrim) {
   int n = 0;
   for (auto *m : mirrors) n += m != nullptr;
   int k = 0;
   for (size_t i = 0; i < mirrors.size(); i++) {
     Mirror *m = mirrors[i];
     if (!m) continue;
-    m->on = on && (tick % std::max(1, n)) == k++;
+    bool turn = tick % std::max(1, n) == k++;
+    m->on = on && ((due && turn) || !m->seen);
     if (!m->on) continue;
     float3 p, d;
     if (i == 0) p = float3(0, roof - 0.18f, eye.z + 0.55f), d = float3(0, -0.045f, -1), p.z = zc - length / 2 + 0.4f, p.y = roof - 0.25f;

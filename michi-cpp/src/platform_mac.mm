@@ -6,7 +6,11 @@
 #include <mach/mach.h>
 #include <unordered_map>
 
-filament::Engine::Backend pickBackend() { return filament::Engine::Backend::METAL; }
+/** MICHI_GRAPHICS=opengl tries what old Windows computers get (needs materials made with matc -a opengl). */
+filament::Engine::Backend pickBackend() {
+  const char *e = getenv("MICHI_GRAPHICS");
+  return e && !strcmp(e, "opengl") ? filament::Engine::Backend::OPENGL : filament::Engine::Backend::METAL;
+}
 double memoryMB() {
   task_vm_info_data_t ti;
   mach_msg_type_number_t n = TASK_VM_INFO_COUNT;

@@ -38,7 +38,9 @@ void Gfx::init(void *layer, uint32_t w, uint32_t h, const std::string &dir) {
   assets = dir;
   width = w;
   height = h;
-  engine = Engine::create(pickBackend());
+  Engine::Config room;
+  room.driverHandleArenaSizeMB = 32; // a whole town has more parts than the usual size holds
+  engine = Engine::Builder().backend(pickBackend()).config(&room).build();
   engine->setAutomaticInstancingEnabled(true);
   renderer = engine->createRenderer();
   swap = layer ? engine->createSwapChain(layer) : engine->createSwapChain(w, h, SwapChain::CONFIG_READABLE);
@@ -737,7 +739,7 @@ bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, c
   }
   if (!renderer->beginFrame(swap)) return false;
   for (auto *m : mirrors)
-    if (m && m->on) renderer->render(m->view);
+    if (m && m->on) renderer->render(m->view), m->seen = true;
   renderer->render(view);
   if (backOn && backView) renderer->render(backView);
   if (!uiEnts.empty()) renderer->render(uiView);

@@ -11,12 +11,14 @@ inline const std::string &t(const sim::Say &s) { return ja ? s.ja : s.en; }
 inline const char *t(const char *en, const char *jp) { return ja ? jp : en; }
 
 enum class Ic { None, Wheel, Play, Book, Car, Moto, Bike, Gear, Keys, Exit, Restart, Flag, Home, Sun, Rain, Fog, Snow, Clock, Person, Walker, Traffic, Paint, Shift, Drop, Globe, Screen, Expand, Camera, Volume, Teacher, Engine, Mirror, Map, Gauge, Bell, Light, High, Park, Belt, Warn, Licence, Yen, Check, Cross, Trophy, Route, Heart };
+/** A round arrow button for the mouse: d -1 back, 1 forward. */
+bool arrowButton(float x, float y, int d, bool on);
 constexpr ImU32 rgb(uint32_t c, float a = 1) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, (int)(a * 255)); }
 constexpr uint32_t RED = 0xff4b3e, PINK = 0xff5f9e, GOLD = 0xffc23c, TEAL = 0x1fd0bd, BLUE = 0x3d8bff, VIOLET = 0x8a5bff, INK = 0x0b1230, GREEN = 0x39d97a, WHITE = 0xffffff, MUTED = 0xb4bfdc;
 
 extern ImFont *body, *bold, *heavy; // text, headings, big titles
 void fonts();
-struct Pad { bool up = false, down = false, left = false, right = false, ok = false, back = false, prev = false, next = false; };
+struct Pad { bool up = false, down = false, left = false, right = false, ok = false, back = false, prev = false, next = false, fwd = false; };
 extern Pad pad; // pressed this frame (keyboard or controller)
 extern float W, H, S; // screen in points, and a scale from its height
 extern float dt, time;

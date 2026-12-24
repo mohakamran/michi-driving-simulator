@@ -219,10 +219,26 @@ void Game::startDrive(int l) {
   set.save();
   if (l < 0) toast(MAPS[placeNow].hello, 1);
 }
-void Game::go(Screen s) {
-  back = screen;
+void Game::turnTo(Screen s) {
+  if (screen == Screen::Options || screen == Screen::Garage || screen == Screen::Setup || screen == Screen::Wheel) set.save(), saveWheel(); // whichever way a page is left
+  learning = false, assign = -1, scroll = 0;
   screen = s;
   if (s != Screen::Drive) for (auto &k : keys) k = false;
+}
+void Game::go(Screen s) {
+  auto road = [](Screen x) { return x == Screen::Drive || x == Screen::Quiz || x == Screen::Results; };
+  if (trailAt > 0 && trail[trailAt - 1] == s) trailAt--; // the way back: Forward stays possible
+  else if (road(s) || road(screen) || (screen == Screen::Paused && s == Screen::Main)) trail = {s}, trailAt = 0; // a new start
+  else if (s != screen) trail.resize(trailAt + 1), trail.push_back(s), trailAt++;
+  turnTo(s);
+}
+void Game::goBack() {
+  if (trailAt > 0) turnTo(trail[--trailAt]);
+  else if (screen == Screen::Paused) go(Screen::Drive);
+  else if (screen != Screen::Main) trail = {Screen::Main, screen}, trailAt = 0, turnTo(Screen::Main);
+}
+void Game::goForward() {
+  if (canForward()) turnTo(trail[++trailAt]);
 }
 void Game::openPage(int p) { go((Screen)p); }
 void Game::toast(const Say &s, int tone) {
@@ -257,7 +273,8 @@ void Game::key(Key k, bool down) {
     if (k == Key::Left) pad.left = true;
     if (k == Key::Right) pad.right = true;
     if (k == Key::Enter || k == Key::Hand) pad.ok = true;
-    if (k == Key::Pause || k == Key::Back) pad.back = true;
+    if (k == Key::Pause || k == Key::Back || k == Key::Reverse) pad.back = true;
+    if (k == Key::Leave || k == Key::Help) pad.fwd = true;
     if (k == Key::Prev || k == Key::IndL) pad.prev = true;
     if (k == Key::Next || k == Key::IndR) pad.next = true;
     return;
@@ -689,6 +706,8 @@ void Game::frame(float dt, float w, float h, float scale) {
     if (endAt < 0) endAt = uiClock;
     if (uiClock - endAt > 2.5) go(Screen::Results);
   }
+  if ((pad.fwd || forwardClick) && assign < 0 && screen != Screen::Drive) goForward();
+  forwardClick = false;
   switch (screen) {
   case Screen::Main: menuMain(); break;
   case Screen::Lessons: menuLessons(); break;

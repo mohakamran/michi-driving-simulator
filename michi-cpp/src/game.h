@@ -53,7 +53,14 @@ struct Game {
   float fps = 60;
 
 private:
-  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel } screen = Screen::Main, back = Screen::Main;
+  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel } screen = Screen::Main;
+  std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
+  size_t trailAt = 0;
+  bool forwardClick = false;
+  void turnTo(Screen s);
+  void goBack();
+  void goForward();
+  bool canForward() const { return trailAt + 1 < trail.size(); }
   int placeNow = 0; // the map that is loaded
   int goingTo = -1, goingTick = 0;
   std::function<void()> arrived;

@@ -158,6 +158,7 @@ export function DocsPage() {
             <li>{t('Top right: turn-by-turn directions, the mini-map (+ / − to zoom, Hdg to rotate) and the destination picker.', '右上：道案内、ミニマップ（+ / − で拡大縮小、Hdg で回転）、目的地の選択。')}</li>
             <li>{t('Bottom right: your speed in km/h, the gear and the current speed limit sign.', '右下：速度（km/h）、ギア、現在の制限速度標識。')}</li>
             <li>{t('Bottom left: damage, and which camera you are using. Press C to switch between the chase view and the driver’s seat.', '左下：損傷と、使用中のカメラ。C で後方視点と運転席視点を切り替えます。')}</li>
+            <li>{t('In the menu before a drive, the arrows at the top left go one step back or forward.', '運転前のメニューでは、左上の矢印で前の画面・次の画面へ移動できます。')}</li>
             <li>{t('Esc pauses the drive. From the pause menu you can resume, restart, end the drive and see results, or go back to the garage.', 'Esc で一時停止。メニューから再開・やり直し・運転終了（結果表示）・ガレージに戻るを選べます。')}</li>
           </ul>
         </Section>

@@ -34,13 +34,16 @@ void Game::backdrop(float w, const std::string &title, const std::string &sub) {
   dl()->AddRectFilledMultiColor({w * S, 0}, {(w + 120) * S, H}, rgb(0x182463, .93f), rgb(0x182463, 0), rgb(0x182463, 0), rgb(0x182463, .93f));
   petals();
   if (!title.empty()) {
-    slant(46, 44, 10, 54, 9, RED, PINK);
-    text(heavy, 50, 76, 36, IM_COL32_WHITE, title);
-    text(body, 17, 78, 92, rgb(MUTED), sub);
-  }
+    if (arrowButton(68, 72, -1, true)) pad.back = true;
+    if (arrowButton(122, 72, 1, canForward())) forwardClick = true;
+    slant(164, 44, 10, 54, 9, RED, PINK);
+    text(heavy, 50, 194, 36, IM_COL32_WHITE, title);
+    text(body, 17, 196, 92, rgb(MUTED), sub);
+  } else if (canForward() && arrowButton(w - 34, 78, 1, true)) forwardClick = true;
   float hx = 56, hy = h - 40;
   auto hint = [&](const char *k, const char *s) { hx += keycap(hx, hy, k, 13, .9f) + 8, text(body, 14.5f, hx, hy + 1, rgb(MUTED), s), hx += size(body, 14.5f, s).x / S + 24; };
   hint("↑ ↓ ← →", t("Choose", "選ぶ")), hint("Enter", t("OK", "決定")), hint("Esc", t("Back", "戻る"));
+  if (canForward()) hint("F", t("Forward", "進む"));
 }
 void Game::drawLoading() {
   float w = W / S, h = H / S;
@@ -130,7 +133,7 @@ void Game::menuMaps() {
     set.place = hit, set.save();
     return travel(hit, [this] { go(Screen::Setup); });
   }
-  if (button(x0, h - 104, 170, 50, t("Back", "戻る"), 0x5a6791) || pad.back) go(Screen::Main);
+  if (button(x0, h - 104, 170, 50, t("Back", "戻る"), 0x5a6791) || pad.back) goBack();
 }
 void Game::menuSetup() {
   ui::page(2);
@@ -153,7 +156,7 @@ void Game::menuSetup() {
   if (envCh) applyEnv(set.time, set.weather);
   y += s + 14;
   if (button(x + 8, y, 400, 62, t("START DRIVING", "出発する"), RED, Ic::Wheel)) return startDrive(-1);
-  if (button(x + 440, y, 170, 62, t("Back", "戻る"), 0x5a6791) || pad.back) set.save(), go(Screen::Maps);
+  if (button(x + 440, y, 170, 62, t("Back", "戻る"), 0x5a6791) || pad.back) goBack();
 }
 void Game::menuGarage() {
   ui::page(3);
@@ -209,7 +212,7 @@ void Game::menuGarage() {
     if (buy && !mine1 && can) set.money -= c.price, set.sprays |= 1 << spray, set.colour = 99, sound.click(6), showVehicle(false), set.save();
     else if (buy) spray = (spray + 1) % SPRAYS;
   }
-  if (pad.back) set.save(), go(Screen::Main);
+  if (pad.back) goBack();
 }
 void Game::menuLessons() {
   ui::page(4);
@@ -263,7 +266,7 @@ void Game::menuLessons() {
     { float kw = keycap(px + 26, h - 82, "Enter", 15); text(bold, 20, px + 36 + kw, h - 84, rgb(TEAL), t("Start the lesson", "教習を始める")); }
   }
   if (start >= 0) return startDrive(start);
-  if (pad.back) go(Screen::Main);
+  if (pad.back) goBack();
 }
 void Game::menuOptions() {
   int &tab = optionsTab;
@@ -321,7 +324,7 @@ void Game::menuOptions() {
     y += s * 1.8f;
   }
   y += s + 22;
-  if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) set.save(), saveWheel(), go(back == Screen::Paused ? Screen::Paused : Screen::Main);
+  if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) goBack();
   if (button(x + 280, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
 }
 void Game::menuControls() {
@@ -373,7 +376,7 @@ void Game::menuControls() {
     }
   }
   if (over) return;
-  if (button(68, h - 106, 220, 50, t("Back", "戻る"), BLUE) || pad.back) go(back == Screen::Paused ? Screen::Paused : Screen::Main);
+  if (button(68, h - 106, 220, 50, t("Back", "戻る"), BLUE) || pad.back) goBack();
   if (tab == 2 && button(310, h - 106, 330, 50, t("Set up the wheel", "ハンドルを登録"), TEAL, Ic::Wheel)) optionsTab = 3, go(Screen::Wheel);
 }
 void Game::menuWheel() {
@@ -427,7 +430,7 @@ void Game::menuWheel() {
     text(bold, 16, rx + bw - 14, ry + (rh - 5) / 2 - (ja ? 9 : 10), wait ? rgb(GOLD) : wheel.bind[i] >= 0 ? rgb(0x9fe8dc) : rgb(MUTED, .7f), wait ? t("Press a button…", "ボタンを押す…") : wheelButton(wheel.bind[i]), 1);
   }
   text(body, 15.5f, bx, by + 13 * rh + 8, rgb(MUTED), assign >= 0 ? t("Press the button on your wheel now. Backspace: no button. Enter again: leave it as it is.", "ハンドルのボタンを押してください。Backspace：割り当てなし、もう一度 Enter：そのまま。") : t("Choose a line, then press the button on your wheel. In an automatic, paddles set to both do the signals; in a manual they change gear.", "行を選んでからハンドルのボタンを押します。同じパドルに合図とギアを割り当てると、AT では合図、MT では変速になります。"), 0, bw * 2 + 14);
-  if (button(68, h - 106, 220, 50, t("Done", "完了"), VIOLET, Ic::Check) || (pad.back && assign < 0)) learning = false, assign = -1, saveWheel(), optionsTab = 3, go(Screen::Options);
+  if (button(68, h - 106, 220, 50, t("Done", "完了"), VIOLET, Ic::Check) || (pad.back && assign < 0)) goBack();
   else if (pad.back) assign = -1;
 }
 void Game::menuCredits() {
@@ -438,7 +441,7 @@ void Game::menuCredits() {
   dl()->PushClipRect({0, 130 * S}, {W, H - 120 * S}, true);
   text(body, 16, 70, 140 - scroll, rgb(0xe2e9ff), file, 0, std::min(1100.f, W / S - 140));
   dl()->PopClipRect();
-  if (button(68, H / S - 100, 220, 50, t("Back", "戻る"), BLUE) || pad.back) scroll = 0, go(Screen::Options);
+  if (button(68, H / S - 100, 220, 50, t("Back", "戻る"), BLUE) || pad.back) goBack();
 }
 void Game::menuPause() {
   ui::page(8, true);

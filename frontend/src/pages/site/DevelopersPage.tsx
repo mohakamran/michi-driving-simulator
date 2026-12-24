@@ -92,7 +92,7 @@ export function DevelopersPage() {
         [t('Look of this website', 'このサイトの見た目'), 'app/index.css, pages/site/SiteLayout.tsx', t('Colours of the website and the game menu, light and dark (`sign` is the accent green), and the page layouts. Icons: components/Icon.tsx', 'サイトとゲームメニュー共通の配色（ライト・ダーク、`sign` がアクセントの緑）とページの枠組み。アイコンは components/Icon.tsx')],
         [t('Steering wheels', 'ハンコン'), 'simulation/controls/wheelProfiles.ts', t('One entry per wheel; makers and driver links in wheelLink.ts; set-up of unknown wheels in calibrate.ts', '1機種1項目。メーカーとドライバーのリンクは wheelLink.ts、未知の機種の設定は calibrate.ts')],
         [t('Learner progress report', '進度レポート'), 'features/results/learnerPdf.ts', t('Written from the record in learnerLog.ts', 'learnerLog.ts の記録から作成')],
-        [t('Menu before a drive', '運転前のメニュー'), 'features/simulation/GarageMenu.tsx', t('Choices are saved in the setup store', '選択内容は保存されます')],
+        [t('Menu before a drive', '運転前のメニュー'), 'features/simulation/GarageMenu.tsx', t('Choices are saved in the setup store; the header has Back and Forward', '選択内容は保存されます。上部に「戻る」「進む」があります')],
         [t('Speed, gauges, warnings on screen', '画面の速度・メーター・警告'), 'features/simulation/Hud.tsx', t('Reads stores/simStore.ts', 'stores/simStore.ts を読む')],
         [t('Windows, Mac, tablet or phone?', '端末の判定'), 'utils/device.ts', t('Suggests the right download; phones see pages/PhonePage.tsx instead of the game', '合うダウンロードを案内。スマホにはゲームの代わりに pages/PhonePage.tsx を表示')],
         [t('Website pages', 'サイトのページ'), 'pages/ , pages/site/', t('One file per page', '1ページ1ファイル')],

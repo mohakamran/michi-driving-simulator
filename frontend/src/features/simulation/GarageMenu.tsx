@@ -1,6 +1,6 @@
 import { VoicePicker } from './VoicePicker';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { VEHICLE_MODELS, VEHICLES_BY_ID, type VehicleModel } from '../../simulation/vehicles/catalog';
 import { silhouettePath } from '../../simulation/vehicles/carModel';
 import type { SituationLevel } from '../../simulation/situations/SituationSystem';
@@ -369,6 +369,22 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Back and Forward, at the top of every step (the C++ game's menu has the same pair). */
+function Arrow({ forward, label, disabled, onClick }: { forward?: boolean; label: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="flex h-10 w-10 items-center justify-center rounded-full bg-sign text-white ring-1 ring-line transition-colors hover:bg-sign-bright disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+    >
+      <Icon name={forward ? 'arrow' : 'back'} />
+    </button>
+  );
+}
+
 export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: DriveSetup; onSetup: (s: DriveSetup) => void; onStart: () => void; onManual: () => void }) {
   // Everyone walks through the steps in order: place → what to do → car → conditions → start.
   // The tracker can jump back to a step already visited, never ahead past the next one.
@@ -383,6 +399,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
   };
   const [settings, setSettings] = useState(false);
   const fs = useFullscreen();
+  const navigate = useNavigate();
   const model = VEHICLES_BY_ID[setup.vehicleId] ?? VEHICLE_MODELS[0];
   const school = setup.mapId === DRIVING_SCHOOL_MAP.id;
   const mapDef = MAP_LIST.find((m) => m.id === setup.mapId) ?? MAP_LIST[0];
@@ -445,9 +462,13 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
     <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-page text-ink">
       {/* Header: brand, step tracker, help */}
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3 lg:px-8">
-        <Link to="/" aria-label={t('MICHI, home', 'MICHI ホーム')}>
-          <Logo />
-        </Link>
+        <div className="flex items-center gap-3">
+          <Arrow label={idx ? `${t('Back', '戻る')}: ${stepName[STEPS[idx - 1]]}` : t('Back to the website', 'サイトへ戻る')} onClick={() => (idx ? setStep(STEPS[idx - 1]) : navigate('/'))} />
+          <Arrow forward label={idx + 1 < STEPS.length ? `${t('Forward', '進む')}: ${stepName[STEPS[idx + 1]]}` : t('Forward', '進む')} disabled={idx + 1 >= STEPS.length} onClick={() => setStep(STEPS[idx + 1])} />
+          <Link to="/" aria-label={t('MICHI, home', 'MICHI ホーム')} className="ml-1">
+            <Logo />
+          </Link>
+        </div>
         <nav aria-label={t('Steps', 'ステップ')} className="order-last flex w-full items-center justify-center gap-1 xl:order-none xl:w-auto">
           {STEPS.map((k, i) => {
             const on = k === step;
@@ -455,7 +476,7 @@ export function GarageMenu({ setup, onSetup, onStart, onManual }: { setup: Drive
             const locked = i > furthest + 1 || (i > idx + 1);
             return (
               <div key={k} className="flex items-center gap-1">
-                {i > 0 && <span className={`h-px w-4 sm:w-8 ${done || on ? 'bg-accent' : 'bg-line'}`} />}
+                {i > 0 && <span className={`h-px w-4 sm:w-5 ${done || on ? 'bg-accent' : 'bg-line'}`} />}
                 <button
                   type="button"
                   onClick={() => setStep(k)}

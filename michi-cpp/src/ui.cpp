@@ -239,6 +239,22 @@ bool button(float x, float y, float w, float h, const std::string &label, uint32
   text(bold, px, x + w / 2 + iw / 2, y + h / 2 - px * (ja ? .58f : .68f), IM_COL32_WHITE, label, .5f);
   return go;
 }
+bool arrowButton(float x, float y, int d, bool on) {
+  ImVec2 m = ImGui::GetIO().MousePos;
+  bool over = on && std::hypot(m.x - x * S, m.y - y * S) < 25 * S;
+  float k = ease(d < 0 ? 990001 : 990002, over ? 1.f : 0.f, 14), a = on ? 1.f : .28f, r = (22 + 2 * k) * S, s = 9 * S;
+  dl()->AddCircleFilled({x * S, y * S}, r, rgb(0x24305c, .95f * a));
+  if (on) dl()->AddCircleFilled({x * S, y * S}, r, rgb(BLUE, .55f + .45f * k));
+  dl()->AddCircle({x * S, y * S}, r, rgb(WHITE, (.25f + .7f * k) * a), 0, (1.2f + k) * S);
+  ImU32 c = rgb(WHITE, a);
+  float tip = x * S + (float)d * s;
+  dl()->AddLine({x * S - (float)d * s, y * S}, {tip, y * S}, c, 3 * S);
+  ImVec2 p[3] = {{tip - (float)d * s * .85f, y * S - s * .85f}, {tip, y * S}, {tip - (float)d * s * .85f, y * S + s * .85f}};
+  dl()->AddPolyline(p, 3, c, 0, 3 * S);
+  bool hit = over && ImGui::IsMouseClicked(0);
+  if (hit) chose = true;
+  return hit;
+}
 void row(float x, float y, float w, const std::string &label, bool f, Ic i, float h) {
   dl()->AddRectFilled({x * S, y * S}, {(x + w) * S, (y + h) * S}, f ? rgb(0x2c3c7c, .95f) : rgb(0x141d42, .75f), 10 * S);
   if (f) dl()->AddRectFilled({x * S, y * S}, {(x + 5) * S, (y + h) * S}, rgb(GOLD), 3 * S);

@@ -23,6 +23,7 @@ Open `dist/MICHI.app`. It needs macOS 13 or later and a Mac with Apple silicon.
 | L / K / U | Lights, high beam, horn (on foot, U says hello) |
 | T / Y | Time of day, weather (free drive) |
 | H / Esc | All keys / menu |
+| Esc / F in the menu | One page back / forward (also the arrows at the top left, and B / Y on a controller) |
 
 A game controller works too, and so do steering wheels: Logitech (G25, G27, G29, G920, G923, Driving Force GT), Fanatec,
 Thrustmaster, MOZA and HORI. Options › Steering wheel picks the model, sets up wheel and pedals in four steps and puts

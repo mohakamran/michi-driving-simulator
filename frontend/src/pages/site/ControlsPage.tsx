@@ -130,6 +130,7 @@ export function ControlsPage() {
     ['N', t('Sound on / off', '音のオン / オフ')],
     ['H', t('Show every key in the game', 'ゲーム内でキー一覧を表示')],
     ['Esc · P', t('Pause (and the menu)', '一時停止（メニュー）')],
+    ['← · →', t('Buttons at the top left of the menu: one page back / forward', 'メニュー左上のボタン：前の画面 / 次の画面')],
     ['F2', t('Full screen', '全画面')],
   ];
   const lesson: Row[] = [

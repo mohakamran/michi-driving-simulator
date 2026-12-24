@@ -198,3 +198,31 @@ describe('getting out only at 0 km/h', () => {
       expect(e.walker).not.toBeNull();
     });
 });
+
+describe('a walk and back', () => {
+  for (const vehicleId of ['compact-rhd', 'motorcycle', 'bicycle'])
+    it(`${vehicleId}: braked to a stop, left for a walk, and still there on return`, () => {
+      const e = new SimulationEngine(quiet({ vehicleId }));
+      const v = e.vehicle;
+      e.setControls({ ...IDLE, up: true });
+      run(e, 0.7); // short: it must not stop inside the junction ahead
+      // The brake key is still held when F is pressed: that is what used to put it in reverse.
+      e.setControls({ ...IDLE, down: true });
+      for (let i = 0; i < 10 * PHYSICS_HZ && e.interact(); i++) e.fixedStep();
+      expect(e.walker).not.toBeNull();
+      const at = { ...v.pos };
+      const moved = () => Math.hypot(v.pos.x - at.x, v.pos.z - at.z);
+      run(e, 1);
+      const home = { ...e.footTarget()! };
+      const away = { x: home.x + Math.sin(v.yaw) * 12, z: home.z + Math.cos(v.yaw) * 12 };
+      expect(walkTo(e, away, 0.6)).toBe(true);
+      run(e, 10);
+      expect(walkTo(e, home, 0.6)).toBe(true);
+      expect(moved()).toBeLessThan(0.01);
+      expect(e.footAction()?.kind).toBe('get_in');
+      e.interact();
+      run(e, 5);
+      expect(moved()).toBeLessThan(0.01);
+      expect(v.gear).toBe('D');
+    });
+});

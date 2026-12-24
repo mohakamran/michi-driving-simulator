@@ -17,7 +17,7 @@ static const std::unordered_map<int, Key> KEYS = {
     {'W', Key::Up}, {VK_UP, Key::Up}, {'S', Key::Down}, {VK_DOWN, Key::Down}, {'A', Key::Left}, {VK_LEFT, Key::Left}, {'D', Key::Right}, {VK_RIGHT, Key::Right}, {VK_SPACE, Key::Hand}, {'Z', Key::LookL}, {'X', Key::LookR}, {'G', Key::LookB}, {'U', Key::Horn},
     {'Q', Key::IndL}, {'E', Key::IndR}, {'L', Key::Lights}, {'K', Key::High}, {'C', Key::Camera}, {'R', Key::Reset}, {VK_BACK, Key::Reverse}, {VK_OEM_PERIOD, Key::GearUp}, {VK_OEM_COMMA, Key::GearDown}, {'F', Key::Leave}, {'I', Key::Ignition}, {'M', Key::Map},
     {'T', Key::Time}, {'Y', Key::Weather}, {VK_ESCAPE, Key::Pause}, {'P', Key::Pause}, {VK_RETURN, Key::Enter}, {'N', Key::Mute}, {'H', Key::Help}, {VK_F12, Key::Shot}, {'O', Key::BackCam}, {'J', Key::Job}, {VK_SHIFT, Key::Shift}};
-static bool small = false, full = false;
+static bool minimised = false, full = false;
 static POINT held;
 static WINDOWPLACEMENT place{sizeof place};
 
@@ -81,7 +81,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     break;
   case WM_INPUT: hidInput((HRAWINPUT)b); break;
   case WM_INPUT_DEVICE_CHANGE: hidChange(a == GIDC_ARRIVAL, (HANDLE)b); return 0;
-  case WM_SIZE: small = a == SIZE_MINIMIZED; return 0;
+  case WM_SIZE: minimised = a == SIZE_MINIMIZED; return 0;
   case WM_GETMINMAXINFO: ((MINMAXINFO *)b)->ptMinTrackSize = {(LONG)(960 * s), (LONG)(600 * s)}; return 0;
   case WM_DPICHANGED: {
     auto *r = (RECT *)b;
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
   while (!game.quit) {
     MSG m;
     while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) TranslateMessage(&m), DispatchMessageW(&m);
-    if (small) { Sleep(100), last = nowSeconds(); continue; } // nobody is looking: rest
+    if (minimised) { Sleep(100), last = nowSeconds(); continue; } // nobody is looking: rest
     controller();
     fit(false);
     double now = nowSeconds();

@@ -94,14 +94,14 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
   };
 
   return (
-    <div ref={root} className="absolute inset-0 z-30 overflow-y-auto bg-slate-100 text-slate-900">
+    <div ref={root} className="light absolute inset-0 z-30 overflow-y-auto bg-panel [color-scheme:light] text-ink">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         {/* Header */}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-widest text-blue-800 uppercase">{t('Session results', '走行結果')}</p>
+            <p className="text-xs font-semibold tracking-widest text-accent uppercase">{t('Session results', '走行結果')}</p>
             <h1 className="mt-1 text-2xl font-semibold">{props.title}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-body">
               {outcome}
               <span>
                 {engine.map.kind === 'school' ? t('Driving school', '教習所') : t('Town', '市街地')} ·{' '}
@@ -114,10 +114,10 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/" className="rounded-md px-3 py-2 text-sm text-slate-600 hover:text-slate-900">
+            <Link to="/" className="rounded-md px-3 py-2 text-sm text-body hover:text-ink">
               {t('Home', 'ホーム')}
             </Link>
-            <button type="button" onClick={props.onRestart} className="rounded-md bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900">
+            <button type="button" onClick={props.onRestart} className="rounded-md bg-sign px-4 py-2 text-sm font-semibold text-white hover:bg-sign-bright">
               {t('Drive again', 'もう一度運転する')}
             </button>
           </div>
@@ -193,7 +193,7 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
                   { name: t('Sideways (cornering)', '左右（旋回）'), values: R.accelLat, color: SERIES.s2, format: (v) => `${v.toFixed(2)} m/s²` },
                 ]}
               />
-              <p className="mt-1 text-xs text-slate-500">{t(`Shaded band: gentle forward / braking (under ${SMOOTH_LONG} m/s²).`, `網掛け：おだやかな加減速（${SMOOTH_LONG} m/s² 未満）`)}</p>
+              <p className="mt-1 text-xs text-muted">{t(`Shaded band: gentle forward / braking (under ${SMOOTH_LONG} m/s²).`, `網掛け：おだやかな加減速（${SMOOTH_LONG} m/s² 未満）`)}</p>
             </div>
           </Card>
 
@@ -213,23 +213,23 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
         <section className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card>
             <h2 className="text-sm font-semibold">
-              {t('Events on the route', 'ルート上の出来事')} <span className="font-normal text-slate-500">({report.markers.length})</span>
+              {t('Events on the route', 'ルート上の出来事')} <span className="font-normal text-muted">({report.markers.length})</span>
             </h2>
             {report.markers.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">{t('No violations, collisions or harsh manoeuvres — excellent.', '違反・衝突・急操作はありませんでした。すばらしい運転です。')}</p>
+              <p className="mt-2 text-sm text-muted">{t('No violations, collisions or harsh manoeuvres — excellent.', '違反・衝突・急操作はありませんでした。すばらしい運転です。')}</p>
             ) : (
               <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto text-sm">
                 {report.markers.map((m, i) => (
                   <li key={i}>
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 py-1.5 text-left hover:bg-slate-50"
+                      className="flex w-full items-center gap-2 py-1.5 text-left hover:bg-panel"
                       onMouseEnter={() => setHover(nearestIndex(R.t, m.t))}
                       onFocus={() => setHover(nearestIndex(R.t, m.t))}
                       onMouseLeave={() => setHover(null)}
                     >
                       <MarkerIcon kind={m.kind} />
-                      <span className="w-14 shrink-0 font-mono text-xs text-slate-500">{m.t.toFixed(1)} s</span>
+                      <span className="w-14 shrink-0 font-mono text-xs text-muted">{m.t.toFixed(1)} s</span>
                       <span className="flex-1">{t(m.labelEn, m.labelJa)}</span>
                     </button>
                   </li>
@@ -240,13 +240,13 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
               {t('Japanese rule violations', '交通違反')} — {s.penalty_points} {t('points', '点')}, ¥{s.penalty_fines_jpy.toLocaleString('ja-JP')}
             </h2>
             {s.penalties.length === 0 ? (
-              <p className="mt-1 text-sm text-slate-500">{t('No violations recorded.', '違反はありませんでした。')}</p>
+              <p className="mt-1 text-sm text-muted">{t('No violations recorded.', '違反はありませんでした。')}</p>
             ) : (
               <table className="mt-1 w-full text-sm">
                 <tbody>
                   {s.penalties.map((p, i) => (
-                    <tr key={i} className="border-b border-slate-100 last:border-0">
-                      <td className="py-1 pr-3 font-mono text-xs text-slate-500">{p.sim_time_s.toFixed(1)} s</td>
+                    <tr key={i} className="border-b border-line last:border-0">
+                      <td className="py-1 pr-3 font-mono text-xs text-muted">{p.sim_time_s.toFixed(1)} s</td>
                       <td className="py-1">{t(p.rule_en, p.rule_ja)}</td>
                       <td className="py-1 text-right font-mono">
                         {p.points} {t('pt', '点')} · {p.fine_jpy === null ? t('court', '裁判') : `¥${p.fine_jpy.toLocaleString('ja-JP')}`}
@@ -256,7 +256,7 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
                 </tbody>
               </table>
             )}
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               {t('Points and fines follow the published schedule for ordinary cars and are for education only.', '点数と反則金は普通車の基準に基づく教育用の参考値です。')}
             </p>
           </Card>
@@ -265,14 +265,14 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
             <table data-pdf-counts className="mt-1 w-full text-sm">
               <tbody>
                 {counts.map(([k, v]) => (
-                  <tr key={k} className="border-b border-slate-100 last:border-0">
-                    <td className="py-1 text-slate-600">{k}</td>
+                  <tr key={k} className="border-b border-line last:border-0">
+                    <td className="py-1 text-body">{k}</td>
                     <td className="py-1 text-right font-mono tabular-nums">{v}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               {t('Raw observations from this drive, not validated psychological scores.', 'この走行の記録です。心理学的に検証された評価ではありません。')}
             </p>
           </Card>
@@ -298,7 +298,7 @@ export function ResultsDashboard(props: { engine: SimulationEngine; summary: Ses
               </DlButton>
               <DlButton onClick={props.downloads.codebook}>{t('Codebook (column dictionary) CSV', 'コードブック（列の説明）CSV')}</DlButton>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               {t(
                 'Every finished drive adds one row (participant, condition, settings and all summary measures) to the session log, ready for R, SPSS, Excel or Python. Set the participant ID in the garage before each drive. Files are made in your browser; nothing is uploaded.',
                 '走行を終えるたびに、セッションログに1行（参加者・条件・設定・全集計値）が追加され、R・SPSS・Excel・Python でそのまま分析できます。走行前にガレージで参加者 ID を設定してください。ファイルはブラウザ内で作成され、どこにも送信されません。',
@@ -324,7 +324,7 @@ export function nearestIndex(ts: number[], v: number): number {
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">{children}</div>;
+  return <div className="rounded-xl border border-line bg-raised p-4 shadow-sm">{children}</div>;
 }
 
 function Badge({ tone, children }: { tone: 'good' | 'bad'; children: ReactNode }) {
@@ -338,26 +338,26 @@ function Badge({ tone, children }: { tone: 'good' | 'bad'; children: ReactNode }
 
 function Tile({ label, value, unit, sub, warn }: { label: string; value: string; unit?: string; sub?: string; warn?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-      <div className="text-xs text-slate-500">{label}</div>
+    <div className="rounded-xl border border-line bg-raised px-4 py-3 shadow-sm">
+      <div className="text-xs text-muted">{label}</div>
       <div className="mt-0.5 flex items-baseline gap-1">
         <span className={`font-mono text-2xl font-semibold tabular-nums ${warn ? 'text-red-700' : ''}`}>{value}</span>
-        {unit && <span className="text-xs text-slate-500">{unit}</span>}
+        {unit && <span className="text-xs text-muted">{unit}</span>}
       </div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+      {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );
 }
 
 function Meter({ label, value, hint, neutral }: { label: string; value: number | null; hint: string; neutral?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+    <div className="rounded-xl border border-line bg-raised px-4 py-3 shadow-sm">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm text-slate-700">{label}</span>
+        <span className="text-sm text-body">{label}</span>
         <span className="font-mono text-lg font-semibold tabular-nums">{pct(value)}</span>
       </div>
       <div
-        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
@@ -369,19 +369,19 @@ function Meter({ label, value, hint, neutral }: { label: string; value: number |
             className="h-full rounded-full"
             style={{
               width: `${value * 100}%`,
-              background: neutral ? '#9c9c9c' : SERIES.s1,
+              background: neutral ? '#9c9c9c' : 'var(--c-accent)',
             }}
           />
         )}
       </div>
-      <div className="mt-1 text-xs text-slate-500">{hint}</div>
+      <div className="mt-1 text-xs text-muted">{hint}</div>
     </div>
   );
 }
 
 function DlButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">
+    <button type="button" onClick={onClick} className="rounded-md border border-line px-3 py-2 text-sm hover:bg-panel">
       {children}
     </button>
   );
@@ -397,7 +397,7 @@ function MarkerIcon({ kind }: { kind: MarkerKind }) {
 
 function MapLegend({ t }: { t: T }) {
   return (
-    <div className="mt-2 space-y-1.5 text-xs text-slate-600">
+    <div className="mt-2 space-y-1.5 text-xs text-body">
       <div className="flex items-center gap-2">
         <span>{t('Speed', '速度')}:</span>
         <span>0</span>

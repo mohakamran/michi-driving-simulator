@@ -1,3 +1,4 @@
+import { useTheme } from '../../app/theme';
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
@@ -45,9 +46,10 @@ function Turntable({ model, color }: { model: VehicleModel; color: string }) {
 
 /** Showroom preview of the selected car (studio lighting, slow turntable). */
 export function CarPreview({ model, color }: { model: VehicleModel; color: string }) {
+  const dark = useTheme() === 'dark';
   return (
     <Canvas camera={{ position: [5.2, 1.9, 5.2], fov: 32 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(0, 0.6, 0)}>
-      <color attach="background" args={['#0b1220']} />
+      <color attach="background" args={[dark ? '#121a18' : '#e9efec']} />
       <ambientLight intensity={0.35} />
       <directionalLight position={[4, 6, 3]} intensity={2.2} castShadow />
       <Environment resolution={256}>
@@ -57,7 +59,7 @@ export function CarPreview({ model, color }: { model: VehicleModel; color: strin
       </Environment>
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.001, 0]} receiveShadow>
         <circleGeometry args={[4.2, 64]} />
-        <meshStandardMaterial color="#141c2b" metalness={0.3} roughness={0.6} />
+        <meshStandardMaterial color={dark ? '#1c2724' : '#dbe4e0'} metalness={0.3} roughness={0.6} />
       </mesh>
       <ContactShadows position={[0, 0.002, 0]} opacity={0.7} scale={8} blur={2.4} far={2} />
       <Turntable model={model} color={color} />

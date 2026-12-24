@@ -13,6 +13,8 @@ and rules. It runs entirely in the browser — no install, no back end.
 ## Highlights
 
 - **New in this release** —
+  - **New website and menus**: one look for both, light and dark, on phone, tablet and computer; new
+    tutorials, a reference generated from the code, and step-by-step pages for running and changing MICHI.
   - **Real vehicles and people**: 3-D models of Japanese-market cars, motorbikes and bicycles for you
     and for the traffic, drivers in the AI cars, and pedestrians of every age.
   - **Four maps**: driving school, town, a mega city of skyscrapers and a quiet countryside.
@@ -189,7 +191,7 @@ Alphard is CC BY-NC-SA, so no commercial use). Authors and licences are listed o
 full 3-D simulator may lag, heat up or show missing details.
 
 If the online demo lags, loads slowly or gets stuck, run MICHI on your own computer —
-once installed it needs no internet. You need **Node.js 20+** (LTS, from
+once installed it needs no internet. You need **Node.js 20.19 or newer** (LTS, from
 [nodejs.org](https://nodejs.org/); npm comes with it), **Git** ([git-scm.com](https://git-scm.com/),
 or use *Code → Download ZIP* on GitHub) and a WebGL2 browser (current Chrome or Edge recommended).
 
@@ -207,6 +209,9 @@ npm run build
 npm run preview    # http://localhost:4173
 ```
 
+The [install page](https://michi-driving-sim.vercel.app/install) explains every step for Windows, Mac and
+Linux from an empty computer, with answers to common problems, tablets, offline use and building the apps.
+
 Still slow? Set Graphics quality to Low in ⚙ Settings and lower traffic and pedestrians.
 
 ```bash
@@ -218,6 +223,7 @@ npm run dev        # http://localhost:5173
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Development server |
+| `node scripts/headless-drive.mjs 60 1` | Example of a drive without a screen (seconds, seed); writes CSV files |
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run build` | Production build into `frontend/dist`, plus the offline zip at `dist/downloads/michi-offline.zip` |
 | `npm run build:offline` | Only the offline zip (classic script, relative paths, opens from a file) |
@@ -265,7 +271,8 @@ the simulator has not been validated against real-world driving.
 ## Contributing and licence
 
 MICHI is open source under the [MIT licence](LICENSE): you may use, change and share it, keeping
-the copyright notice. Contributions are welcome through pull requests: fork the repository,
+the copyright notice. The 3-D models have licences of their own, listed in [CREDITS.md](CREDITS.md); one
+(the Alphard minivan) is for non-commercial use only. Contributions are welcome through pull requests: fork the repository,
 make your change on a branch, run `npm test` and `npm run build` in `frontend/`, and open a pull
 request. Every pull request is reviewed and approved by the maintainer before it is merged, and
 only merged changes reach the live site. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
@@ -274,4 +281,4 @@ only merged changes reach the live site. See [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## More
 
-The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [developers](https://michi-driving-sim.vercel.app/developers), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).
+The live site has pages for the [guide](https://michi-driving-sim.vercel.app/docs), [tutorials](https://michi-driving-sim.vercel.app/tutorials), [reference](https://michi-driving-sim.vercel.app/reference) (vehicles, rules, settings and data columns), [features](https://michi-driving-sim.vercel.app/features), [install](https://michi-driving-sim.vercel.app/install), [developers](https://michi-driving-sim.vercel.app/developers), [about](https://michi-driving-sim.vercel.app/about) and [contact](https://michi-driving-sim.vercel.app/contact).

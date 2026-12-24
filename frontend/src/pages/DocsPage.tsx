@@ -1,53 +1,12 @@
-import type { ReactNode } from 'react';
 import { COURSE } from '../features/simulation/lessonProgress';
 import { Link } from 'react-router-dom';
 import { ControlsTable } from '../features/simulation/Overlays';
 import { useT } from '../i18n';
 import { ModelMakers, VehicleGallery } from '../components/ModelCredits';
-import { ContentsLayout, type Contents } from './site/SiteLayout';
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section id={id} className="mt-14 border-t border-slate-200 pt-10">
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
-      <div className="mt-4 space-y-4 text-base leading-7 text-slate-700">{children}</div>
-    </section>
-  );
-}
+import { ContentsLayout, Figure, Section, Step, Tip, type Contents } from './site/SiteLayout';
 
 /** A screenshot with a caption. Images live in public/img/guide. */
-function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
-  return (
-    <figure className="my-6">
-      <img
-        src={`/img/guide/${src}`}
-        alt={alt}
-        width={1280}
-        height={720}
-        loading="lazy"
-        className="w-full rounded-lg border border-slate-200"
-      />
-      <figcaption className="mt-2 text-sm leading-6 text-slate-500">{caption}</figcaption>
-    </figure>
-  );
-}
-
-/** A numbered step: badge, heading, text, optional screenshot. */
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <div className="mt-8 flex gap-4">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-sign text-base font-bold text-white">{n}</div>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-lg leading-8 font-semibold text-slate-900">{title}</h3>
-        <div className="mt-2 space-y-4 text-base leading-7 text-slate-700">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-function Tip({ children }: { children: ReactNode }) {
-  return <div className="border-l-4 border-sign bg-slate-50 px-4 py-3 text-base leading-7 text-slate-800">{children}</div>;
-}
+const Shot = ({ src, alt, caption }: { src: string; alt: string; caption: string }) => <Figure src={`/img/guide/${src}`} alt={alt} caption={caption} />;
 
 export function DocsPage() {
   const t = useT();
@@ -98,6 +57,7 @@ export function DocsPage() {
   ];
   return (
     <ContentsLayout
+      image="/img/hero/lesson.jpg"
       contents={contents}
       title={t('How to play', '遊び方')}
       intro={t(
@@ -105,7 +65,7 @@ export function DocsPage() {
         'MICHIの遊び方を順番に説明します。運転の準備、教官の指示、ミッション、結果の見かたまで。右上の 日本語 / EN でいつでも言語を切り替えられます。',
       )}
     >
-        <a href="#offline" className="block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-base leading-7 text-amber-900 hover:bg-amber-100">
+        <a href="#offline" className="block rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-base leading-7 text-warn hover:bg-warn-soft">
           {t('Laggy, slow to load or stuck on a page? You can download MICHI and run it on your own computer — even offline.', '重い・読み込みが遅い・画面が止まる場合は、MICHI をダウンロードして自分のPCで動かせます（オフラインでも可）。')}{' '}
           <span className="font-semibold underline">{t('How →', '手順 →')}</span>
         </a>
@@ -310,9 +270,9 @@ export function DocsPage() {
             alt={t('Mission complete panel with the reward breakdown', '報酬の内訳を表示したミッション完了パネル')}
             caption={t('Mission complete — the reward is broken down into arrival, time and clean-run bonus.', 'ミッション完了 — 報酬は到着・残り時間・無違反ボーナスの内訳で表示されます。')}
           />
-          <h3 className="font-semibold text-slate-900">{t('Errands: get out, shop, drive back', '買い出し：車を降りて買い物し、戻る')}</h3>
+          <h3 className="font-semibold text-ink">{t('Errands: get out, shop, drive back', '買い出し：車を降りて買い物し、戻る')}</h3>
           <ol className="list-decimal space-y-1 pl-5">
-            <li>{t('Drive to the shop, park in its car park and press F (or the blue button) to get out.', '店まで運転し、駐車場に止めて F（または青いボタン）で車を降ります。')}</li>
+            <li>{t('Drive to the shop, park in its car park and press F (or the button on screen) to get out.', '店まで運転し、駐車場に止めて F（または画面のボタン）で車を降ります。')}</li>
             <li>{t('Walk with W and S, turn with A and D, run with Space. Go to the blue light at the shop door and press F.', 'W・S で歩き、A・D で向きを変え、スペースで走ります。店の入口の青い光まで行って F。')}</li>
             <li>{t('Stand in front of each thing on your list and press F, then pay at the counter with F.', 'リストの商品の前で F を押して取り、レジで F を押して支払います。')}</li>
             <li>{t('Walk back to the car and get in. The start-up steps appear: look round, seatbelt, brake, engine, gear, parking brake, signal. Enter does them for you.', '車に戻って乗ります。発進手順（周囲の確認・シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・合図）が表示されます。Enter で自動でもできます。')}</li>
@@ -358,7 +318,7 @@ export function DocsPage() {
 
         <Section id="controls" title={t('9. Controls', '9. 操作方法')}>
           <p>
-            <Link to="/controls" className="font-semibold text-sign underline">
+            <Link to="/controls" className="font-semibold text-accent underline">
               {t('Controls page →', '操作方法のページ →')}
             </Link>{' '}
             {t('separate keys and tips for the car, motorbike and bicycle, plus touch and steering-wheel controls.', '車・バイク・自転車ごとのキーとコツ、タッチ操作とハンドルコントローラー。')}
@@ -398,7 +358,7 @@ export function DocsPage() {
               '速度、位置、ペダル、ハンドル、車線、制限速度（毎秒20回）と、信号・停止・衝突・速度超過・歩行者優先などのイベントを記録します。データはダウンロードするまでブラウザ内にあり、送信されません。',
             )}
           </p>
-          <h3 className="pt-2 text-lg font-semibold text-slate-900">{t('Limitations', '制限事項')}</h3>
+          <h3 className="pt-2 text-lg font-semibold text-ink">{t('Limitations', '制限事項')}</h3>
           <ul className="list-disc space-y-1 pl-5">
             <li>{t('Vehicle physics are simplified and not validated against real cars.', '車の物理挙動は簡略化されており、実車との検証はしていません。')}</li>
             <li>{t('Rules and fines are a simplified reference for education, not legal advice.', 'ルールと反則金は教育用の簡略化した参考情報で、法的助言ではありません。')}</li>
@@ -570,7 +530,7 @@ export function DocsPage() {
               'Pedestrians are children, teenagers, adults and older people, women and men, and they behave differently: older people walk slowly and wait for long gaps; teenagers are the least patient and the most likely to cross on red; children can run out at unsignalised crossings; people on their phones start late. See the Features page for the full table.',
               '歩行者は子ども・10代・大人・高齢者、女性・男性で、行動が違います。高齢者はゆっくり歩き、長い間隔を待つ。10代は待てず赤で渡りやすい。子どもは信号のない横断歩道で飛び出すことも。スマホを見ている人は歩き出しが遅れます。詳しくは「機能」ページの表を参照。',
             )}{' '}
-            <Link to="/features#pedestrians" className="text-sign underline">
+            <Link to="/features#pedestrians" className="text-accent underline">
               {t('Features → pedestrians', '機能 → 歩行者')}
             </Link>
           </p>
@@ -585,7 +545,7 @@ export function DocsPage() {
             )}
           </p>
           <p>
-            <Link to="/downloads" className="font-semibold text-sign underline">
+            <Link to="/downloads" className="font-semibold text-accent underline">
               {t('Windows and Mac app →', 'Windows・Mac用アプリ →')}
             </Link>
           </p>
@@ -649,7 +609,7 @@ export function DocsPage() {
             )}
           </p>
           <p>
-            <Link to="/downloads" className="font-semibold text-sign underline">
+            <Link to="/downloads" className="font-semibold text-accent underline">
               {t('Go to Downloads →', 'ダウンロードページへ →')}
             </Link>
           </p>

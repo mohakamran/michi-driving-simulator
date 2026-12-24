@@ -3,9 +3,75 @@
 /* Site theme: `dark` class on <html> (see app/theme.ts), not the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ── Colours ─────────────────────────────────────────────────────────────────
+   One set for the website and the game's menus. The accent is the green of Japanese expressway signs.
+   `sign` is a fill that carries white text; `accent` is the same green for words and lines, lighter
+   in the dark theme. The heads and foot of the site are `night` in both themes. */
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', sans-serif;
-  --color-sign: #0b4f9e;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  --color-night: #0c1513;
+  --color-night-2: #16221f;
+  --color-sign: #00694b;
+  --color-sign-bright: #008a63;
+  --color-lamp: #f5b700;
+  /* The same green in steps, for panels over the 3-D view while driving. */
+  --color-brand-50: #eefaf5;
+  --color-brand-100: #d5f2e5;
+  --color-brand-200: #aee5cd;
+  --color-brand-300: #76d1ae;
+  --color-brand-400: #3fb78c;
+  --color-brand-500: #14855f;
+  --color-brand-600: #0b7755;
+  --color-brand-700: #00694b;
+  --color-brand-800: #08523d;
+  --color-brand-900: #094333;
+  --color-brand-950: #03261d;
+  /* Dark panels over the 3-D view: the graphite of the site instead of navy. */
+  --color-slate-700: #35443f;
+  --color-slate-800: #22302c;
+  --color-slate-900: #16221f;
+  --color-slate-950: #0c1513;
+}
+@theme inline {
+  --color-page: var(--c-page);
+  --color-panel: var(--c-panel);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-body: var(--c-body);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-sign-soft: var(--c-sign-soft);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+}
+/* `.light`: always the light colours, for the results report (its charts are drawn for white paper). */
+:root,
+.dark .light {
+  --c-page: #ffffff;
+  --c-panel: #f1f5f3;
+  --c-raised: #ffffff;
+  --c-line: #d8e1dd;
+  --c-ink: #0f1a17;
+  --c-body: #3a4844;
+  --c-muted: #586762;
+  --c-accent: #00694b;
+  --c-sign-soft: #e0f1ea;
+  --c-warn: #7a4d00;
+  --c-warn-soft: #fdf3d8;
+}
+.dark {
+  --c-page: #0f1816;
+  --c-panel: #18231f;
+  --c-raised: #1b2723;
+  --c-line: #2d3b36;
+  --c-ink: #eef4f2;
+  --c-body: #c2cdc9;
+  --c-muted: #98a7a1;
+  --c-accent: #66d6ac;
+  --c-sign-soft: #15382d;
+  --c-warn: #ffd772;
+  --c-warn-soft: #35290f;
 }
 
 html,
@@ -25,75 +91,39 @@ html.michi-hide-cursor * {
   cursor: none !important;
 }
 
-/* ── Website theme ───────────────────────────────────────────────────────────
-   Every site page: a plain background, near-black text (near-white in the dark theme) and one
-   accent, the blue of Japanese direction signs (`sign`). */
+/* ── Website ─────────────────────────────────────────────────────────────── */
 html {
-  scroll-padding-top: 6.5rem;
-}
-.site-bg {
-  background-color: #fff;
-  color: #0f172a;
-}
-.dark .site-bg {
-  background-color: #0d1320;
-  color: #e6edf7;
-}
-.site-header {
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
-}
-.dark .site-header {
-  background: #0d1320;
-  border-color: rgba(255, 255, 255, 0.12);
-}
-.site-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-}
-.dark .site-card {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.12);
+  scroll-padding-top: 6rem;
 }
 .site a:focus-visible,
 .site button:focus-visible,
+.site input:focus-visible,
 .site summary:focus-visible {
-  outline: 3px solid #f5b700;
-  outline-offset: 2px;
+  outline: 3px solid var(--color-lamp);
+  outline-offset: 3px;
 }
-
-/* Dark theme for the reading pages, whose content is written with light-theme utility classes.
-   Unlayered rules win over Tailwind's utility layer. */
-.dark .site .text-slate-900,
-.dark .site .text-slate-800 { color: #e6edf7; }
-.dark .site .text-slate-700,
-.dark .site .text-slate-600 { color: #b6c2d3; }
-.dark .site .text-slate-500 { color: #8d9bb0; }
-.dark .site .text-sign,
-.dark .site .text-blue-900,
-.dark .site .text-blue-800,
-.dark .site .text-blue-700 { color: #7cc4ff; }
-.dark .site .text-sky-900 { color: #bae6fd; }
-.dark .site .text-emerald-900 { color: #a7f3d0; }
-.dark .site .text-amber-900 { color: #fde68a; }
-.dark .site .bg-white { background-color: rgba(255, 255, 255, 0.04); }
-.dark .site .bg-slate-50 { background-color: rgba(255, 255, 255, 0.05); }
-.dark .site .bg-slate-100 { background-color: rgba(255, 255, 255, 0.08); }
-.dark .site .bg-blue-50,
-.dark .site .bg-sky-50 { background-color: rgba(56, 189, 248, 0.1); }
-.dark .site .bg-sky-100 { background-color: rgba(56, 189, 248, 0.22); }
-.dark .site .text-sky-700 { color: #7dd3fc; }
-.dark .site .bg-emerald-50 { background-color: rgba(52, 211, 153, 0.1); }
-.dark .site .bg-amber-50,
-.dark .site .bg-amber-100 { background-color: rgba(251, 191, 36, 0.1); }
-.dark .site .border-slate-100,
-.dark .site .border-slate-200,
-.dark .site .border-slate-300 { border-color: rgba(255, 255, 255, 0.12); }
-.dark .site .border-sign,
-.dark .site .border-blue-100,
-.dark .site .border-blue-300,
-.dark .site .border-sky-200 { border-color: rgba(56, 189, 248, 0.3); }
-.dark .site .border-emerald-200 { border-color: rgba(52, 211, 153, 0.3); }
-.dark .site .border-amber-300 { border-color: rgba(251, 191, 36, 0.35); }
-.dark .site table tr { border-color: rgba(255, 255, 255, 0.1); }
-.dark .site img { border-color: rgba(255, 255, 255, 0.1); }
+.site h1,
+.site h2,
+.site h3 {
+  text-wrap: balance;
+}
+/* Tight letter spacing suits large Latin type, not kana and kanji. */
+.display {
+  letter-spacing: -0.03em;
+}
+html:lang(ja) .display {
+  letter-spacing: 0;
+  word-break: auto-phrase;
+}
+/* The picture at the head of a page melts into the dark band. */
+.head-photo {
+  mask-image: linear-gradient(90deg, transparent, #000 55%);
+}
+@media (max-width: 63.99rem) {
+  .head-photo {
+    mask-image: linear-gradient(180deg, #000, transparent);
+  }
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}

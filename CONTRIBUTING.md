@@ -20,7 +20,8 @@ please open an issue first so we can agree on the approach.
 
 ## Running it locally
 
-You need Node.js 20 or newer.
+You need Node.js 20.19 or newer (or 22.12 or newer). Step by step for Windows, Mac and Linux, with
+answers to common problems: <https://michi-driving-sim.vercel.app/install>.
 
 ```bash
 cd frontend

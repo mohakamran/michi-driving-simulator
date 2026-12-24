@@ -66,7 +66,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
   return (
     <div className="pointer-events-none absolute top-4 left-1/2 w-[520px] max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-12 rounded-2xl border border-white/15 bg-slate-950/80 p-3 text-white shadow-2xl backdrop-blur">
       <div className="flex items-start gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-500/20 text-2xl ring-1 ring-sky-300/40">🧑‍🏫</div>
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-500/20 text-2xl ring-1 ring-brand-300/40">🧑‍🏫</div>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between text-xs text-slate-400">
             <span>
@@ -74,7 +74,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
             </span>
             <span className="font-mono">
               {ch && (
-                <span className={`mr-2 ${L.elapsed > ch.parS ? 'text-red-300' : 'text-sky-200'}`}>
+                <span className={`mr-2 ${L.elapsed > ch.parS ? 'text-red-300' : 'text-brand-200'}`}>
                   ⏱ {L.elapsed.toFixed(1)} s / {t('par', '目標')} {ch.parS} s
                 </span>
               )}
@@ -89,7 +89,7 @@ export function InstructorPanel({ engine, voice: voiceSetting }: { engine: Simul
         </div>
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded bg-white/10">
-        <div className="h-full bg-sky-400" style={{ width: `${(Math.min(L.stepIndex, total) / total) * 100}%` }} />
+        <div className="h-full bg-brand-400" style={{ width: `${(Math.min(L.stepIndex, total) / total) * 100}%` }} />
       </div>
       {su && <StartupChecklist engine={engine} />}
       {su && su.holdsCar && (
@@ -130,14 +130,14 @@ export function StartupChecklist({ engine }: { engine: SimulationEngine }) {
         const cur = i === su.index;
         const act = ACTION_OF[it.id];
         return (
-          <li key={it.id} className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${cur ? 'bg-sky-500/20 ring-1 ring-sky-300/50' : ''}`}>
+          <li key={it.id} className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${cur ? 'bg-brand-500/20 ring-1 ring-brand-300/50' : ''}`}>
             <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${it.done ? 'bg-emerald-500 text-slate-950' : 'bg-white/10 text-slate-300'}`}>
               {it.done ? '✓' : i + 1}
             </span>
             <span className={`min-w-0 flex-1 ${it.done ? 'text-slate-400 line-through' : cur ? 'text-white' : 'text-slate-300'}`}>
               {t(it.label.en, it.label.ja)}
               {cur && (
-                <span className="block text-[10px] text-sky-200">
+                <span className="block text-[10px] text-brand-200">
                   {t(it.keys.en, it.keys.ja)}
                   {it.id === 'look' && ` · ${looked.left ? '✓' : '○'}${t('L', '左')} ${looked.right ? '✓' : '○'}${t('R', '右')} ${looked.back ? '✓' : '○'}${t('Back', '後')}`}
                 </span>
@@ -146,7 +146,7 @@ export function StartupChecklist({ engine }: { engine: SimulationEngine }) {
             {cur && act && (
               <button
                 type="button"
-                className="pointer-events-auto shrink-0 rounded bg-sky-600 px-2 py-0.5 text-[11px] font-semibold hover:bg-sky-500"
+                className="pointer-events-auto shrink-0 rounded bg-brand-600 px-2 py-0.5 text-[11px] font-semibold hover:bg-brand-500"
                 onClick={() => engine.startupAction(act)}
               >
                 {t('Do it', '実行')}
@@ -210,7 +210,7 @@ function LessonQuiz({ items, title, onDone }: { items: QuizItem[]; title: string
                 setPicked(null);
               }
             }}
-            className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500 disabled:opacity-40"
+            className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold hover:bg-brand-500 disabled:opacity-40"
           >
             {i + 1 === items.length ? t('See the result', '結果を見る') : t('Next question', '次の問題')} ▶
           </button>
@@ -364,11 +364,11 @@ function LessonReport(props: LessonResultProps) {
           <button type="button" onClick={props.onSummary} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             📊 {t('Full report', '詳細レポート')}
           </button>
-          <button type="button" onClick={props.onRetry} className={ok ? 'rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10' : 'rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500'}>
+          <button type="button" onClick={props.onRetry} className={ok ? 'rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10' : 'rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold hover:bg-brand-500'}>
             {ok ? t('Retry', 'もう一度') : ch ? t('Try again', 'もう一度挑戦') : t('Take this lesson again', 'この教習をもう一度')} ↻
           </button>
           {onNext && (
-            <button type="button" autoFocus onClick={onNext} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500">
+            <button type="button" autoFocus onClick={onNext} className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold hover:bg-brand-500">
               {t('Next lesson', '次の教習')} ▶
             </button>
           )}

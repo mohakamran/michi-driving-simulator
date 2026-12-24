@@ -7,6 +7,8 @@ import { ControlsPage } from '../pages/site/ControlsPage';
 import { InstallPage } from '../pages/site/InstallPage';
 import { DownloadsPage } from '../pages/site/DownloadsPage';
 import { DevelopersPage } from '../pages/site/DevelopersPage';
+import { ReferencePage } from '../pages/site/ReferencePage';
+import { TutorialsPage } from '../pages/site/TutorialsPage';
 import { AboutPage } from '../pages/site/AboutPage';
 import { ContactPage } from '../pages/site/ContactPage';
 import { useT } from '../i18n';
@@ -70,6 +72,8 @@ export function App() {
         <Route path="/downloads" element={<DownloadsPage />} />
         <Route path="/download" element={<Navigate to="/downloads" replace />} />
         <Route path="/install" element={<InstallPage />} />
+        <Route path="/tutorials" element={<TutorialsPage />} />
+        <Route path="/reference" element={<ReferencePage />} />
         <Route path="/developers" element={<DevelopersPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />

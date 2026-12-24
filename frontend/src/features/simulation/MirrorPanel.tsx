@@ -5,13 +5,13 @@ import { useT } from '../../i18n';
  * Door-mirror adjustment, like the electric mirror switch in a real car: each mirror can be turned
  * outward / inward and tilted up / down. Saved, and applied live to the mirror views.
  */
-export function MirrorPanel({ dark = false }: { dark?: boolean }) {
+export function MirrorPanel() {
   const t = useT();
   const mirrors = useSettings((s) => s.mirrors);
   const setMirror = useSettings((s) => s.setMirror);
   const reset = useSettings((s) => s.resetMirrors);
-  const box = dark ? 'border-white/10 bg-white/[0.03]' : 'border-slate-200 bg-slate-50';
-  const sub = dark ? 'text-slate-400' : 'text-slate-500';
+  const box = 'border-line bg-panel';
+  const sub = 'text-muted';
   const sides = [
     ['left', t('Left door mirror', '左ドアミラー')],
     ['right', t('Right door mirror', '右ドアミラー')],
@@ -20,7 +20,7 @@ export function MirrorPanel({ dark = false }: { dark?: boolean }) {
     <div>
       <div className="flex items-baseline justify-between text-xs">
         <span className={sub}>{label}</span>
-        <span className="font-mono text-sky-600">
+        <span className="font-mono text-accent">
           {mirrors[side][key] > 0 ? '+' : ''}
           {mirrors[side][key]}°
         </span>
@@ -33,7 +33,7 @@ export function MirrorPanel({ dark = false }: { dark?: boolean }) {
         value={mirrors[side][key]}
         aria-label={`${sides.find((x) => x[0] === side)![1]}: ${label}`}
         onChange={(e) => setMirror(side, { [key]: Number(e.target.value) })}
-        className="w-full accent-sky-500"
+        className="w-full accent-accent"
       />
       <div className={`flex justify-between text-[11px] ${sub}`}>
         <span>{lo}</span>

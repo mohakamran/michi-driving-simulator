@@ -33,4 +33,4 @@ export function saveChallengeRecord(id: string, rec: ChallengeRecord): boolean {
   return true;
 }
 
-export const RANK_COLOUR: Record<Rank, string> = { S: 'text-amber-300', A: 'text-emerald-300', B: 'text-sky-300', C: 'text-slate-300' };
+export const RANK_COLOUR: Record<Rank, string> = { S: 'text-amber-300', A: 'text-emerald-300', B: 'text-brand-300', C: 'text-slate-300' };

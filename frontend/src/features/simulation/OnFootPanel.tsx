@@ -58,7 +58,7 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
   const w = engine.walker;
   const errand = engine.mission?.def.errand;
   const bought = engine.mission?.bought;
-  const button = 'pointer-events-auto flex items-center gap-2 rounded-xl bg-sky-600/95 px-4 py-2.5 text-base font-semibold text-white shadow-xl hover:bg-sky-500';
+  const button = 'pointer-events-auto flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-semibold text-white shadow-xl hover:bg-brand-500';
   const bottom = 'absolute bottom-32 left-1/2 -translate-x-1/2';
 
   if (!w) {
@@ -74,7 +74,7 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
           </div>
           <p className={`mt-0.5 text-sm ${su.messageKind === 'feedback' ? 'text-amber-200' : 'text-slate-200'}`}>{t(su.message.en, su.message.ja)}</p>
           <StartupChecklist engine={engine} />
-          {su.current?.id === 'go' && <p className="mt-2 text-sm text-sky-200">{t('Parked facing the shop? Hold S / ↓ to back out, and watch behind you.', '前向き駐車のときは S / ↓ を長押しして後退で出ます。後ろに注意しましょう。')}</p>}
+          {su.current?.id === 'go' && <p className="mt-2 text-sm text-brand-200">{t('Parked facing the shop? Hold S / ↓ to back out, and watch behind you.', '前向き駐車のときは S / ↓ を長押しして後退で出ます。後ろに注意しましょう。')}</p>}
         </div>
       );
     // At a standstill: near a shop, or where the errand wants you to get out.
@@ -111,7 +111,7 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
               const done = bought!.has(id);
               const inBasket = w.basket.some((x) => x.id === id);
               return (
-                <li key={id} className={done ? 'text-emerald-300' : inBasket ? 'text-sky-200' : 'text-slate-200'}>
+                <li key={id} className={done ? 'text-emerald-300' : inBasket ? 'text-brand-200' : 'text-slate-200'}>
                   {done ? '✓' : inBasket ? '🧺' : '○'} {t(p.en, p.ja)}
                   {inBasket && !done ? ` · ${t('in the basket', 'かごの中')}` : ''}
                 </li>
@@ -119,7 +119,7 @@ export function OnFootPanel({ engine, voice: setting, onAct }: { engine: Simulat
             })}
           </ul>
         )}
-        {!errand && w.basket.length > 0 && <p className="mt-2 text-sky-200">🧺 {w.basket.map((x) => t(x.en, x.ja)).join(', ')}</p>}
+        {!errand && w.basket.length > 0 && <p className="mt-2 text-brand-200">🧺 {w.basket.map((x) => t(x.en, x.ja)).join(', ')}</p>}
         <dl className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-300">
           <dt><Key>W</Key> <Key>S</Key></dt><dd>{t('Walk forward / back', '前へ・後ろへ歩く')}</dd>
           <dt><Key>A</Key> <Key>D</Key></dt><dd>{t('Turn left / right', '左・右を向く')}</dd>

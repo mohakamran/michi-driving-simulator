@@ -15,7 +15,7 @@ export function exposeContactSheet(gl: THREE.WebGLRenderer, scene: THREE.Scene):
   (window as unknown as Record<string, unknown>).__rides = (x: number, y: number, z: number, steer?: number, own?: boolean) => rideStudio(scene, new THREE.Vector3(x, y, z), steer, own);
   (window as unknown as Record<string, unknown>).__props = (x: number, y: number, z: number, urls: string[], gap?: number, height?: number) => propStudio(scene, new THREE.Vector3(x, y, z), urls, gap, height);
   (window as unknown as Record<string, unknown>).__traffic = (x: number, y: number, z: number, xray?: boolean) => trafficStudio(scene, new THREE.Vector3(x, y, z), xray);
-  (window as unknown as Record<string, unknown>).__sheet = async (name: string, views: SheetView[], cols = 2): Promise<string> => {
+  (window as unknown as Record<string, unknown>).__sheet = async (name: string, views: SheetView[], cols = 2, quality = 0.88): Promise<string> => {
     // A single view is a full-size picture (for the website).
     const [w, h] = views.length === 1 ? [1920, 1080] : [640, 440];
     const sheet = document.createElement('canvas');
@@ -38,7 +38,7 @@ export function exposeContactSheet(gl: THREE.WebGLRenderer, scene: THREE.Scene):
     });
     gl.setPixelRatio(dpr);
     gl.setSize(size.x, size.y, false);
-    const blob = await new Promise<Blob | null>((r) => sheet.toBlob(r, 'image/jpeg', 0.88));
+    const blob = await new Promise<Blob | null>((r) => sheet.toBlob(r, 'image/jpeg', quality));
     await fetch(`/__save-trailer?name=dev-${name}.jpg`, { method: 'POST', body: blob });
     return `dev-${name}.jpg`;
   };

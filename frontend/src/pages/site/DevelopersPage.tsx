@@ -2,26 +2,28 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { REPO_URL } from '../../components/Credit';
-import { H2, SiteLayout } from './SiteLayout';
+import { Code } from '../../components/Code';
+import { ContentsLayout, H2, Step, Table, Tip, type Contents } from './SiteLayout';
 
-const Code = ({ children }: { children: string }) => (
-  <pre className="my-3 overflow-x-auto rounded-lg bg-slate-900 px-4 py-3 text-xs leading-5 text-slate-100">
-    <code>{children}</code>
-  </pre>
-);
-const C = ({ children }: { children: ReactNode }) => <code className="rounded bg-slate-100 px-1 py-0.5 text-[0.85em] text-slate-800">{children}</code>;
-const Th = ({ children }: { children: ReactNode }) => <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-800">{children}</th>;
-const Td = ({ children }: { children: ReactNode }) => <td className="border-b border-slate-100 px-3 py-2 align-top">{children}</td>;
-const P = ({ children }: { children: ReactNode }) => <p className="mt-3 text-sm leading-7 text-slate-600">{children}</p>;
+const C = ({ children }: { children: ReactNode }) => <code className="rounded bg-panel px-1 py-0.5 text-[0.85em] text-ink">{children}</code>;
+const Th = ({ children }: { children: ReactNode }) => <th className="border-b-2 border-ink py-2.5 pr-5 text-left align-bottom font-semibold text-ink">{children}</th>;
+const Td = ({ children }: { children: ReactNode }) => <td className="border-b border-line py-2.5 pr-5 align-top">{children}</td>;
+const P = ({ children }: { children: ReactNode }) => <p className="mt-3 text-base leading-7 text-body">{children}</p>;
 
 /** For developers and researchers who want to change MICHI: stack, layout of the code, recipes. */
 export function DevelopersPage() {
   const t = useT();
-  const toc: [string, string][] = [
+  const contents: Contents = [
+    [t('Start here', 'はじめに'), [
     ['setup', t('Run it in 5 minutes', '5分で動かす')],
+    ['first', t('Your first change', '最初の変更')],
+    ['pull-request', t('Send your change', '変更を送る')],
+    ['concepts', t('Core concepts', '基本の考え方')],
     ['where', t('Where do I change X?', 'どこを変えればいい？')],
     ['layout', t('How the code is organised', 'コードの構成')],
     ['loop', t('One simulation step', 'シミュレーションの1ステップ')],
+    ]],
+    [t('Add and change', '追加・変更'), [
     ['vehicle', t('Add a vehicle', '車両を追加')],
     ['models', t('Add a 3-D model', '3Dモデルを追加')],
     ['map', t('Add or change a map', 'マップの追加・変更')],
@@ -31,11 +33,15 @@ export function DevelopersPage() {
     ['events', t('Record new research data', '研究データを追加')],
     ['scenario', t('Experiments and missions', '実験・ミッション')],
     ['ui', t('Screens and languages', '画面と言語')],
+    ]],
+    [t('Check and publish', '確認と公開'), [
     ['scripting', t('Look inside a running drive', '走行中の確認')],
+    ['headless', t('Run without a screen', '画面なしで実行')],
     ['tests', t('Tests and checks', 'テストと確認')],
     ['deploy', t('Website and desktop apps', 'サイトとデスクトップアプリ')],
     ['stack', t('Technology', '使用技術')],
     ['contribute', t('Contributing', '貢献する')],
+    ]],
   ];
   /** The map of the code for newcomers: what you want to change → the file to open → what to do there. */
   const where: [string, [string, string, string][]][] = [
@@ -82,7 +88,7 @@ export function DevelopersPage() {
     [
       t('Screens and downloads', '画面とダウンロード'),
       [
-        [t('Look of this website', 'このサイトの見た目'), 'app/index.css, pages/site/SiteLayout.tsx', t('Colours for the light and dark theme (`sign` is the accent), page layouts. The site opens in light', 'ライト・ダークの配色（`sign` がアクセント色）とページの枠組み。最初はライトで表示')],
+        [t('Look of this website', 'このサイトの見た目'), 'app/index.css, pages/site/SiteLayout.tsx', t('Colours of the website and the game menu, light and dark (`sign` is the accent green), and the page layouts. Icons: components/Icon.tsx', 'サイトとゲームメニュー共通の配色（ライト・ダーク、`sign` がアクセントの緑）とページの枠組み。アイコンは components/Icon.tsx')],
         [t('Steering wheels', 'ハンコン'), 'simulation/controls/wheelProfiles.ts', t('One entry per wheel; makers and driver links in wheelLink.ts; set-up of unknown wheels in calibrate.ts', '1機種1項目。メーカーとドライバーのリンクは wheelLink.ts、未知の機種の設定は calibrate.ts')],
         [t('Learner progress report', '進度レポート'), 'features/results/learnerPdf.ts', t('Written from the record in learnerLog.ts', 'learnerLog.ts の記録から作成')],
         [t('Menu before a drive', '運転前のメニュー'), 'features/simulation/GarageMenu.tsx', t('Choices are saved in the setup store', '選択内容は保存されます')],
@@ -95,8 +101,9 @@ export function DevelopersPage() {
   ];
 
   return (
-    <SiteLayout
-      wide
+    <ContentsLayout
+      contents={contents}
+      image="/img/maps/town.jpg"
       title={t('For developers', '開発者向け')}
       intro={
         <>
@@ -104,24 +111,16 @@ export function DevelopersPage() {
             'MICHI is plain TypeScript that runs in the browser — no game engine, no server, no plug-ins. Everything you see (the town, the cars, the riders, the rules, the data you download) is in the source code and can be changed. This page shows where things live and how to change them.',
             'MICHI はブラウザで動く TypeScript だけでできています。ゲームエンジンもサーバーもプラグインも不要です。街・車・ライダー・ルール・ダウンロードできるデータはすべてソースコードにあり、自由に変更できます。このページでは、どこに何があり、どう変えればよいかを説明します。',
           )}{' '}
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-white underline underline-offset-4">
             {t('Source code on GitHub', 'GitHub のソースコード')}
           </a>
           {' · '}
-          <Link to="/features#carla" className="text-sign underline hover:no-underline">
+          <Link to="/features#carla" className="font-semibold text-white underline underline-offset-4">
             {t('How MICHI compares with CARLA', 'CARLA との比較')}
           </Link>
         </>
       }
     >
-      <nav className="mt-6 flex flex-wrap gap-2 text-sm">
-        {toc.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-blue-50 hover:text-sign">
-            {label}
-          </a>
-        ))}
-      </nav>
-
       <H2 id="setup">{t('Run it on your computer', '自分のパソコンで動かす')}</H2>
       <P>{t('You need Node.js 20.19 or newer and git.', 'Node.js 20.19 以上と git が必要です。')}</P>
       <Code>{`git clone ${REPO_URL}.git
@@ -129,11 +128,11 @@ cd michi-driving-simulator/frontend
 npm install
 npm run dev          # http://localhost:5173 — reloads as you edit`}</Code>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] border border-slate-200 text-sm">
+        <table className="w-full text-[0.95rem]">
           <thead>
             <tr><Th>{t('Command', 'コマンド')}</Th><Th>{t('What it does', '内容')}</Th></tr>
           </thead>
-          <tbody className="text-slate-700">
+          <tbody className="text-body">
             <tr><Td><C>npm run dev</C></Td><Td>{t('Development server with hot reload', 'ホットリロード付き開発サーバー')}</Td></tr>
             <tr><Td><C>npm run typecheck</C></Td><Td>{t('Type-check everything (no output = OK)', '型チェック（何も出なければ OK）')}</Td></tr>
             <tr><Td><C>npm test</C></Td><Td>{t('Run the test suite once', 'テストを1回実行')}</Td></tr>
@@ -144,11 +143,91 @@ npm run dev          # http://localhost:5173 — reloads as you edit`}</Code>
         </table>
       </div>
 
+      <P>
+        {t('New to Node.js or Git? ', 'Node.js や Git が初めての方は、')}
+        <Link to="/install" className="font-semibold text-accent underline underline-offset-4">
+          {t('The step-by-step page', '手順のページ')}
+        </Link>
+        {t(' starts from an empty computer and covers Windows, Mac and Linux, problems and their answers, tablets and offline use.', ' をどうぞ。何も入っていないパソコンから、Windows・Mac・Linux、トラブル対処、タブレット、オフラインまで説明しています。')}
+      </P>
+
+      <H2 id="first">{t('Your first change', '最初の変更')}</H2>
+      <P>{t('Ten minutes, one file. You will give a car a new colour and see it in the game.', '10分、1ファイル。車に新しい色を加え、ゲームで確かめます。')}</P>
+      <Step n={1} title={t('Start the server', 'サーバーを起動する')}>
+        <p>{t('Run npm run dev in the frontend folder and leave it running.', 'frontend フォルダーで npm run dev を実行し、そのままにします。')}</p>
+      </Step>
+      <Step n={2} title={t('Open the vehicle list', '車両の一覧を開く')}>
+        <p>
+          {t('In your editor open ', 'エディターで ')}<C>frontend/src/simulation/vehicles/catalog.ts</C>{t(' and search for “Sakura Hatch”. A few lines further down is its list of colours.', ' を開き、「Sakura Hatch」を検索します。数行下に色の一覧があります。')}
+        </p>
+      </Step>
+      <Step n={3} title={t('Add a colour', '色を加える')}>
+        <Code>{`// before
+colors: [{ name: 'Sky silver', hex: '#c9d6e3' }, ...COLORS_GENERAL],
+
+// after
+colors: [{ name: 'Matcha', hex: '#7d9b4e' }, { name: 'Sky silver', hex: '#c9d6e3' }, ...COLORS_GENERAL],`}</Code>
+      </Step>
+      <Step n={4} title={t('See it', '確かめる')}>
+        <p>{t('Save the file. The browser reloads by itself. Go to Start driving → Vehicle: the matcha-green Sakura Hatch is there. Drive it.', '保存すると、ブラウザが自動で更新されます。「運転をはじめる」→「乗り物」に抹茶色のサクラ ハッチが出ます。運転してみましょう。')}</p>
+      </Step>
+      <Step n={5} title={t('Check that nothing broke', '壊れていないか確認する')}>
+        <Code>{`npm run typecheck\nnpm test`}</Code>
+        <p>{t('The first prints nothing when all is well; the second ends with “passed”. You have changed the simulator.', '1つ目は問題がなければ何も表示されず、2つ目は「passed」で終わります。これで変更は完了です。')}</p>
+      </Step>
+
+      <H2 id="pull-request">{t('Send your change to the project', '変更をプロジェクトに送る')}</H2>
+      <P>{t('Anybody may propose a change; you do not need to ask first. Changes arrive as pull requests: you work in your own copy (a fork), and the maintainer looks at it before it becomes part of MICHI.', '誰でも変更を提案できます。事前の許可は不要です。自分用のコピー（フォーク）で作業し、プルリクエストを送ると、メンテナーが確認してから MICHI に取り入れます。')}</P>
+      <Step n={1} title={t('Make your own copy', '自分用のコピーを作る')}>
+        <p>
+          {t('Sign in to GitHub, open ', 'GitHub にログインし、')}
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">{t('the project', 'プロジェクト')}</a>
+          {t(' and press “Fork”. Then download your fork, with your own GitHub name in the address:', ' を開いて「Fork」を押します。次に、自分の GitHub 名を入れてフォークを取得します：')}
+        </p>
+        <Code>{`git clone https://github.com/YOUR-NAME/michi-driving-simulator.git\ncd michi-driving-simulator`}</Code>
+      </Step>
+      <Step n={2} title={t('Start a branch', 'ブランチを作る')}>
+        <Code>git checkout -b add-matcha-colour</Code>
+        <p>{t('One branch for one idea: small changes are looked at sooner.', '1つの案に1つのブランチ。小さな変更ほど早く確認できます。')}</p>
+      </Step>
+      <Step n={3} title={t('Make the change and test it', '変更してテストする')}>
+        <Code>{`cd frontend\nnpm install\nnpm run typecheck && npm test && npm run build\ncd ..`}</Code>
+      </Step>
+      <Step n={4} title={t('Save it and send it to your fork', '保存してフォークへ送る')}>
+        <Code>{`git add -A\ngit commit -m "Add a matcha colour to the Sakura Hatch"\ngit push -u origin add-matcha-colour`}</Code>
+      </Step>
+      <Step n={5} title={t('Open the pull request', 'プルリクエストを開く')}>
+        <p>{t('GitHub now shows a “Compare & pull request” button. Say what you changed and why, add a picture if it is visible, and send it. Tests run once the maintainer allows them. If something is asked for, commit and push again: the pull request updates itself.', 'GitHub に「Compare & pull request」ボタンが出ます。何をなぜ変えたかを書き、見た目の変更なら画像を添えて送ります。メンテナーが許可するとテストが走ります。修正を頼まれたら、もう一度コミットして push すれば自動で更新されます。')}</p>
+      </Step>
+      <Tip>
+        {t('Good first contributions: a wrong or missing translation, a rule with its police source, a new mission, a car colour, a clearer sentence on this website.', '最初におすすめ：翻訳の修正、出典付きのルール、新しいミッション、車の色、このサイトの分かりやすい説明。')}
+      </Tip>
+
+      <H2 id="concepts">{t('Core concepts', '基本の考え方')}</H2>
+      <P>{t('Seven words that appear everywhere in the code:', 'コードのあちこちに出てくる7つの言葉：')}</P>
+      <Table
+        head={[t('Word', '言葉'), t('What it is', '意味'), t('Where', '場所')]}
+        rows={[
+          [t('Engine', 'エンジン'), t('Owns one drive: the vehicle, traffic, people, signals and rules. Moves everything forward in steps of 1/120 s.', '1回の走行全体（自車・交通・人・信号・ルール）を持ち、1/120秒ずつ進めます。'), <C>simulation/engine/</C>],
+          [t('Scenario', 'シナリオ'), t('A plain object that describes a drive before it starts.', '走行の条件を書いたオブジェクト。'), <C>simulation/scenarios/</C>],
+          [t('Map', 'マップ'), t('Data only: junctions and the roads between them.', 'データのみ：交差点と、それを結ぶ道路。'), <C>simulation/maps/</C>],
+          [t('Agent', 'エージェント'), t('A vehicle or rider driven by the computer.', 'コンピューターが動かす車両やライダー。'), <C>simulation/traffic/</C>],
+          [t('Monitor', 'モニター'), t('Watches the drive and reports an event when something happens.', '走行を見張り、何か起きたらイベントを出します。'), <C>simulation/telemetry/monitors.ts</C>],
+          [t('Event', 'イベント'), t('A thing that happened, with time, place and details. Penalties, lessons and research files are all made from events.', '起きたこと（時刻・場所・詳細）。反則金・教習・研究データはすべてイベントから作られます。'), <C>simulation/telemetry/types.ts</C>],
+          [t('Store', 'ストア'), t('The values shown on screen; the 3-D scene fills it, the screens read it.', '画面に出す値。3Dシーンが書き、画面が読みます。'), <C>stores/simStore.ts</C>],
+        ]}
+      />
+      <P>
+        {t('Units, axes and signs are listed in the ', '単位・軸・符号は ')}
+        <Link to="/reference#units" className="font-semibold text-accent underline underline-offset-4">{t('reference', 'リファレンス')}</Link>
+        {t(', with every vehicle, rule, scenario setting, event and data column.', ' にあります。車両・ルール・シナリオ・イベント・データの列もすべて載っています。')}
+      </P>
+
       <H2 id="where">{t('Where do I change X?', 'どこを変えればいい？')}</H2>
       <P>{t('Find what you want to change; open that file. Paths start at frontend/src unless they begin with “..”.', '変えたいものを探して、そのファイルを開きます。パスは frontend/src から（「..」で始まるものを除く）。')}</P>
       {where.map(([group, rows]) => (
         <div key={group} className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[640px] table-fixed border border-slate-200 text-sm">
+          <table className="w-full min-w-[640px] table-fixed text-[0.95rem] leading-6">
             <colgroup>
               <col className="w-[30%]" />
               <col className="w-[36%]" />
@@ -161,7 +240,7 @@ npm run dev          # http://localhost:5173 — reloads as you edit`}</Code>
                 <Th>{t('What to do there', 'そこですること')}</Th>
               </tr>
             </thead>
-            <tbody className="text-slate-700">
+            <tbody className="text-body">
               {rows.map(([what, file, how]) => (
                 <tr key={what}>
                   <Td>{what}</Td>
@@ -204,18 +283,18 @@ npm run dev          # http://localhost:5173 — reloads as you edit`}</Code>
 │  ├─ controls/           keyboard, gamepad / wheel (detection, set-up), touch
 │  └─ scenarios/          ScenarioConfig — one object describes a whole experiment
 ├─ features/simulation/   React Three Fiber scene, HUD, menus, sound
-├─ pages/                 Home, Drive, Guide, Features, Developers, …
+├─ pages/                 Home, Drive, Guide, Tutorials, Reference, Developers, …
 ├─ stores/                zustand stores (HUD, settings)
 ├─ dev/                   development helpers (__sheet, __cars, …)
 └─ i18n/                  English / Japanese switch
 frontend/public/          models (vehicles, people, props), pictures, video
-frontend/scripts/         model optimiser, offline zip
+frontend/scripts/         model optimiser, offline zip, screenless run
 frontend/tests/           Vitest tests
 desktop/                  Mac and Windows apps`}</Code>
 
       <H2 id="loop">{t('What happens in one simulation step', 'シミュレーションの1ステップ')}</H2>
       <P>{t('SimulationEngine.fixedStep() runs 120 times per simulated second, whatever the screen frame rate, so results are the same on a fast PC and a slow phone. In order:', 'SimulationEngine.fixedStep() は画面のフレームレートに関係なく、シミュレーション1秒あたり120回実行されます。速い PC でも遅いスマホでも結果は同じです。順番は：')}</P>
-      <ol className="mt-3 list-decimal space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ol className="mt-3 list-decimal space-y-1 pl-6 text-base leading-7 text-body">
         <li>{t('Read the controls (keyboard, wheel or touch) and shape them (steering speed, pedal curves).', '操作（キー・ハンコン・タッチ）を読み取り、整形（ステアリング速度・ペダル特性）。')}</li>
         <li>{t('Step the player vehicle: tyre forces, engine or pedalling (plus e-bike assist), brakes, slopes, weather grip.', '自車を進める：タイヤ力、エンジンまたはペダル（電動アシスト含む）、ブレーキ、坂、天候によるグリップ。')}</li>
         <li>{t('Step traffic lights, AI vehicles, riders, pedestrians and police.', '信号・AI車両・ライダー・歩行者・警察を進める。')}</li>
@@ -251,7 +330,7 @@ const MY_VAN: VehicleParams = {
   colors: [{ name: 'White', hex: '#f2f2ee' }],
   specs: { engine: '2.0 L petrol', power: '75 kW', drive: 'RWD', mass: '1.6 t', size: '4.70 × 1.70 m' },
 }`}</Code>
-      <ul className="mt-3 list-disc space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ul className="mt-3 list-disc space-y-1 pl-6 text-base leading-7 text-body">
         <li>
           {t('Two-wheelers: set ', '二輪車：')}<C>kind</C>{t(' to ', ' を ')}<C>'bicycle'</C> / <C>'scooter'</C> / <C>'motorcycle'</C>
           {t(' (this picks the rules and fines) and ', ' に（ルールと反則金が決まる）、')}<C>bikeModel</C>{t(' to choose the 3-D model (bicycle, ebike, scooter, motorcycle, sport, cruiser).', ' で3Dモデルを選びます（bicycle・ebike・scooter・motorcycle・sport・cruiser）。')}
@@ -265,7 +344,7 @@ const MY_VAN: VehicleParams = {
       </ul>
 
       <H2 id="models">{t('Add a 3-D model', '3Dモデルを追加する')}</H2>
-      <ol className="mt-3 list-decimal space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ol className="mt-3 list-decimal space-y-1 pl-6 text-base leading-7 text-body">
         <li>{t('Download a glTF model you may share (CC0 or CC BY). Put a vehicle in frontend/assets-src/originals/<id>/, a building, tree or machine in frontend/assets-src/props/<id>/. These folders stay on your computer.', '再配布できる glTF モデル（CC0 か CC BY）をダウンロード。車両は frontend/assets-src/originals/<id>/、建物・木・自販機などは frontend/assets-src/props/<id>/ に置きます（このフォルダーは Git に入りません）。')}</li>
         <li>{t('Make the small web version. This needs the cwebp program (Mac: brew install webp).', 'Web用の小さい版を作ります。cwebp が必要です（Mac：brew install webp）。')}</li>
         <li>{t('Vehicle: add it to REAL_DEFS in vehicles/realVehicles.ts (which parts are paint, glass, lamps, wheels). Prop: add its id and size in world/realProps.ts.', '車両：vehicles/realVehicles.ts の REAL_DEFS に追加（塗装・ガラス・ランプ・ホイールの部品名）。その他：world/realProps.ts に id と大きさを追加。')}</li>
@@ -308,7 +387,7 @@ voice-model.local/venv/bin/python scripts/record-voice.py --kana   # check the r
 voice-model.local/venv/bin/python scripts/record-voice.py          # record what is new`}</Code>
 
       <H2 id="traffic">{t('Tune traffic, riders and pedestrians', '交通・ライダー・歩行者の調整')}</H2>
-      <ul className="mt-3 list-disc space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ul className="mt-3 list-disc space-y-1 pl-6 text-base leading-7 text-body">
         <li>
           <C>traffic/TrafficSystem.ts</C>
           {t(' — the vehicle mix (share of bicycles, scooters and motorbikes in the kerb lane), speeds, gaps, overtaking of cyclists, and where cyclists ride (lane, 路側帯 strip or pavement). ', ' — 車種の割合（左車線の自転車・原付・バイク）、速度、車間、自転車の追い越し、自転車の走行位置（車線・路側帯・歩道）。')}
@@ -322,7 +401,7 @@ voice-model.local/venv/bin/python scripts/record-voice.py          # record what
       </ul>
 
       <H2 id="rules">{t('Add a rule, points or a fine', 'ルール・点数・反則金の追加')}</H2>
-      <ol className="mt-3 list-decimal space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ol className="mt-3 list-decimal space-y-1 pl-6 text-base leading-7 text-body">
         <li>{t('Add a RuleCode and its entry in RULES (Japanese and English name, points, fine for a car) in rules/japaneseRules.ts. Fines for motorbikes, scooters and bicycles go in FINES_BY_CLASS.', 'rules/japaneseRules.ts に RuleCode と RULES の項目（日英の名前・点数・普通車の反則金）を追加。バイク・原付・自転車の反則金は FINES_BY_CLASS へ。')}</li>
         <li>{t('Detect it: write a Monitor (telemetry/monitors.ts) whose update(frame, emit) emits an event when it happens, and add it to the monitor list in SimulationEngine.', '検出：telemetry/monitors.ts に Monitor を書き、update(frame, emit) で発生時にイベントを出す。SimulationEngine のモニター一覧に追加。')}</li>
         <li>{t('Map the event to the rule in the switch of rules/PenaltySystem.ts.', 'rules/PenaltySystem.ts の switch でイベントをルールに対応付け。')}</li>
@@ -357,6 +436,21 @@ export class FastCycleMonitor implements Monitor {
       </P>
       <P>{t('Timed missions (destination, deadline, rules) are in missions/missions.ts, and driving-school lessons with their scoring in lessons/lessons.ts.', '時間制限付きミッション（目的地・期限・ルール）は missions/missions.ts、教習所の課題と採点は lessons/lessons.ts にあります。')}</P>
 
+      <Code>{`import { FREE_DRIVE, type ScenarioConfig } from './simulation/scenarios/types';
+
+export const NIGHT_STUDY: ScenarioConfig = {
+  ...FREE_DRIVE,                       // start from the ordinary free drive
+  id: 'night-study-dim', name: 'Night study, dim lamps', version: '1.0.0',
+  seed: 42,                            // the same traffic for every participant
+  durationS: 600,                      // ends after 10 minutes
+  environment: { timeOfDay: 'night', weather: 'clear', streetLights: 0.2 },
+  rules: { ...FREE_DRIVE.rules, feedback: 'none' },   // record violations, do not show them
+  allowEnvironmentChange: false,
+};`}</Code>
+      <P>
+        <Link to="/reference#scenario" className="font-semibold text-accent underline underline-offset-4">{t('All scenario settings', 'シナリオの全項目')}</Link>
+      </P>
+
       <H2 id="ui">{t('Screens and languages', '画面と言語')}</H2>
       <P>
         {t('Every text has English and Japanese side by side: ', 'すべての文章は英語と日本語が並んでいます：')}<C>t('Battery', 'バッテリー')</C>
@@ -375,7 +469,20 @@ e.battery                            // e-bike battery { wh, capWh, charging }
 // See every model side by side: writes public/video/dev-cars.jpg (not committed)
 await __cars(30, 0.16, 45);          // all cars, on the school yard; also __traffic, __riders, __cabins, __rides, __props
 await __sheet('cars', [[[45, 6, 60], [30, 1, 45], 50]]);   // [camera, look at, field of view]`}</Code>
-      <P>{t('Because the simulation has no React or drawing code, you can also create a SimulationEngine in a Node script or a test and step it as fast as you like (see tests/ for examples) — useful for batch runs.', 'シミュレーションは React や描画を含まないので、Node のスクリプトやテストで SimulationEngine を作り、好きな速さで進めることもできます（tests/ に例あり）。一括実行に便利です。')}</P>
+
+      <H2 id="headless">{t('Run without a screen', '画面なしで実行する')}</H2>
+      <P>{t('The simulation contains no React and no drawing code, so it also runs in Node.js, far faster than real time. The project has a small example to copy. It drives 60 seconds in rain and dense traffic with seed 1:', 'シミュレーションは React も描画も含まないため、Node.js でも、実時間よりずっと速く動きます。コピーして使える例があります。雨と多い交通量の中を、シード1で60秒走ります：')}</P>
+      <Code>{`cd frontend
+node scripts/headless-drive.mjs 60 1      # seconds, seed
+# 60 s simulated in 0.7 s · 259 m · 1201 samples · 14 events → headless-results/`}</Code>
+      <P>{t('It writes the same telemetry and event files as the website. The part that drives is short:', 'サイトと同じテレメトリとイベントのファイルを書き出します。運転する部分は短いコードです：')}</P>
+      <Code>{`const engine = new SimulationEngine(scenario);
+for (let i = 0; i < seconds * PHYSICS_HZ; i++) {
+  const kmh = engine.vehicle.vx * 3.6;
+  engine.setAnalog({ throttle: kmh > 30 ? 0 : 0.35, brake: 0, steer: 0, handbrake: false });
+  engine.fixedStep();                      // 1/120 s
+}`}</Code>
+      <P>{t('Replace those lines with your own driver model, or run many seeds in a loop. The same seed gives the same drive.', 'この部分を自分の運転者モデルに置き換えたり、多数のシードを繰り返し実行したりできます。同じシードなら同じ走行になります。')}</P>
 
       <H2 id="tests">{t('Tests and checks', 'テストと確認')}</H2>
       <P>{t('Before sharing a change, run:', '変更を共有する前に実行してください：')}</P>
@@ -389,7 +496,7 @@ await __sheet('cars', [[[45, 6, 60], [30, 1, 45], 50]]);   // [camera, look at, 
 bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode command line tools)`}</Code>
       <P>
         {t('For offline lab machines see ', 'オフラインの研究室 PC については ')}
-        <Link to="/install" className="text-sign underline hover:no-underline">
+        <Link to="/install" className="font-semibold text-accent underline underline-offset-4">
           {t('Install', 'インストール')}
         </Link>
         {t('.', ' をご覧ください。')}
@@ -398,7 +505,7 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
       <H2 id="stack">{t('Technology', '使用技術')}</H2>
       <P>{t('TypeScript and a little React are enough to change most things. Vehicles, people, homes and cherry trees are glTF model files; roads, signs, shops and the other trees are built in code.', 'ほとんどの変更は TypeScript と React の基本だけでできます。乗り物・人・住宅・桜は glTF のモデルファイル、道路・標識・店・その他の木はコードで作っています。')}</P>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[560px] border border-slate-200 text-sm">
+        <table className="w-full min-w-[560px] text-[0.95rem]">
           <thead>
             <tr>
               <Th>{t('Part', '部分')}</Th>
@@ -406,7 +513,7 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
               <Th>{t('Used for', '用途')}</Th>
             </tr>
           </thead>
-          <tbody className="text-slate-700">
+          <tbody className="text-body">
             <tr><Td>{t('Language', '言語')}</Td><Td>TypeScript</Td><Td>{t('All code, with strict type checking', 'すべてのコード（厳格な型チェック）')}</Td></tr>
             <tr><Td>{t('Screens', '画面')}</Td><Td>React 19, React Router</Td><Td>{t('Menus, HUD, overlays, site pages', 'メニュー・HUD・オーバーレイ・サイトページ')}</Td></tr>
             <tr><Td>3D</Td><Td>three.js, React Three Fiber, drei, postprocessing</Td><Td>{t('The town, vehicles, people, lights, weather, mirrors', '街・車両・人・照明・天気・ミラー')}</Td></tr>
@@ -422,10 +529,10 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
       </div>
 
       <H2 id="contribute">{t('Contributing', '貢献する')}</H2>
-      <ul className="mt-3 list-disc space-y-1 pl-6 text-sm leading-7 text-slate-600">
+      <ul className="mt-3 list-disc space-y-1 pl-6 text-base leading-7 text-body">
         <li>
           {t('Report bugs and ideas as ', 'バグやアイデアは ')}
-          <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
+          <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">
             {t('GitHub issues', 'GitHub の Issue')}
           </a>
           {t('.', ' へ。')}
@@ -434,19 +541,19 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
         <li>{t('Only add models and pictures you may share (CC0, CC BY) and credit them; give the source of every fine or rule.', '追加できるのは再配布できる素材（CC0・CC BY）だけです。作者を記載し、反則金やルールには出典を付けてください。')}</li>
         <li>
           {t('Every pull request is reviewed and approved by the maintainer before it is merged; only merged changes reach the live site and the download. See ', 'すべてのプルリクエストはメンテナーが確認・承認してからマージされます。マージされた変更だけがサイトとダウンロードに反映されます。詳しくは ')}
-          <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
+          <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">
             CONTRIBUTING.md
           </a>
           {t('.', ' を参照。')}
         </li>
         <li>
           {t('MICHI is open source under the ', 'MICHI は ')}
-          <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="text-sign underline hover:no-underline">
+          <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">
             {t('MIT licence', 'MIT ライセンス')}
           </a>
-          {t(': you may use, change and share the code, keeping the copyright notice.', ' のオープンソースです。著作権表示を残せば、コードの利用・変更・再配布が自由にできます。')}
+          {t(': you may use, change and share the code, keeping the copyright notice. The 3-D models have licences of their own, listed in CREDITS.md; one, the Alphard minivan, is for non-commercial use only.', ' のオープンソースです。著作権表示を残せば、コードの利用・変更・再配布が自由にできます。3Dモデルのライセンスは個別で（CREDITS.md に記載）、「アルファード」のモデルは非商用のみです。')}
         </li>
       </ul>
-    </SiteLayout>
+    </ContentsLayout>
   );
 }

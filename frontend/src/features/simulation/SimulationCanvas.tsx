@@ -75,7 +75,7 @@ export function SimulationCanvas({ engine, onAction }: { engine: SimulationEngin
         <div className="w-64 text-center">
           Loading vehicles… / 車両を読み込み中…
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full rounded-full bg-sky-400 transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+            <div className="h-full rounded-full bg-brand-400 transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
           <div className="mt-1 text-xs tabular-nums text-slate-400">{Math.round(progress * 100)}%</div>
         </div>

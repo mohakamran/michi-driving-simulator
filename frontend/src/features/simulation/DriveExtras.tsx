@@ -111,9 +111,9 @@ export function HelpPanel() {
   if (!show) return null;
   return (
     // Never taller or wider than the screen: two columns where there is room, and it scrolls if still too long.
-    <div className="pointer-events-auto absolute top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(880px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-slate-950/90 p-5 text-white shadow-2xl backdrop-blur md:p-6">
+    <div className="pointer-events-auto absolute top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[min(880px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl bg-raised p-5 text-ink shadow-2xl md:p-6">
       <KeyGrid wide />
-      <p className="mt-4 text-xs text-slate-400">{t('Press H to close.', 'H で閉じる。')}</p>
+      <p className="mt-4 text-xs text-muted">{t('Press H to close.', 'H で閉じる。')}</p>
     </div>
   );
 }
@@ -222,7 +222,7 @@ export function MissionResult(props: { engine: SimulationEngine; onRetry: () => 
           <button type="button" onClick={props.onSummary} className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
             {t('Session data', '走行データ')}
           </button>
-          <button type="button" autoFocus onClick={props.onRetry} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold hover:bg-sky-500">
+          <button type="button" autoFocus onClick={props.onRetry} className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold hover:bg-brand-500">
             {t('Retry', 'もう一度')} ↻
           </button>
         </div>
@@ -323,8 +323,8 @@ export function TicketOverlay({ engine }: { engine: SimulationEngine }) {
 export function BatteryEmptyOverlay({ onRecharge, onContinue, onSummary }: { onRecharge: () => void; onContinue: () => void; onSummary: () => void }) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-sky-600" role="alertdialog" aria-labelledby="battery-title">
-        <div className="bg-gradient-to-r from-sky-600 to-indigo-700 px-6 py-4 text-white">
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-4 ring-brand-600" role="alertdialog" aria-labelledby="battery-title">
+        <div className="bg-brand-700 px-6 py-4 text-white">
           <div className="text-xs tracking-[0.3em]">🔋 BATTERY · バッテリー</div>
           <div id="battery-title" className="text-2xl font-bold">バッテリー切れです</div>
           <div className="text-lg font-semibold text-white/90">Your battery is empty</div>
@@ -348,7 +348,7 @@ export function BatteryEmptyOverlay({ onRecharge, onContinue, onSummary }: { onR
           <button type="button" onClick={onContinue} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
             アシストなしで続ける · Pedal on
           </button>
-          <button type="button" autoFocus onClick={onRecharge} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">
+          <button type="button" autoFocus onClick={onRecharge} className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
             🔌 充電 · Recharge ▶
           </button>
         </div>
@@ -386,7 +386,7 @@ export function WreckedOverlay({ onRestart, onGarage, onSummary, collisions, kin
           <button type="button" onClick={onGarage} className="rounded-lg px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-white">
             メニュー · Menu
           </button>
-          <button type="button" autoFocus onClick={onRestart} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+          <button type="button" autoFocus onClick={onRestart} className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
             もう一度 · Restart ▶
           </button>
         </div>

@@ -21,7 +21,7 @@ export function Credit({ variant = 'line', className = '' }: { variant?: 'line' 
   if (!SHOW_CREDIT) return null;
   if (variant === 'badge') {
     return (
-      <span className={`inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-300/15 px-3 py-1 text-xs font-medium tracking-wide text-amber-700 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-200 ${className}`}>
+      <span className={`inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-300/15 px-3 py-1 text-xs font-medium tracking-wide text-warn    ${className}`}>
         ✦ {t(`A ${AUTHOR} production`, `${AUTHOR_JA} 制作`)}
       </span>
     );

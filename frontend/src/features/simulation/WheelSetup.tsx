@@ -28,10 +28,10 @@ function Bar({ value, min = -1, label }: { value: number; min?: number; label: s
   const pct = ((value - min) / (1 - min)) * 100;
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-20 text-slate-400">{label}</span>
-      <div className="relative h-2 flex-1 overflow-hidden rounded bg-white/10">
-        {min < 0 && <div className="absolute top-0 left-1/2 h-full w-px bg-white/30" />}
-        <div className="absolute top-0 h-full bg-sky-400" style={min < 0 ? { left: `${Math.min(pct, 50)}%`, width: `${Math.abs(pct - 50)}%` } : { left: 0, width: `${pct}%` }} />
+      <span className="w-20 text-muted">{label}</span>
+      <div className="relative h-2 flex-1 overflow-hidden rounded bg-line">
+        {min < 0 && <div className="absolute top-0 left-1/2 h-full w-px bg-muted/50" />}
+        <div className="absolute top-0 h-full bg-accent" style={min < 0 ? { left: `${Math.min(pct, 50)}%`, width: `${Math.abs(pct - 50)}%` } : { left: 0, width: `${pct}%` }} />
       </div>
       <span className="w-12 text-right font-mono">{value.toFixed(2)}</span>
     </div>
@@ -70,15 +70,15 @@ export function LearnWheel({ deviceId, onDone, onCancel }: { deviceId: string; o
   ];
   const at = steps.findIndex(([s]) => s === step);
   return (
-    <div className="rounded-lg bg-sky-500/10 p-3 text-sm ring-1 ring-sky-400/40">
+    <div className="rounded-lg bg-sign-soft p-3 text-sm ring-1 ring-accent/40">
       <ol className="space-y-1.5">
         {steps.map(([s, en, ja], i) => (
-          <li key={s} className={i === at ? 'font-semibold text-sky-100' : i < at || at < 0 ? 'text-emerald-300' : 'text-slate-500'}>
+          <li key={s} className={i === at ? 'font-semibold text-accent' : i < at || at < 0 ? 'text-accent' : 'text-muted'}>
             {i < at || at < 0 ? '✓' : `${i + 1}.`} {t(en, ja)}
           </li>
         ))}
       </ol>
-      <button type="button" onClick={onCancel} className="mt-3 rounded border border-white/20 px-3 py-1 text-xs">
+      <button type="button" onClick={onCancel} className="mt-3 rounded border border-line px-3 py-1 text-xs">
         {t('Cancel', 'キャンセル')}
       </button>
     </div>
@@ -122,7 +122,7 @@ export function WheelSetup() {
   }, [pads]);
 
   return (
-    <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="mt-6 rounded-xl border border-line bg-panel p-4">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold">{t('Steering wheel & pedals', 'ハンドル・ペダル')}</h3>
         <label className="flex items-center gap-2 text-sm">
@@ -145,14 +145,14 @@ export function WheelSetup() {
       </div>
       {!pad ? (
         <>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-muted">
             {t(
               'No wheel detected. Plug in a USB steering wheel (e.g. Logitech G29/G923, Thrustmaster) and press any button or turn the wheel — browsers only report a device after it has been used once.',
               'ハンドルが見つかりません。USBハンドル（例：Logitech G29/G923、Thrustmaster）を接続し、ボタンを押すかハンドルを回してください。ブラウザは一度操作されたデバイスのみ認識します。',
             )}
           </p>
           {canSearchUsb() && (
-            <button type="button" onClick={() => void searchUsb().catch(() => undefined)} className="mt-3 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold hover:bg-sky-500">
+            <button type="button" onClick={() => void searchUsb().catch(() => undefined)} className="mt-3 rounded-lg bg-sign px-3 py-1.5 text-sm font-semibold text-white hover:bg-sign-bright">
               {t('My wheel is plugged in but not found', '接続したのに見つからない')}
             </button>
           )}
@@ -161,7 +161,7 @@ export function WheelSetup() {
         </>
       ) : (
         <>
-          <p className="mt-1 truncate text-xs text-slate-400">
+          <p className="mt-1 truncate text-xs text-muted">
             {t('Device', 'デバイス')}: {pad.id}
           </p>
           {profile ? (
@@ -169,18 +169,18 @@ export function WheelSetup() {
               <span>
                 ✓ {t('Recognised', '認識しました')}: <b>{profile.brand}</b> · {profile.models}
                 {profile.rotationDeg ? ` · ${t('set the wheel to', 'ハンドル回転角')} ${profile.rotationDeg}°` : ''}
-                {cfg.profileId === profile.id && cfg.deviceId === pad.id && <span className="ml-1 text-emerald-300">({t('applied', '適用済み')})</span>}
+                {cfg.profileId === profile.id && cfg.deviceId === pad.id && <span className="ml-1 text-accent">({t('applied', '適用済み')})</span>}
               </span>
               <button
                 type="button"
                 onClick={() => setCfg(configFromProfile(profile, pad.id, cfg))}
-                className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+                className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-ink hover:bg-emerald-500"
               >
                 {t('Use recommended settings', '推奨設定を使う')}
               </button>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-amber-200">
+            <p className="mt-2 text-xs text-warn">
               {t('Unknown device — use “Set up wheel & pedals” below to map it.', '未登録のデバイスです。下の「ハンドルとペダルを設定」で割り当ててください。')}
             </p>
           )}
@@ -189,7 +189,7 @@ export function WheelSetup() {
             <Bar label={t('Accelerator', 'アクセル')} min={0} value={pedal(read(feet, cfg.throttle), cfg.throttle)} />
             <Bar label={t('Brake', 'ブレーキ')} min={0} value={pedal(read(feet, cfg.brake), cfg.brake)} />
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+          <div className="mt-3 flex items-center gap-2 text-xs text-muted">
             {t('Steering sensitivity', 'ハンドル感度')}
             <input
               type="range"
@@ -212,25 +212,25 @@ export function WheelSetup() {
                 }}
               />
             ) : assign ? (
-              <div className="rounded-lg bg-sky-500/10 p-3 text-sm ring-1 ring-sky-400/40">
-                <div className="font-semibold text-sky-200">
+              <div className="rounded-lg bg-sign-soft p-3 text-sm ring-1 ring-accent/40">
+                <div className="font-semibold text-accent">
                   {t('Press the button for', '次の機能のボタンを押してください')}: {t(BUTTON_ORDER[assign.k][1], BUTTON_ORDER[assign.k][2])} ({assign.k + 1}/{BUTTON_ORDER.length})
                 </div>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => nextButton(assign.k + 1)} className="rounded border border-white/20 px-3 py-1 text-xs">
+                  <button type="button" onClick={() => nextButton(assign.k + 1)} className="rounded border border-line px-3 py-1 text-xs">
                     {t('Keep as it is', '変更しない')}
                   </button>
-                  <button type="button" onClick={() => setAssign(null)} className="rounded border border-white/20 px-3 py-1 text-xs">
+                  <button type="button" onClick={() => setAssign(null)} className="rounded border border-line px-3 py-1 text-xs">
                     {t('Finish', '終わる')}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setLearning(true)} className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold hover:bg-sky-500">
+                <button type="button" onClick={() => setLearning(true)} className="rounded-lg bg-sign px-3 py-1.5 text-sm font-semibold text-white hover:bg-sign-bright">
                   {t('Set up wheel & pedals', 'ハンドルとペダルを設定')}
                 </button>
-                <button type="button" onClick={() => nextButton(0)} className="rounded-lg px-3 py-1.5 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/10">
+                <button type="button" onClick={() => nextButton(0)} className="rounded-lg px-3 py-1.5 text-sm font-semibold ring-1 ring-line hover:bg-line">
                   {t('Assign buttons', 'ボタンを割り当てる')}
                 </button>
               </div>
@@ -238,7 +238,7 @@ export function WheelSetup() {
           </div>
           <ConnectGuide />
           <SupportedDevices />
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-muted">
             {t(
               'With a wheel, D and R are on buttons in an automatic; in a manual car the paddles (or an H-pattern shifter) change gear and the indicators move to other buttons. The brake pedal never engages reverse, and indicators are on the mapped buttons. Force feedback is not available in browsers.',
               'AT車ではボタンで D / R を選びます。MT車ではパドル（またはHパターンのシフター）で変速し、ウインカーは別のボタンになります。ブレーキで後退に切り替わることはなく、ウインカーは割り当てたボタンで操作します。ブラウザではフォースフィードバックは使えません。',
@@ -286,15 +286,15 @@ function ConnectGuide() {
     ['Force feedback (wheel resistance) is not available in web browsers: the wheel’s own centring spring is used.', 'フォースフィードバック（手応え）はブラウザーでは使えません。ハンドル本体のセンタリングを使います。'],
   ];
   return (
-    <details className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-300" open>
-      <summary className="cursor-pointer text-sm font-semibold text-slate-100">🛞 {t('How to connect your wheel and pedals', 'ハンドル・ペダルの接続方法')}</summary>
+    <details className="mt-3 rounded-lg border border-line bg-panel p-3 text-xs text-body" open>
+      <summary className="cursor-pointer text-sm font-semibold text-ink">{t('How to connect your wheel and pedals', 'ハンドル・ペダルの接続方法')}</summary>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5">
         {steps.map(([en, ja], i) => (
           <li key={i}>{t(en, ja)}</li>
         ))}
       </ol>
-      <div className="mt-3 font-semibold text-slate-200">{t('If something is wrong', 'うまくいかないとき')}</div>
-      <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-400">
+      <div className="mt-3 font-semibold text-ink">{t('If something is wrong', 'うまくいかないとき')}</div>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
         {fixes.map(([en, ja], i) => (
           <li key={i}>{t(en, ja)}</li>
         ))}
@@ -307,12 +307,12 @@ function ConnectGuide() {
 function SupportedDevices() {
   const t = useT();
   return (
-    <details className="mt-3 text-xs text-slate-400">
-      <summary className="cursor-pointer text-slate-300">{t('Supported wheels, pedals and controllers', '対応するハンドル・ペダル・コントローラー')}</summary>
+    <details className="mt-3 text-xs text-muted">
+      <summary className="cursor-pointer text-body">{t('Supported wheels, pedals and controllers', '対応するハンドル・ペダル・コントローラー')}</summary>
       <ul className="mt-2 space-y-1">
         {WHEEL_PROFILES.map((p) => (
           <li key={p.id}>
-            <span className="text-slate-200">{p.brand}</span> — {p.models}
+            <span className="text-ink">{p.brand}</span> — {p.models}
             {p.rotationDeg ? ` (${p.rotationDeg}°)` : ''}
           </li>
         ))}

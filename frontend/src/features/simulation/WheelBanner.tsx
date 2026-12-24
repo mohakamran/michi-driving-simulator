@@ -20,10 +20,10 @@ export function WheelBanner() {
   );
   if (!state || (hidden && !learning)) return null;
   const { name } = state;
-  const button = 'pointer-events-auto rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-500';
+  const button = 'pointer-events-auto rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-500';
   const warn = state.kind === 'driver' || state.kind === 'lost';
   return (
-    <div role="status" className={`fixed top-4 left-1/2 z-[60] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl bg-slate-950/90 p-4 text-sm text-slate-200 shadow-2xl ring-1 ${warn ? 'ring-amber-400/60' : 'ring-sky-400/50'}`}>
+    <div role="status" className={`fixed top-4 left-1/2 z-[60] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl bg-slate-950/90 p-4 text-sm text-slate-200 shadow-2xl ring-1 ${warn ? 'ring-amber-400/60' : 'ring-brand-400/50'}`}>
       <button type="button" aria-label={t('Close', '閉じる')} onClick={() => { setLearning(false); hide(); }} className="absolute top-2 right-3 text-lg text-slate-400 hover:text-white">
         ×
       </button>
@@ -69,7 +69,7 @@ export function WheelBanner() {
           <b className="text-white">{t(`${name} is plugged in. Press any button on the wheel.`, `${name} が接続されています。ハンドルのボタンを押してください。`)}</b>
           <p className="mt-1">
             {t(`Still nothing? Install ${state.maker.software}, choose PC mode on the wheel base, and close other games.`, `反応しない場合は、${state.maker.software} をインストールし、本体を PC モードにして、他のゲームを閉じてください。`)}{' '}
-            <a className="text-sky-300 underline" href={state.maker.url} target="_blank" rel="noreferrer">
+            <a className="text-brand-300 underline" href={state.maker.url} target="_blank" rel="noreferrer">
               {state.maker.software}
             </a>
           </p>

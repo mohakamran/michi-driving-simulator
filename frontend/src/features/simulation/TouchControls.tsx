@@ -135,7 +135,7 @@ export function TouchControls({ raw, engine, onAction }: { raw: RawControls; eng
         <button
           type="button"
           onClick={() => setPhoneNote(false)}
-          className="pointer-events-auto absolute inset-x-3 top-24 rounded-lg bg-slate-950/85 px-3 py-2 text-center text-xs text-sky-100 shadow"
+          className="pointer-events-auto absolute inset-x-3 top-24 rounded-lg bg-slate-950/85 px-3 py-2 text-center text-xs text-brand-100 shadow"
         >
           💻 {t('Best on a PC or tablet — phones may lag. (tap to close)', 'PC・タブレット推奨。スマホでは重くなることがあります（タップで閉じる）')}
         </button>
@@ -289,7 +289,7 @@ function LeanButtons({ compact }: { compact: boolean }) {
   const size = compact ? 'h-20 w-20 text-2xl' : 'h-24 w-24 text-3xl sm:h-28 sm:w-28';
   const cls = (side: 'left' | 'right') =>
     `flex items-center justify-center rounded-full border-2 font-bold text-white shadow-lg transition ${size} ${
-      shown === side ? 'scale-95 border-sky-300 bg-slate-700/90' : 'border-white/25 bg-slate-900/70'
+      shown === side ? 'scale-95 border-brand-300 bg-slate-700/90' : 'border-white/25 bg-slate-900/70'
     }`;
   return (
     <div className={`pointer-events-auto absolute bottom-3 left-3 flex items-end ${compact ? 'gap-2' : 'gap-3'}`} style={{ touchAction: 'none' }}>
@@ -400,7 +400,7 @@ function Pedal({ label, sub, className, ...h }: { label: string; sub?: string; c
         p.onPointerCancel();
       }}
       className={`flex flex-col items-center justify-end rounded-xl border-2 pb-2 text-center text-xs font-semibold text-white shadow-lg transition ${className} ${
-        down ? 'scale-95 border-sky-300 bg-slate-700/90' : 'border-white/25 bg-slate-900/70'
+        down ? 'scale-95 border-brand-300 bg-slate-700/90' : 'border-white/25 bg-slate-900/70'
       } bg-[repeating-linear-gradient(0deg,transparent_0_9px,rgba(255,255,255,0.08)_9px_11px)]`}
     >
       <span>{label}</span>
@@ -444,7 +444,7 @@ function HoldBtn({ children, title, ...h }: { children: ReactNode; title: string
         setDown(false);
         p.onPointerCancel();
       }}
-      className={`flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm font-bold shadow ${down ? 'bg-sky-500 text-white' : 'bg-slate-950/70 text-white'}`}
+      className={`flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm font-bold shadow ${down ? 'bg-brand-500 text-white' : 'bg-slate-950/70 text-white'}`}
     >
       {children}
     </button>

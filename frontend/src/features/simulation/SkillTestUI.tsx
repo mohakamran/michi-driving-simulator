@@ -10,8 +10,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 
 const GRADE_COLOUR: Record<string, string> = {
   'A+': 'from-emerald-300 to-teal-400',
-  A: 'from-emerald-300 to-sky-400',
-  B: 'from-sky-300 to-indigo-400',
+  A: 'from-emerald-200 to-emerald-400',
+  B: 'from-brand-200 to-brand-400',
   C: 'from-amber-200 to-amber-400',
   D: 'from-amber-300 to-orange-500',
   E: 'from-orange-400 to-red-500',
@@ -36,11 +36,11 @@ export function TestPanel({ engine }: { engine: SimulationEngine }) {
   const dist = engine.testGoalDistance();
   return (
     <div
-      className="pointer-events-none absolute top-4 left-1/2 w-[300px] -translate-x-1/2 translate-y-14 rounded-xl border border-fuchsia-300/40 bg-slate-950/70 px-4 py-2 text-white shadow-lg backdrop-blur-sm"
+      className="pointer-events-none absolute top-4 left-1/2 w-[300px] -translate-x-1/2 translate-y-14 rounded-xl border border-brand-300/40 bg-slate-950/70 px-4 py-2 text-white shadow-lg backdrop-blur-sm"
       data-testid="test-panel"
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-wider text-fuchsia-300 uppercase">🎯 {t('Driving test', '運転技能チェック')}</span>
+        <span className="text-xs font-semibold tracking-wider text-brand-300 uppercase">🎯 {t('Driving test', '運転技能チェック')}</span>
         <span className={`font-mono text-xl font-bold ${urgent ? 'animate-pulse text-amber-300' : 'text-white'}`} data-time-left={Math.ceil(left)}>
           {clock(Math.ceil(left))}
         </span>
@@ -55,7 +55,7 @@ export function TestPanel({ engine }: { engine: SimulationEngine }) {
       </div>
       {leg && (
         <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/10 pt-1 text-xs" data-testid="test-goal">
-          <span className="min-w-0 truncate text-fuchsia-100">
+          <span className="min-w-0 truncate text-brand-100">
             {leg.parking ? '🅿' : leg.index < leg.count - 1 ? `${leg.index + 1}/${leg.count - 1} ▸` : '★'} {leg.parking ? t('Park: ', '駐車：') : t('To: ', '目的地：')}
             {t(leg.en, leg.ja)}
           </span>
@@ -63,7 +63,7 @@ export function TestPanel({ engine }: { engine: SimulationEngine }) {
         </div>
       )}
       <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-sky-400" style={{ width: `${(100 * left) / test.durationS}%` }} />
+        <div className="h-full rounded-full bg-brand-400" style={{ width: `${(100 * left) / test.durationS}%` }} />
       </div>
     </div>
   );
@@ -162,7 +162,7 @@ export function TestResultOverlay(props: {
     <div className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm" data-testid="test-result">
       <div className="my-auto w-full max-w-2xl rounded-2xl border border-white/15 bg-slate-900 p-6 text-white shadow-2xl sm:p-8">
         <div className="text-center">
-          <div className="text-sm font-semibold tracking-[0.3em] text-fuchsia-300 uppercase">{t('Driving test result', '運転技能チェックの結果')}</div>
+          <div className="text-sm font-semibold tracking-[0.3em] text-brand-300 uppercase">{t('Driving test result', '運転技能チェックの結果')}</div>
           <p className="mt-1 text-sm text-slate-400">{ended}</p>
           <div className="mt-4 flex items-center justify-center gap-6">
             <div>
@@ -250,10 +250,10 @@ export function TestResultOverlay(props: {
         </p>
 
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={props.onRetry} className="rounded-lg bg-fuchsia-500 px-4 py-2 font-semibold text-white hover:bg-fuchsia-400">
+          <button type="button" onClick={props.onRetry} className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-500">
             ↻ {t('New random test', '新しいテスト')}
           </button>
-          <button type="button" onClick={downloadPdf} disabled={pdfBusy} data-testid="test-pdf" className="rounded-lg bg-sky-500 px-4 py-2 font-semibold text-white hover:bg-sky-400 disabled:opacity-60">
+          <button type="button" onClick={downloadPdf} disabled={pdfBusy} data-testid="test-pdf" className="rounded-lg bg-brand-500 px-4 py-2 font-semibold text-white hover:bg-brand-400 disabled:opacity-60">
             ⬇ {pdfBusy ? t('Making PDF…', 'PDF を作成中…') : t('PDF report', 'PDF レポート')}
           </button>
           {TEST_DURATIONS.filter((m) => m !== props.minutes).map((m) => (

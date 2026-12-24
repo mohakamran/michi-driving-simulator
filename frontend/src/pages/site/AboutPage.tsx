@@ -14,13 +14,14 @@ export function AboutPage() {
   ];
   return (
     <SiteLayout
+      image="/img/hero/day.jpg"
       title={t(`About ${AUTHOR}`, `${AUTHOR_JA}について`)}
       intro={t(
         'Full stack & AI engineer in Japan, and the designer and developer of MICHI 道.',
         '日本在住のフルスタック & AI エンジニア。MICHI 道 の企画・開発者です。',
       )}
     >
-      <div className="mt-6 flex flex-col gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:flex-row sm:items-center">
+      <div className="mt-6 flex flex-col gap-5 rounded-2xl border border-line bg-panel p-6 sm:flex-row sm:items-center">
         <img
           src="/img/about/muhammad-kamran.webp"
           alt={t('Portrait of Muhammad Kamran', 'ムハンマド・カムランの写真')}
@@ -28,22 +29,22 @@ export function AboutPage() {
           height={128}
           className="h-32 w-32 shrink-0 rounded-full object-cover shadow-md ring-4 ring-white"
         />
-        <div className="text-sm leading-6 text-slate-600">
-          <div className="text-lg font-semibold text-slate-900">
-            {AUTHOR} <span className="text-sm font-normal text-slate-500">（{AUTHOR_JA}）</span>
+        <div className="text-base leading-7 text-body">
+          <div className="text-lg font-semibold text-ink">
+            {AUTHOR} <span className="text-sm font-normal text-muted">（{AUTHOR_JA}）</span>
           </div>
           <div>{t('Full Stack & AI Engineer · Kitakyushu, Fukuoka, Japan', 'フルスタック & AI エンジニア · 福岡県北九州市')}</div>
           <div className="mt-2 flex flex-wrap gap-3">
-            <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="text-sign underline">
+            <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="text-accent underline">
               {t('Website', 'ウェブサイト')}
             </a>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="text-sign underline">
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="text-accent underline">
               GitHub
             </a>
-            <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className="text-sign underline">
+            <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className="text-accent underline">
               LinkedIn
             </a>
-            <Link to="/contact" className="text-sign underline">
+            <Link to="/contact" className="text-accent underline">
               {t('Contact', 'お問い合わせ')}
             </Link>
           </div>
@@ -51,7 +52,7 @@ export function AboutPage() {
       </div>
 
       <H2>{t('Who I am', '自己紹介')}</H2>
-      <div className="mt-3 space-y-3 text-sm leading-7 text-slate-600">
+      <div className="mt-3 space-y-3 text-base leading-7 text-body">
         <p>
           {t(
             'I am a full stack engineer moving into AI engineering, building LLM apps, RAG systems and automation. I have more than five years of production experience: as a full stack engineer at Reblate Solutions in Pakistan (2021–2024), where I built over fifteen production web applications and a company CRM, and since 2024 as a freelance full stack & AI engineer for remote clients.',
@@ -67,7 +68,7 @@ export function AboutPage() {
       </div>
 
       <H2>{t('Why I made MICHI', 'MICHI を作った理由')}</H2>
-      <div className="mt-3 space-y-3 text-sm leading-7 text-slate-600">
+      <div className="mt-3 space-y-3 text-base leading-7 text-body">
         <p>
           {t(
             'Research simulators such as CARLA are powerful but heavy: they need a gaming PC and a long setup, and their roads do not look or behave like Japanese ones. MICHI runs in any browser and is built around Japan — left-hand traffic, right-hand-drive cars, 止まれ signs, school zones, the demerit-point system — so learners can practise, and researchers can run studies, with nothing to install.',
@@ -85,24 +86,24 @@ export function AboutPage() {
       <H2>{t('Skills', 'スキル')}</H2>
       <dl className="mt-3 grid gap-3 sm:grid-cols-2">
         {skills.map(([k, v]) => (
-          <div key={k} className="rounded-lg border border-slate-200 p-4">
-            <dt className="text-sm font-semibold text-slate-900">{k}</dt>
-            <dd className="mt-1 text-sm leading-6 text-slate-600">{v}</dd>
+          <div key={k} className="rounded-lg border border-line p-4">
+            <dt className="text-sm font-semibold text-ink">{k}</dt>
+            <dd className="mt-1 text-base leading-7 text-body">{v}</dd>
           </div>
         ))}
       </dl>
 
       <H2>{t('Education', '学歴')}</H2>
-      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-7 text-slate-600">
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-base leading-7 text-body">
         <li>{t('M.Sc. Applied Information Systems — University of Kitakyushu, Japan (MEXT scholarship), 2024–2026', '修士（応用情報システム）— 北九州市立大学（文部科学省奨学金）2024〜2026年')}</li>
         <li>{t('B.Sc. Information Technology — University of Gujrat, Pakistan, 2016–2020', '学士（情報技術）— グジュラート大学（パキスタン）2016〜2020年')}</li>
         <li>{t('Languages: English (business level), Japanese (JLPT N4, improving)', '言語：英語（ビジネスレベル）、日本語（JLPT N4・学習中）')}</li>
       </ul>
 
       <H2>{t('This project', 'このプロジェクト')}</H2>
-      <p className="mt-3 text-sm leading-7 text-slate-600">
+      <p className="mt-3 text-base leading-7 text-body">
         {t('MICHI is open source: ', 'MICHI はオープンソースです：')}
-        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-sign underline">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="text-accent underline">
           {REPO_URL}
         </a>
         {t('. I am open to full-time roles and freelance projects — see the contact page.', '。正社員・フリーランスのご依頼も受け付けています（お問い合わせページへ）。')}

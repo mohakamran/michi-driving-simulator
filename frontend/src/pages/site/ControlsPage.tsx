@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useT, type T } from '../../i18n';
+import { Icon, type IconName } from '../../components/Icon';
 import { KeyboardMap } from './KeyboardMap';
 import { SiteLayout } from './SiteLayout';
 
@@ -11,7 +11,7 @@ function Keys({ k }: { k: string }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {k.split(' · ').map((part) => (
-        <kbd key={part} className="rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-sm whitespace-nowrap text-slate-800">
+        <kbd key={part} className="rounded-md border border-line border-b-[3px] bg-raised px-2.5 py-0.5 font-mono text-sm font-semibold whitespace-nowrap text-ink">
           {part}
         </kbd>
       ))}
@@ -24,11 +24,11 @@ function Table({ rows }: { rows: Row[] }) {
     <table className="mt-3 w-full text-base">
       <tbody>
         {rows.map(([k, v]) => (
-          <tr key={k + v} className="border-b border-slate-100 align-top last:border-0">
+          <tr key={k + v} className="border-b border-line align-top last:border-0">
             <td className="w-36 py-2.5 pr-4 sm:w-44">
               <Keys k={k} />
             </td>
-            <td className="py-2.5 leading-6 text-slate-700">{v}</td>
+            <td className="py-2.5 leading-6 text-body">{v}</td>
           </tr>
         ))}
       </tbody>
@@ -38,8 +38,8 @@ function Table({ rows }: { rows: Row[] }) {
 
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mb-10 break-inside-avoid border-t border-slate-200 pt-6">
-      <h2 className="text-xl font-bold tracking-tight text-slate-900">{title}</h2>
+    <section className="mb-12 break-inside-avoid border-t-2 border-ink pt-5">
+      <h2 className="text-2xl font-bold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -109,10 +109,10 @@ function keyLabels(t: T, v: Vehicle): Record<string, string> {
 export function ControlsPage() {
   const t = useT();
   const [v, setV] = useState<Vehicle>('car');
-  const tabs: [Vehicle, string][] = [
-    ['car', t('Car', '車')],
-    ['motorbike', t('Motorbike / scooter', 'バイク・スクーター')],
-    ['bicycle', t('Bicycle / e-bike', '自転車・電動アシスト')],
+  const tabs: [Vehicle, IconName, string][] = [
+    ['car', 'car', t('Car', '車')],
+    ['motorbike', 'motorbike', t('Motorbike / scooter', 'バイク・スクーター')],
+    ['bicycle', 'bicycle', t('Bicycle / e-bike', '自転車・電動アシスト')],
   ];
   const look: Row[] = [
     ['Z · X ' + t('(hold)', '（長押し）'), v === 'car' ? t('Look left / right through the side windows', '左 / 右の窓から確認') : t('Look left / right', '左 / 右を見る')],
@@ -140,7 +140,7 @@ export function ControlsPage() {
   ];
 
   const foot: Row[] = [
-    ['F', t('Stop first, then get out. On foot the same key does what the blue button says: go into a shop, take something, pay, leave, get back in', '停止してから車を降りる。徒歩中は青いボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
+    ['F', t('Stop first, then get out. On foot the same key does what the button on screen says: go into a shop, take something, pay, leave, get back in', '停止してから車を降りる。徒歩中は画面のボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
     ['W · S', t('Walk forward / back', '前へ・後ろへ歩く')],
     ['A · D', t('Turn left / right', '左・右を向く')],
     ['Space', t('Run (outside the shop)', '走る（店の外）')],
@@ -167,6 +167,7 @@ export function ControlsPage() {
 
   return (
     <SiteLayout
+      image="/img/hero/seat.jpg"
       wide
       title={t('Controls', '操作方法')}
       intro={t(
@@ -175,15 +176,16 @@ export function ControlsPage() {
       )}
     >
       <div role="tablist" aria-label={t('Vehicle', '乗り物')} className="mt-10 flex flex-wrap gap-2">
-        {tabs.map(([id, label]) => (
+        {tabs.map(([id, icon, label]) => (
           <button
             key={id}
             role="tab"
             type="button"
             aria-selected={v === id}
             onClick={() => setV(id)}
-            className={`rounded-md px-4 py-2 text-base font-semibold ${v === id ? 'bg-sign text-white' : 'border border-slate-300 text-slate-700 hover:border-slate-500'}`}
+            className={`flex items-center gap-2.5 rounded-full px-5 py-3 text-lg font-semibold transition-colors ${v === id ? 'bg-sign text-white' : 'bg-panel hover:text-ink'}`}
           >
+            <Icon name={icon} />
             {label}
           </button>
         ))}
@@ -191,7 +193,7 @@ export function ControlsPage() {
 
       <KeyboardMap keys={keyLabels(t, v)} />
 
-      <div className="mt-10 gap-x-12 lg:columns-2">
+      <div className="mt-16 gap-x-16 lg:columns-2">
       <Box title={t('Driving keys', '運転のキー')}>
         <Table rows={driving(t, v)} />
       </Box>
@@ -200,8 +202,8 @@ export function ControlsPage() {
         <dl className="mt-3 space-y-3 text-base leading-7">
           {tips[v].map(([k, d]) => (
             <div key={k}>
-              <dt className="font-semibold text-slate-800">{k}</dt>
-              <dd className="text-slate-700">{d}</dd>
+              <dt className="font-semibold text-ink">{k}</dt>
+              <dd className="text-body">{d}</dd>
             </div>
           ))}
         </dl>
@@ -212,12 +214,12 @@ export function ControlsPage() {
       </Box>
 
       <Box title={t('Getting out, shopping and getting back in', '車を降りる・買い物・乗り直す')}>
-        <p className="mt-2 text-base leading-7 text-slate-700">{t('In free drives and missions only: with the instructor and in tests you stay in the car. When you get back in, the start-up checklist (seatbelt, brake, engine, gear, parking brake, checks) appears again.', '自由走行とミッションでのみ使えます。教官との教習やテスト中は車を降りられません。乗り直すと、発進手順（シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認）がもう一度表示されます。')}</p>
+        <p className="mt-2 text-base leading-7 text-body">{t('In free drives and missions only: with the instructor and in tests you stay in the car. When you get back in, the start-up checklist (seatbelt, brake, engine, gear, parking brake, checks) appears again.', '自由走行とミッションでのみ使えます。教官との教習やテスト中は車を降りられません。乗り直すと、発進手順（シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認）がもう一度表示されます。')}</p>
         <Table rows={foot} />
       </Box>
 
       <Box title={t('Touch screen (tablet and phone)', 'タッチ操作（タブレット・スマホ）')}>
-        <ul className="mt-2 list-disc space-y-2 pl-5 text-base leading-7 text-slate-700">
+        <ul className="mt-2 list-disc space-y-2 pl-5 text-base leading-7 text-body">
           <li>{t('Steering wheel (bottom left): put a finger on it and turn; it springs back to centre when you let go.', 'ハンドル（左下）：指で回します。離すと中央に戻ります。')}</li>
           <li>{t('Pedals (bottom right): the tall one accelerates, the wide one brakes. Hold the brake at a standstill to go backwards.', 'ペダル（右下）：縦長がアクセル、横長がブレーキ。停止中にブレーキを長押しすると後退。')}</li>
           <li>{t('Buttons (bottom centre): ◀ ▶ indicators, gear down / up, 📯 horn (hold; a bell on a bicycle), 🎥 camera, 💡 lights, 📷 rear camera; “more” opens the parking brake, look left / right and look back over either shoulder.', 'ボタン（下中央）：◀ ▶ ウインカー、シフトダウン / アップ、📯 クラクション（長押し・自転車はベル）、🎥 視点、💡 ライト、📷 バックモニター。「その他」でサイドブレーキ、左右確認、左右の肩越し後方確認。')}</li>
@@ -226,7 +228,7 @@ export function ControlsPage() {
       </Box>
 
       <Box title={t('Steering wheel or game controller', 'ハンドルコントローラー・ゲームパッド')}>
-        <p className="mt-2 text-base leading-7 text-slate-700">
+        <p className="mt-2 text-base leading-7 text-body">
           {t(
             'Works with USB wheels and pedal sets such as Fanatec, Logitech G29 / G920 / G923 and Thrustmaster. Install the maker’s driver (Fanatec App, Logitech G HUB, …), set a console wheel to its PC mode, plug it in and press any button. A known wheel is ready at once and the game says so; if the driver is missing, a message tells you which one to install. For any other wheel, or to change a pedal or button, open Settings → Controls and follow “Set up wheel & pedals”: you turn the wheel, press each pedal and choose the buttons. Force feedback is not supported.',
             'Fanatec、Logitech G29 / G920 / G923、Thrustmaster などのUSBハンドルとペダルに対応しています。メーカーのドライバー（Fanatec App、Logitech G HUB など）を入れ、家庭用ゲーム機対応のハンドルはPCモードにして接続し、どれかボタンを押してください。対応機種はすぐに使え、画面に表示されます。ドライバーがない場合は、必要なものを画面でお知らせします。その他の機種やボタンの変更は 設定 → 操作 の「ハンドルとペダルを設定」で、画面の案内どおりにハンドルを回し、ペダルを踏み、ボタンを選びます。フォースフィードバックには対応していません。',
@@ -246,16 +248,6 @@ export function ControlsPage() {
 
       </div>
 
-      <p className="mt-10 text-base text-slate-700">
-        {t('Next: ', '次へ：')}
-        <Link to="/docs" className="font-semibold text-sign underline">
-          {t('the step-by-step guide', '遊び方ガイド')}
-        </Link>{' '}
-        ·{' '}
-        <Link to="/drive" className="font-semibold text-sign underline">
-          {t('start driving ▶', '運転を始める ▶')}
-        </Link>
-      </p>
     </SiteLayout>
   );
 }

@@ -9,15 +9,15 @@ export function VoicePicker() {
   useEffect(() => onVoicesChanged(() => redraw((n) => n + 1)), []);
   return (
     <div className="mt-4 space-y-2 text-sm" data-testid="voice-picker">
-      <div className="font-semibold">🗣 {t('Instructor voice', '教官の声')}</div>
+      <div className="font-semibold">{t('Instructor voice', '教官の声')}</div>
       {(['en', 'ja'] as SpeechLang[]).map((l) => {
         const voices = voicesFor(l);
         return (
           <div key={l} className="flex flex-wrap items-center gap-2">
-            <span className="w-16 text-slate-300">{l === 'en' ? 'English' : '日本語'}</span>
+            <span className="w-16 text-body">{l === 'en' ? 'English' : '日本語'}</span>
             <select
               aria-label={`${t('Voice', '声')} ${l}`}
-              className="min-w-0 flex-1 rounded-lg bg-slate-800 px-2 py-1.5 text-white ring-1 ring-white/15"
+              className="min-w-0 flex-1 rounded-lg bg-raised px-2 py-1.5 text-ink ring-1 ring-line"
               value={chosenVoice(l) === DEVICE_VOICE || voices.some((v) => v.name === chosenVoice(l)) ? chosenVoice(l) : ''}
               onChange={(e) => {
                 chooseVoice(l, e.target.value);
@@ -38,7 +38,7 @@ export function VoicePicker() {
                 stopSpeaking();
                 speak(SAMPLE[l], l);
               }}
-              className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20 disabled:opacity-40"
+              className="rounded-lg bg-line px-3 py-1.5 hover:bg-line disabled:opacity-40"
             >
               ▶ {t('Try', '試聴')}
             </button>
@@ -46,7 +46,7 @@ export function VoicePicker() {
         );
       })}
       {(['en', 'ja'] as SpeechLang[]).some((l) => chosenVoice(l) && !hasNaturalVoice(l)) && (
-        <p className="text-xs leading-5 text-slate-400">
+        <p className="text-xs leading-5 text-muted">
           {t(
             'You chose a voice of this computer. For a natural, human-like voice use Microsoft Edge (choose a voice marked “Natural”), or on a Mac download an “Enhanced” or “Premium” voice in System Settings → Accessibility → Spoken Content.',
             'このPCの声が選ばれています。より自然な声には Microsoft Edge（「Natural」の付いた声）を使うか、Mac では「システム設定」→「アクセシビリティ」→「読み上げコンテンツ」で「拡張」「プレミアム」の声を追加してください。',

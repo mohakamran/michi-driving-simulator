@@ -138,7 +138,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
           title={t('Rear camera: press the letter O (or 0) to switch on, then reverse to see it', 'バックモニター：O（または 0）キーでオン、後退すると表示')}
           className="mb-1 flex flex-col items-center gap-1 text-[10px] text-slate-300"
         >
-          <span className={`rounded px-1.5 py-0.5 font-semibold ${rearCam ? 'bg-sky-500 text-slate-950' : 'bg-slate-950/55 text-slate-400'}`}>
+          <span className={`rounded px-1.5 py-0.5 font-semibold ${rearCam ? 'bg-brand-500 text-slate-950' : 'bg-slate-950/55 text-slate-400'}`}>
             📷 {rearCam ? t('Rear camera on', 'バックモニター オン') : t('Rear camera off', 'バックモニター オフ')}
           </span>
           <span className="rounded bg-slate-950/55 px-1.5 py-0.5">
@@ -239,7 +239,7 @@ export function Hud({ scenarioName, onPause, showPenalties, kind }: { scenarioNa
                 window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ', key: 'j' }));
               }}
               className={`pointer-events-auto mt-1.5 flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold ${
-                hud.battery.charging > 0 ? 'bg-sky-600 text-white' : hud.battery.pct <= 0 ? 'bg-red-600 text-white' : hud.battery.pct <= 20 ? 'bg-amber-400 text-slate-900' : 'bg-emerald-700/80 text-white'
+                hud.battery.charging > 0 ? 'bg-brand-600 text-white' : hud.battery.pct <= 0 ? 'bg-red-600 text-white' : hud.battery.pct <= 20 ? 'bg-amber-400 text-slate-900' : 'bg-emerald-700/80 text-white'
               }`}
               title={t('Electric assist battery. Stop and press J (or tap here) to swap in a charged battery.', 'アシスト用バッテリー。止まって J で充電済みバッテリーに交換。')}
             >
@@ -423,7 +423,7 @@ function DrivePrompts() {
       {prompts.map((p) => (
         <div
           key={p.id}
-          className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border-l-4 px-3 py-2 text-xs font-semibold leading-snug shadow-xl backdrop-blur ${p.tone === 'warn' ? 'border-amber-400 bg-slate-950/85 text-amber-100' : 'border-sky-400 bg-slate-950/80 text-white'}`}
+          className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border-l-4 px-3 py-2 text-xs font-semibold leading-snug shadow-xl backdrop-blur ${p.tone === 'warn' ? 'border-amber-400 bg-slate-950/85 text-amber-100' : 'border-brand-400 bg-slate-950/80 text-white'}`}
         >
           <span className="text-lg leading-none">{p.icon}</span>
           <span>{t(p.en, p.ja)}</span>

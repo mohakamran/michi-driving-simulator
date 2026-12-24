@@ -1,21 +1,20 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
-import { ContentsLayout, Figure, type Contents } from './SiteLayout';
+import { ContentsLayout, Figure, Section, type Contents } from './SiteLayout';
 import { ModelMakers, VehicleGallery } from '../../components/ModelCredits';
 
 function Feature({ id, title, children, img, alt, caption }: { id: string; title: string; children: ReactNode; img?: string; alt?: string; caption?: string }) {
   return (
-    <section id={id} className="mt-14 border-t border-slate-200 pt-10">
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
-      <div className="mt-4 space-y-4 text-base leading-7 text-slate-700">{children}</div>
+    <Section id={id} title={title}>
+      {children}
       {img && <Figure src={img} alt={alt ?? title} caption={caption} />}
-    </section>
+    </Section>
   );
 }
 
-const Th = ({ children }: { children: ReactNode }) => <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-800">{children}</th>;
-const Td = ({ children }: { children: ReactNode }) => <td className="border-b border-slate-100 px-3 py-2 align-top">{children}</td>;
+const Th = ({ children }: { children: ReactNode }) => <th className="border-b border-line bg-panel px-3 py-2 text-left font-semibold text-ink">{children}</th>;
+const Td = ({ children }: { children: ReactNode }) => <td className="border-b border-line px-3 py-2 align-top">{children}</td>;
 
 /** Everything MICHI can do, with screenshots. */
 export function FeaturesPage() {
@@ -68,6 +67,7 @@ export function FeaturesPage() {
   ];
   return (
     <ContentsLayout
+      image="/img/maps/mega-city.jpg"
       contents={contents}
       title={t('Features', '機能')}
       intro={t(
@@ -75,18 +75,17 @@ export function FeaturesPage() {
         'MICHI はブラウザで動く日本の運転シミュレーターです。できることをすべて紹介します（新機能もスクリーンショット付きで追加していきます）。',
       )}
     >
-      <section id="trailer">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('Release trailer', 'リリース映像')}</h2>
-        <p className="mt-4 text-base leading-7 text-slate-700">
+      <Section id="trailer" title={t('Release trailer', 'リリース映像')}>
+        <p>
           {t(
             'One minute recorded inside the simulator: car, motorbike, bicycle and e-bike, the driving school, the town by day, by night and in the rain.',
             'シミュレーター内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
           )}
         </p>
-        <video className="mt-4 w-full rounded-lg border border-slate-200 bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
+        <video className="w-full rounded-lg bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
           <source src="/video/michi-release.mp4" type="video/mp4" />
         </video>
-      </section>
+      </Section>
 
       <Feature id="skilltest" title={t('Test my driving: a score out of 100 and a grade', '運転技能チェック：100点満点のスコアと評価')} img="/img/features/test-result.jpg" caption={t('A test result: score, grade, what it means, and every lost point.', 'テスト結果：点数・評価・判定と、減点の一覧。')}>
         <p>
@@ -209,7 +208,7 @@ export function FeaturesPage() {
           )}
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full border border-slate-200 text-sm">
+          <table className="w-full border border-line text-sm">
             <thead>
               <tr>
                 <Th>{t('Situation', '場面')}</Th>
@@ -258,7 +257,7 @@ export function FeaturesPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-[0.95rem] text-muted">
           {t('Simplified reference based on National Police Agency and prefectural police information; not legal advice.', '警察庁・各都道府県警察の公開情報をもとにした簡略版です。法的助言ではありません。')}
         </p>
       </Feature>
@@ -286,7 +285,7 @@ export function FeaturesPage() {
           )}
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full border border-slate-200 text-sm">
+          <table className="w-full border border-line text-sm">
             <thead>
               <tr>
                 <Th>{t('Group', 'グループ')}</Th>
@@ -340,7 +339,7 @@ export function FeaturesPage() {
             '歩道は広く（街は3〜5 m、教習所は2.5 m）、通行の邪魔になるものは置きません。街灯と電柱は車道側の端に、街路樹・店の看板・プランターは歩道の外側にあるので、歩行者と自転車が楽にすれ違えます。大通り東には歩道橋があり、階段の横を歩道で通り過ぎる人もいれば、階段を上って車の上を渡り、反対側へ下りる人もいます。駐輪場には、色とりどりのリアルな3Dシティサイクルとシェアサイクルの電動自転車が並び、長い駐輪場の端にはスクーターとバイクの駐車スペースがあります。コンビニ・コインパーキング・教習所の生徒用駐車場・倉庫店・大学・病院の駐車場にも、区画や列の端にバイク・スクーター・自転車が停まっています。',
           )}
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-[0.95rem] text-muted">
           {t('These are plausible simulation settings drawn from published tendencies, not measured data.', 'これらは研究で知られた傾向をもとにしたシミュレーション上の設定値であり、実測データではありません。')}
         </p>
       </Feature>
@@ -460,7 +459,7 @@ export function FeaturesPage() {
             'Best on a desktop PC or a tablet. Phones get a minimal touch layout (small map, simple buttons); on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and USB steering wheels with pedals (Fanatec, Logitech G29, Thrustmaster and others) are supported: plug in and drive, a message helps if a driver is missing, and a guided set-up covers any other wheel. If it is slow, ',
             'PCまたはタブレット推奨。スマホでは最小限のタッチ画面（小さな地図、シンプルなボタン）になり、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・USBハンドル＆ペダル（Fanatec・Logitech G29・Thrustmaster など）に対応。つなぐだけで使え、ドライバーがないときは画面でお知らせし、その他の機種もガイド付きで設定できます。重い場合は',
           )}
-          <Link to="/install" className="text-sign underline">
+          <Link to="/install" className="text-accent underline">
             {t('install it on your computer', '自分のPCにインストール')}
           </Link>
           {t('.', 'できます。')}
@@ -473,15 +472,15 @@ export function FeaturesPage() {
             'Every drive records telemetry (speed, pedals, steering, position) and events (violations, near misses, collisions, pedestrian behaviour, vehicle type). Download it as CSV/JSON from the results screen. See the ',
             '走行ごとにテレメトリ（速度・ペダル・ハンドル・位置）とイベント（違反、ヒヤリハット、衝突、歩行者の行動、乗り物の種類）を記録し、結果画面から CSV/JSON でダウンロードできます。詳しくは',
           )}
-          <Link to="/docs#research" className="text-sign underline">
+          <Link to="/docs#research" className="text-accent underline">
             {t('guide', 'ガイド')}
           </Link>
           {t('.', 'へ。')}
         </p>
       </Feature>
-      <section id="carla" className="mt-14 border-t border-slate-200 pt-10">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('MICHI compared with CARLA', 'MICHI と CARLA の比較')}</h2>
-        <div className="mt-4 space-y-4 text-base leading-7 text-slate-700">
+      <section id="carla" className="mt-14 border-t border-line pt-10">
+        <h2 className="text-2xl font-bold tracking-tight text-ink">{t('MICHI compared with CARLA', 'MICHI と CARLA の比較')}</h2>
+        <div className="mt-4 space-y-4 text-base leading-7 text-body">
           <p>
             {t(
               'CARLA is the best-known open-source driving simulator. It is built for autonomous-driving research: training and testing self-driving software with realistic sensors. MICHI is built for a different question — how people drive, ride and walk in Japanese traffic — so it can be seen as a Japanese, human-centred alternative. They are good at different things:',
@@ -490,7 +489,7 @@ export function FeaturesPage() {
           </p>
         </div>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] border border-slate-200 text-sm">
+          <table className="w-full min-w-[640px] border border-line text-sm">
             <thead>
               <tr>
                 <Th>{t('Area', '項目')}</Th>
@@ -498,7 +497,7 @@ export function FeaturesPage() {
                 <Th>CARLA</Th>
               </tr>
             </thead>
-            <tbody className="text-slate-700">
+            <tbody className="text-body">
               {(
                 [
                   [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
@@ -519,7 +518,7 @@ export function FeaturesPage() {
               ).map(([area, m, c]) => (
                 <tr key={area}>
                   <Td>
-                    <span className="font-medium text-slate-800">{area}</span>
+                    <span className="font-medium text-ink">{area}</span>
                   </Td>
                   <Td>{m}</Td>
                   <Td>{c}</Td>
@@ -528,8 +527,8 @@ export function FeaturesPage() {
             </tbody>
           </table>
         </div>
-        <div className="mt-4 grid gap-3 text-sm leading-6 sm:grid-cols-2">
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+        <div className="mt-4 grid gap-3 text-base leading-7 sm:grid-cols-2">
+          <div className="rounded-lg border border-accent/30 bg-sign-soft p-4 text-accent">
             <div className="font-semibold">{t('Choose MICHI when…', 'MICHI が向いているのは…')}</div>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>{t('you study people: drivers, riders, cyclists or pedestrians in Japan', '日本の運転者・ライダー・自転車・歩行者など「人」を研究する')}</li>
@@ -538,7 +537,7 @@ export function FeaturesPage() {
               <li>{t('you want ready-made CSV data without writing code', 'コードを書かずに CSV データがほしい')}</li>
             </ul>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-slate-800">
+          <div className="rounded-lg border border-line bg-panel p-4 text-ink">
             <div className="font-semibold">{t('Choose CARLA when…', 'CARLA が向いているのは…')}</div>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>{t('you develop or test self-driving software', '自動運転ソフトを開発・評価する')}</li>
@@ -548,7 +547,7 @@ export function FeaturesPage() {
             </ul>
           </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-[0.95rem] text-muted">
           {t(
             'CARLA details are from its public documentation (carla.readthedocs.io) at the time of writing and may change. MICHI is an independent project and is not affiliated with CARLA.',
             'CARLA の情報は執筆時点の公開ドキュメント（carla.readthedocs.io）に基づくもので、変わる可能性があります。MICHI は独立したプロジェクトで、CARLA とは関係ありません。',
@@ -564,7 +563,7 @@ export function FeaturesPage() {
           )}
         </p>
         <p>
-          <Link to="/developers" className="inline-block rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800">
+          <Link to="/developers" className="inline-block rounded-md bg-sign px-6 py-3 font-semibold text-white hover:bg-sign-bright">
             {t('Developer guide →', '開発者ガイド →')}
           </Link>
         </p>

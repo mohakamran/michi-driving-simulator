@@ -7,7 +7,7 @@ import { useLang, useT } from '../../i18n';
 type Section = 'town' | 'police' | 'school';
 
 function H({ children }: { children: ReactNode }) {
-  return <h3 className="mt-5 mb-2 text-sm font-semibold tracking-wide text-slate-900">{children}</h3>;
+  return <h3 className="mt-5 mb-2 text-sm font-semibold tracking-wide text-ink">{children}</h3>;
 }
 
 /** Items are [term (Japanese), English explanation, Japanese explanation, English term]. */
@@ -19,10 +19,10 @@ function List({ items }: { items: Item[] }) {
     <ul className="space-y-1.5 text-sm">
       {items.map(([term, en, ja, termEn]) => (
         <li key={term} className="flex gap-2">
-          <span className="text-slate-400">•</span>
+          <span className="text-muted">•</span>
           <span>
             <span className="font-medium">{lang === 'ja' ? term : termEn ? `${termEn} (${term})` : term}</span>{' '}
-            <span className="text-slate-600">— {lang === 'ja' ? ja : en}</span>
+            <span className="text-body">— {lang === 'ja' ? ja : en}</span>
           </span>
         </li>
       ))}
@@ -63,17 +63,17 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
   const t = useT();
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white text-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-raised text-ink shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between bg-slate-900 px-6 py-3 text-white">
           <div>
-            <div className="text-xs tracking-[0.3em] text-slate-400">MANUAL</div>
+            <div className="text-xs tracking-[0.3em] text-muted">MANUAL</div>
             <div className="text-xl font-bold">{t('Rules manual', '交通ルール手帳')}</div>
           </div>
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1 text-sm text-slate-300 hover:bg-white/10" autoFocus>
             {t('Close', '閉じる')} ✕
           </button>
         </div>
-        <div className="flex gap-1 border-b border-slate-200 px-6 pt-3">
+        <div className="flex gap-1 border-b border-line px-6 pt-3">
           {(
             [
               ['town', `🏙 ${t('Town rules & fines', '街のルールと反則金')}`],
@@ -85,7 +85,7 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
               key={s}
               type="button"
               onClick={() => setSec(s)}
-              className={`rounded-t-md px-4 py-2 text-sm ${sec === s ? 'border border-b-white border-slate-200 bg-white font-semibold text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
+              className={`rounded-t-md px-4 py-2 text-sm ${sec === s ? 'border border-b-raised border-line bg-raised font-semibold text-ink' : 'text-muted hover:text-ink'}`}
               style={{ marginBottom: -1 }}
             >
               {label}
@@ -100,7 +100,7 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
               <H>{t('Violations, points and fines', '違反点数と反則金')}</H>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-300 text-left text-xs text-slate-500">
+                  <tr className="border-b border-line text-left text-xs text-muted">
                     <th className="py-1">{t('Violation', '違反')}</th>
                     <th className="py-1 text-right">{t('Points', '点数')}</th>
                     <th className="py-1 text-right">{t('Fine', '反則金')}</th>
@@ -108,7 +108,7 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
                 </thead>
                 <tbody>
                   {Object.values(RULES).map((r) => (
-                    <tr key={r.code} className="border-b border-slate-100 last:border-0">
+                    <tr key={r.code} className="border-b border-line last:border-0">
                       <td className="py-1">
                         {t(r.nameEn, r.nameJa)}
                       </td>
@@ -118,12 +118,12 @@ export function RulesManual({ onClose, initial = 'town' }: { onClose: () => void
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-muted">
                 {t(
                   `Official amounts for ordinary cars on general roads, checked against the Tokyo police table on ${RULES_CHECKED}. Motorbikes, mopeds and bicycles have their own amounts in the game. Not legal advice. Press V while driving to see your own list.`,
                   `一般道路の普通車の公式の金額です（警視庁の一覧表で${RULES_CHECKED}に確認）。バイク・原付・自転車にはそれぞれの金額が適用されます。法的助言ではありません。運転中に V を押すと自分の違反一覧が見られます。`,
                 )}{' '}
-                <a href={RULES_SOURCE_URL} target="_blank" rel="noreferrer" className="text-blue-700 underline">
+                <a href={RULES_SOURCE_URL} target="_blank" rel="noreferrer" className="text-accent underline">
                   {t('Source: Metropolitan Police Department', '出典：警視庁')}
                 </a>
               </p>

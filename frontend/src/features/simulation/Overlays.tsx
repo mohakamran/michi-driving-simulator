@@ -11,7 +11,7 @@ import { fullscreenSupported, toggleFullscreen, useFullscreen } from '../../util
 function Panel({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-sm">
-      <div className={`max-h-full w-full overflow-auto rounded-xl bg-white p-7 text-slate-900 shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-xl'}`}>
+      <div className={`max-h-full w-full overflow-auto rounded-xl bg-raised p-7 text-ink shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-xl'}`}>
         {children}
       </div>
     </div>
@@ -60,9 +60,9 @@ export function ControlsTable() {
     <table className="w-full text-sm">
       <tbody>
         {controls(t).map(([k, v]) => (
-          <tr key={k} className="border-b border-slate-100 last:border-0">
-            <td className="py-1.5 pr-4 font-mono text-xs whitespace-nowrap text-slate-700">{k}</td>
-            <td className="py-1.5 text-slate-600">{v}</td>
+          <tr key={k} className="border-b border-line last:border-0">
+            <td className="py-1.5 pr-4 font-mono text-xs whitespace-nowrap text-body">{k}</td>
+            <td className="py-1.5 text-body">{v}</td>
           </tr>
         ))}
       </tbody>
@@ -77,13 +77,13 @@ function QualityPicker() {
   const names: Record<Quality, string> = { low: t('Low', '低'), medium: t('Medium', '中'), high: t('High', '高') };
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="text-slate-600">{t('Graphics quality', '画質')}</span>
+      <span className="text-body">{t('Graphics quality', '画質')}</span>
       {(['low', 'medium', 'high'] as Quality[]).map((q) => (
         <button
           key={q}
           type="button"
           onClick={() => setQuality(q)}
-          className={`rounded-md border px-2.5 py-1 capitalize ${quality === q ? 'border-blue-700 bg-blue-50 text-blue-900' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+          className={`rounded-md border px-2.5 py-1 capitalize ${quality === q ? 'border-accent bg-sign-soft text-accent' : 'border-line text-body hover:bg-panel'}`}
         >
           {names[q]}
         </button>
@@ -95,13 +95,13 @@ function QualityPicker() {
 function Segmented<T extends string>(props: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="w-28 text-slate-600">{props.label}</span>
+      <span className="w-28 text-body">{props.label}</span>
       {props.options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           onClick={() => props.onChange(v)}
-          className={`rounded-md border px-2.5 py-1 ${props.value === v ? 'border-blue-700 bg-blue-50 text-blue-900' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+          className={`rounded-md border px-2.5 py-1 ${props.value === v ? 'border-accent bg-sign-soft text-accent' : 'border-line text-body hover:bg-panel'}`}
         >
           {text}
         </button>
@@ -130,7 +130,7 @@ export const lightsLabel = (t: T, v: number) => (v < 0.05 ? t('Off', '消灯') :
 function LevelSlider(props: { label: string; value: number; text: string; onChange: (v: number) => void }) {
   return (
     <label className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="w-28 text-slate-600">{props.label}</span>
+      <span className="w-28 text-body">{props.label}</span>
       <input
         type="range"
         min={0}
@@ -138,9 +138,9 @@ function LevelSlider(props: { label: string; value: number; text: string; onChan
         step={5}
         value={Math.round(props.value * 100)}
         onChange={(e) => props.onChange(Number(e.target.value) / 100)}
-        className="w-44 accent-blue-700"
+        className="w-44 accent-accent"
       />
-      <span className="text-xs text-slate-500">
+      <span className="text-xs text-muted">
         {props.text} · {Math.round(props.value * 100)}%
       </span>
     </label>
@@ -209,40 +209,40 @@ export function PauseOverlay(props: {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{t('Paused', '一時停止中')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t('Time is frozen; nothing is recorded while paused.', '時間は止まっています。一時停止中は記録されません。')}</p>
+          <p className="mt-1 text-sm text-muted">{t('Time is frozen; nothing is recorded while paused.', '時間は止まっています。一時停止中は記録されません。')}</p>
         </div>
-        <LanguageSwitch dark={false} />
+        <LanguageSwitch />
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" onClick={props.onResume} autoFocus className="rounded-md bg-blue-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900">
+        <button type="button" onClick={props.onResume} autoFocus className="rounded-md bg-sign px-4 py-2.5 text-sm font-semibold text-white hover:bg-sign-bright">
           {t('Resume', '再開')}
         </button>
-        <button type="button" onClick={props.onReset} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+        <button type="button" onClick={props.onReset} className="rounded-md border border-line px-4 py-2.5 text-sm hover:bg-panel">
           {t('Reset vehicle', '車を戻す')}
         </button>
-        <button type="button" onClick={props.onCamera} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+        <button type="button" onClick={props.onCamera} className="rounded-md border border-line px-4 py-2.5 text-sm hover:bg-panel">
           {t('Change camera', '視点を切替')}
         </button>
-        <button type="button" onClick={props.onManual} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+        <button type="button" onClick={props.onManual} className="rounded-md border border-line px-4 py-2.5 text-sm hover:bg-panel">
           📖 {t('Rules manual', '交通ルール手帳')} (B)
         </button>
-        <button type="button" onClick={props.onEnd} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+        <button type="button" onClick={props.onEnd} className="rounded-md border border-line px-4 py-2.5 text-sm hover:bg-panel">
           {t('End drive', '運転を終了')}
         </button>
         {fullscreenSupported() && (
-          <button type="button" onClick={() => void toggleFullscreen()} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50">
+          <button type="button" onClick={() => void toggleFullscreen()} className="rounded-md border border-line px-4 py-2.5 text-sm hover:bg-panel">
             {fs ? `🗗 ${t('Exit full screen', '全画面を終了')}` : `⛶ ${t('Full screen', '全画面')}`} (F2)
           </button>
         )}
       </div>
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-        <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{t('Exit', '終了')}</div>
-        <p className="mt-0.5 text-xs text-slate-500">{t('Leaves this drive without saving results.', '結果を保存せずにこの運転を終了します。')}</p>
+      <div className="mt-4 rounded-lg border border-line bg-panel p-3">
+        <div className="text-xs font-semibold tracking-wide text-muted uppercase">{t('Exit', '終了')}</div>
+        <p className="mt-0.5 text-xs text-muted">{t('Leaves this drive without saving results.', '結果を保存せずにこの運転を終了します。')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={props.onExitGarage} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-100">
+          <button type="button" onClick={props.onExitGarage} className="rounded-md border border-line bg-raised px-3 py-2 text-sm hover:bg-panel">
             ← {t('Exit to garage', 'ガレージに戻る')}
           </button>
-          <button type="button" onClick={props.onExitHome} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-100">
+          <button type="button" onClick={props.onExitHome} className="rounded-md border border-line bg-raised px-3 py-2 text-sm hover:bg-panel">
             ⌂ {t('Exit to home page', 'ホームに戻る')}
           </button>
         </div>
@@ -253,7 +253,7 @@ export function PauseOverlay(props: {
       <div className="mt-5">
         <SoundPanel />
       </div>
-      <Credit variant="footer" className="mt-4 border-slate-200 text-[11px] text-slate-400" />
+      <Credit variant="footer" className="mt-4 border-line text-[11px] text-muted" />
       {props.onEnvironment && (
         <div className="mt-5">
           <EnvironmentPicker value={props.environment} onChange={props.onEnvironment} />

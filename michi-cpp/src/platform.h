@@ -19,6 +19,7 @@ void savePixels(const std::string &path, uint8_t *px, uint32_t w, uint32_t h); /
 struct Paint {
   Paint(std::vector<uint8_t> &px, int W, int H, bool mirrorX);
   ~Paint(); // the picture is in px from here on
+  void finish(); // the picture is complete in px: call before using it
   void col(uint32_t rgb, float a = 1);
   void rect(double x, double y, double W, double H);
   void line(double x0, double y0, double x1, double y1, double lw, bool roundEnds = false);

@@ -101,7 +101,8 @@ Paint::Paint(std::vector<uint8_t> &out, int W, int H, bool mirrorX) : px(out), w
   c = new Canvas(W, H);
   if (mirrorX) V.g.TranslateTransform(F(W), 0), V.g.ScaleTransform(-1, 1);
 }
-Paint::~Paint() {
+Paint::~Paint() { delete (Canvas *)c; }
+void Paint::finish() {
   px.resize((size_t)w * h * 4);
   gp::BitmapData d;
   gp::Rect all(0, 0, w, h);
@@ -114,7 +115,6 @@ Paint::~Paint() {
     }
     V.bmp.UnlockBits(&d);
   }
-  delete (Canvas *)c;
 }
 void Paint::col(uint32_t rgb, float a) { V.ink = gp::Color((BYTE)(a * 255), (BYTE)(rgb >> 16), (BYTE)(rgb >> 8), (BYTE)rgb); }
 void Paint::rect(double x, double y, double W, double H) { gp::SolidBrush b(V.ink); V.g.FillRectangle(&b, F(x), F(y), F(W), F(H)); }

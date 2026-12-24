@@ -70,6 +70,7 @@ Paint::Paint(std::vector<uint8_t> &out, int W, int H, bool mirrorX) : px(out), w
   if (mirrorX) CGContextTranslateCTM(C, W, 0), CGContextScaleCTM(C, -1, 1);
 }
 Paint::~Paint() { CGContextRelease(C); }
+void Paint::finish() { CGContextFlush(C); }
 void Paint::col(uint32_t rgb, float a) {
   CGFloat r = (rgb >> 16 & 255) / 255.0, g = (rgb >> 8 & 255) / 255.0, b = (rgb & 255) / 255.0;
   CGContextSetRGBFillColor(C, r, g, b, a), CGContextSetRGBStrokeColor(C, r, g, b, a);

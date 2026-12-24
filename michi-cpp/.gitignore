@@ -6,3 +6,5 @@ third_party/
 assets/*
 !assets/credits.txt
 !assets/logo/
+shots/
+run/

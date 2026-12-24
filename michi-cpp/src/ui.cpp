@@ -1,5 +1,6 @@
 #include "ui.h"
 #include <cmath>
+#include <filesystem>
 #include <unordered_map>
 namespace ui {
 bool ja = false;
@@ -13,23 +14,36 @@ static std::unordered_map<int, float> anim;
 static bool mouseMoved = false;
 bool pointer = false, hovering = false;
 
+#ifdef _WIN32
+// Windows has no narrow bold face of its own, so Segoe's letters are drawn a little narrower.
+static float narrow(const ImFont *f) { return f == heavy ? .84f : f == bold ? .86f : .98f; }
+#else
+static float narrow(const ImFont *) { return 1; }
+#endif
 void fonts() {
   auto &a = *ImGui::GetIO().Fonts;
-  const char *av = "/System/Library/Fonts/Avenir Next Condensed.ttc", *av2 = "/System/Library/Fonts/Avenir Next.ttc";
-  const char *j3 = "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc", *j6 = "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc", *j8 = "/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc";
-  auto make = [&](const char *file, int no, const char *jp) -> ImFont * {
+  auto make = [&](const char *file, int no, std::initializer_list<const char *> jp) -> ImFont * {
     ImFontConfig c;
     c.FontNo = (ImU32)no;
     c.OversampleH = 2;
-    ImFont *f = a.AddFontFromFileTTF(file, 24, &c);
+    ImFont *f = std::filesystem::exists(file) ? a.AddFontFromFileTTF(file, 24, &c) : nullptr;
     ImFontConfig m;
     m.MergeMode = true;
-    if (f) a.AddFontFromFileTTF(jp, 22, &m);
+    for (auto *j : jp)
+      if (f && std::filesystem::exists(j)) { a.AddFontFromFileTTF(j, 22, &m); break; }
     return f ? f : a.AddFontDefault();
   };
-  body = make(av2, 5, j3);
-  bold = make(av, 2, j6);
-  heavy = make(av, 9, j8);
+#ifdef _WIN32
+#define FONT(x) "C:/Windows/Fonts/" x
+  body = make(FONT("segoeui.ttf"), 0, {FONT("YuGothM.ttc"), FONT("meiryo.ttc"), FONT("msgothic.ttc")});
+  bold = make(FONT("segoeuib.ttf"), 0, {FONT("YuGothB.ttc"), FONT("meiryob.ttc"), FONT("msgothic.ttc")});
+  heavy = make(FONT("seguibli.ttf"), 0, {FONT("YuGothB.ttc"), FONT("meiryob.ttc"), FONT("msgothic.ttc")});
+#else
+  const char *av = "/System/Library/Fonts/Avenir Next Condensed.ttc", *av2 = "/System/Library/Fonts/Avenir Next.ttc";
+  body = make(av2, 5, {"/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"});
+  bold = make(av, 2, {"/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"});
+  heavy = make(av, 9, {"/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc"});
+#endif
 }
 void begin(float w, float h) {
   W = w, H = h, S = std::min(h / 900, w / 1300);
@@ -41,7 +55,18 @@ void begin(float w, float h) {
   if (pad.up || pad.down || pad.left || pad.right || pad.ok) pointer = false; // the keyboard is in use
 }
 ImDrawList *dl() { return ImGui::GetForegroundDrawList(); }
-ImVec2 size(ImFont *f, float px, const std::string &s, float wrap) { return f->CalcTextSizeA(px * S, FLT_MAX, wrap > 0 ? wrap * S : 0, s.c_str()); }
+ImVec2 size(ImFont *f, float px, const std::string &s, float wrap) {
+  float q = narrow(f);
+  ImVec2 z = f->CalcTextSizeA(px * S, FLT_MAX, wrap > 0 ? wrap * S / q : 0, s.c_str());
+  return {z.x * q, z.y};
+}
+static void letters(ImFont *f, float px, ImVec2 p, ImU32 c, const std::string &s, float w) {
+  float q = narrow(f);
+  int v0 = dl()->VtxBuffer.Size;
+  dl()->AddText(f, px * S, p, c, s.c_str(), nullptr, w / q);
+  if (q != 1)
+    for (int i = v0; i < dl()->VtxBuffer.Size; i++) dl()->VtxBuffer[i].pos.x = p.x + (dl()->VtxBuffer[i].pos.x - p.x) * q;
+}
 /** Japanese has no spaces: break its lines anywhere. */
 static std::string folded(ImFont *f, float px, const std::string &s, float wrap) {
   if (!ja || wrap <= 0) return s;
@@ -51,7 +76,7 @@ static std::string folded(ImFont *f, float px, const std::string &s, float wrap)
     unsigned char c = (unsigned char)s[i];
     if (c >= 0xf0) k = 4; else if (c >= 0xe0) k = 3; else if (c >= 0xc0) k = 2;
     std::string g = s.substr(i, k);
-    if (g != "。" && g != "、" && f->CalcTextSizeA(px * S, FLT_MAX, 0, (line + g).c_str()).x > wrap * S) out += line + "\n", line.clear();
+    if (g != "。" && g != "、" && size(f, px, line + g).x > wrap * S) out += line + "\n", line.clear();
     line += g;
     if (g == "\n") out += line, line.clear();
     i += k;
@@ -63,8 +88,8 @@ float text(ImFont *f, float px, float x, float y, ImU32 c, const std::string &s0
   ImVec2 z = size(f, px, s, wrap);
   ImVec2 p(std::floor(x * S - z.x * align), std::floor(y * S));
   float w = wrap > 0 ? wrap * S + 1 : 0;
-  if (shadow) dl()->AddText(f, px * S, {p.x + 1.5f * S, p.y + 2 * S}, IM_COL32(0, 0, 0, 150), s.c_str(), nullptr, w);
-  dl()->AddText(f, px * S, p, c, s.c_str(), nullptr, w);
+  if (shadow) letters(f, px, {p.x + 1.5f * S, p.y + 2 * S}, IM_COL32(0, 0, 0, 150), s, w);
+  letters(f, px, p, c, s, w);
   return z.y / S;
 }
 void panel(float x, float y, float w, float h, float r, float a, uint32_t c) {

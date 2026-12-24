@@ -56,7 +56,7 @@ struct DashState {
   int indicator = 0, lights = 0;
   bool blink = false, hand = false, belt = false, engine = true, flip = false;
   std::string line1, line2, clock;
-  std::function<void(void *cg, int w, int h)> map; // draws the little map
+  std::function<void(struct Paint &p, int w, int h)> map; // draws the little map
 };
 
 struct MyVehicle {

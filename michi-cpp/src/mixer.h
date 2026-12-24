@@ -1,5 +1,8 @@
+// The sounds themselves, worked out sample by sample; the same on every system.
+#pragma once
 #include "audio.h"
-#import <AVFoundation/AVFoundation.h>
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -7,7 +10,6 @@
 #include <random>
 #include <unordered_map>
 
-Sound sound;
 struct Profile { const char *id; int n; float fire[4]; float idle, rev; bool cvt; float pipe, muffler, open, tick, intake, turbo, hybrid, gain; };
 #define T3 3, {0, 1 / 3.f, 2 / 3.f, 0}
 #define T4 4, {0, .25f, .5f, .75f}
@@ -28,22 +30,6 @@ static const Profile &profileOf(const char *id) {
     if (!strcmp(p.id, id)) return p;
   return ENGINES[0];
 }
-const char *engineOfVehicle(const std::string &v) {
-  static const std::unordered_map<std::string, const char *> M = {{"compact-rhd", "small"}, {"kei-wagon", "kei"}, {"sedan-fr", "sedan"}, {"minivan", "sedan"}, {"sports-fr", "sports"}, {"suv", "hybrid"}, {"wagon", "small"}, {"kei-truck", "kei"}, {"kei-van", "kei"}, {"hybrid", "hybrid"}, {"taxi", "sedan"}, {"kei-sport", "keiTurbo"}, {"scooter", "scooter"}, {"motorcycle", "twin"}, {"sport-1000", "superbike"}, {"cruiser-1300", "bigbike"}};
-  auto i = M.find(v);
-  return i == M.end() ? "small" : i->second;
-}
-const char *engineOfStyle(const std::string &s) {
-  static const std::unordered_map<std::string, const char *> M = {{"kei", "kei"}, {"sedan", "sedan"}, {"liftback", "hybrid"}, {"scooter", "scooter"}, {"motorcycle", "twin"}, {"sport", "superbike"}, {"cruiser", "bigbike"}};
-  auto i = M.find(s);
-  return i == M.end() ? "small" : i->second;
-}
-float soundRpm(const char *e, float rpm, float th, float kmh) {
-  auto &p = profileOf(e);
-  if (p.cvt) return p.idle + std::min(1.f, kmh / 6 + th * .6f) * (2300 + th * 2700) + kmh * 18;
-  return p.idle + std::max(0.f, rpm - 800) * p.rev;
-}
-
 static constexpr float TAU = 6.2831853f;
 /** Gas pulses from each cylinder, a pipe that rings, a muffler, the intake and the valve gear. */
 struct Engine {
@@ -315,163 +301,12 @@ struct Mixer {
     std::erase_if(tones, [&](const Tone &x) { return now > x.at + x.dur; });
   }
 };
-static Mixer mix;
-static AVAudioEngine *engine;
-static NSString *voiceDir;
+extern Mixer mix;
 
-@interface Voice : NSObject <AVAudioPlayerDelegate>
-@property NSMutableArray<NSURL *> *queue;
-@property AVAudioPlayer *player;
-@property AVSpeechSynthesizer *synth;
-@property AVAudioPlayer *person;
-@property int turn;
-@end
-@implementation Voice
-- (instancetype)init {
-  self = [super init];
-  _queue = [NSMutableArray new];
-  _synth = [AVSpeechSynthesizer new];
-  return self;
-}
-- (void)next {
-  if (!_queue.count) return;
-  NSURL *u = _queue.firstObject;
-  [_queue removeObjectAtIndex:0];
-  _player = [[AVAudioPlayer alloc] initWithContentsOfURL:u error:nil];
-  _player.delegate = self;
-  _player.volume = sound.voiceVolume;
-  [_player play];
-}
-- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)p successfully:(BOOL)ok {
-  if (p != _player) return;
-  int turn = _turn;
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 180 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ if (turn == self->_turn) [self next]; });
-}
-- (BOOL)busy { return _player.playing || _queue.count || _synth.speaking; }
-- (void)stop {
-  _turn++;
-  [_queue removeAllObjects];
-  [_player stop];
-  [_synth stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
-}
-@end
-static Voice *voice;
-
-void Sound::init(const std::string &assets) {
-  @autoreleasepool {
-    voiceDir = [@(assets.c_str()) stringByAppendingPathComponent:@"voice"];
-    voice = [Voice new];
-    engine = [AVAudioEngine new];
-    double sr = [engine.outputNode outputFormatForBus:0].sampleRate;
-    if (sr < 8000) sr = 44100;
-    mix.rate = (float)sr;
-    AVAudioFormat *fm = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:sr channels:2];
-    AVAudioSourceNode *src = [[AVAudioSourceNode alloc] initWithFormat:fm renderBlock:^OSStatus(BOOL *, const AudioTimeStamp *, AVAudioFrameCount n, AudioBufferList *o) {
-      float *l = (float *)o->mBuffers[0].mData, *r = o->mNumberBuffers > 1 ? (float *)o->mBuffers[1].mData : l;
-      mix.render(l, r, n);
-      return noErr;
-    }];
-    [engine attachNode:src];
-    [engine connect:src to:engine.mainMixerNode format:fm];
-    if (getenv("MICHI_LOG")) // a check: how loud is it?
-      [engine.mainMixerNode installTapOnBus:0 bufferSize:48000 format:nil block:^(AVAudioPCMBuffer *b, AVAudioTime *) {
-        float top = 0, sum = 0;
-        for (AVAudioFrameCount i = 0; i < b.frameLength; i++) { float v = b.floatChannelData[0][i]; top = std::max(top, std::abs(v)), sum += v * v; }
-        fprintf(stderr, "sound level %.3f, peak %.3f\n", std::sqrt(sum / std::max(1u, b.frameLength)), top);
-      }];
-    NSError *e = nil;
-    if (![engine startAndReturnError:&e]) fprintf(stderr, "sound: %s\n", e.localizedDescription.UTF8String);
-    [NSNotificationCenter.defaultCenter addObserverForName:AVAudioEngineConfigurationChangeNotification object:engine queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *) { [engine startAndReturnError:nil]; }];
-  }
-}
-void Sound::update(const Frame &f, float vol, bool eng, bool fx) {
-  std::lock_guard<std::mutex> g(mix.m);
-  mix.f = f, mix.volume = vol, mix.engineSound = eng, mix.effects = fx;
-}
-void Sound::impact(float v) {
-  std::lock_guard<std::mutex> g(mix.m);
-  float k = std::min(1.f, v / 8);
-  mix.burst(mix.now, .35f + k * .3f, .3f + k * .7f, 500 + k * 900, 0);
-  mix.tone(mix.now, 90, 45, .25f, .25f + k * .4f);
-}
-void Sound::kerb(float v) {
-  std::lock_guard<std::mutex> g(mix.m);
-  float k = std::min(1.f, .25f + v / 10);
-  mix.tone(mix.now, 82, 44, .16f, .55f * k, 0, 4), mix.burst(mix.now, .09f, .45f * k, 260, 0);
-  mix.burst(mix.now + .015, .05f, .12f * k, 1900, 1, 2); // something rattles
-}
-void Sound::logo() {
-  std::lock_guard<std::mutex> g(mix.m);
-  double t = mix.now + .15;
-  mix.drum(mix.fresh, t, .5f), mix.drum(mix.fresh, t + .84, .34f);
-  mix.pluck(mix.fresh, t + .02, 440, .20f, 2), mix.pluck(mix.fresh, t + .28, 587.33f, .20f, 2), mix.pluck(mix.fresh, t + .84, 880, .24f, 2.6f), mix.pluck(mix.fresh, t + .86, 440, .10f, 2.6f);
-  for (auto [m, v] : {std::pair{1.f, .05f}, {2.41f, .025f}, {3.9f, .012f}}) mix.fresh.push_back({t + .84, 1760 * m, 1760 * m, 2.4f, v, 6, 0, 0, {}, 0}); // a small temple bell
-}
-void Sound::click(int kind) {
-  std::lock_guard<std::mutex> g(mix.m);
-  double t = mix.now;
-  if (kind == 0) mix.tone(t, 880, 900, .04f, .05f, 1);
-  if (kind == 1) mix.tone(t, 660, 660, .06f, .10f, 1), mix.tone(t + .05, 990, 990, .10f, .10f, 1);
-  if (kind == 2) mix.tone(t, 784, 784, .12f, .12f, 1), mix.tone(t + .11, 988, 988, .12f, .12f, 1), mix.tone(t + .22, 1318, 1318, .28f, .12f, 1);
-  if (kind == 4) mix.tone(t, 1175, 1175, .16f, .13f, 1), mix.tone(t + .14, 880, 880, .30f, .13f, 1); // ding-dong: listen
-  if (kind == 5) mix.tone(t, 1960, 1960, .07f, .07f, 1), mix.tone(t + .12, 1960, 1960, .07f, .07f, 1);
-  if (kind == 6) for (int i = 0; i < 3; i++) for (float m : {1.f, 2.76f}) mix.tone(t + i * .075, (1568 + 330 * i) * m, (1568 + 330 * i) * m, .34f, m > 2 ? .05f : .13f, 0, 5);
-  if (kind == 7) mix.pluck(mix.fresh, t, 587.33f, .16f, .9f), mix.pluck(mix.fresh, t + .14, 880, .16f, 1.1f);
-  if (kind == 3) mix.tone(t, 330, 300, .16f, .13f, 1), mix.tone(t + .15, 247, 220, .26f, .13f, 1);
-}
-static NSString *sub(NSString *s, const char *re, NSString *to) {
-  return [[NSRegularExpression regularExpressionWithPattern:@(re) options:0 error:nil] stringByReplacingMatchesInString:s options:0 range:NSMakeRange(0, s.length) withTemplate:to];
-}
-/** The same tidying as the recordings were made with, so that every sentence finds its clip. */
-static NSString *speakable(NSString *s, bool ja) {
-  if (!ja) s = sub(s, "止まれ(?= sign)", @"stop"), s = sub(s, "止まれ", @"the stop sign");
-  s = sub(s, "(\\d)\\s*[–-]\\s*(\\d)", ja ? @"$1から$2" : @"$1 to $2");
-  s = sub(s, "(\\d)\\s*km/h", ja ? @"$1キロ" : @"$1 kilometres per hour");
-  s = sub(s, "(\\d)\\s*m\\b", ja ? @"$1メートル" : @"$1 metres");
-  s = sub(s, "[（(][^）)]*[）)]", @"");
-  s = sub(s, "[▶◀★☆✓•]", @"");
-  s = sub(s, "\\s*[—–]\\s*", ja ? @"、" : @", ");
-  if (!ja) s = sub(s, "[\\u3000-\\u9fff]+", @"");
-  s = sub(s, "\\s{2,}", @" ");
-  s = sub(s, "\\s+([.,!?])", @"$1");
-  return [s stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-}
-void Sound::say(const std::string &text, bool ja, bool urgent) {
-  if (!voice || voiceVolume <= 0) return;
-  @autoreleasepool {
-    NSString *s = speakable(@(text.c_str()), ja);
-    s = ja ? sub(s, "([。！？])\\s*", @"$1\n") : sub(s, "([.!?])\\s+", @"$1\n");
-    if (urgent) [voice stop];
-    if (voice.queue.count > 3) [voice.queue removeAllObjects];
-    NSMutableArray *clips = [NSMutableArray new];
-    bool all = true;
-    for (NSString *l in [s componentsSeparatedByString:@"\n"]) {
-      NSString *p = [l stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-      if (!p.length) continue;
-      uint32_t h = 2166136261u;
-      for (const char *c = p.UTF8String; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
-      NSString *path = [voiceDir stringByAppendingFormat:@"/%s/%08x.mp3", ja ? "ja" : "en", h];
-      if ([NSFileManager.defaultManager fileExistsAtPath:path]) [clips addObject:[NSURL fileURLWithPath:path]];
-      else all = false;
-    }
-    if (all && clips.count) {
-      BOOL idle = !voice.busy;
-      [voice.queue addObjectsFromArray:clips];
-      if (idle) [voice next];
-    } else {
-      if (getenv("MICHI_LOG")) fprintf(stderr, "no clip: %s\n", s.UTF8String);
-      AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:s];
-      u.voice = [AVSpeechSynthesisVoice voiceWithLanguage:ja ? @"ja-JP" : @"en-GB"];
-      u.volume = voiceVolume;
-      [voice.synth speakUtterance:u];
-    }
-  }
-}
-void Sound::person(const std::string &clip) {
-  if (!voice) return;
-  NSURL *u = [NSURL fileURLWithPath:[voiceDir stringByAppendingFormat:@"/people/%s.mp3", clip.c_str()]];
-  voice.person = [[AVAudioPlayer alloc] initWithContentsOfURL:u error:nil];
-  voice.person.volume = voiceVolume;
-  [voice.person play];
-}
-void Sound::hush() { [voice stop]; }
+// The system's side: audio_mac.mm, audio_win.cpp
+void audioStart(); // calls mix.render from now on
+void voiceStop();
+void voiceQueue(const std::vector<std::string> &files); // one after the other
+void voiceSpeak(const std::string &text, bool ja);      // no recording: the system's own voice
+size_t voiceWaiting();
+void personPlay(const std::string &file);

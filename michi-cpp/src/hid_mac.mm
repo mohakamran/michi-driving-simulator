@@ -8,25 +8,7 @@ static IOHIDManagerRef manager;
 static std::map<IOHIDDeviceRef, sim::RawPad> pads;
 static std::map<IOHIDDeviceRef, int> springs;
 
-static void set(sim::RawPad &p, IOHIDElementRef e, CFIndex raw) {
-  int page = (int)IOHIDElementGetUsagePage(e), use = (int)IOHIDElementGetUsage(e);
-  if (page == kHIDPage_Button) {
-    if (use >= 1 && use <= sim::HAT) p.button[use - 1] = raw != 0;
-    return;
-  }
-  CFIndex lo = IOHIDElementGetLogicalMin(e), hi = IOHIDElementGetLogicalMax(e);
-  if (hi <= lo) return;
-  if (page == kHIDPage_GenericDesktop && use == kHIDUsage_GD_Hatswitch) {
-    CFIndex n = hi - lo + 1, k = raw - lo; // clockwise from the top in 4 or 8 steps; anything else: let go
-    bool in = k >= 0 && k < n;
-    int d = in ? (int)(k * 8 / n) : -1;
-    p.button[sim::HAT] = in && (d == 7 || d <= 1), p.button[sim::HAT + 1] = in && d >= 1 && d <= 3, p.button[sim::HAT + 2] = in && d >= 3 && d <= 5, p.button[sim::HAT + 3] = in && d >= 5;
-    return;
-  }
-  int a = page == kHIDPage_GenericDesktop ? use - kHIDUsage_GD_X : page == kHIDPage_Simulation ? (use == 0xC4 ? 10 : use == 0xC5 ? 11 : use == 0xC6 ? 12 : use == 0xC8 ? 13 : -1) : -1;
-  if (a < 0 || a >= sim::AXES || a == 9) return;
-  p.axis[a] = (float)(((double)raw - (double)lo) / (double)(hi - lo) * 2 - 1), p.has[a] = true;
-}
+static void set(sim::RawPad &p, IOHIDElementRef e, CFIndex raw) { sim::padInput(p, (int)IOHIDElementGetUsagePage(e), (int)IOHIDElementGetUsage(e), raw, IOHIDElementGetLogicalMin(e), IOHIDElementGetLogicalMax(e)); }
 static void add(void *, IOReturn, void *, IOHIDDeviceRef d) {
   auto num = [&](CFStringRef k) { NSNumber *n = (__bridge NSNumber *)IOHIDDeviceGetProperty(d, k); return n.intValue; };
   sim::RawPad p;

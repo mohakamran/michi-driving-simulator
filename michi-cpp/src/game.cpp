@@ -1,13 +1,15 @@
 #include "game.h"
 #include <map>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <random>
 using namespace ui;
 using sim::Say;
 
-void screenMap(void *ctx, int w, int h, const sim::Drive &d);
+struct Paint;
+void screenMap(Paint &p, int w, int h, const sim::Drive &d);
 static std::string I(double v) { return std::to_string((long)std::lround(v)); }
 [[maybe_unused]] static std::string yen(int v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return (ui::ja ? s + "円" : "¥" + s); }
 static uint32_t hexOf(const std::string &s) { return s.size() == 7 ? (uint32_t)strtoul(s.c_str() + 1, nullptr, 16) : 0xffffff; }
@@ -25,10 +27,18 @@ int Game::placeOf(const std::string &id) {
   return 0;
 }
 
-// ── Settings kept on this Mac ──────────────────────────────────────────────
+// ── Settings kept on this computer ──────────────────────────────────────────────
 
+static std::string home(const char *var, const char *rest) { auto *h = getenv(var); return std::string(h ? h : ".") + rest; }
+#ifdef _WIN32
+static std::string settingsDir() { return home("APPDATA", "/MICHI"); }
+static std::string picturesDir() { return home("USERPROFILE", "/Pictures/MICHI"); }
+#else
+static std::string settingsDir() { return home("HOME", "/Library/Application Support/MICHI"); }
+static std::string picturesDir() { return home("HOME", "/Pictures/MICHI"); }
+#endif
 static std::string settingsFile() {
-  std::string dir = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/Library/Application Support/MICHI";
+  std::string dir = settingsDir();
   if (auto *e = getenv("MICHI_SETTINGS")) return e;
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);
@@ -235,9 +245,9 @@ void Game::key(Key k, bool down) {
   if (loading()) return;
   if (k == Key::Shot) {
     std::error_code ec;
-    std::string dir = std::string(getenv("HOME")) + "/Pictures/MICHI";
+    std::string dir = picturesDir();
     std::filesystem::create_directories(dir, ec);
-    shot = dir + "/michi-" + I(nowSeconds()) + ".png";
+    shot = dir + "/michi-" + std::to_string((long long)std::time(nullptr)) + ".png";
     toast({"写真を保存しました（ピクチャ › MICHI）", "Picture saved (Pictures › MICHI)"}, 1);
     return;
   }
@@ -536,7 +546,7 @@ void Game::updateWorld(float dt, float alpha) {
       s.line1 = r ? r->name : ui::t(MAPS[placeNow].name);
       s.line2 = ui::t("Free drive", "自由走行");
     }
-    s.map = [&](void *cg, int w, int h) { screenMap(cg, w, h, q); };
+    s.map = [&](Paint &p, int w, int h) { screenMap(p, w, h, q); };
     mine.dash(s);
   }
 }

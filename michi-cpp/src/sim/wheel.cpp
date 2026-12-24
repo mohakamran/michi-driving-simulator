@@ -193,4 +193,21 @@ const char *actName(Act a, bool ja) {
       {"Shifter: 1st gear", "シフター：1速"}, {"Shifter: 2nd gear", "シフター：2速"}, {"Shifter: 3rd gear", "シフター：3速"}, {"Shifter: 4th gear", "シフター：4速"}, {"Shifter: 5th gear", "シフター：5速"}, {"Shifter: 6th gear", "シフター：6速"}, {"Shifter: reverse", "シフター：後退"}};
   return N[(int)a][ja];
 }
+void padInput(RawPad &p, int page, int use, long raw, long lo, long hi) {
+  if (page == 9) { // buttons
+    if (use >= 1 && use <= HAT) p.button[use - 1] = raw != 0;
+    return;
+  }
+  if (hi <= lo) return;
+  if (page == 1 && use == 0x39) { // the hat: clockwise from the top in 4 or 8 steps; anything else: let go
+    long n = hi - lo + 1, k = raw - lo;
+    bool in = k >= 0 && k < n;
+    int d = in ? (int)(k * 8 / n) : -1;
+    p.button[HAT] = in && (d == 7 || d <= 1), p.button[HAT + 1] = in && d >= 1 && d <= 3, p.button[HAT + 2] = in && d >= 3 && d <= 5, p.button[HAT + 3] = in && d >= 5;
+    return;
+  }
+  int a = page == 1 ? use - 0x30 : page == 2 ? (use == 0xC4 ? 10 : use == 0xC5 ? 11 : use == 0xC6 ? 12 : use == 0xC8 ? 13 : -1) : -1;
+  if (a < 0 || a >= AXES || a == 9) return;
+  p.axis[a] = (float)(((double)raw - (double)lo) / (double)(hi - lo) * 2 - 1), p.has[a] = true;
+}
 } // namespace sim

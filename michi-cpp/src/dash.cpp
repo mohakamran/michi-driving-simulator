@@ -1,56 +1,9 @@
 // The instruments and the centre screen, drawn live into textures.
 #include "actors.h"
-#import <Cocoa/Cocoa.h>
-#import <CoreText/CoreText.h>
+#include "platform.h"
+#include <cmath>
+#include <cstring>
 
-struct Paint {
-  CGContextRef c;
-  int w, h;
-  Paint(std::vector<uint8_t> &px, int W, int H, bool mirrorX) : w(W), h(H) {
-    px.assign((size_t)(W * H * 4), 0);
-    static CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    c = CGBitmapContextCreate(px.data(), (size_t)W, (size_t)H, 8, (size_t)W * 4, cs, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGContextTranslateCTM(c, 0, H);
-    CGContextScaleCTM(c, 1, -1);
-    if (mirrorX) CGContextTranslateCTM(c, W, 0), CGContextScaleCTM(c, -1, 1);
-  }
-  ~Paint() { CGContextRelease(c); }
-  void col(uint32_t rgb, float a = 1) {
-    CGFloat r = (rgb >> 16 & 255) / 255.0, g = (rgb >> 8 & 255) / 255.0, b = (rgb & 255) / 255.0;
-    CGContextSetRGBFillColor(c, r, g, b, a), CGContextSetRGBStrokeColor(c, r, g, b, a);
-  }
-  void rect(double x, double y, double W, double H) { CGContextFillRect(c, CGRectMake(x, y, W, H)); }
-  void line(double x0, double y0, double x1, double y1, double lw) {
-    CGContextSetLineWidth(c, lw);
-    CGContextMoveToPoint(c, x0, y0), CGContextAddLineToPoint(c, x1, y1), CGContextStrokePath(c);
-  }
-  void arc(double x, double y, double r, double a, double b, double lw) {
-    CGContextSetLineWidth(c, lw);
-    CGContextAddArc(c, x, y, r, a, b, 0), CGContextStrokePath(c);
-  }
-  void disc(double x, double y, double r) { CGContextFillEllipseInRect(c, CGRectMake(x - r, y - r, 2 * r, 2 * r)); }
-  /** align −1 left, 0 centre, 1 right; y = middle of the letters. */
-  void text(const std::string &t, double x, double y, double size, uint32_t rgb, bool bold = true, int align = 0, double maxW = 0) {
-    static std::unordered_map<int, CTFontRef> fonts;
-    int key = (int)(size * 2) * 2 + bold;
-    CTFontRef &f = fonts[key];
-    if (!f) f = CTFontCreateUIFontForLanguage(bold ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem, size, nullptr);
-    NSColor *cl = [NSColor colorWithSRGBRed:(rgb >> 16 & 255) / 255.0 green:(rgb >> 8 & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1];
-    NSString *str = @(t.c_str());
-    NSAttributedString *s = [[NSAttributedString alloc] initWithString:str ? str : @"" attributes:@{(id)kCTFontAttributeName : (__bridge id)f, (id)kCTForegroundColorAttributeName : (__bridge id)cl.CGColor}];
-    CTLineRef l = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)s);
-    CGFloat as, ds;
-    double tw = CTLineGetTypographicBounds(l, &as, &ds, nullptr), k = maxW > 0 && tw > maxW ? maxW / tw : 1;
-    CGContextSaveGState(c);
-    CGContextTranslateCTM(c, x - (align + 1) * 0.5 * tw * k, y + CTFontGetCapHeight(f) / 2);
-    CGContextScaleCTM(c, k, -1);
-    CGContextSetTextMatrix(c, CGAffineTransformIdentity);
-    CGContextSetTextPosition(c, 0, 0);
-    CTLineDraw(l, c);
-    CGContextRestoreGState(c);
-    CFRelease(l);
-  }
-};
 static void upload(Texture *t, const std::vector<uint8_t> &px, int w, int h) {
   size_t n = px.size();
   void *c = malloc(n);
@@ -60,7 +13,7 @@ static void upload(Texture *t, const std::vector<uint8_t> &px, int w, int h) {
 static std::string N(double v) { return std::to_string((int)std::lround(v)); }
 
 void MyVehicle::dash(const DashState &s) {
-  @autoreleasepool {
+  {
     const Json &th = pack->extra()["theme"];
     std::string style = th["cluster"].str(), hex = th["accent"].str();
     uint32_t accent = hex.size() == 7 ? (uint32_t)strtoul(hex.c_str() + 1, nullptr, 16) : 0x35c5ff;
@@ -121,7 +74,7 @@ void MyVehicle::dash(const DashState &s) {
       double ay = style == "sport" ? 70 : 0, ax = style == "sport" ? 200 : 70;
       auto arrow = [&](double x, int d, bool on) {
         p.col(on ? 0x2ee06d : 0x16301f);
-        CGContextMoveToPoint(p.c, x + d * 18, 26 + ay), CGContextAddLineToPoint(p.c, x, 12 + ay), CGContextAddLineToPoint(p.c, x, 40 + ay), CGContextFillPath(p.c);
+        p.poly({{x + d * 18, 26 + ay}, {x, 12 + ay}, {x, 40 + ay}});
         p.rect(d > 0 ? x - 14 : x, 21 + ay, 14, 10);
       };
       arrow(W / 2 - ax, -1, s.indicator == 1 && s.blink), arrow(W / 2 + ax, 1, s.indicator == 2 && s.blink);
@@ -134,7 +87,7 @@ void MyVehicle::dash(const DashState &s) {
       if (!th["screen"].b()) p.col(0x0b1a10), p.rect(0, 0, sw, sh), p.text("RADIO", sw / 2, sh / 2, 90, 0x7dff9a);
       else {
         p.col(0x2f3a2f), p.rect(0, 0, sw, sh);
-        if (s.map) CGContextSaveGState(p.c), s.map(p.c, sw, sh), CGContextRestoreGState(p.c);
+        if (s.map) p.save(), s.map(p, sw, sh), p.restore();
         p.col(0x081834, .92f), p.rect(0, 0, sw, s.line2.empty() ? 36 : 62);
         p.text(s.line1, 14, s.line2.empty() ? 18 : 21, 24, 0xffffff, true, -1, sw - 28);
         if (!s.line2.empty()) p.text(s.line2, 14, 47, 17, 0xb9d3f5, false, -1, sw - 28);
@@ -145,30 +98,21 @@ void MyVehicle::dash(const DashState &s) {
 }
 
 /** The little road map, for the centre screen: roads round the car, its direction pointing up. */
-void screenMap(void *ctx, int w, int h, const sim::Drive &d) {
-  auto c = (CGContextRef)ctx;
-  double k = 1.5, yaw = d.car.yaw;
-  CGContextTranslateCTM(c, w / 2.0, h * .68);
-  CGContextScaleCTM(c, k, k);
-  // left (+x) must point left on the screen, forward up
-  CGContextRotateCTM(c, yaw);
-  auto P = [&](sim::Vec2 v) { return CGPointMake(-(v.x - d.car.pos.x), -(v.z - d.car.pos.z)); };
-  CGContextSetLineCap(c, kCGLineCapRound);
+void screenMap(Paint &p, int w, int h, const sim::Drive &d) {
+  double yaw = d.car.yaw;
+  p.move(w / 2.0, h * .68), p.scale(1.5);
+  p.turn(yaw); // left (+x) must point left on the screen, forward up
+  auto P = [&](sim::Vec2 v) { return Paint::P{-(v.x - d.car.pos.x), -(v.z - d.car.pos.z)}; };
   for (auto &a : d.map->water) {
-    CGContextSetRGBFillColor(c, .32, .55, .78, 1);
-    CGPoint p = P({a[0], a[2]}), q = P({a[1], a[3]});
-    CGContextFillRect(c, CGRectStandardize(CGRectMake(p.x, p.y, q.x - p.x, q.y - p.y)));
+    p.col(0x528cc7);
+    auto q = P({a[0], a[2]}), r = P({a[1], a[3]});
+    p.rect(std::min(q.x, r.x), std::min(q.y, r.y), std::abs(q.x - r.x), std::abs(q.y - r.y));
   }
   for (int pass = 0; pass < 2; pass++)
     for (auto &r : d.map->roads) {
-      sim::Vec2 e = r.fullStart + r.dir * r.fullLength;
-      CGPoint a = P(r.fullStart), b = P(e);
-      CGContextSetLineWidth(c, r.halfWidth * 2 + (pass ? 0 : 3));
-      if (pass) CGContextSetRGBStrokeColor(c, .93, .93, .90, 1);
-      else CGContextSetRGBStrokeColor(c, .18, .22, .2, 1);
-      CGContextMoveToPoint(c, a.x, a.y), CGContextAddLineToPoint(c, b.x, b.y), CGContextStrokePath(c);
+      auto a = P(r.fullStart), b = P(r.fullStart + r.dir * r.fullLength);
+      p.col(pass ? 0xededE6 : 0x2e3833), p.line(a.x, a.y, b.x, b.y, r.halfWidth * 2 + (pass ? 0 : 3), true);
     }
-  CGContextRotateCTM(c, -yaw);
-  CGContextSetRGBFillColor(c, .95, .2, .15, 1);
-  CGContextMoveToPoint(c, 0, -7), CGContextAddLineToPoint(c, 5, 6), CGContextAddLineToPoint(c, 0, 3), CGContextAddLineToPoint(c, -5, 6), CGContextFillPath(c);
+  p.turn(-yaw);
+  p.col(0xf23326), p.poly({{0, -7}, {5, 6}, {0, 3}, {-5, 6}});
 }

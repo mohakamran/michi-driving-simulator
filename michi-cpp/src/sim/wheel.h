@@ -84,4 +84,6 @@ private:
   void next(Step s) { step = s, seen.clear(); }
 };
 const char *actName(Act a, bool ja);
+/** One value as USB reports it: usage page and usage, the number, its range. The same on every system. */
+void padInput(RawPad &p, int page, int use, long raw, long lo, long hi);
 } // namespace sim

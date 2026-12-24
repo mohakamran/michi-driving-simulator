@@ -1,9 +1,10 @@
 #include "gfx.h"
 #include "imgui.h"
-#import <CoreGraphics/CoreGraphics.h>
-#import <Foundation/Foundation.h>
-#import <ImageIO/ImageIO.h>
+#include "platform.h"
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <filament/Options.h>
 #include <filament/ToneMapper.h>
@@ -12,11 +13,12 @@
 #include <ktxreader/Ktx1Reader.h>
 #include <random>
 #include <sstream>
+#include <thread>
 
 Gfx G;
 using utils::EntityManager;
 
-double nowSeconds() { return CFAbsoluteTimeGetCurrent(); }
+double nowSeconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 std::string readFile(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
   std::string s((std::istreambuf_iterator<char>(f)), {});
@@ -36,7 +38,7 @@ void Gfx::init(void *layer, uint32_t w, uint32_t h, const std::string &dir) {
   assets = dir;
   width = w;
   height = h;
-  engine = Engine::create(Engine::Backend::METAL);
+  engine = Engine::create(pickBackend());
   engine->setAutomaticInstancingEnabled(true);
   renderer = engine->createRenderer();
   swap = layer ? engine->createSwapChain(layer) : engine->createSwapChain(w, h, SwapChain::CONFIG_READABLE);
@@ -177,39 +179,7 @@ Texture *Gfx::blank(uint32_t w, uint32_t h, bool srgb, int levels) {
   return Texture::Builder().width(w).height(h).levels((uint8_t)levels).sampler(Texture::Sampler::SAMPLER_2D).usage(Texture::Usage::DEFAULT | (levels > 1 ? Texture::Usage::GEN_MIPMAPPABLE : Texture::Usage::DEFAULT)).format(srgb ? Texture::InternalFormat::SRGB8_A8 : Texture::InternalFormat::RGBA8).build(*engine);
 }
 
-struct Picture {
-  uint32_t w = 0, h = 0;
-  uint8_t *px = nullptr;
-};
-static Picture decode(const std::string &path) {
-  Picture p;
-  @autoreleasepool {
-    NSURL *u = [NSURL fileURLWithPath:@(path.c_str())];
-    CGImageSourceRef s = CGImageSourceCreateWithURL((__bridge CFURLRef)u, nullptr);
-    if (!s) return p;
-    CGImageRef im = CGImageSourceCreateImageAtIndex(s, 0, nullptr);
-    CFRelease(s);
-    if (!im) return p;
-    p.w = (uint32_t)CGImageGetWidth(im);
-    p.h = (uint32_t)CGImageGetHeight(im);
-    p.px = (uint8_t *)calloc(p.w * p.h, 4);
-    CGColorSpaceRef cs = CGImageGetColorSpace(im); // the numbers as they are: no colour conversion
-    CGColorSpaceRef rgb = cs && CGColorSpaceGetModel(cs) == kCGColorSpaceModelRGB ? CGColorSpaceRetain(cs) : CGColorSpaceCreateDeviceRGB();
-    CGContextRef c = CGBitmapContextCreate(p.px, p.w, p.h, 8, p.w * 4, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGContextSetBlendMode(c, kCGBlendModeCopy);
-    CGContextDrawImage(c, CGRectMake(0, 0, p.w, p.h), im);
-    CGContextRelease(c);
-    CGColorSpaceRelease(rgb);
-    CGImageRelease(im);
-    for (size_t i = 0; i < (size_t)p.w * p.h; i++) {
-      uint8_t *q = p.px + i * 4;
-      if (q[3] && q[3] < 255)
-        for (int k = 0; k < 3; k++) q[k] = (uint8_t)std::min(255, q[k] * 255 / q[3]);
-    }
-  }
-  return p;
-}
-static Texture *upload(Gfx &g, Picture &p, bool srgb) {
+static Texture *upload(Gfx &g, PixelMap &p, bool srgb) {
   int levels = 1 + (int)std::floor(std::log2(std::max(p.w, p.h)));
   Texture *t = g.blank(p.w, p.h, srgb, levels);
   t->setImage(*g.engine, 0, Texture::PixelBufferDescriptor(p.px, (size_t)p.w * p.h * 4, Texture::Format::RGBA, Texture::Type::UBYTE, [](void *b, size_t, void *) { free(b); }));
@@ -228,11 +198,15 @@ void Gfx::preload(const std::vector<std::pair<std::string, bool>> &files) {
   // Decoded on all cores, a handful at a time (each picture is large until the graphics chip has it).
   for (size_t b = 0; b < need.size(); b += 16) {
     size_t n = std::min<size_t>(16, need.size() - b);
-    std::vector<Picture> pics(n);
-    Picture *out = pics.data();
+    std::vector<PixelMap> pics(n);
+    PixelMap *out = pics.data();
     const auto *in = need.data() + b;
     const std::string &dir = assets;
-    dispatch_apply(n, DISPATCH_APPLY_AUTO, ^(size_t i) { out[i] = decode(dir + "/" + in[i].first); });
+    std::atomic<size_t> turn{0};
+    std::vector<std::thread> team;
+    for (size_t k = 0; k < std::min<size_t>(n, std::max(2u, std::thread::hardware_concurrency())); k++)
+      team.emplace_back([&] { for (size_t i; (i = turn++) < n;) out[i] = decodePixels(dir + "/" + in[i].first); });
+    for (auto &t : team) t.join();
     for (size_t i = 0; i < n; i++) {
       if (!pics[i].px) { logLine("missing picture %s", need[b + i].first.c_str()); textures[need[b + i].first + (need[b + i].second ? "|s" : "|l")] = white; continue; }
       textures[need[b + i].first + (need[b + i].second ? "|s" : "|l")] = upload(*this, pics[i], need[b + i].second);
@@ -620,7 +594,7 @@ void Gfx::setEnv(const Env &e) {
   auto &lm = engine->getLightManager();
   auto li = lm.getInstance(sun);
   float3 dir, col(1, 0.93f, 0.82f);
-  float lux, iblK, ev = 0;
+  float lux, ev = 0;
   if (night) {
     float dark = 1.25f - e.darkness;
     sky(clear ? "night" : "overcast", clear ? 1.5f * dark : 2.2f * dark, 1, 0);
@@ -750,25 +724,6 @@ void Gfx::backCamera(float x, float y, float w, float h, float3 at, float3 dir, 
 
 // ── One frame ──────────────────────────────────────────────────────────────
 
-static void savePng(const std::string &path, uint8_t *px, uint32_t w, uint32_t h) {
-  @autoreleasepool {
-    for (size_t i = 0; i < (size_t)w * h; i++) px[i * 4 + 3] = 255;
-    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef c = CGBitmapContextCreate(px, w, h, 8, w * 4, cs, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGImageRef im = CGBitmapContextCreateImage(c);
-    bool jpg = path.size() > 4 && path.substr(path.size() - 4) == ".jpg";
-    CGImageDestinationRef d = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:@(path.c_str())], jpg ? CFSTR("public.jpeg") : CFSTR("public.png"), 1, nullptr);
-    if (d) {
-      CGImageDestinationAddImage(d, im, (__bridge CFDictionaryRef) @{(id)kCGImageDestinationLossyCompressionQuality : @0.9});
-      CGImageDestinationFinalize(d);
-      CFRelease(d);
-    }
-    CGImageRelease(im);
-    CGContextRelease(c);
-    CGColorSpaceRelease(cs);
-  }
-}
-
 bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, const std::string *shot) {
   float t = (float)std::fmod(time, 3600.0);
   for (auto *m : envInstances) {
@@ -797,7 +752,7 @@ bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, c
                                                                              [](void *b, size_t, void *u) {
                                                                                auto *q = (Shot *)u;
                                                                                auto *px = (uint8_t *)b;
-                                                                               savePng(q->path, px, q->w, q->h);
+                                                                               savePixels(q->path, px, q->w, q->h);
                                                                                free(b);
                                                                                delete q;
                                                                              },

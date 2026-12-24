@@ -80,7 +80,7 @@ void Game::menuMain() {
   if (card(x + hw + 14, y, hw, 88, Ic::Gear, t("OPTIONS", "設定"), t("Picture and sound", "画質・音・教官"), VIOLET, 0xd355ff)) go(Screen::Options);
   y += 102;
   if (card(x, y, hw, 88, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) go(Screen::Controls);
-  if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), t("Back to your Mac", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
+  if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), t("Back to the desktop", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
   // The vehicle you will drive, and the day
   float w = W / S, h = H / S, pw = 430, px = w - pw - 40, py = h - 158;
   panel(px, py, pw, 118, 18, .74f);

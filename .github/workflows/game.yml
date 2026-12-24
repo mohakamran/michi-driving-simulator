@@ -1,0 +1,137 @@
+# The C++ game: every change goes to every system from the same code.
+#   rules    the simulation's checks, in seconds; nothing is built when they fail
+#   mac      builds the Mac game, plays it, takes pictures, makes the disk image
+#   windows  the same on Windows, with the installer
+#   publish  only when both work, and only from main: puts both files, of the same change, into one release
+name: Game (C++)
+on:
+  push:
+    branches: [main, windows]
+    paths: ['michi-cpp/**', '.github/workflows/game.yml']
+  pull_request:
+    paths: ['michi-cpp/**', '.github/workflows/game.yml']
+  workflow_dispatch:
+concurrency:
+  group: game-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: assets
+        with: { path: michi-cpp/assets, key: "assets-${{ hashFiles('michi-cpp/assets.version') }}", enableCrossOsArchive: true }
+      - if: steps.assets.outputs.cache-hit != 'true'
+        run: michi-cpp/tools/get-assets.sh
+      - run: michi-cpp/tests/run.sh
+
+  mac:
+    needs: rules
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: michi-cpp }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: kit
+        with: { path: michi-cpp/third_party, key: filament-1.82.0-imgui-1.92.5-mac }
+      - name: Fetch Filament and Dear ImGui
+        if: steps.kit.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p third_party/filament third_party/imgui
+          curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-mac.tgz | tar -xz -C third_party/filament
+          [ -d third_party/filament/include ] || mv third_party/filament/*/* third_party/filament/
+          curl -fsSL --retry 3 https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz | tar -xz -C third_party/imgui --strip-components=1
+      - uses: actions/cache@v4
+        id: assets
+        with: { path: michi-cpp/assets, key: "assets-${{ hashFiles('michi-cpp/assets.version') }}", enableCrossOsArchive: true }
+      - if: steps.assets.outputs.cache-hit != 'true'
+        run: tools/get-assets.sh
+      - run: which ninja || brew install ninja
+      - run: ./build.sh && mac/package.sh
+      - name: Play it
+        timeout-minutes: 10
+        run: tests/look.sh dist/MICHI.app/Contents/MacOS/MICHI
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-mac, path: michi-cpp/shots }
+      - run: mac/dmg.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: MICHI-Mac, path: michi-cpp/dist/MICHI-Mac.dmg }
+
+  windows:
+    needs: rules
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run: { working-directory: michi-cpp, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: kit
+        with: { path: michi-cpp/third_party, key: filament-1.82.0-imgui-1.92.5-win }
+      - name: Fetch Filament and Dear ImGui
+        if: steps.kit.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p third_party/filament third_party/imgui
+          curl -fsSL --retry 3 -o f.tgz https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-windows.tgz
+          tar -tzf f.tgz | grep -vE '/include/' | head -80
+          tar -xzf f.tgz -C third_party/filament --wildcards '*include/*' '*bin/matc.exe' '*lib/x86_64/mt/*'
+          [ -d third_party/filament/include ] || { mv third_party/filament/*/* third_party/filament/; }
+          rm f.tgz
+          curl -fsSL --retry 3 https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz | tar -xz -C third_party/imgui --strip-components=1
+          du -sh third_party/*
+      - uses: actions/cache@v4
+        id: assets
+        with: { path: michi-cpp/assets, enableCrossOsArchive: true, key: "assets-${{ hashFiles('michi-cpp/assets.version') }}" }
+      - name: Fetch the maps and models
+        if: steps.assets.outputs.cache-hit != 'true'
+        run: tools/get-assets.sh
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -G Ninja -S . -B build/win -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang-cl || exit /b 1
+          ninja -C build/win -k 0 || exit /b 1
+      - name: Put the game together
+        run: |
+          mkdir -p dist/MICHI && cp build/win/MICHI.exe dist/MICHI/ && cp -r assets dist/MICHI/
+          ls -la dist/MICHI
+      - name: Play it
+        timeout-minutes: 15
+        run: windows/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-windows, path: michi-cpp/shots }
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp "/DAppVersion=2.0.0" windows\setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'installer not built' }
+      - uses: actions/upload-artifact@v4
+        with: { name: MICHI-Windows, path: michi-cpp/dist/MICHI-Setup.exe }
+
+  publish:
+    needs: [mac, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: MICHI-*, merge-multiple: true }
+      - name: Put both games up, from the same change
+        run: |
+          gh release view game-preview >/dev/null 2>&1 || gh release create game-preview --prerelease --latest=false --title "Preview of the C++ game" --notes "."
+          printf 'The new C++ game for Windows and Mac (Apple silicon), built from %s. A preview: the Download page still offers the present game.\n' "${GITHUB_SHA:0:7}" > n.md
+          gh release edit game-preview --notes-file n.md
+          gh release upload game-preview MICHI-Setup.exe MICHI-Mac.dmg --clobber

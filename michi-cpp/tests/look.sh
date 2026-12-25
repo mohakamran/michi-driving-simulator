@@ -11,7 +11,7 @@ go() { # name, settings, script
   local r=$?; echo "== $1: exit $r"; tail -12 shots/$1.log; [ $r = 0 ] || fail=1
 }
 MICHI=$1
-go drive en "shot shots/menu.jpg; lesson -1; wait .3; shot shots/driver.jpg; hold up; wait 2; info; shot shots/moving.jpg; memory" &
+go drive en "shot shots/menu.jpg; lesson -1; wait .3; shot shots/driver.jpg; hold up; wait 1.2; info; shot shots/moving.jpg; memory" &
 go japanese ja "shot shots/ja-menu.jpg; page 5; wait .1; shot shots/ja-controls.jpg; page 4; wait .1; shot shots/ja-options.jpg; lesson -1; wait .3; shot shots/ja-chase.jpg" &
 wait
 grep -qE "[1-9][0-9.]* km/h gear D" shots/drive.log || { echo "the car did not drive"; fail=1; }

@@ -68,4 +68,4 @@ the browser version.
 ## What needs a decision from the owner
 
 - For step 6: Emscripten and the Filament source are fetched on GitHub's machine only (approved).
-- When the Download page changes over to the C++ game.
+- Done on 25 December 2026: the Download page gives the C++ game.

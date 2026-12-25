@@ -131,7 +131,7 @@ jobs:
         with: { pattern: MICHI-*, merge-multiple: true }
       - name: Put both games up, from the same change
         run: |
-          gh release view game-preview >/dev/null 2>&1 || gh release create game-preview --prerelease --latest=false --title "Preview of the C++ game" --notes "."
-          printf 'The new C++ game for Windows and Mac (Apple silicon), built from %s. A preview: the Download page still offers the present game.\n' "${GITHUB_SHA:0:7}" > n.md
-          gh release edit game-preview --notes-file n.md
+          gh release view game-preview >/dev/null 2>&1 || gh release create game-preview --prerelease --latest=false --title "MICHI: the 3-D game for Windows and Mac" --notes "."
+          printf 'The 3-D game for Windows and Mac (Apple silicon), built from %s. How to install: https://michi-driving-sim.vercel.app/downloads\n' "${GITHUB_SHA:0:7}" > n.md
+          gh release edit game-preview --title "MICHI: the 3-D game for Windows and Mac" --notes-file n.md
           gh release upload game-preview MICHI-Setup.exe MICHI-Mac.dmg --clobber

@@ -128,10 +128,10 @@ static void ending(float t) { // t: 0..10
       rgba(1, 1, 1, 1); round(CGRectMake(wx + 130, wy + 10, ww - 170, 38), 19); CGContextFillPath(C);
       size_t n = (size_t)(cl((s - .05f) / .5f) * (float)URL.size()); text(URL.substr(0, n), MID, 27, wx + 156, wy + 38, .1f, .12f, .3f);
       rgba(1, 1, 1, 1); CGContextFillRect(C, in2);
-      float show = out3((s - .6f) / .2f), ih = ww * 1500 / 1920, top = ih * .078f, scroll = inout((s - 1.05f) / .4f) * (ih * .87f - (wh - bar) - top); // the page, from below its own top bar down to its button
+      float show = out3((s - .6f) / .2f), ih = ww * 1500 / 1920, top = ih * .078f, scroll = inout((s - 1.05f) / .4f) * (ih * .90f - (wh - bar) - top); // the page, from below its own top bar down to its button
       auto py = [&](float q) { return wy + bar - top - scroll + ih * q / 1500; };
       if (show > 0) CGContextSaveGState(C), CGContextClipToRect(C, in2), picture(page, CGRectMake(wx, py(0), ww, ih), show * in * g), CGContextRestoreGState(C);
-      float m = inout((s - 1.2f) / .5f), hx = wx + ww * (.82f + (.575f - .82f) * m), hy = wy + wh * .35f + (py(1090) - wy - wh * .35f) * m;
+      float m = inout((s - 1.2f) / .5f), hx = wx + ww * (.82f + (.575f - .82f) * m), hy = wy + wh * .35f + (py(1125) - wy - wh * .35f) * m;
       bool down = s > 1.95f && s < 2.12f; if (s > 2 && s < 2.5f) { float q = (s - 2) / .5f; CGContextSetRGBStrokeColor(C, 1, .35, .5, 1 - q); CGContextSetLineWidth(C, 7); float d = 20 + 90 * out3(q); CGContextStrokeEllipseInRect(C, CGRectMake(hx - d, hy - d, 2 * d, 2 * d)); }
       if (s > .9f) hand(hx, hy, down);
     } else {

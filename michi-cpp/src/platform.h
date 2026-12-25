@@ -7,6 +7,12 @@
 
 filament::Engine::Backend pickBackend(); // how the graphics chip is spoken to
 double memoryMB();
+/** Are these packs of files here? On a computer always; a browser fetches them (web/pack.py says what is in each). */
+#ifdef __EMSCRIPTEN__
+bool filesReady(const std::vector<std::string> &packs);
+#else
+inline bool filesReady(const std::vector<std::string> &) { return true; }
+#endif
 
 struct PixelMap {
   uint32_t w = 0, h = 0;

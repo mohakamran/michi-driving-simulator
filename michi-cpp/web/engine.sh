@@ -14,8 +14,10 @@ S=$PWD/../../build/filament-src
 # Tools made for this computer, instead of compiling them first
 mkdir -p "$S/host"
 for t in matc cmgen filamesh mipgen resgen uberz glslminifier; do
+  echo "if(NOT TARGET $t)"
   echo "add_executable($t IMPORTED GLOBAL)"
   echo "set_target_properties($t PROPERTIES IMPORTED_LOCATION \"$PWD/../filament/bin/$t\")"
+  echo "endif()"
 done > "$S/host/ImportExecutables-Prebuilt.cmake"
 cmake -G Ninja -S "$S" -B "$S/out" -DCMAKE_TOOLCHAIN_FILE="$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" -DCMAKE_BUILD_TYPE=Release -DWASM=1 -DFILAMENT_IMPORT_PREBUILT_EXECUTABLES_DIR=host
 ninja -C "$S/out" filament ktxreader image ibl geometry

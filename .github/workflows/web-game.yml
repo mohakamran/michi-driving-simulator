@@ -11,22 +11,21 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  engine:
+  web:
     runs-on: macos-15
     timeout-minutes: 90
     defaults:
       run: { working-directory: michi-cpp }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: web
         with: { path: michi-cpp/third_party/web, key: "web-engine-${{ hashFiles('michi-cpp/web/engine.sh') }}" }
       - uses: actions/cache@v4
-        if: steps.web.outputs.cache-hit != 'true'
         id: kit
         with: { path: michi-cpp/third_party/filament, key: web-filament-1.82.0-mac }
       - name: Fetch Filament's Mac package
-        if: steps.web.outputs.cache-hit != 'true' && steps.kit.outputs.cache-hit != 'true'
+        if: steps.kit.outputs.cache-hit != 'true'
         run: |
           mkdir -p third_party/filament
           curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-mac.tgz | tar -xz -C third_party/filament
@@ -34,3 +33,30 @@ jobs:
       - name: Build the engine for the browser
         if: steps.web.outputs.cache-hit != 'true'
         run: which ninja || brew install ninja; web/engine.sh
+      - uses: actions/cache/save@v4
+        if: steps.web.outputs.cache-hit != 'true'
+        with: { path: michi-cpp/third_party/web, key: "web-engine-${{ hashFiles('michi-cpp/web/engine.sh') }}" }
+      - uses: actions/cache@v4
+        id: imgui
+        with: { path: michi-cpp/third_party/imgui, key: imgui-1.92.5 }
+      - if: steps.imgui.outputs.cache-hit != 'true'
+        run: mkdir -p third_party/imgui && curl -fsSL --retry 3 https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz | tar -xz -C third_party/imgui --strip-components=1
+      - uses: actions/cache@v4
+        id: assets
+        with: { path: michi-cpp/assets, key: "assets2-${{ hashFiles('michi-cpp/assets.version') }}", enableCrossOsArchive: true }
+      - if: steps.assets.outputs.cache-hit != 'true'
+        run: tools/get-assets.sh
+      - run: git checkout -- assets
+      - name: Build the game
+        run: |
+          which ninja || brew install ninja
+          source third_party/web/emsdk/emsdk_env.sh
+          emcmake cmake -G Ninja -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+          ninja -C build/web -k 0
+      - name: Put the page together
+        run: |
+          mkdir -p dist/web && cp web/index.html build/web/michi.js build/web/michi.wasm dist/web/
+          python3 web/pack.py dist/web/packs
+          ls -la dist/web
+      - uses: actions/upload-artifact@v4
+        with: { name: MICHI-Web, path: michi-cpp/dist/web, compression-level: 0 }

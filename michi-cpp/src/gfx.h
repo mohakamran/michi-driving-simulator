@@ -130,6 +130,7 @@ struct Gfx {
   void setEnv(const Env &e);
   void roof(float k); // 0 open sky … 1 deep in a tunnel
   /** Draw mirrors, world and menu. `shot`: also store the picture. */
+  bool skyLate = false; // the sky asked for has not arrived yet (browser)
   bool frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, const std::string *shot);
 
   Material *material(const char *name);

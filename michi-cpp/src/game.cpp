@@ -2,6 +2,7 @@
 #include <map>
 #include <cstdlib>
 #include <ctime>
+#include "platform.h"
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -625,6 +626,12 @@ void Game::sounds() {
   sound.voiceVolume = set.voice * std::min(1.f, set.volume * 1.25f);
   sound.update(f, set.volume, set.engine, set.effects);
 }
+std::vector<std::string> Game::packs() const {
+  int p = goingTo >= 0 ? goingTo : placeNow >= 0 ? placeNow : set.place;
+  std::vector<std::string> o{"base", "sky_day", std::string("world") + MAPS[p].file, "veh_compact-rhd"};
+  if (stage > 0) o.push_back("veh_" + veh(set.vehicle)["id"].str());
+  return o;
+}
 void Game::frame(float dt, float w, float h, float scale) {
   dt = std::min(dt, .1f);
   uiClock += dt;
@@ -634,6 +641,15 @@ void Game::frame(float dt, float w, float h, float scale) {
   io.DeltaTime = std::max(dt, .0005f);
   ImGui::NewFrame();
   ui::begin(w, h);
+  if (!filesReady(packs())) { // a browser is still fetching
+    drawLoading();
+    ImGui::Render();
+    G.uiDraw(ImGui::GetDrawData());
+    G.frame(uiClock, eye, {}, nullptr);
+    pad = {};
+    return;
+  }
+  if (G.skyLate && !loading() && tick % 30 == 0) G.skyLate = false, env.clear(), applyEnv(d->set.time, d->set.weather);
   if (loading()) {
     drawLoading();
     ImGui::Render();

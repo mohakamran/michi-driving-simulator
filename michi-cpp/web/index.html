@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MICHI 道</title>
+<style>
+html, body { margin: 0; height: 100%; background: #101a55; overflow: hidden; touch-action: none; }
+#game { width: 100vw; height: 100vh; display: block; cursor: none; outline: none; }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; color: #fff; font: 600 18px "Avenir Next", "Segoe UI", "Hiragino Sans", sans-serif; background: linear-gradient(#101a55, #3b1552); }
+#load b { font-size: 56px; font-style: italic; letter-spacing: 2px; }
+#bar { width: min(440px, 80vw); height: 10px; border-radius: 5px; background: #fff3; overflow: hidden; }
+#bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffc23c, #ff4b3e); }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="load"><b>MICHI 道</b><div id="bar"><i></i></div><span id="say"></span></div>
+<script>
+const ja = (navigator.language || '').startsWith('ja'), say = (en, jp) => (document.getElementById('say').textContent = ja ? jp : en);
+const have = {}, KEY = 'michi-cpp', DIR = '/home/web_user/Library/Application Support/MICHI/';
+let sizes = {}, done = 0, total = 1;
+/** Fetches a pack, unzips it on the way and puts its files where the game looks for them. */
+async function fetchPack(name) {
+  const r = await fetch(`packs/${name}.pack`);
+  if (!r.ok) throw Error(`${name}: ${r.status}`);
+  const count = new TransformStream({ transform(c, to) { done += c.length, document.querySelector('#bar i').style.width = `${Math.min(100, (done / total) * 100)}%`, to.enqueue(c); } });
+  const b = new Uint8Array(await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const n = new DataView(b.buffer).getUint32(0, true);
+  let at = 4 + n;
+  for (const [f, len] of JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n)))) {
+    const p = '/assets/' + f;
+    FS.mkdirTree(p.slice(0, p.lastIndexOf('/')));
+    FS.writeFile(p, b.subarray(at, at + len));
+    at += len;
+  }
+  have[name] = 2;
+}
+var Module = {
+  canvas: document.getElementById('game'),
+  noInitialRun: true,
+  print: (t) => console.log(t),
+  printErr: (t) => console.warn(t),
+  /** The game asks each frame: 1 when the pack's files are all here. */
+  want(name) {
+    if (have[name] === 2) return true;
+    if (!have[name]) have[name] = 1, fetchPack(name).catch((e) => (console.error(e), setTimeout(() => delete have[name], 3000)));
+    return false;
+  },
+  keepSettings() {
+    try {
+      const o = {};
+      for (const f of ['settings.txt', 'settings.txt.wheel']) if (FS.analyzePath(DIR + f).exists) o[f] = FS.readFile(DIR + f, { encoding: 'utf8' });
+      const s = JSON.stringify(o);
+      if (s !== Module.kept) localStorage.setItem(KEY, (Module.kept = s));
+    } catch (e) {}
+  },
+  sorry() { say('This browser cannot show the game (WebGL 2 is missing).', 'このブラウザではゲームを表示できません（WebGL 2 がありません）。'); },
+  onAbort(e) { document.getElementById('load').style.display = 'grid', say('The game has stopped: ' + e, 'ゲームが止まりました：' + e); },
+  async onRuntimeInitialized() {
+    say('Fetching the driving school…', '教習所を読み込んでいます…');
+    FS.mkdirTree(DIR.slice(0, -1));
+    try {
+      const kept = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (kept) for (const f in kept) FS.writeFile(DIR + f, kept[f]);
+      else FS.writeFile(DIR + 'settings.txt', `ja ${+ja}\nfullscreen 0\nquality 0\n`);
+    } catch (e) {}
+    const first = ['base', 'sky_day'], more = ['world', 'veh_compact-rhd'];
+    sizes = await (await fetch('packs/packs.json')).json();
+    total = [...first, ...more].reduce((a, k) => a + sizes[k], 0);
+    more.forEach(Module.want);
+    try { await Promise.all(first.map((k) => ((have[k] = 1), fetchPack(k)))); } catch (e) { return say('The game could not be fetched. Please load the page again.', '読み込めませんでした。ページを再読み込みしてください。'); }
+    callMain([]);
+    document.getElementById('load').style.display = 'none', Module.canvas.focus();
+    setTimeout(() => ['voice', 'sky_overcast', 'sky_dusk', 'sky_night'].forEach(Module.want), 4000);
+  },
+};
+say('Starting…', '起動しています…');
+</script>
+<script async src="michi.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 if(APPLE)
   project(michi LANGUAGES CXX OBJCXX)
+elseif(EMSCRIPTEN) # the browser, a trial: see web/
+  project(michi LANGUAGES CXX)
 else()
   set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded) # nothing extra to install
   project(michi LANGUAGES CXX RC)
@@ -17,7 +19,12 @@ set(I ${CMAKE_SOURCE_DIR}/third_party/imgui)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Materials: written by shaders/gen.py, compiled by Filament's matc for the graphics drivers of this system.
-if(APPLE)
+set(FOR desktop)
+if(EMSCRIPTEN)
+  set(API -a opengl)
+  set(FOR mobile)
+  find_program(PY python3 REQUIRED)
+elseif(APPLE)
   set(API -a metal)
 else()
   set(API -a vulkan -a opengl)
@@ -28,7 +35,7 @@ set(MAT_OUT)
 foreach(m ${MATS})
   add_custom_command(OUTPUT ${CMAKE_SOURCE_DIR}/assets/mat/${m}.filamat
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/shaders/gen.py ${CMAKE_BINARY_DIR}/mat/${m}.d
-    COMMAND ${F}/bin/matc -p desktop ${API} -O -o ${CMAKE_SOURCE_DIR}/assets/mat/${m}.filamat ${CMAKE_BINARY_DIR}/mat/${m}.d/${m}.mat
+    COMMAND ${F}/bin/matc -p ${FOR} ${API} -O -o ${CMAKE_SOURCE_DIR}/assets/mat/${m}.filamat ${CMAKE_BINARY_DIR}/mat/${m}.d/${m}.mat
     DEPENDS ${CMAKE_SOURCE_DIR}/shaders/gen.py VERBATIM)
   list(APPEND MAT_OUT ${CMAKE_SOURCE_DIR}/assets/mat/${m}.filamat)
 endforeach()
@@ -36,8 +43,10 @@ add_custom_target(materials ALL DEPENDS ${MAT_OUT})
 
 # *_mac.mm and *_win.cpp are the two systems; everything else is shared.
 file(GLOB SRC CONFIGURE_DEPENDS src/*.cpp src/sim/*.cpp)
-list(FILTER SRC EXCLUDE REGEX "_win\\.cpp$")
-if(APPLE)
+list(FILTER SRC EXCLUDE REGEX "_(win|web)\\.cpp$")
+if(EMSCRIPTEN)
+  file(GLOB SYS CONFIGURE_DEPENDS src/*_web.cpp)
+elseif(APPLE)
   file(GLOB SYS CONFIGURE_DEPENDS src/*_mac.mm)
 else()
   file(GLOB SYS CONFIGURE_DEPENDS src/*_win.cpp)
@@ -50,7 +59,17 @@ target_include_directories(michi SYSTEM PRIVATE ${F}/include)
 target_compile_definitions(michi PRIVATE ImDrawIdx=unsigned\ int IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 set_target_properties(michi PROPERTIES OUTPUT_NAME "MICHI")
 
-if(APPLE)
+if(EMSCRIPTEN)
+  set(W ${CMAKE_SOURCE_DIR}/third_party/web)
+  set_target_properties(michi PROPERTIES OUTPUT_NAME michi SUFFIX .js)
+  target_include_directories(michi SYSTEM PRIVATE ${W})
+  target_compile_options(michi PRIVATE -O3 -fno-rtti -fno-exceptions)
+  file(GLOB LIBS ${W}/lib/*.a)
+  target_link_libraries(michi PRIVATE -Wl,--start-group ${LIBS} -Wl,--end-group)
+  target_link_options(michi PRIVATE -O3 -fno-rtti -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=512MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=4MB
+    -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3 -sFORCE_FILESYSTEM -sENVIRONMENT=web -sASSERTIONS=1
+    -sEXPORTED_FUNCTIONS=_main,_malloc,_free -sEXPORTED_RUNTIME_METHODS=FS,callMain,HEAPU8,HEAP32,HEAPF32,HEAPF64)
+elseif(APPLE)
   set_target_properties(michi PROPERTIES MACOSX_BUNDLE ON)
   set_source_files_properties(${SRC} ${SYS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wno-nullability-completeness")
   target_compile_options(michi PRIVATE -fobjc-arc)

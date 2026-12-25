@@ -36,6 +36,7 @@ struct Game {
 
   void init(const std::string &assets);
   void loadStep(); // called once per frame while loading
+  std::vector<std::string> packs() const; // the files this moment needs
   bool loading() const { return stage < 6; }
   void frame(float dt, float w, float h, float scale);
   void key(Key k, bool down);

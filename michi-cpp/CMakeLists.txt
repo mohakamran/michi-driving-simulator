@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 if(APPLE)
   project(michi LANGUAGES CXX OBJCXX)
-elseif(EMSCRIPTEN) # the browser, a trial: see web/
+elseif(CMAKE_TOOLCHAIN_FILE MATCHES Emscripten) # the browser, a trial: see web/
   project(michi LANGUAGES CXX)
 else()
   set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded) # nothing extra to install

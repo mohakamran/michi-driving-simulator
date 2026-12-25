@@ -63,7 +63,7 @@ if(EMSCRIPTEN)
   set(W ${CMAKE_SOURCE_DIR}/third_party/web)
   set_target_properties(michi PROPERTIES OUTPUT_NAME michi SUFFIX .js)
   target_include_directories(michi SYSTEM PRIVATE ${W})
-  target_compile_options(michi PRIVATE -O3 -fno-rtti -fno-exceptions)
+  target_compile_options(michi PRIVATE -O3 -fno-rtti)
   file(GLOB LIBS ${W}/lib/*.a)
   target_link_libraries(michi PRIVATE -Wl,--start-group ${LIBS} -Wl,--end-group)
   target_link_options(michi PRIVATE -O3 -fno-rtti -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=512MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=4MB

@@ -1,6 +1,7 @@
 // The browser side: canvas, keyboard, mouse, game controller.
 #include "game.h"
 #include "hid.h"
+#include "platform.h"
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #include <utils/Panic.h>
@@ -88,7 +89,8 @@ int main() {
   };
   emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, key);
   emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, key);
-  emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, [](int, const EmscriptenFocusEvent *, void *) -> bool { for (int k = 0; k <= (int)Key::Horn; k++) game.key((Key)k, false); return false; });
+  auto away = [](int, const EmscriptenFocusEvent *, void *) -> bool { for (int k = 0; k <= (int)Key::Horn; k++) game.key((Key)k, false); return false; };
+  emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, away);
   auto mouse = [](int type, const EmscriptenMouseEvent *e, void *) -> bool {
     auto &io = ImGui::GetIO();
     if (type == EMSCRIPTEN_EVENT_MOUSEMOVE && e->buttons) game.look((float)e->movementX, (float)e->movementY);
@@ -99,9 +101,16 @@ int main() {
   emscripten_set_mousemove_callback("#game", nullptr, true, mouse);
   emscripten_set_mousedown_callback("#game", nullptr, true, mouse);
   emscripten_set_mouseup_callback("#game", nullptr, true, mouse);
-  emscripten_set_wheel_callback("#game", nullptr, true, [](int, const EmscriptenWheelEvent *e, void *) -> bool { ImGui::GetIO().MouseWheel -= (float)(e->deltaMode ? e->deltaY : e->deltaY / 60); return true; });
-  emscripten_set_touchstart_callback("#game", nullptr, true, [](int, const EmscriptenTouchEvent *e, void *) -> bool { auto &io = ImGui::GetIO(); io.AddMousePosEvent((float)e->touches[0].targetX, (float)e->touches[0].targetY), io.AddMouseButtonEvent(0, true); return true; });
-  emscripten_set_touchend_callback("#game", nullptr, true, [](int, const EmscriptenTouchEvent *, void *) -> bool { ImGui::GetIO().AddMouseButtonEvent(0, false); return true; });
+  auto roll = [](int, const EmscriptenWheelEvent *e, void *) -> bool { ImGui::GetIO().MouseWheel -= (float)(e->deltaMode ? e->deltaY : e->deltaY / 60); return true; };
+  emscripten_set_wheel_callback("#game", nullptr, true, roll);
+  auto touch = [](int type, const EmscriptenTouchEvent *e, void *) -> bool {
+    auto &io = ImGui::GetIO();
+    if (e->numTouches) io.AddMousePosEvent((float)e->touches[0].targetX, (float)e->touches[0].targetY);
+    io.AddMouseButtonEvent(0, type == EMSCRIPTEN_EVENT_TOUCHSTART);
+    return true;
+  };
+  emscripten_set_touchstart_callback("#game", nullptr, true, touch);
+  emscripten_set_touchend_callback("#game", nullptr, true, touch);
   emscripten_set_main_loop(frame, 0, false);
   return 0;
 }

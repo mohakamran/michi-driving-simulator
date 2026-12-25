@@ -76,16 +76,7 @@ void Gfx::init(void *layer, uint32_t w, uint32_t h, const std::string &dir) {
   flat = blank(1, 1, false);
   flat->setImage(*engine, 0, Texture::PixelBufferDescriptor(px, 4, Texture::Format::RGBA, Texture::Type::UBYTE, [](void *b, size_t, void *) { delete[] (uint32_t *)b; }));
 
-  LightManager::ShadowOptions so;
-  so.mapSize = 2048;
-  so.shadowCascades = 3;
-  LightManager::ShadowCascades::computePracticalSplits(so.cascadeSplitPositions, 3, 0.1f, 130.f, 0.75f);
-  so.shadowFar = 130;
-  so.stable = true; // or the edges of shadows crawl while you drive
-  so.lispsm = false;
-  so.normalBias = 2.0f;
-  so.constantBias = 0.02f; // metres: less, and walls and kerbs shade themselves in flickering dots
-  LightManager::Builder(LightManager::Type::SUN).color(LinearColor{1, 0.96f, 0.9f}).intensity(100000).direction({0.3f, -1, 0.2f}).sunAngularRadius(1.f).castShadows(true).shadowOptions(so).build(*engine, sun);
+  LightManager::Builder(LightManager::Type::SUN).color(LinearColor{1, 0.96f, 0.9f}).intensity(100000).direction({0.3f, -1, 0.2f}).sunAngularRadius(1.f).castShadows(true).build(*engine, sun);
   scene->addEntity(sun);
   resize(w, h);
   setQuality(quality);
@@ -100,6 +91,18 @@ void Gfx::resize(uint32_t w, uint32_t h) {
 
 void Gfx::setQuality(int q) {
   quality = q;
+  LightManager::ShadowOptions so;
+  so.mapSize = 2048;
+  int n = q ? 3 : 2;
+  float far = q ? 130 : 70;
+  so.shadowCascades = (uint8_t)n;
+  LightManager::ShadowCascades::computePracticalSplits(so.cascadeSplitPositions, (uint8_t)n, 0.1f, far, 0.75f);
+  so.shadowFar = far;
+  so.stable = true; // or the edges of shadows crawl while you drive
+  so.lispsm = false;
+  so.normalBias = 2.0f;
+  so.constantBias = 0.02f; // metres: less, and walls and kerbs shade themselves in flickering dots
+  engine->getLightManager().setShadowOptions(engine->getLightManager().getInstance(sun), so);
   view->setAntiAliasing(View::AntiAliasing::FXAA);
   TemporalAntiAliasingOptions taa;
   taa.enabled = false; // the cockpit moves with the camera, which this method smears; 4× MSAA instead

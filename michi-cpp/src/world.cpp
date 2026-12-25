@@ -17,7 +17,7 @@ void World::unload() {
     utils::EntityManager::get().destroy(e);
   }
   for (auto *m : tints) std::erase(G.envInstances, m), G.engine->destroy(m);
-  made.clear(), tints.clear(), lamps.clear(), lampHeads.clear();
+  made.clear(), things.clear(), thinned = false, tints.clear(), lamps.clear(), lampHeads.clear();
   G.unload(pack);
   pack = nullptr;
 }
@@ -100,6 +100,15 @@ void World::load(const std::string &file) {
     G.scene->addEntity(e);
     street.push_back(e);
   }
+  auto &rm = G.engine->getRenderableManager();
+  auto &tm = G.engine->getTransformManager();
+  for (Entity e : made)
+    if (auto i = rm.getInstance(e)) {
+      Box b = rm.getAxisAlignedBoundingBox(i);
+      mat4f m = tm.getWorldTransform(tm.getInstance(e));
+      float s = std::max({length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)});
+      things.push_back({e, (m * float4(b.center, 1)).xyz, length(b.halfExtent) * s, rm.isShadowCaster(i)});
+    }
   logLine("%s: %zu objects", file.c_str(), made.size());
 }
 
@@ -171,6 +180,20 @@ void World::growGrass(float3 eye) {
     }
 }
 
+void World::thin(float3 eye) {
+  bool on = G.quality == 0;
+  if (!on && !thinned) return;
+  auto &rm = G.engine->getRenderableManager();
+  size_t n = on && thinned ? things.size() / 12 + 1 : things.size(); // a part each frame
+  for (size_t k = 0; k < n && !things.empty(); k++) {
+    Thing &t = things[next = (next + 1) % things.size()];
+    auto i = rm.getInstance(t.e);
+    float d = length(t.at - eye);
+    rm.setLayerMask(i, 0xff, !on || t.r > d * .0045f ? 1 : 0);
+    if (t.cast) rm.setCastShadows(i, !on || (d - t.r < 60 && t.r > d * .012f));
+  }
+  thinned = on;
+}
 void World::update(double simTime, float3 eye, const std::function<bool(const std::string &)> &lit) {
   for (auto &l : lamps) {
     int s = lit(l.key) ? 1 : 0;
@@ -178,6 +201,7 @@ void World::update(double simTime, float3 eye, const std::function<bool(const st
     l.state = s;
     l.m->mi->setParameter("emissive", float4(s ? l.on : l.on * 0.006f, 0));
   }
+  thin(eye);
   if (lawn && G.quality > 0 && G.snow < 0.3f) growGrass(eye);
   // Street lamps shine for real where you are.
   auto &lm = G.engine->getLightManager();

@@ -45,7 +45,16 @@ for (let i = 0; i < limit * 2; i++) {
 for (const s of steps.split(',')) {
   if (+s) await wait(s * 1000);
   else if (s === '?') log(JSON.stringify(await ev(`(async () => { let n = 0, w = 0, a = performance.now(), l = a; while (l - a < 4000) { const b = await new Promise(requestAnimationFrame); w = Math.max(w, b - l), l = b, n++; } return { ...Module.state, seen: +(n / 4).toFixed(1), longest: Math.round(w), canvas: Module.canvas.width + 'x' + Module.canvas.height, jsMB: Math.round(performance.memory.usedJSHeapSize / 1e6) }; })()`)));
-  else if (s.endsWith('.jpg')) fs.writeFileSync(path.join(out, s), Buffer.from((await q('Page.captureScreenshot', { format: 'jpeg', quality: 85 })).data, 'base64'));
+  else if (s === 'draws') log('drawn each frame:', JSON.stringify(await ev(`(async () => { const P = WebGL2RenderingContext.prototype, o = P.drawElementsInstanced, f = P.bindFramebuffer, by = {}; let n = 0, t = 0, k = 0, frames = 0, vp = ''; const v = P.viewport; P.viewport = function (x, y, w, h) { vp = w + 'x' + h; return v.apply(this, arguments); }; P.drawElementsInstanced = function (m, c, ty, of, i) { n++, k += i, t += c * i / 3, by[vp] = (by[vp] || 0) + 1; return o.apply(this, arguments); }; while (frames < 60) await new Promise(requestAnimationFrame), frames++; P.drawElementsInstanced = o, P.viewport = v; for (const x in by) by[x] = Math.round(by[x] / 60); return { draws: Math.round(n / 60), copies: Math.round(k / 60), triangles: Math.round(t / 60), by }; })()`)));
+  else if (s === 'profile') { // what the processor is busy with, for 3 s
+    await q('Profiler.enable'), await q('Profiler.start'), await wait(3000);
+    const { profile: p } = await q('Profiler.stop'), own = {};
+    p.nodes.forEach((n) => (own[n.id] = [n.callFrame.functionName || '?', 0]));
+    p.samples.forEach((x, i) => (own[x][1] += p.timeDeltas[i]));
+    const sum = {};
+    for (const [n, us] of Object.values(own)) sum[n] = (sum[n] || 0) + us / 30000;
+    log('processor, % of the time:', Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 22).map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', '));
+  } else if (s.endsWith('.jpg')) fs.writeFileSync(path.join(out, s), Buffer.from((await q('Page.captureScreenshot', { format: 'jpeg', quality: 85 })).data, 'base64'));
   else if (s.startsWith('click:')) {
     const [, x, y] = s.split(':').map(Number);
     await q('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }), await wait(150);

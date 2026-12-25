@@ -33,4 +33,10 @@ private:
   std::vector<Geo> tufts;
   MaterialInstance *grassMi = nullptr;
   void growGrass(float3 eye);
+  struct Thing { Entity e; float3 at; float r; bool cast; };
+  std::vector<Thing> things;
+  size_t next = 0;
+  bool thinned = false;
+  /** Fast picture quality: leaves out what is only a few points big, and small shadows far away. */
+  void thin(float3 eye);
 };

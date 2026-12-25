@@ -28,7 +28,7 @@ export function Logo({ className = '' }: { className?: string }) {
 }
 
 /** Logo, menu, language, theme and the way into the game. Clear over the picture at the top of a page, solid once you scroll. */
-export function SiteHeader() {
+export function SiteHeader({ night = false }: { night?: boolean }) {
   const t = useT();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -54,8 +54,8 @@ export function SiteHeader() {
   const items = menu(t);
   const clear = !scrolled || open;
   return (
-    <header className={`fixed inset-x-0 top-0 z-40 transition-colors duration-200 ${open ? 'bg-night text-white' : clear ? 'text-white' : 'border-b border-line bg-page text-ink'}`}>
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 sm:px-8">
+    <header className={`fixed inset-x-0 top-0 z-40 transition-colors duration-200 ${open ? 'bg-night text-white' : clear ? 'text-white' : 'border-b border-line bg-page/95 text-ink backdrop-blur'}`}>
+      <div className={`mx-auto flex h-16 items-center gap-6 px-5 ${night ? 'max-w-[90rem] sm:px-10' : 'max-w-7xl sm:px-8'}`}>
         <Link to="/" aria-label={t('MICHI, home', 'MICHI ホーム')}>
           <Logo />
         </Link>
@@ -74,9 +74,9 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <LanguageSwitch className="shrink-0" />
-          <ThemeToggle className="hidden sm:flex" />
-          <Link to="/drive" className="hidden rounded-md bg-sign px-5 py-2.5 text-[0.95rem] font-semibold whitespace-nowrap text-white transition-colors hover:bg-sign-bright sm:block">
-            {t('Start driving', '運転をはじめる')}
+          {!night && <ThemeToggle className="hidden sm:flex" />}
+          <Link to="/downloads" className="btn hidden! px-5! py-2! text-[0.95rem]! whitespace-nowrap sm:inline-flex!">
+            {t('Get the game', '入手する')}
           </Link>
           <button type="button" aria-expanded={open} aria-controls="site-menu" aria-label={open ? t('Close menu', 'メニューを閉じる') : t('Open menu', 'メニューを開く')} onClick={() => setOpenOn(open ? null : pathname)} className="-mr-2 flex h-11 w-11 items-center justify-center xl:hidden">
             <Icon name={open ? 'close' : 'menu'} className="h-6 w-6" />
@@ -91,12 +91,14 @@ export function SiteHeader() {
               <Icon name="arrow" className="h-5 w-5 opacity-60" />
             </NavLink>
           ))}
-          <Link to="/drive" className="mt-6 block rounded-md bg-sign px-5 py-4 text-center text-lg font-semibold text-white sm:hidden">
-            {t('Start driving', '運転をはじめる')}
+          <Link to="/downloads" className="btn mx-2 mt-7 flex! sm:hidden!">
+            {t('Get the game', '入手する')}
           </Link>
-          <div className="mt-4 flex items-center gap-2 sm:hidden">
-            <ThemeToggle /> <span className="text-white/80">{t('Light or dark', 'ライト / ダーク')}</span>
-          </div>
+          {!night && (
+            <div className="mt-4 flex items-center gap-2 sm:hidden">
+              <ThemeToggle /> <span className="text-white/80">{t('Light or dark', 'ライト / ダーク')}</span>
+            </div>
+          )}
         </nav>
       )}
     </header>
@@ -104,7 +106,7 @@ export function SiteHeader() {
 }
 
 /** Every page of the site, and what MICHI is not. */
-export function SiteFooter() {
+export function SiteFooter({ night = false }: { night?: boolean }) {
   const t = useT();
   const groups: [string, Item[]][] = [
     [t('Learn', '学ぶ'), [['/docs', t('Guide', 'ガイド')], ['/tutorials', t('Tutorials', 'チュートリアル')], ['/controls', t('Controls', '操作方法')], ['/docs#lessons', t('Lessons', '教習')], ['/docs#police', t('Rules and fines', 'ルールと反則金')]]],
@@ -112,8 +114,8 @@ export function SiteFooter() {
     [t('Project', 'プロジェクト'), [['/developers', t('Developers', '開発者')], ['/install', t('Run from source code', 'ソースコードから動かす')], ['/reference', t('Reference', 'リファレンス')], ['/about', t('About', 'プロフィール')], ['/contact', t('Contact', 'お問い合わせ')]]],
   ];
   return (
-    <footer className="bg-night text-white">
-      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
+    <footer className="border-t border-white/10 bg-night text-white">
+      <div className={`mx-auto px-5 py-14 ${night ? 'max-w-[90rem] sm:px-10' : 'max-w-7xl sm:px-8'}`}>
         <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[1.4fr_2fr]">
           <div>
             <Logo />

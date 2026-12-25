@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-/** Site colour theme, shared by every page: light, unless this visitor chose dark (remembered in this browser). */
+/** Site colour theme, shared by every page: dark, unless this visitor chose light (remembered in this browser). */
 export type Theme = 'dark' | 'light';
 
 const KEY = 'michi.theme';
 const subs = new Set<() => void>();
-let current: Theme = 'light';
+let current: Theme = 'dark';
 try {
-  if (localStorage.getItem(KEY) === 'dark') current = 'dark';
+  if (localStorage.getItem(KEY) === 'light') current = 'light';
 } catch {
   // Storage unavailable (private mode): keep the default.
 }

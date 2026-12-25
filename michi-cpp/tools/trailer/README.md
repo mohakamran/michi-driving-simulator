@@ -18,3 +18,9 @@ PYTHON=/path/to/python-with-numpy michi-cpp/tools/trailer/make.sh ~/trailer-work
 | `download-page.jpg` | The Download page of the website, for the last scene. Take it again when that page changes (1280×1000 window, 1.5×) |
 
 After a change to the menu or the logo: `make.sh WORK shots b1 b2 b3 b4 e6`, then `make.sh WORK cut`.
+
+## The website's pictures and films
+
+`site.sh WORK` films `site.txt` with the same program and writes the home page's films (`frontend/public/video/hero.mp4`, `walk.mp4`), the
+four maps, the five skies and a portrait of every vehicle into `frontend/public`. With shot names it does only those; `site.sh WORK files` only
+converts again. A new vehicle needs one more `v_…` shot, named after its id.

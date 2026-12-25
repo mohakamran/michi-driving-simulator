@@ -4,33 +4,33 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ── Colours ─────────────────────────────────────────────────────────────────
-   One set for the website and the game's menus. The accent is the green of Japanese expressway signs.
-   `sign` is a fill that carries white text; `accent` is the same green for words and lines, lighter
+   One set for the website and the game's menus: the night blue and the red of the C++ game's menu.
+   `sign` is a fill that carries white text; `accent` is the same red for words and lines, lighter
    in the dark theme. The heads and foot of the site are `night` in both themes. */
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
-  --color-night: #0c1513;
-  --color-night-2: #16221f;
-  --color-sign: #00694b;
-  --color-sign-bright: #008a63;
-  --color-lamp: #f5b700;
-  /* The same green in steps, for panels over the 3-D view while driving. */
-  --color-brand-50: #eefaf5;
-  --color-brand-100: #d5f2e5;
-  --color-brand-200: #aee5cd;
-  --color-brand-300: #76d1ae;
-  --color-brand-400: #3fb78c;
-  --color-brand-500: #14855f;
-  --color-brand-600: #0b7755;
-  --color-brand-700: #00694b;
-  --color-brand-800: #08523d;
-  --color-brand-900: #094333;
-  --color-brand-950: #03261d;
-  /* Dark panels over the 3-D view: the graphite of the site instead of navy. */
-  --color-slate-700: #35443f;
-  --color-slate-800: #22302c;
-  --color-slate-900: #16221f;
-  --color-slate-950: #0c1513;
+  --color-night: #070917;
+  --color-night-2: #11152e;
+  --color-sign: #d61f42;
+  --color-sign-bright: #e8365a;
+  --color-lamp: #ffc233;
+  /* Blue in steps, for panels over the 3-D view while driving (red there means a mistake). */
+  --color-brand-50: #eff4ff;
+  --color-brand-100: #dde7ff;
+  --color-brand-200: #bfd1ff;
+  --color-brand-300: #93b1ff;
+  --color-brand-400: #6189fb;
+  --color-brand-500: #3f68ee;
+  --color-brand-600: #2f52d3;
+  --color-brand-700: #2742aa;
+  --color-brand-800: #213687;
+  --color-brand-900: #1c2c69;
+  --color-brand-950: #0f183d;
+  /* Dark panels over the 3-D view. */
+  --color-slate-700: #363d61;
+  --color-slate-800: #222847;
+  --color-slate-900: #13172f;
+  --color-slate-950: #090c1c;
 }
 @theme inline {
   --color-page: var(--c-page);
@@ -49,27 +49,27 @@
 :root,
 .dark .light {
   --c-page: #ffffff;
-  --c-panel: #f1f5f3;
+  --c-panel: #f2f4fb;
   --c-raised: #ffffff;
-  --c-line: #d8e1dd;
-  --c-ink: #0f1a17;
-  --c-body: #3a4844;
-  --c-muted: #586762;
-  --c-accent: #00694b;
-  --c-sign-soft: #e0f1ea;
+  --c-line: #d9deee;
+  --c-ink: #0d1024;
+  --c-body: #3a4060;
+  --c-muted: #5a6180;
+  --c-accent: #c2143a;
+  --c-sign-soft: #fde9ed;
   --c-warn: #7a4d00;
   --c-warn-soft: #fdf3d8;
 }
 .dark {
-  --c-page: #0f1816;
-  --c-panel: #18231f;
-  --c-raised: #1b2723;
-  --c-line: #2d3b36;
-  --c-ink: #eef4f2;
-  --c-body: #c2cdc9;
-  --c-muted: #98a7a1;
-  --c-accent: #66d6ac;
-  --c-sign-soft: #15382d;
+  --c-page: #090c1c;
+  --c-panel: #11152c;
+  --c-raised: #181d3a;
+  --c-line: #2a3054;
+  --c-ink: #f4f6ff;
+  --c-body: #c1c7e0;
+  --c-muted: #949cbd;
+  --c-accent: #ff7d92;
+  --c-sign-soft: #3b1530;
   --c-warn: #ffd772;
   --c-warn-soft: #35290f;
 }
@@ -107,13 +107,72 @@ html {
 .site h3 {
   text-wrap: balance;
 }
-/* Tight letter spacing suits large Latin type, not kana and kanji. */
-.display {
-  letter-spacing: -0.03em;
+/* Headings: heavy, narrow and leaning, like the lettering in the game. Fonts that come with the computer. */
+.display,
+.poster {
+  font-family: 'Avenir Next Condensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.01em;
 }
-html:lang(ja) .display {
+.poster {
+  text-transform: uppercase;
+  line-height: 0.9;
+}
+html:lang(ja) .display,
+html:lang(ja) .poster {
+  font-family: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif;
+  font-style: normal;
   letter-spacing: 0;
   word-break: auto-phrase;
+}
+html:lang(ja) .poster {
+  line-height: 1.15;
+}
+/* The buttons of the game's menu: red into pink, with a leaning edge. */
+.btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem 2rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #fff;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  transform: skewX(-9deg);
+  background: linear-gradient(100deg, #d61f42, #e23a78);
+  transition:
+    filter 0.2s,
+    transform 0.2s;
+}
+.btn:hover::before {
+  filter: brightness(1.12);
+  transform: skewX(-9deg) scale(1.03);
+}
+.btn-line::before {
+  background: rgb(7 9 23 / 0.45);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55);
+}
+.btn-line:hover::before {
+  background: rgb(7 9 23 / 0.75);
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn::before,
+  .btn:hover::before {
+    transition: none;
+    transform: skewX(-9deg);
+  }
 }
 /* The picture at the head of a page melts into the dark band. */
 .head-photo {
@@ -126,4 +185,8 @@ html:lang(ja) .display {
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+/* The trailer opens over the page. */
+.trailer::backdrop {
+  background: rgb(4 5 14 / 0.92);
 }

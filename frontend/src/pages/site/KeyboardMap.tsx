@@ -15,7 +15,7 @@ export function KeyboardMap({ keys }: { keys: Record<string, string> }) {
             {row.split(' ').map((k) => (
               <div
                 key={k}
-                className={`flex h-16 min-w-0 flex-col justify-between rounded-md px-2 py-1.5 ${WIDE[k] ?? 'flex-1'} ${keys[k] ? 'bg-sign text-white' : 'bg-night-2 text-white/65'}`}
+                className={`flex h-16 min-w-0 flex-col justify-between rounded-md px-2 py-1.5 ${WIDE[k] ?? 'flex-1'} ${keys[k] ? 'bg-brand-700 text-white' : 'bg-night-2 text-white/65'}`}
               >
                 <span className="text-sm font-semibold">{k}</span>
                 {keys[k] && <span className="text-xs leading-tight">{keys[k]}</span>}

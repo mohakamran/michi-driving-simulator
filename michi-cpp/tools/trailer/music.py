@@ -112,7 +112,7 @@ for b in range(20):
     for k in range(2 if b < 12 else 4): low.add(t + k * (.25 if b < 12 else .125), bass(c[0], .2 if b < 12 else .11, 350 + 500 * up), .34 + .12 * up)
     for k, q in enumerate((0, 2, 1, 3)): (b >= 5 or k % 2 == 0) and tune.add(t + k * .125, koto(c[1][q] + 12, 1.1), .17 + .06 * up, -.35 + .23 * k)
     if b % 4 == 0: wash.add(t, strings(c[1], 2.2, 1100 + 1600 * up, .3, .25), .34 + .12 * up)
-for t in (34.5, 36, 37.5, 39, 40.5): drum.add(t, taiko(58), .55); fx.add(t - .25, whoosh(.45), .38); fx.add(t, boom(1.2), .22)
+for t in (34, 35, 36.5, 37.5, 39, 40, 41): drum.add(t, taiko(58), .55); fx.add(t - .25, whoosh(.45), .38); fx.add(t, boom(1.2), .22)
 fx.add(40, riser(2.), .95)
 for i in range(16): drum.add(40 + i * .125 if i < 8 else 41 + (i - 8) * .125, snare(), .08 + .03 * i)
 for i in range(8): drum.add(41.0625 + i * .125, snare(), .2 + .03 * i)

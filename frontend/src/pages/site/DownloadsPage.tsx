@@ -25,8 +25,8 @@ type Os = 'windows' | 'mac';
 /** The installers of the C++ game: built from one code on every update (.github/workflows/game.yml). */
 const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/game-preview`;
 const APPS: Record<Os, { file: string; name: string; mb: number }> = {
-  windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 109 },
-  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 154 },
+  windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 105 },
+  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 156 },
 };
 const appUrl = (os: Os) => `${REPO_URL}/releases/download/game-preview/${APPS[os].file}`;
 
@@ -112,7 +112,7 @@ function GetButton({ os, missing, appSize, setOs }: GetProps) {
       href={off ? undefined : appUrl(os)}
       aria-disabled={off}
       onClick={() => setOs(os)}
-      className={`group mt-5 inline-flex items-center gap-5 rounded-xl bg-sign px-8 py-5 text-left text-white transition-colors sm:px-12 ${off ? 'cursor-default opacity-70' : 'hover:bg-sign-bright'}`}
+      className={`group mt-5 inline-flex items-center gap-5 rounded-xl bg-linear-to-r from-[#d61f42] to-[#e23a78] px-8 py-5 text-left text-white transition sm:px-12 ${off ? 'cursor-default opacity-70' : 'hover:brightness-110'}`}
     >
       <Icon name="download" className="h-9 w-9 shrink-0 transition-transform group-hover:translate-y-1" />
       <span>
@@ -156,7 +156,7 @@ export function DownloadsPage() {
       .then((j: { assets: { name: string; size: number }[] } | null) => j && setApps(Object.fromEntries(j.assets.map((a) => [a.name, a.size]))))
       .catch(() => undefined);
   }, []);
-  const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 27 MB', '約27 MB');
+  const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 42 MB', '約42 MB');
   const known = device === 'windows' || device === 'mac';
   const other: Os = os0 === 'mac' ? 'windows' : 'mac';
   const win = os === 'windows';

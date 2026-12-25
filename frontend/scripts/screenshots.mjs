@@ -1,5 +1,6 @@
 /**
  * Takes the website's pictures from the running game, so they always show the current version.
+ * The home page's pictures and films come from the C++ game: michi-cpp/tools/trailer/site.sh.
  *   npm run dev                       (in another terminal)
  *   node scripts/screenshots.mjs [name …]      no name = all of them; `vehicles` = the vehicle gallery
  * Needs a Chromium: set CHROME to its path. No packages: it talks to the browser directly.
@@ -19,21 +20,8 @@ const PI = Math.PI;
 const TOWN = 'jp-urban-01';
 const SCHOOL = 'jp-school-01';
 
-/** The home page's picture: one spot in the city, in five kinds of light and weather. */
-const hero = (timeOfDay, weather, lamps) => ({
-  setup: { mapId: 'jp-city-01', vehicleId: 'sports-fr', color: '#9b1c22', environment: { timeOfDay, weather } },
-  at: [-90, -4.875, PI / 2],
-  run: lamps ? 'e.toggleHeadlights()' : '',
-  view: '[[-96.5, 1.15, 0.2], [-83, 6.4, -28], 58]',
-});
-
 /** setup: drive settings · cam: camera name · at: [x, z, yaw] · speed: m/s kept up · run: code in the page · wait: s */
 const SHOTS = {
-  'hero/day': hero('day', 'clear'),
-  'hero/dusk': hero('dusk', 'clear', true),
-  'hero/night': hero('night', 'clear', true),
-  'hero/rain': hero('afternoon', 'rain', true),
-  'hero/snow': hero('day', 'snow'),
   // `clean`: only the 3-D picture, without the game's panels.
   'hero/seat': { setup: { mapId: 'jp-city-01', environment: { timeOfDay: 'afternoon', weather: 'clear' } }, cam: 'driver', at: [-110, -4.875, PI / 2], speed: 9, clean: true },
   'hero/lesson': { setup: { mapId: SCHOOL }, cam: 'chase', speed: 6, wait: 3, clean: true },

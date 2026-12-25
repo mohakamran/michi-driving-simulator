@@ -5,13 +5,13 @@ import { Credit } from '../../components/Credit';
 import { Icon } from '../../components/Icon';
 import { useT } from '../../i18n';
 
-/** Header, page and footer of every page on the site. */
-export function SiteFrame({ children }: { children: ReactNode }) {
+/** Header, page and footer of every page on the site. `night`: always in the dark colours, like the game. */
+export function SiteFrame({ children, night = false }: { children: ReactNode; night?: boolean }) {
   return (
-    <div className="site flex min-h-screen flex-col bg-page text-body">
-      <SiteHeader />
+    <div className={`site ${night ? 'dark' : ''} flex min-h-screen flex-col bg-page text-body`}>
+      <SiteHeader night={night} />
       <div className="flex-1">{children}</div>
-      <SiteFooter />
+      <SiteFooter night={night} />
     </div>
   );
 }
@@ -28,7 +28,7 @@ export function PageHead({ title, intro, image }: { title: string; intro?: React
         </div>
       )}
       <div className={`mx-auto max-w-7xl px-5 pb-14 sm:px-8 lg:pt-36 lg:pb-20 ${image ? 'pt-44' : 'pt-28'}`}>
-        <h1 className="display text-4xl font-bold sm:text-6xl">{title}</h1>
+        <h1 className="poster text-5xl sm:text-7xl">{title}</h1>
         {intro && <div className="mt-5 max-w-xl text-lg leading-8 text-white/85">{intro}</div>}
       </div>
     </div>

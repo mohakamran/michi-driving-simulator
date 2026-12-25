@@ -1,19 +1,61 @@
-# MICHI 道 — 3-D Japanese Driving Game & Traffic-Behaviour Simulator
+<div align="center">
 
-A free 3-D driving game and simulator for road-safety education and traffic-psychology
-research, set in Japan: left-hand traffic, right-hand-drive cars, Japanese signs, signals
-and rules. It runs entirely in the browser — no install, no back end.
+<img src="frontend/public/img/michi-badge-512.png" width="150" alt="MICHI badge">
 
-**▶ Play online: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
-**⬇ The game for Windows and Mac: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
-**🎬 Trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (one minute from the C++ game, made with `michi-cpp/tools/trailer/make.sh`).
+# MICHI 道
 
-![Driver's view in the town](frontend/public/img/town-cockpit.jpg)
+**Drive in Japan. A free 3-D driving game for Windows and Mac.**
 
-## Highlights
+[**⬇ Download the game**](https://michi-driving-sim.vercel.app/downloads) · [**Website**](https://michi-driving-sim.vercel.app) · [**🎬 Trailer, 1 minute**](https://michi-driving-sim.vercel.app/video/michi-release.mp4) · [**Play in the browser**](https://michi-driving-sim.vercel.app/drive)
 
-- **New in this release** —
-  - **New website and menus**: one look for both, light and dark; new
+[![The trailer of MICHI](frontend/public/img/trailer.jpg)](https://michi-driving-sim.vercel.app/video/michi-release.mp4)
+
+</div>
+
+Four Japanese worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.
+MICHI is also a tool for road-safety education and traffic-psychology research: open source, with recorded data in the browser version.
+
+| | |
+| --- | --- |
+| ![The big city](frontend/public/img/world/city.jpg)<br>**Minato Chuo, the big city** | ![The countryside](frontend/public/img/world/country.jpg)<br>**Midorisato valley, the countryside** |
+| ![The town](frontend/public/img/world/town.jpg)<br>**Sakuragaoka town** | ![The driving school](frontend/public/img/world/school.jpg)<br>**The driving school** |
+| ![The player walking in the city](frontend/public/img/film/walk.jpg)<br>**Get out, walk, and drive on** | ![A child on a zebra crossing](frontend/public/img/world/cross.jpg)<br>**Streets full of people** |
+| ![The driver's view](frontend/public/img/world/cockpit.jpg)<br>**Mirrors that reflect, your hands on the wheel** | ![The instructor](frontend/public/img/world/lesson.jpg)<br>**An instructor who speaks to you** |
+
+## The game for Windows and Mac
+
+Written in C++ with its own modern graphics engine (Google Filament). One code for both systems, so every new feature reaches both.
+
+| | |
+| --- | --- |
+| **20 vehicles** | 12 cars, 4 motorbikes and scooters, 4 bicycles, each with its own handling, dashboard and engine sound |
+| **4 maps** | Driving school, town, countryside and big city |
+| **A full driving course** | Lessons in two stages with a spoken instructor (English or Japanese), challenges and parking |
+| **On foot** | Park, press **F** and walk: use the crossings, greet people, then get back in and drive on |
+| **Jobs and money** | Take jobs on the way, earn yen, pay for new paint; real Japanese fines for mistakes |
+| **Any weather** | Day, dusk and night, clear, rain, snow and fog |
+| **Controls** | Keyboard, game controller, or a USB steering wheel with pedals; back camera with guide lines |
+
+| Download | Needs |
+| --- | --- |
+| [**MICHI-Setup.exe**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Setup.exe) (about 105 MB) | Windows 10 or 11, 64-bit |
+| [**MICHI-Mac.dmg**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Mac.dmg) (about 156 MB) | A Mac with Apple silicon (M1 or newer), macOS 13 or later |
+
+Free, without an account, and without internet while you play. The [Download page](https://michi-driving-sim.vercel.app/downloads)
+shows how to install it step by step, also when Windows or macOS warns about a new program. Not yet tried on many Windows
+computers: please [report problems](https://github.com/mohakamran/michi-driving-simulator/issues).
+
+Code and how to build it: [michi-cpp](michi-cpp/README.md). How one change reaches every version: [docs/ONE-PRODUCT.md](docs/ONE-PRODUCT.md).
+
+## The browser version, for research
+
+It runs in the browser with nothing to install, records every drive as data, and has some things the desktop game does not have yet
+(shopping on foot, timed missions, police, CSV and PDF reports).
+
+### Highlights
+
+- **Recent additions** —
+  - **New website and menus**: one look for both, dark and light; new
     tutorials, a reference generated from the code, and step-by-step pages for running and changing MICHI.
   - **Real vehicles and people**: 3-D models of Japanese-market cars, motorbikes and bicycles for you
     and for the traffic, drivers in the AI cars, and pedestrians of every age.
@@ -167,7 +209,7 @@ Alphard is CC BY-NC-SA, so no commercial use). Authors and licences are listed o
 [About page](https://michi-driving-sim.vercel.app/about) and in
 [CREDITS.md](CREDITS.md). Roads, buildings and sounds are generated in code.
 
-## The four maps
+### The four maps
 
 Rivers and bridges on every map, and traffic lights at the junctions. The road map is the game's own (press **M** while driving).
 
@@ -178,9 +220,9 @@ Rivers and bridges on every map, and traffic lights at the junctions. The road m
 | **Mega city**<br>Wide avenues between skyscrapers, a river and a canal | ![Mega city on the road](frontend/public/img/maps/mega-city.jpg) | ![Mega city from the air](docs/screenshots/air-mega-city.jpg) | ![Mega city road map](docs/screenshots/plan-mega-city.jpg) |
 | **Countryside**<br>Rice fields, hamlets, rivers, hills and a mountain road | ![Countryside on the road](frontend/public/img/maps/countryside.jpg) | ![Countryside from the air](docs/screenshots/air-countryside.jpg) | ![Countryside road map](docs/screenshots/plan-countryside.jpg) |
 
-## Screenshots
+### Screenshots of the browser version
 
-Taken from the current version with `frontend/scripts/screenshots.mjs`.
+Taken with `frontend/scripts/screenshots.mjs`.
 
 | Driver’s view in the town | Driver’s view at the school |
 | --- | --- |
@@ -204,7 +246,7 @@ Taken from the current version with `frontend/scripts/screenshots.mjs`.
 | **Mission complete: reward breakdown** | **Results after a drive** |
 | ![Mission complete: reward breakdown](frontend/public/img/guide/8-mission-done.jpg) | ![Results after a drive](frontend/public/img/guide/9-results.jpg) |
 
-## Quick start (also: run it offline)
+## Quick start: run the browser version yourself
 
 **Recommended device: a desktop PC or laptop (best) or a tablet.** Mobile
 phones are not supported.
@@ -280,9 +322,6 @@ React 19 · TypeScript · Vite · three.js / React Three Fiber · Zustand · Tai
 Vitest. The simulation core (`frontend/src/simulation`) is framework-free TypeScript:
 road network, vehicle dynamics, traffic, pedestrians, rules, lessons and telemetry.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
-
-The game for Windows and Mac is written in C++: see [michi-cpp](michi-cpp/README.md) for
-the code and [docs/ONE-PRODUCT.md](docs/ONE-PRODUCT.md) for the plan.
 
 ## Notes
 

@@ -26,12 +26,14 @@ clip 28.5 29   d6  .2  1    1    .5 .5  .8
 clip 29   30   d8  0   1    1    .5 .5  .8
 clip 30   31   d9  0   1    1    .5 .5  .8
 clip 31   32   d7  0   1    1    .5 .5  .8
-clip 32   34.5 e1 0   1    1.03 0 0  .6
-clip 34.5 36   e2  .3  1    1.05 .6 .5  .6
-clip 36   37.5 e3 .4  1    1.03 0 0  1
-clip 37.5 39   e4 .4  1    1.03 0 1  .7
-clip 39   40.5 e5 .3  1    1.03 0 0  .7
-clip 40.5 42   e6 .3  1    1.06 0 0  .2
+clip 32   34   e1  0   1    1.03 0 0  .6
+clip 34   35   e2  .5  1    1.05 .6 .5  .6
+clip 35   36.5 g1  0   1    1    .5 .5  .8
+clip 36.5 37.5 g2  0   1    1    .5 .5  .8
+clip 37.5 39   g3  0   1    1    .5 .5  1.1
+clip 39   40   e4  .6  1    1.03 0 1  .7
+clip 40   41   e5  .3  1    1.03 0 0  .7
+clip 41   42   e6  .3  1    1.06 0 0  .2
 clip 42   42.5 f1  .2  1    1    .5 .5  1
 clip 42.5 43   f2  .1  1    1    .5 .5  1
 clip 43   43.5 f3  .2  1    1    .5 .5  .8
@@ -59,12 +61,12 @@ cap 22.1 23.95 .05 .76 104 left "BIG CITY" 大都市
 cap 25.05 26.45 .05 .76 96 left "SUN, RAIN AND SNOW" 晴れ、雨、雪
 cap 26.6 28.45 .05 .76 96 left "CARS AND MOTORBIKES" 車もバイクも
 cap 30.1 31.9 .05 .76 96 left "DAY AND NIGHT" 昼も、夜も
-cap 32.2 34.4 .47 .73 78 centre "YOUR OWN INSTRUCTOR" 声で教える教官
-cap 34.6 35.9 .05 .76 84 left "THE RULES OF THE ROAD" 日本の交通ルール
-cap 36.1 37.4 .97 .10 84 right "GET OUT AND WALK" 車を降りて、歩ける
-cap 37.6 38.9 .40 .09 84 left "BACK CAMERA" バックカメラ
-cap 39.1 40.4 .47 .76 84 centre "TAKE JOBS, EARN MONEY" 仕事をして、かせぐ
-cap 40.6 41.9 .52 .82 84 left "PLUG IN A WHEEL" ハンコンにも対応
+cap 32.2 33.95 .47 .73 78 centre "YOUR OWN INSTRUCTOR" 声で教える教官
+cap 34.1 34.95 .05 .76 84 left "THE RULES OF THE ROAD" 日本の交通ルール
+cap 35.15 38.9 .05 .76 92 left "GET OUT, WALK, DRIVE ON" 降りて、歩いて、また走る
+cap 39.1 39.95 .40 .09 84 left "BACK CAMERA" バックカメラ
+cap 40.1 40.95 .47 .76 84 centre "TAKE JOBS, EARN MONEY" 仕事をして、かせぐ
+cap 41.1 41.95 .52 .82 84 left "PLUG IN A WHEEL" ハンコンにも対応
 cap 47.55 49.45 .5 .10 130 centre "READY TO DRIVE?" 準備はいい？
 # flash TIME STRENGTH LENGTH
 flash 4.16 .2 .3

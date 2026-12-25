@@ -165,6 +165,7 @@ int main(int argc, char **argv) {
       auto num = [&](std::vector<std::string> &w, size_t from) { Kf k; k.t = F(w[from]); for (size_t i = from + 1; i < w.size(); i++) k.v.push_back(F(w[i])); return k; };
       std::vector<std::string> place, foot;
       std::string turns, special;
+      double kerb = 0;
       uint32_t seed = 1;
       float specialV = 0;
       for (auto &w : sh.lines) {
@@ -177,6 +178,7 @@ int main(int argc, char **argv) {
           else if (b == "notes") keepNotes = x; else if (b == "green") green = x; else if (b == "lhd") S.lhd = x; else fprintf(stderr, "set %s?\n", b.c_str()), exit(2);
         } else if (a == "place") place = w, drive = true;
         else if (a == "turns") turns = w[1];
+        else if (a == "kerb") kerb = F(w[1]); // stands this far to the left of the lane, as when parked
         else if (a == "foot") foot = w;
         else if (a == "meet" || a == "works" || a == "crossing" || a == "job") special = a, specialV = F(w[1]);
         else if (a == "v") speed.push_back({F(w[1]), {F(w[2])}});
@@ -215,13 +217,14 @@ int main(int argc, char **argv) {
       if (!place.empty()) {
         d.car.yaw = F(place[3]);
         driver.plan(game.map, {F(place[1]), F(place[2])}, F(place[3]), true, turns);
+        d.car.pos = d.car.pos + sim::leftOfYaw(d.car.yaw) * kerb, d.prev = {d.car.pos.x, d.car.pos.z, d.car.yaw};
       }
       if (special == "works") {
         auto &c = d.cones[0], &e = d.cones[1];
         double y = sim::yawOf(e.pos - c.pos);
         driver.plan(game.map, c.pos - sim::fwd(y) * specialV, y, true, "");
       }
-      if (!foot.empty()) d.walking = true, d.walker.pos = {F(foot[1]), F(foot[2])}, d.walker.yaw = F(foot[3]);
+      if (!foot.empty()) d.walking = true, d.walker.pos = d.car.pos + sim::fwd(d.car.yaw) * F(foot[1]) - sim::leftOfYaw(d.car.yaw) * F(foot[2]), d.walker.yaw = d.car.yaw + F(foot[3]); // ahead of the car, to its right, turned
       float3 swayP{0};
       double shotT = 0;
       if (!cam.empty() || !world.empty() || !wcar.empty())

@@ -370,7 +370,7 @@ function Meter({ label, value, hint, neutral }: { label: string; value: number |
             className="h-full rounded-full"
             style={{
               width: `${value * 100}%`,
-              background: neutral ? '#9c9c9c' : 'var(--c-accent)',
+              background: neutral ? '#9c9c9c' : '#0e8a5f',
             }}
           />
         )}

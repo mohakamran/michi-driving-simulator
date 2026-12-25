@@ -80,8 +80,8 @@ export function FeaturesPage() {
       <Section id="trailer" title={t('Trailer', '予告編')}>
         <p>
           {t(
-            'One minute from the game for Windows and Mac: the garage, the four maps, cars and motorbikes, your instructor, jobs, the back camera, day, night, rain and snow. At the end it shows how to download and play.',
-            'Windows・Mac版ゲームの1分間の映像：ガレージ、4つのマップ、車とバイク、教官、仕事、バックカメラ、昼・夜・雨・雪。最後にダウンロードと遊び方を紹介します。',
+            'One minute from the game for Windows and Mac: the garage, the four maps, cars and motorbikes, your instructor, a walk on foot and back to the car, jobs, the back camera, day, night, rain and snow. At the end it shows how to download and play.',
+            'Windows・Mac版ゲームの1分間の映像：ガレージ、4つのマップ、車とバイク、教官、車を降りて歩いて戻る場面、仕事、バックカメラ、昼・夜・雨・雪。最後にダウンロードと遊び方を紹介します。',
           )}
         </p>
         <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/trailer.jpg" playsInline>

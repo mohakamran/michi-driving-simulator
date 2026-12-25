@@ -138,7 +138,8 @@ static bool loadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked,
   ImFontAtlasBakedSetFontGlyphBitmap(atlas, baked, src, out, r, tmp.Data, ImTextureFormat_Alpha8, w);
   return true;
 }
-ImFont *webFont(int face) {
+namespace ui { ImFont *webFont(int face); bool webCondensed(); }
+ImFont *ui::webFont(int face) {
   static ImFontLoader L;
   L.Name = "browser";
   L.FontSrcInit = [](ImFontAtlas *, ImFontConfig *) { return true; };
@@ -151,4 +152,4 @@ ImFont *webFont(int face) {
   letter(0, 'M', 20, nullptr, nullptr, 0);
   return ImGui::GetIO().Fonts->AddFont(&c);
 }
-bool webCondensed() { return hasCondensed() != 0; }
+bool ui::webCondensed() { return hasCondensed() != 0; }

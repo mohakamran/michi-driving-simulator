@@ -1,0 +1,36 @@
+# A trial: the C++ game built for the browser, from the same code as the Mac and Windows games.
+name: Web game (C++)
+on:
+  push:
+    branches: [web]
+    paths: ['michi-cpp/**', '.github/workflows/web-game.yml']
+  workflow_dispatch:
+concurrency:
+  group: web-game-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run: { working-directory: michi-cpp }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: web
+        with: { path: michi-cpp/third_party/web, key: "web-engine-${{ hashFiles('michi-cpp/web/engine.sh') }}" }
+      - uses: actions/cache@v4
+        if: steps.web.outputs.cache-hit != 'true'
+        id: kit
+        with: { path: michi-cpp/third_party/filament, key: web-filament-1.82.0-mac }
+      - name: Fetch Filament's Mac package
+        if: steps.web.outputs.cache-hit != 'true' && steps.kit.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p third_party/filament
+          curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-mac.tgz | tar -xz -C third_party/filament
+          [ -d third_party/filament/include ] || mv third_party/filament/*/* third_party/filament/
+      - name: Build the engine for the browser
+        if: steps.web.outputs.cache-hit != 'true'
+        run: which ninja || brew install ninja; web/engine.sh

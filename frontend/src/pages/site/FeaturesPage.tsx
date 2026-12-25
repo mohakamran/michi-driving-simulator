@@ -23,7 +23,7 @@ export function FeaturesPage() {
     [
       t('Drive and ride', '運転する'),
       [
-        ['trailer', t('Release trailer', 'リリース映像')],
+        ['trailer', t('Trailer', '予告編')],
         ['skilltest', t('Test my driving', '運転技能チェック')],
         ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
         ['realvehicles', t('Real Japanese vehicles', '実在の日本の乗り物')],

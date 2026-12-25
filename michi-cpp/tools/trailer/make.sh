@@ -21,4 +21,4 @@ mkdir -p "$W/voice"; for v in 48c423f7 17762ac6; do afconvert -f WAVE -d LEF32@4
 "$W/edit" --film "$HERE/film.txt" --shots "$W/shots" --logo "$GAME/assets/logo" --page "$HERE/download-page.jpg" --poster c7 .5 "$W/michi-release.jpg" --out "$W/master.mov"
 "$W/edit" --finish "$W/master.mov" "$W/sound.wav" "$W/michi-release.mp4" 3000000
 "$W/edit" --check "$W/michi-release.mp4"; "$W/edit" --frames "$W/michi-release.mp4" 1 6 "$W/sheet.jpg"
-echo "Look at $W/sheet.jpg, then copy michi-release.mp4 and michi-release.jpg to frontend/public/video"
+echo "Look at $W/sheet.jpg, then copy michi-release.mp4 to frontend/public/video and michi-release.jpg to frontend/public/img/trailer.jpg"

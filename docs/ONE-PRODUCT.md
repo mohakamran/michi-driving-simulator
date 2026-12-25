@@ -14,9 +14,8 @@ A change to the C++ game is written once. `.github/workflows/game.yml` takes it 
 
 Changed a map, model, sky or voice? Run `michi-cpp/tools/put-assets.sh` and commit `assets.version` with your change.
 
-**The browser version is not part of this yet.** It is a separate program in TypeScript, so a change in C++ does not reach
-it, and a change there does not reach the desktop games. Step 6 below closes that gap by building the C++ game for the
-browser too, as one more job in the same workflow.
+**The public browser version is not part of this yet.** It is a separate program in TypeScript. The C++ game now also runs in
+a browser as a trial (step 6 below), built from the same code by `.github/workflows/web-game.yml`; it is not on the website.
 
 ## What each version is for
 
@@ -49,9 +48,12 @@ the browser version.
 4. **Data for developers.** Maps, vehicles, rules and lessons as readable files next to the C++ code, with a check that
    finds mistakes. The Developers and Docs pages are then rewritten for C++, in English and Japanese.
 5. **Missing features.** Missions, skill tests and shops in C++, then the data files for teachers.
-6. **C++ in the browser (a trial).** The graphics engine can be built for browsers. The trial is one map on a normal
-   computer and an iPad. If it runs well and loads in reasonable time, it replaces the present browser version and there is
-   truly one technology. If it does not, the browser version stays for research.
+6. **C++ in the browser (a trial): it works** (25 December 2026). All four maps, the menus, cars, jobs and instructor run in Chrome.
+   Measured on a Mac with M1, window 1440 × 900, fast picture quality: driving school 48 pictures a second, countryside 48,
+   city 44, town 41. To start it fetches 61 MB, each further map 9 to 13 MB. Memory: about 250 to 330 MB for the game, plus 320 to 410 MB
+   for the page and its files, plus the graphics chip's share. Browser parts: `src/*_web.cpp`, `web/`. Play test and measuring: `web/try.mjs`.
+   Not tried: iPad, Safari, Firefox, Windows, sound by ear, a slow connection. Still missing in it: steering wheels, touch driving, and everything research needs.
+   Next: try an iPad; then decide whether it replaces the present browser version.
 
 ## For schools
 
@@ -65,6 +67,5 @@ the browser version.
 
 ## What needs a decision from the owner
 
-- For step 6: downloading Emscripten and the Filament source, on GitHub's machine. Filament's ready-made web package is for
-  JavaScript only, so the engine has to be compiled for C++ in the browser.
+- For step 6: Emscripten and the Filament source are fetched on GitHub's machine only (approved).
 - When the Download page changes over to the C++ game.

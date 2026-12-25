@@ -2,7 +2,7 @@
 
 The game, written in C++ with a modern graphics engine: four maps (driving school, town, countryside, big city).
 One code for Mac and Windows; the Windows version is new and has not been tried on a player's computer yet. The website keeps
-the browser version, for research. How a change reaches every system: `../docs/ONE-PRODUCT.md`.
+the browser version, for research; this game also runs in a browser as a trial. How a change reaches every system: `../docs/ONE-PRODUCT.md`.
 
 ![Browser version on the left, C++ version on the right](docs/compare.jpg)
 
@@ -58,6 +58,7 @@ On Windows: the Windows package of Filament, Visual Studio 2022 with clang, then
 | --- | --- |
 | `src/sim` | The simulation, 120 steps a second: vehicles, traffic, people, rules, lessons. No graphics. |
 | `src` | Picture, sound and menus, shared. `*_mac.mm` and `*_win.cpp` hold what each system needs of its own |
+| `web` | The trial in a browser: engine build, page, file packs, play test (see `../docs/ONE-PRODUCT.md`, step 6) |
 | `shaders/gen.py` | All materials |
 | `tools/logo` | Makes the badge and name (`logo.html` in a browser) |
 | `assets` | Map, models, surfaces, skies, voices |

@@ -281,7 +281,7 @@ Vitest. The simulation core (`frontend/src/simulation`) is framework-free TypeSc
 road network, vehicle dynamics, traffic, pedestrians, rules, lessons and telemetry.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
-The next version of the game is being written in C++, for Windows and Mac: see [michi-cpp](michi-cpp/README.md) for
+The game for Windows and Mac is written in C++: see [michi-cpp](michi-cpp/README.md) for
 the code and [docs/ONE-PRODUCT.md](docs/ONE-PRODUCT.md) for the plan.
 
 ## Notes

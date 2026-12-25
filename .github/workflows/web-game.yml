@@ -50,6 +50,7 @@ jobs:
       - run: git checkout -- assets
       - name: Build the game
         run: |
+          unset MSYSTEM
           source third_party/web/emsdk/emsdk_env.sh
           emcmake cmake -G Ninja -S . -B build/web -DCMAKE_BUILD_TYPE=Release
           ninja -C build/web -k 0

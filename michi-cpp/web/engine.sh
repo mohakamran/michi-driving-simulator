@@ -2,6 +2,7 @@
 # Makes what the browser version is built with, into third_party/web: Emscripten, and Filament compiled for WebAssembly.
 # Runs on Mac and on Windows (Git Bash); see .github/workflows/web-game.yml. Filament's own package supplies its helper tools and headers.
 set -e
+unset MSYSTEM # Filament and emsdk refuse to work when they see this Git Bash mark
 cd "$(dirname "$0")/.."
 V=1.82.0 EM=5.0.4 X=
 full() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else echo "$1"; fi; }

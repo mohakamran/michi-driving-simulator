@@ -12,10 +12,10 @@ permissions:
   contents: read
 jobs:
   web:
-    runs-on: macos-15
+    runs-on: windows-2022
     timeout-minutes: 90
     defaults:
-      run: { working-directory: michi-cpp }
+      run: { working-directory: michi-cpp, shell: bash }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -23,16 +23,17 @@ jobs:
         with: { path: michi-cpp/third_party/web, key: "web-engine-${{ hashFiles('michi-cpp/web/engine.sh') }}" }
       - uses: actions/cache@v4
         id: kit
-        with: { path: michi-cpp/third_party/filament, key: web-filament-1.82.0-mac }
-      - name: Fetch Filament's Mac package
+        with: { path: michi-cpp/third_party/filament, key: web-filament-1.82.0-win }
+      - name: Fetch Filament's Windows package
         if: steps.kit.outputs.cache-hit != 'true'
         run: |
           mkdir -p third_party/filament
-          curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-mac.tgz | tar -xz -C third_party/filament
+          curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-windows.tgz | tar -xz -C third_party/filament --wildcards '*include/*' '*bin/*.exe'
+          ls third_party/filament/bin third_party/filament/*/bin 2>/dev/null || true
           [ -d third_party/filament/include ] || mv third_party/filament/*/* third_party/filament/
       - name: Build the engine for the browser
         if: steps.web.outputs.cache-hit != 'true'
-        run: which ninja || brew install ninja; web/engine.sh
+        run: web/engine.sh
       - uses: actions/cache/save@v4
         if: steps.web.outputs.cache-hit != 'true'
         with: { path: michi-cpp/third_party/web, key: "web-engine-${{ hashFiles('michi-cpp/web/engine.sh') }}" }
@@ -49,14 +50,13 @@ jobs:
       - run: git checkout -- assets
       - name: Build the game
         run: |
-          which ninja || brew install ninja
           source third_party/web/emsdk/emsdk_env.sh
           emcmake cmake -G Ninja -S . -B build/web -DCMAKE_BUILD_TYPE=Release
           ninja -C build/web -k 0
       - name: Put the page together
         run: |
           mkdir -p dist/web && cp web/index.html build/web/michi.js build/web/michi.wasm dist/web/
-          python3 web/pack.py dist/web/packs
+          python web/pack.py dist/web/packs
           ls -la dist/web
       - uses: actions/upload-artifact@v4
         with: { name: MICHI-Web, path: michi-cpp/dist/web, compression-level: 0 }

@@ -13,6 +13,11 @@ bool filesReady(const std::vector<std::string> &packs);
 #else
 inline bool filesReady(const std::vector<std::string> &) { return true; }
 #endif
+#ifdef __EMSCRIPTEN__
+constexpr bool WEB = true;
+#else
+constexpr bool WEB = false;
+#endif
 
 struct PixelMap {
   uint32_t w = 0, h = 0;

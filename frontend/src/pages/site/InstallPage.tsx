@@ -153,7 +153,7 @@ export function InstallPage() {
             ['frontend/src/', t('The code', 'コード')],
             ['frontend/public/', t('3-D models, pictures and voices', '3Dモデル・画像・音声')],
             ['frontend/tests/', t('Automatic tests', '自動テスト')],
-            ['desktop/', t('The game for Windows and Mac', 'Windows・Mac用のゲーム')],
+            ['michi-cpp/', t('The game for Windows and Mac, in C++', 'Windows・Mac用のゲーム（C++）')],
             ['docs/', t('Notes on the design and the plans', '設計と計画のメモ')],
           ]}
         />
@@ -223,14 +223,9 @@ export function InstallPage() {
       </Section>
 
       <Section id="apps" title={t('Build the game for Windows and Mac', 'Windows・Mac版を作る')}>
-        <p>{t('The Windows and Mac versions of the game run the finished website in their own window. GitHub builds both on every update of main; to build one yourself, start in the frontend folder. Each version can only be built on its own system.', 'Windows版とMac版は、完成したサイトを専用ウィンドウで動かすものです。main の更新ごとに GitHub が両方を作ります。自分で作るには frontend フォルダーから始めます。それぞれのOS上でだけ作れます。')}</p>
-        <h3 className="pt-2 text-xl font-bold text-ink">Mac</h3>
-        <p>{t('Needs Apple’s command line tools (xcode-select --install).', 'Apple のコマンドラインツールが必要です（xcode-select --install）。')}</p>
-        <Code>{`npm run build\ncd ..\nbash desktop/mac/build.sh          # → desktop/out/MICHI-Mac.dmg`}</Code>
-        <h3 className="pt-2 text-xl font-bold text-ink">Windows</h3>
-        <p>{t('Needs the .NET SDK, and Inno Setup 6 for the installer. In PowerShell:', '.NET SDK と、インストーラー用に Inno Setup 6 が必要です。PowerShell で：')}</p>
-        <Code>{`npm run build\ncd ..\ndotnet build desktop/windows/MICHI.csproj -c Release -o desktop/out/MICHI\nnode desktop/copy-web.mjs desktop/out/MICHI/web\n& "\${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe" desktop\\windows\\setup.iss   # → desktop\\out\\MICHI-Setup.exe`}</Code>
-        <p>{t('Without Inno Setup you can stop before the last line and start desktop\\out\\MICHI\\MICHI.exe.', 'Inno Setup がなければ最後の行を省き、desktop\\out\\MICHI\\MICHI.exe を起動できます。')}</p>
+        <p>{t('The game for Windows and Mac is written in C++ and lives in the michi-cpp folder. GitHub builds both versions on every update of main. To build the Mac game yourself you need a Mac with Apple silicon, Apple’s command line tools (xcode-select --install), CMake and Ninja, and the two libraries named in michi-cpp/README.md.', 'Windows・Mac版のゲームは C++ で書かれ、michi-cpp フォルダーにあります。main の更新ごとに GitHub が両方を作ります。Mac版を自分で作るには、Appleシリコンの Mac、コマンドラインツール（xcode-select --install）、CMake、Ninja と、michi-cpp/README.md に書かれた2つのライブラリが必要です。')}</p>
+        <Code>{`cd michi-cpp\ntools/get-assets.sh     # maps, models and voices\n./build.sh\nmac/package.sh          # → dist/MICHI.app`}</Code>
+        <p>{t('For Windows, follow the steps in .github/workflows/game.yml (Visual Studio 2022 with clang).', 'Windows版は .github/workflows/game.yml の手順のとおりです（Visual Studio 2022 と clang）。')}</p>
       </Section>
 
       <Section id="problems" title={t('Problems and answers', 'トラブルと対処')}>

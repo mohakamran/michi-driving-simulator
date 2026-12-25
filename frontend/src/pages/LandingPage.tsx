@@ -366,7 +366,7 @@ export function LandingPage() {
             <div>
               <h2 className="display text-4xl font-bold sm:text-5xl">{t('Get the 3-D game', '3Dゲームを手に入れる')}</h2>
               <p className="mt-5 max-w-lg text-lg leading-8">
-                {t('The full game for Windows and Mac. It runs in its own window, without the internet. Free, with no account.', 'Windows・Mac用の完全版ゲームです。専用ウィンドウで、インターネットなしで動きます。無料で、アカウントも不要。')}
+                {t('The new game for Windows and Mac, with its own graphics engine: richer light, real mirrors, jobs, a back camera and steering wheels. No internet needed while you play. Free, with no account.', '新しいWindows・Mac版。専用のグラフィックエンジンによる豊かな光、映るミラー、仕事、バックカメラ、ハンコン対応。プレイ中のインターネットは不要。無料で、アカウントも不要です。')}
               </p>
               <Link to="/downloads" className="mt-8 inline-flex items-center gap-3 rounded-md bg-[#fff] px-7 py-4 text-lg font-semibold text-night transition-colors hover:bg-brand-100">
                 <Icon name="download" /> {t('Go to Download', 'ダウンロードへ')}

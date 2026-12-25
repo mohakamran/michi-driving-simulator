@@ -23,6 +23,12 @@ export function DevelopersPage() {
     ['layout', t('How the code is organised', 'コードの構成')],
     ['loop', t('One simulation step', 'シミュレーションの1ステップ')],
     ]],
+    [t('The desktop game', 'デスクトップ版'), [
+    ['cpp', t('How it is made (C++)', '仕組み（C++）')],
+    ['cpp-where', t('Where do I change X?', 'どこを変えればいい？')],
+    ['cpp-build', t('Build and test it', 'ビルドとテスト')],
+    ['cpp-both', t('One change, both systems', '1つの変更を両方に')],
+    ]],
     [t('Add and change', '追加・変更'), [
     ['vehicle', t('Add a vehicle', '車両を追加')],
     ['models', t('Add a 3-D model', '3Dモデルを追加')],
@@ -96,8 +102,7 @@ export function DevelopersPage() {
         [t('Speed, gauges, warnings on screen', '画面の速度・メーター・警告'), 'features/simulation/Hud.tsx', t('Reads stores/simStore.ts', 'stores/simStore.ts を読む')],
         [t('Windows, Mac, tablet or phone?', '端末の判定'), 'utils/device.ts', t('Suggests the right download; phones see pages/PhonePage.tsx instead of the game', '合うダウンロードを案内。スマホにはゲームの代わりに pages/PhonePage.tsx を表示')],
         [t('Website pages', 'サイトのページ'), 'pages/ , pages/site/', t('One file per page', '1ページ1ファイル')],
-        [t('Mac version', 'Mac版'), '../desktop/mac/', t('main.swift and build.sh (makes the .dmg)', 'main.swift と build.sh（.dmg を作成）')],
-        [t('Windows version', 'Windows版'), '../desktop/windows/', t('Program.cs and setup.iss (the installer)', 'Program.cs と setup.iss（インストーラー）')],
+        [t('The game for Windows and Mac', 'Windows・Mac版のゲーム'), '../michi-cpp/', t('C++; see “The desktop game (C++)” below', 'C++。下の「デスクトップ版（C++）」を参照')],
       ],
     ],
   ];
@@ -292,7 +297,7 @@ colors: [{ name: 'Matcha', hex: '#7d9b4e' }, { name: 'Sky silver', hex: '#c9d6e3
 frontend/public/          models (vehicles, people, props), pictures, video
 frontend/scripts/         model optimiser, offline zip, screenless run
 frontend/tests/           Vitest tests
-desktop/                  The game for Mac and Windows`}</Code>
+michi-cpp/                The game for Windows and Mac, in C++ (see below)`}</Code>
 
       <H2 id="loop">{t('What happens in one simulation step', 'シミュレーションの1ステップ')}</H2>
       <P>{t('SimulationEngine.fixedStep() runs 120 times per simulated second, whatever the screen frame rate, so results are the same on a fast PC and a slow phone. In order:', 'SimulationEngine.fixedStep() は画面のフレームレートに関係なく、シミュレーション1秒あたり120回実行されます。速い PC でも遅いスマホでも結果は同じです。順番は：')}</P>
@@ -305,6 +310,47 @@ desktop/                  The game for Mac and Windows`}</Code>
         <li>{t('The penalty system turns events into points and fines; the telemetry recorder samples the state.', '違反システムがイベントを点数・反則金に変換し、テレメトリが状態を記録。')}</li>
       </ol>
       <P>{t('The 3-D scene then draws the latest state each animation frame.', 'その後、3D シーンが毎フレーム最新の状態を描画します。')}</P>
+
+      <H2 id="cpp">{t('The desktop game (C++)', 'デスクトップ版（C++）')}</H2>
+      <P>{t('The game for Windows and Mac is a program of its own, written in C++. It draws with Google’s open-source engine Filament (Metal on the Mac; Vulkan, or else OpenGL, on Windows) and its menus with Dear ImGui. It has the same four maps, vehicles and Japanese rules as this website, with better light, a new menu, jobs, a back camera and steering wheels.', 'Windows・Mac版は C++ で書かれた独立したゲームです。描画は Google のオープンソースエンジン Filament（Mac は Metal、Windows は Vulkan または OpenGL）、メニューは Dear ImGui を使います。4つのマップ・乗り物・日本の交通ルールはこのサイトと同じで、光の表現、新しいメニュー、仕事、バックカメラ、ハンコン対応が加わっています。')}</P>
+      <P>{t('The browser version is separate code (TypeScript). It stays the version for research, because it records the data files. A change in one does not appear in the other by itself.', 'ブラウザ版は別のコード（TypeScript）です。データファイルを記録できるため、研究用として残ります。片方の変更は、もう片方には自動では反映されません。')}</P>
+      <Code>{`michi-cpp/
+├─ src/sim/        the simulation, 120 steps a second; no graphics
+├─ src/            picture, sound, menus: shared by every system
+│   *_mac.mm       what only the Mac needs (window, pictures, speech, USB)
+│   *_win.cpp      the same for Windows
+├─ shaders/gen.py  all materials
+├─ assets/         maps, models, skies, voices (fetched, too big for Git)
+├─ tests/          rule checks, scripted play, pictures
+└─ tools/          export from the browser version, voices, logo, trailer`}</Code>
+
+      <H2 id="cpp-where">{t('Desktop game: where do I change X?', 'デスクトップ版：どこを変えればいい？')}</H2>
+      <Table
+        head={[t('What', '変えたいもの'), t('File in michi-cpp', 'michi-cpp のファイル')]}
+        rows={[
+          [t('Menus and their texts', 'メニューと文章'), <C>src/menus.cpp</C>],
+          [t('Buttons, letters, colours', 'ボタン・文字・配色'), <C>src/ui.cpp</C>],
+          [t('Speed, map and messages while driving', '運転中の速度・地図・メッセージ'), <C>src/game.cpp</C>],
+          [t('Vehicles, traffic, people, rules, lessons', '乗り物・交通・歩行者・ルール・教習'), <C>src/sim/</C>],
+          [t('Light, weather, mirrors, picture quality', '光・天気・ミラー・画質'), <C>src/gfx.cpp</C>],
+          [t('Cars, riders and people you see', '見える車・ライダー・人'), <C>src/actors.cpp</C>],
+          [t('Engine sounds, music, voice', 'エンジン音・音楽・音声'), <C>src/mixer.h, src/audio.cpp</C>],
+          [t('Steering wheels', 'ハンコン'), <C>src/sim/wheel.h</C>],
+        ]}
+      />
+
+      <H2 id="cpp-build">{t('Build and test the desktop game', 'デスクトップ版のビルドとテスト')}</H2>
+      <P>{t('On a Mac with Apple silicon you need the Xcode Command Line Tools, CMake and Ninja. Unpack Filament 1.82.0 and Dear ImGui 1.92.5 into third_party (links in michi-cpp/README.md), then:', 'Appleシリコンの Mac に Xcode Command Line Tools・CMake・Ninja を入れ、Filament 1.82.0 と Dear ImGui 1.92.5 を third_party に展開します（リンクは michi-cpp/README.md）。その後：')}</P>
+      <Code>{`cd michi-cpp
+tools/get-assets.sh     # maps, models, skies and voices, about 140 MB
+./build.sh              # compiles the game
+mac/package.sh          # makes dist/MICHI.app
+tests/run.sh            # more than 44,000 checks of rules and driving
+tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # plays without a window`}</Code>
+      <P>{t('For Windows the commands are in .github/workflows/game.yml. You do not need a Windows computer: GitHub builds and plays the Windows game for you and keeps the pictures.', 'Windows の手順は .github/workflows/game.yml にあります。Windows のパソコンは不要です。GitHub が Windows版を作って動かし、画面の写真を残します。')}</P>
+
+      <H2 id="cpp-both">{t('One change, both systems', '1つの変更を両方に')}</H2>
+      <P>{t('Change the shared code once and both games get it. GitHub first runs the rule checks, then builds the Mac and the Windows game from the same commit and plays both. If one fails, neither is published, so the two never drift apart. A new function that needs the system itself (a window, speech, USB) needs one part in *_mac.mm and one in *_win.cpp; without the second one the Windows build fails and tells you.', '共通のコードを1回変えれば、両方のゲームに入ります。GitHub はまずルールの検査を行い、同じコミットから Mac版と Windows版を作り、両方を動かします。片方でも失敗すればどちらも公開されないため、2つがずれることはありません。ウィンドウ・音声・USB などシステム固有の機能は、*_mac.mm と *_win.cpp の両方に書きます。片方を忘れるとビルドが失敗して分かります。')}</P>
 
       <H2 id="vehicle">{t('Add a vehicle', '車両を追加する')}</H2>
       <P>
@@ -505,9 +551,7 @@ for (let i = 0; i < seconds * PHYSICS_HZ; i++) {
 
       <H2 id="deploy">{t('Deploy your own copy', '自分の環境に公開する')}</H2>
       <P>{t('npm run build produces a static folder (frontend/dist) that any static host can serve: Vercel, Netlify, GitHub Pages, a university web server or a lab PC with no internet. The live site is hosted on Vercel and rebuilds on every push.', 'npm run build で静的フォルダ（frontend/dist）ができ、どの静的ホスティングでも公開できます：Vercel・Netlify・GitHub Pages・大学のサーバー、ネットのない研究室の PC など。公開サイトは Vercel で、push のたびに自動でビルドされます。')}</P>
-      <P>{t('Every push to main also rebuilds the desktop game (.github/workflows/desktop-apps.yml): MICHI-Mac.dmg and MICHI-Setup.exe. Each version starts once and must complete a self-test; only then does it replace the files on the Download page. To build the Mac version yourself:', 'main に push するたびに、デスクトップ版ゲーム（MICHI-Mac.dmg と MICHI-Setup.exe）も自動で作り直されます（.github/workflows/desktop-apps.yml）。ゲームを実際に起動して自己テストに通ったものだけが、ダウンロードページのファイルと入れ替わります。Mac版を自分で作るには：')}</P>
-      <Code>{`cd frontend && npm run build && cd ..
-bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode command line tools)`}</Code>
+      <P>{t('Every push to main also rebuilds the C++ game (.github/workflows/game.yml): MICHI-Mac.dmg and MICHI-Setup.exe. GitHub plays both by script and looks at the pictures; only when both pass do they replace the files on the Download page.', 'main に push するたびに、C++ のゲーム（MICHI-Mac.dmg と MICHI-Setup.exe）も自動で作り直されます（.github/workflows/game.yml）。GitHub が両方をスクリプトで実際に動かして画面を確認し、両方が合格したときだけ、ダウンロードページのファイルと入れ替わります。')}</P>
       <P>
         {t('For offline lab machines see ', 'オフラインの研究室 PC については ')}
         <Link to="/install" className="font-semibold text-accent underline underline-offset-4">
@@ -537,6 +581,7 @@ bash desktop/mac/build.sh          # desktop/out/MICHI-Mac.dmg (needs Xcode comm
             <tr><Td>{t('Tests', 'テスト')}</Td><Td>Vitest</Td><Td>{t('Physics, rules, traffic, telemetry', '物理・ルール・交通・テレメトリ')}</Td></tr>
             <tr><Td>{t('Sound', 'サウンド')}</Td><Td>Web Audio API</Td><Td>{t('Engine, indicators, crossings — synthesised; the instructor’s voice is MP3', 'エンジン・ウインカー・踏切は合成音、教官の声は MP3')}</Td></tr>
             <tr><Td>{t('Input', '入力')}</Td><Td>Keyboard, Gamepad API, Pointer events</Td><Td>{t('Keys, steering wheels and pads, touch controls', 'キー・ハンコン・ゲームパッド・タッチ操作')}</Td></tr>
+            <tr><Td>{t('Desktop game', 'デスクトップ版')}</Td><Td>C++20, Filament, Dear ImGui</Td><Td>{t('The game for Windows and Mac', 'Windows・Mac版のゲーム')}</Td></tr>
             <tr><Td>{t('Offline', 'オフライン')}</Td><Td>{t('Static build', '静的ビルド')}</Td><Td>{t('No server or database: the built folder runs on any PC, even without internet', 'サーバーもデータベースも不要。ビルドしたフォルダはネットがなくても動く')}</Td></tr>
           </tbody>
         </table>

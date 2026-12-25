@@ -745,7 +745,11 @@ bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, c
     fallMi->setParameter("env", float4(wet, snow > 0 ? 1 : 0, t, 0));
     fallMi->setParameter("centre", float4(eye, 0));
   }
+#ifdef __EMSCRIPTEN__ // a browser reports finished pictures late, so the engine would leave out every second one; the browser paces us itself
+  renderer->beginFrame(swap);
+#else
   if (!renderer->beginFrame(swap)) return false;
+#endif
   for (auto *m : mirrors)
     if (m && m->on) renderer->render(m->view), m->seen = true;
   renderer->render(view);

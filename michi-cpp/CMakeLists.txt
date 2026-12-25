@@ -66,7 +66,7 @@ if(EMSCRIPTEN)
   target_compile_options(michi PRIVATE -O3 -fno-rtti)
   file(GLOB LIBS ${W}/lib/*.a)
   target_link_libraries(michi PRIVATE -Wl,--start-group ${LIBS} -Wl,--end-group)
-  target_link_options(michi PRIVATE -O3 -fno-rtti -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=512MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=4MB
+  target_link_options(michi PRIVATE -O3 -fno-rtti -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=256MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=4MB
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3 -sFORCE_FILESYSTEM -sENVIRONMENT=web -sASSERTIONS=1
     -sEXPORTED_FUNCTIONS=_main,_malloc,_free -sEXPORTED_RUNTIME_METHODS=FS,callMain,HEAPU8,HEAP32,HEAPF32,HEAPF64)
 elseif(APPLE)

@@ -5,7 +5,7 @@ A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 
-def walk(d): return sorted(os.path.relpath(os.path.join(r, f), A) for r, _, fs in os.walk(os.path.join(A, d)) for f in fs if not f.startswith('.'))
+def walk(d): return sorted(os.path.relpath(os.path.join(r, f), A).replace(os.sep, '/') for r, _, fs in os.walk(os.path.join(A, d)) for f in fs if not f.startswith('.'))
 def with_pictures(pk):
     b = open(os.path.join(A, 'data', pk), 'rb').read()
     head = b[4:4 + struct.unpack('<I', b[:4])[0]].decode()

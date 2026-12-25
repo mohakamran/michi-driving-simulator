@@ -22,13 +22,13 @@ interface BuildInfo {
 
 type Os = 'windows' | 'mac';
 
-/** The installers: rebuilt from the same code on every update (.github/workflows/desktop-apps.yml). */
-const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/desktop-latest`;
-const APPS: Record<Os, { file: string; name: string }> = {
-  windows: { file: 'MICHI-Setup.exe', name: 'Windows' },
-  mac: { file: 'MICHI-Mac.dmg', name: 'Mac' },
+/** The installers of the C++ game: built from one code on every update (.github/workflows/game.yml). */
+const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/game-preview`;
+const APPS: Record<Os, { file: string; name: string; mb: number }> = {
+  windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 109 },
+  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 154 },
 };
-const appUrl = (os: Os) => `${REPO_URL}/releases/download/desktop-latest/${APPS[os].file}`;
+const appUrl = (os: Os) => `${REPO_URL}/releases/download/game-preview/${APPS[os].file}`;
 
 /** A small drawing of a window, used to illustrate each step. */
 function Mock({ title, children }: { title: string; children: ReactNode }) {
@@ -117,7 +117,7 @@ function GetButton({ os, missing, appSize, setOs }: GetProps) {
       <Icon name="download" className="h-9 w-9 shrink-0 transition-transform group-hover:translate-y-1" />
       <span>
         <span className="block text-2xl font-bold">{t(`Download for ${APPS[os].name}`, `${APPS[os].name}版をダウンロード`)}</span>
-        <span className="mt-1 block">{off ? t('Being built: ready in a few minutes', '作成中です。数分後にお試しください') : `${APPS[os].file} · ${appSize(os)}`}</span>
+        <span className="mt-1 block">{off ? t('Being built: please try again in a while', '作成中です。しばらくしてからお試しください') : `${APPS[os].file} · ${appSize(os)}`}</span>
       </span>
     </a>
   );
@@ -125,7 +125,7 @@ function GetButton({ os, missing, appSize, setOs }: GetProps) {
 
 function GetLink({ os, missing, appSize, setOs }: GetProps) {
   const t = useT();
-  if (missing(os)) return <span>{t(`${APPS[os].name}: being built, ready in a few minutes`, `${APPS[os].name}版：作成中です`)}</span>;
+  if (missing(os)) return <span>{t(`${APPS[os].name}: being built, please try again in a while`, `${APPS[os].name}版：作成中です`)}</span>;
   return (
     <a href={appUrl(os)} onClick={() => setOs(os)} className="font-semibold text-accent underline">
       {t(`Download for ${APPS[os].name} (${appSize(os)})`, `${APPS[os].name}版をダウンロード（${appSize(os)}）`)}
@@ -157,21 +157,20 @@ export function DownloadsPage() {
       .catch(() => undefined);
   }, []);
   const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 27 MB', '約27 MB');
-  const date = info ? new Date(info.built).toLocaleDateString() : null;
   const known = device === 'windows' || device === 'mac';
   const other: Os = os0 === 'mac' ? 'windows' : 'mac';
   const win = os === 'windows';
-  /** Known to be missing (the installers of a brand-new version take a few minutes to build). */
+  /** Known to be missing (the installers of a brand-new version take a while to build). */
   const missing = (o: Os) => !!apps && !(APPS[o].file in apps);
-  const appSize = (o: Os) => (apps?.[APPS[o].file] ? `${(apps[APPS[o].file] / 1048576).toFixed(0)} MB` : t('about 28 MB', '約28 MB'));
+  const appSize = (o: Os) => (apps?.[APPS[o].file] ? `${(apps[APPS[o].file] / 1048576).toFixed(0)} MB` : t(`about ${APPS[o].mb} MB`, `約${APPS[o].mb} MB`));
   return (
     <SiteLayout
       image="/img/hero/dusk.jpg"
       wide
       title={t('Download the game', 'ゲームをダウンロード')}
       intro={t(
-        'MICHI is a free 3-D driving game: download, install, play. It has its own window, needs no browser, no account and no internet while you play.',
-        'ふつうのゲームと同じように、ダウンロードしてインストールするだけ。専用のウィンドウで動き、ブラウザもアカウントも、プレイ中のインターネットも不要です。',
+        'The new MICHI for Windows and Mac: a free 3-D driving game with its own graphics engine. Download, install, play. No browser, no account, and no internet while you play.',
+        '新しくなった Windows・Mac版の MICHI。専用のグラフィックエンジンで動く無料の3Dドライブゲームです。ダウンロードしてインストールするだけ。ブラウザもアカウントも、プレイ中のインターネットも不要です。',
       )}
     >
       {/* One big button for this visitor's own system; the other system stays one click away. */}
@@ -214,8 +213,7 @@ export function DownloadsPage() {
         )}
       </section>
       <p className="mt-5 text-base leading-7">
-        {t('Free. Both are rebuilt automatically every time MICHI is updated, so they always have the same features as the website.', '無料です。どちらもMICHIが更新されるたびに自動で作り直され、常にWeb版と同じ機能です。')}
-        {info && ` v${info.version} · ${date} (${info.commit})`}
+        {t('Free. Windows and Mac get every new feature together: both are made from the same code each time the game changes. The Mac game needs Apple silicon (M1 or newer); on an Intel Mac, play in the browser.', '無料です。Windows版とMac版は同じコードから作られ、新機能は同時に入ります。Mac版はAppleシリコン（M1以降）が必要です。Intel搭載Macではブラウザで遊べます。')}
       </p>
       {device !== 'phone' && (
         <p className="mt-4 text-sm text-body">
@@ -231,12 +229,41 @@ export function DownloadsPage() {
         </p>
       )}
 
+      <H2 id="new">{t('What is in the game', 'ゲームの内容')}</H2>
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        {(
+          [
+            ['menu', t('A menu made for a game: keyboard, mouse or controller, with Back and Forward on every page.', 'キーボード・マウス・コントローラーで操作できるメニュー。どのページにも「戻る」「進む」があります。')],
+            ['garage', t('20 vehicles: 12 cars and 8 two-wheelers. Pay for new paint with the money you earn.', '乗り物は20種類（車12台・二輪車8台）。かせいだお金で塗装も選べます。')],
+            ['maps', t('Four maps: driving school, town, countryside and big city.', '4つのマップ：教習所・街・田舎・大都市。')],
+            ['town', t('Real mirrors, a back camera and 11 camera views, by day, at night, in rain, fog and snow.', '映るミラー、バックカメラ、11のカメラ。昼も夜も、雨・霧・雪でも。')],
+          ] as [string, string][]
+        ).map(([img, text]) => (
+          <figure key={img}>
+            <img src={`/img/game/${img}.jpg`} alt="" loading="lazy" width={1280} height={720} className="aspect-video w-full rounded-lg object-cover" />
+            <figcaption className="mt-2 text-base leading-7">{text}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <ul className="mt-5 list-disc space-y-1 pl-5 text-base leading-7 text-body">
+        <li>{t('Lessons with an instructor who tells you what went wrong and how to do it right', '間違いと正しいやり方を教えてくれる教官つきの教習')}</li>
+        <li>{t('Jobs that pay: passengers, parcels and medicine. Fines come out of your money', 'お金がかせげる仕事：乗客・荷物・薬。反則金はそこから引かれます')}</li>
+        <li>{t('Get out and walk; then the rules for pedestrians apply', '車を降りて歩けます。歩行者のルールが適用されます')}</li>
+        <li>{t('Steering wheels from Logitech, Fanatec, Thrustmaster, MOZA and HORI, set up in four steps', 'ロジクール・Fanatec・Thrustmaster・MOZA・HORI のハンコンに対応。4ステップで設定')}</li>
+      </ul>
+      <p className="mt-4">
+        <Link to="/features#trailer" className="font-semibold text-accent underline">
+          {t('Watch the one-minute trailer', '1分間の予告編を見る')}
+        </Link>
+      </p>
+
       <H2 id="which">{t('Which one is for me?', 'どれを選べばいい？')}</H2>
       <Table
         head={[t('You want to…', 'したいこと'), t('Take', '選ぶもの'), t('Internet', 'インターネット'), t('Updates', '更新')]}
         rows={[
           [t('Try it now', '今すぐ試す'), <Link to="/drive" className="font-semibold text-accent underline">{t('Play in the browser', 'ブラウザで遊ぶ')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
-          [t('Play often, or on a slow connection', 'よく遊ぶ・回線が遅い'), t('The game for Windows or Mac', 'Windows・Mac用のゲーム'), t('Only to download', 'ダウンロード時のみ'), t('The game tells you', 'ゲームがお知らせ')],
+          [t('Have the best picture and sound', '一番きれいな画面と音で遊ぶ'), t('The game for Windows or Mac', 'Windows・Mac用のゲーム'), t('Only to download', 'ダウンロード時のみ'), t('Download again here', 'ここから再ダウンロード')],
+          [t('Record data for research', '研究用にデータを記録する'), <Link to="/drive" className="font-semibold text-accent underline">{t('The browser version', 'ブラウザ版')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
           [t('Use a school or laboratory computer without installing', '学校や研究室のPCで、インストールせずに使う'), <a href="#steps" className="font-semibold text-accent underline">{t('The zip version', 'zip版')}</a>, t('Only to download', 'ダウンロード時のみ'), t('Download again', '再ダウンロード')],
         ]}
       />
@@ -246,17 +273,17 @@ export function DownloadsPage() {
         head={[t('Part', '項目'), t('Minimum', '最低'), t('Recommended', '推奨')]}
         rows={[
                 ['Windows', t('Windows 10 (version 1809 or later), 64-bit', 'Windows 10（1809以降）64ビット'), t('Windows 11', 'Windows 11')],
-                ['Mac', t('macOS 12 Monterey; Intel or Apple silicon', 'macOS 12 Monterey（Intel・Appleシリコン）'), t('macOS 14 or later on an M1 or newer', 'macOS 14以降・M1以降')],
+                ['Mac', t('macOS 13 Ventura on Apple silicon (M1 or newer)', 'macOS 13 Ventura・Appleシリコン（M1以降）'), t('The newest macOS', '最新の macOS')],
                 [t('Processor', 'CPU'), t('4 cores, about 2018 or newer', '4コア（2018年ごろ以降）'), t('6 cores, or Apple M1', '6コア、または Apple M1')],
                 [t('Memory', 'メモリ'), '8 GB', '16 GB'],
-                [t('Graphics', 'グラフィック'), t('Built-in graphics with WebGL 2 (Intel UHD 620 class): use Low quality', 'WebGL 2対応の内蔵グラフィック（Intel UHD 620程度）：画質「低」'), t('Apple M1, or a card like the NVIDIA GTX 1650: Medium or High quality', 'Apple M1、または NVIDIA GTX 1650 程度：画質「中」「高」')],
-                [t('Free space', '空き容量'), '200 MB', '500 MB'],
+                [t('Graphics', 'グラフィック'), t('Built-in graphics with Vulkan or OpenGL 4 (Intel UHD 620 class): lowest picture quality', 'Vulkan または OpenGL 4 対応の内蔵グラフィック（Intel UHD 620程度）：画質は一番低く'), t('Apple M1, or a card like the NVIDIA GTX 1650', 'Apple M1、または NVIDIA GTX 1650 程度')],
+                [t('Free space', '空き容量'), '1 GB', '2 GB'],
                 [t('Screen', '画面'), '1280 × 720', '1920 × 1080'],
                 [t('Controls', '操作'), t('Keyboard', 'キーボード'), t('USB steering wheel or game controller', 'USBハンドルまたはゲームパッド')],
                 [t('Internet', 'インターネット'), t('Only for the download', 'ダウンロード時のみ'), t('Not needed while playing', 'プレイ中は不要')],
               ]}
       />
-      <p className="mt-2 text-[0.95rem] text-muted">{t('Tested on an Apple-silicon Mac; the other rows are our estimate. If it is slow, set Graphics quality to Low in ⚙ Settings.', 'Appleシリコン搭載Macで確認。その他は目安です。重いときは ⚙ 設定で画質を「低」にしてください。')}</p>
+      <p className="mt-2 text-[0.95rem] text-muted">{t('Tested on a Mac with M1. The Windows game is new: it is checked automatically at every change, but its row is our estimate. If the game is slow, lower the picture quality in Options.', 'M1搭載Macで確認しています。Windows版は新しく、変更のたびに自動で検査していますが、必要な性能は目安です。重いときは「オプション」で画質を下げてください。')}</p>
 
       <H2 id="install">{t('How to install', 'インストール方法')}</H2>
       <OsTabs os={os} setOs={setOs} />
@@ -332,14 +359,14 @@ export function DownloadsPage() {
 
       <H2 id="update">{t('Updating and removing', '更新とアンインストール')}</H2>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-base leading-7 text-body">
-        <li>{t('MICHI tells you at start-up when a newer version is out. Download it here and install it over the old one; your settings and lesson progress stay.', '新しい版が出ると、起動時にお知らせします。ここからダウンロードして上書きインストールしてください。設定と教習の進み具合は残ります。')}</li>
+        <li>{t('The newest version is always on this page. Install it over the old one; your settings, money and lesson progress stay.', '最新版はいつもこのページにあります。上書きインストールしてください。設定・お金・教習の進み具合は残ります。')}</li>
         <li>{t('Remove on Windows: Settings → Apps → Installed apps → MICHI → Uninstall.', 'Windowsでの削除：設定 → アプリ → インストールされているアプリ → MICHI → アンインストール。')}</li>
         <li>{t('Remove on Mac: drag MICHI from Applications to the Trash.', 'Macでの削除：「アプリケーション」のMICHIをゴミ箱へドラッグ。')}</li>
       </ul>
 
       <H2 id="steps">{t('Without installing: the zip version', 'インストールしない場合：zip版')}</H2>
       <p className="mt-3 text-base leading-7 text-body">
-        {t('For Linux, Chromebook or a computer where you may not install programs. It opens in your web browser and also works without the internet.', 'Linux・Chromebookや、プログラムをインストールできないPC向け。ブラウザで開き、インターネットなしでも動きます。')}{' '}
+        {t('For Linux, Chromebook or a computer where you may not install programs. This is the browser version: it opens in your web browser and also works without the internet.', 'Linux・Chromebookや、プログラムをインストールできないPC向け。ブラウザで開き、インターネットなしでも動きます。')}{' '}
         <a href={ZIP_URL} download className="font-semibold text-accent underline">
           ⬇ michi-offline.zip ({size})
         </a>
@@ -435,10 +462,11 @@ export function DownloadsPage() {
       <div className="mt-4 text-base leading-7">
         {(
           [
-            [t('The screen stays black or white', '画面が真っ黒・真っ白のまま'), t('Update your browser. In Chrome/Edge settings, turn on “Use graphics acceleration when available” and restart the browser. MICHI needs WebGL 3-D graphics.', 'ブラウザを最新にし、Chrome/Edgeの設定で「グラフィック アクセラレーションが使用可能な場合は使用する」をオンにして再起動します。MICHIはWebGL（3D表示）が必要です。')],
-            [t('Nothing happens / pictures are missing', '何も起きない・画像が出ない'), t('You probably opened it from inside the zip. Extract the zip first (step 2) and open “Play MICHI” from the extracted folder. Keep the “assets” and “img” folders next to it.', 'zipの中から開いている可能性があります。先に展開（手順2）し、展開したフォルダーの「Play MICHI」を開いてください。「assets」「img」フォルダーは同じ場所に置いたままにします。')],
-            [t('It is slow or jerky', '動きが重い・カクカクする'), t('Open ⚙ Settings and set Graphics quality to Low, use the chase camera, and choose Low traffic and pedestrians. Close other tabs and plug in your laptop charger.', '⚙ 設定で画質を「低」に、追従カメラにし、交通量と歩行者を「少ない」に。他のタブを閉じ、ノートPCは電源につなぎます。')],
-            [t('My browser warns about the download', 'ブラウザがダウンロードに警告を出す'), t('The zip only contains a web page, pictures and the game’s script — no program is installed. Choose “Keep” to finish the download.', 'zipにはWebページ・画像・ゲームのスクリプトだけが入っており、プログラムはインストールされません。「保存」を選んで続けてください。')],
+            [t('The Windows game does not start, or the picture is broken', 'Windows版が起動しない・表示がおかしい'), t('Install the newest driver for your graphics card (from NVIDIA, AMD or Intel) and restart the computer. If it still fails, tell us on the Contact page which computer you have.', 'グラフィックカードの最新ドライバー（NVIDIA・AMD・Intel）を入れて再起動してください。直らないときは、お使いのパソコンの機種をお問い合わせページからお知らせください。')],
+            [t('Zip version: the screen stays black or white', 'zip版：画面が真っ黒・真っ白のまま'), t('Update your browser. In Chrome/Edge settings, turn on “Use graphics acceleration when available” and restart the browser. MICHI needs WebGL 3-D graphics.', 'ブラウザを最新にし、Chrome/Edgeの設定で「グラフィック アクセラレーションが使用可能な場合は使用する」をオンにして再起動します。MICHIはWebGL（3D表示）が必要です。')],
+            [t('Zip version: nothing happens / pictures are missing', 'zip版：何も起きない・画像が出ない'), t('You probably opened it from inside the zip. Extract the zip first (step 2) and open “Play MICHI” from the extracted folder. Keep the “assets” and “img” folders next to it.', 'zipの中から開いている可能性があります。先に展開（手順2）し、展開したフォルダーの「Play MICHI」を開いてください。「assets」「img」フォルダーは同じ場所に置いたままにします。')],
+            [t('It is slow or jerky', '動きが重い・カクカクする'), t('Open Options and lower the picture quality, use the chase camera, and choose less traffic and fewer pedestrians. Close other programs and plug in your laptop charger.', 'オプションで画質を下げ、追従カメラにし、交通量と歩行者を減らします。他のソフトを閉じ、ノートPCは電源につなぎます。')],
+            [t('Zip version: my browser warns about the download', 'zip版：ブラウザがダウンロードに警告を出す'), t('The zip only contains a web page, pictures and the game’s script — no program is installed. Choose “Keep” to finish the download.', 'zipにはWebページ・画像・ゲームのスクリプトだけが入っており、プログラムはインストールされません。「保存」を選んで続けてください。')],
           ] as [string, string][]
         ).map(([q, a]) => (
           <details key={q} className="border-t border-line py-4">

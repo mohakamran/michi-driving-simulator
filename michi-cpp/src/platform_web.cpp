@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <emscripten.h>
-#include <emscripten/heap.h>
+#include <malloc.h>
 #include <imgui_internal.h>
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
@@ -14,7 +14,7 @@
 #include <stb_image.h>
 
 filament::Engine::Backend pickBackend() { return filament::Engine::Backend::OPENGL; } // WebGL 2
-double memoryMB() { return (double)emscripten_get_heap_size() / 1e6; }
+double memoryMB() { return (double)mallinfo().uordblks / 1e6; }
 
 /** Asks the page for a pack of files; true once they are all in place. */
 EM_JS(int, askPack, (const char *name), { return Module.want(UTF8ToString(name)) ? 1 : 0; });

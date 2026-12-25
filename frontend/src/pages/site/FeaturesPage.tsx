@@ -24,6 +24,7 @@ export function FeaturesPage() {
       t('Drive and ride', '運転する'),
       [
         ['trailer', t('Trailer', '予告編')],
+        ['desktop', t('The game for Windows and Mac', 'Windows・Mac版')],
         ['skilltest', t('Test my driving', '運転技能チェック')],
         ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
         ['realvehicles', t('Real Japanese vehicles', '実在の日本の乗り物')],
@@ -87,6 +88,21 @@ export function FeaturesPage() {
           <source src="/video/michi-release.mp4" type="video/mp4" />
         </video>
       </Section>
+
+      <Feature id="desktop" title={t('The game for Windows and Mac', 'Windows・Mac版のゲーム')} img="/img/game/town.jpg" caption={t('The desktop game: sunlight, mirrors and shadows from its own graphics engine.', 'デスクトップ版：専用のグラフィックエンジンによる日差し・ミラー・影。')}>
+        <p>
+          {t(
+            'The desktop game is written in C++ with a modern graphics engine. It has the four maps, 20 vehicles and lessons, and adds: jobs that earn yen and a paint shop, a back camera with guide lines, kerbs you feel, barriers and cones you can knock over, people who answer when you say hello, pedestrian rules when you walk, music, and a menu with Back and Forward on every page.',
+            'デスクトップ版は最新のグラフィックエンジンを使い C++ で書かれています。4つのマップ、20種類の乗り物、教習に加えて、お金をかせぐ仕事と塗装、ガイド線つきバックカメラ、感触のある縁石、倒れるバリケードとコーン、あいさつに答える人々、歩くときの歩行者ルール、音楽、どのページにも「戻る」「進む」があるメニューを備えています。',
+          )}
+        </p>
+        <p>
+          {t('Recording data for research is only in the browser version.', '研究用データの記録はブラウザ版だけの機能です。')}{' '}
+          <Link to="/downloads" className="font-semibold text-accent underline">
+            {t('Download the game', 'ゲームをダウンロード')}
+          </Link>
+        </p>
+      </Feature>
 
       <Feature id="skilltest" title={t('Test my driving: a score out of 100 and a grade', '運転技能チェック：100点満点のスコアと評価')} img="/img/features/test-result.jpg" caption={t('A test result: score, grade, what it means, and every lost point.', 'テスト結果：点数・評価・判定と、減点の一覧。')}>
         <p>

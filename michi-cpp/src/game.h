@@ -37,6 +37,7 @@ struct Game {
   void init(const std::string &assets);
   void loadStep(); // called once per frame while loading
   std::vector<std::string> packs() const; // the files this moment needs
+  std::function<void()> again;            // what to do once a car's files are here (browser)
   bool loading() const { return stage < 6; }
   void frame(float dt, float w, float h, float scale);
   void key(Key k, bool down);

@@ -162,6 +162,7 @@ std::vector<std::pair<std::string, uint32_t>> Game::paints(int v) const {
 }
 void Game::showVehicle(bool inLesson) {
   const std::string &id = veh(set.vehicle)["id"].str();
+  if (!filesReady({"veh_" + id})) return void(again = [this, inLesson] { showVehicle(inLesson); });
   auto p = paints(set.vehicle);
   set.colour = std::max(0, std::min((int)p.size() - 1, set.colour));
   float3 c = lin(p[(size_t)set.colour].second);
@@ -170,6 +171,7 @@ void Game::showVehicle(bool inLesson) {
   shownColour = set.colour;
 }
 void Game::makeDrive(int l, bool background) {
+  if (!filesReady({"veh_" + veh(set.vehicle)["id"].str()})) return void(again = [this, l, background] { makeDrive(l, background); });
   lesson = l;
   auto n = std::make_unique<sim::Drive>();
   sim::Setup s;
@@ -649,6 +651,7 @@ void Game::frame(float dt, float w, float h, float scale) {
     pad = {};
     return;
   }
+  if (again) std::exchange(again, nullptr)();
   if (G.skyLate && !loading() && tick % 30 == 0) G.skyLate = false, env.clear(), applyEnv(d->set.time, d->set.weather);
   if (loading()) {
     drawLoading();

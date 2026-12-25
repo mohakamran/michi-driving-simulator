@@ -1,0 +1,81 @@
+# The cut. Times in seconds; 120 beats a minute, so a beat is 0.5 s = 15 frames.
+# clip FROM TO SHOT START-IN-SHOT ZOOM0 ZOOM1 CENTRE-X CENTRE-Y GAME-SOUND
+clip 0.5  2.5  a1  .3  1.06 1    .5 .5  .5
+clip 2.5  4    a2  0   1    1.05 .5 .5  1
+clip 4    5    a3  0   1    1.05 .5 .5  .9
+clip 5    6    a4  0   1    1    .5 .5  1
+clip 6    7.5  a5  0   1    1    .5 .5  1.1
+clip 10   11.5 b1  0   1    1.10 .12 .1  .2
+clip 11.5 14.5 b2  0   1    1.05 .5 .3  .2
+clip 14.5 15.5 b3  .4  1    1.05 .5 .5  .2
+clip 15.5 16   b4  .25 1.05 1.25 .15 .25 .2
+clip 16   17   c1  0   1    1    .5 .5  .8
+clip 17   18   c2  0   1    1    .5 .5  .8
+clip 18   19   c3  0   1    1    .5 .5  .8
+clip 19   20   c4  0   1    1    .5 .5  .8
+clip 20   21   c5  0   1    1    .5 .5  .9
+clip 21   22   c6  0   1    1    .5 .5  .9
+clip 22   23   c7  0   1    1    .5 .5  .8
+clip 23   24   c8  0   1    1    .5 .5  .8
+clip 24   25   d1  0   1    1.05 .5 .5  .8
+clip 25   25.5 d2  .2  1    1    .5 .5  .8
+clip 25.5 26.5 d3  0   1    1    .5 .5  .8
+clip 26.5 27   d4  .2  1    1    .5 .5  1
+clip 27   28.5 d5  0   1    1    .5 .5  1
+clip 28.5 29   d6  .2  1    1    .5 .5  .8
+clip 29   30   d8  0   1    1    .5 .5  .8
+clip 30   31   d9  0   1    1    .5 .5  .8
+clip 31   32   d7  0   1    1    .5 .5  .8
+clip 32   34.5 e1 0   1    1.03 0 0  .6
+clip 34.5 36   e2  .3  1    1.05 .6 .5  .6
+clip 36   37.5 e3 .4  1    1.03 0 0  1
+clip 37.5 39   e4 .4  1    1.03 0 1  .7
+clip 39   40.5 e5 .3  1    1.03 0 0  .7
+clip 40.5 42   e6 .3  1    1.06 0 0  .2
+clip 42   42.5 f1  .2  1    1    .5 .5  1
+clip 42.5 43   f2  .1  1    1    .5 .5  1
+clip 43   43.5 f3  .2  1    1    .5 .5  .8
+clip 43.5 44   f4  .3  1    1    .5 .5  .8
+clip 44   44.5 f5  .2  1    1    .5 .5  .9
+clip 44.5 45   f6  .2  1    1    .5 .5  .8
+clip 45   45.5 f7  .2  1    1    .5 .5  1
+clip 45.5 46   f8  .2  1    1    .5 .5  1
+clip 46   46.25 f9 .3  1    1    .5 .5  .8
+clip 46.25 46.5 f10 .3 1    1    .5 .5  .8
+clip 46.5 46.75 f14 .3 1    1    .5 .5  .8
+clip 46.75 47  f13 .3  1    1    .5 .5  1
+clip 47   47.25 f2 .6  1    1    .5 .5  1
+clip 47.25 47.5 f7 .6  1    1    .5 .5  1
+clip 47.5 48   f11 .4  1    1    .5 .5  1
+clip 48   49.5 f12 0   1    1    .5 .5  1.2
+# cap FROM TO X Y SIZE left|centre "ENGLISH" 日本語      (X, Y: 0..1 of the picture)
+cap 5.05 7.4  .5  .80 64 centre "LEARN TO DRIVE IN JAPAN" 日本の道を、走ろう。
+cap 11.7 14.4 .43 .09 92 left "20 VEHICLES" 車も、バイクも、自転車も
+cap 14.6 15.5 .66 .012 62 left "4 BIG MAPS" 四つの大きなマップ
+cap 16.1 17.95 .05 .76 104 left "DRIVING SCHOOL" 教習所
+cap 18.1 19.95 .05 .76 104 left "TOWN" 街
+cap 20.1 21.95 .05 .76 104 left "COUNTRYSIDE" 田舎
+cap 22.1 23.95 .05 .76 104 left "BIG CITY" 大都市
+cap 25.05 26.45 .05 .76 96 left "SUN, RAIN AND SNOW" 晴れ、雨、雪
+cap 26.6 28.45 .05 .76 96 left "CARS AND MOTORBIKES" 車もバイクも
+cap 30.1 31.9 .05 .76 96 left "DAY AND NIGHT" 昼も、夜も
+cap 32.2 34.4 .47 .73 78 centre "YOUR OWN INSTRUCTOR" 声で教える教官
+cap 34.6 35.9 .05 .76 84 left "THE RULES OF THE ROAD" 日本の交通ルール
+cap 36.1 37.4 .97 .10 84 right "GET OUT AND WALK" 車を降りて、歩ける
+cap 37.6 38.9 .40 .09 84 left "BACK CAMERA" バックカメラ
+cap 39.1 40.4 .47 .76 84 centre "TAKE JOBS, EARN MONEY" 仕事をして、かせぐ
+cap 40.6 41.9 .52 .82 84 left "PLUG IN A WHEEL" ハンコンにも対応
+cap 47.55 49.45 .5 .10 130 centre "READY TO DRIVE?" 準備はいい？
+# flash TIME STRENGTH LENGTH
+flash 4.16 .2 .3
+flash 8 .95 .5
+flash 10 .35 .2
+flash 16 .5 .25
+flash 18 .22 .2
+flash 20 .22 .2
+flash 22 .22 .2
+flash 24 .45 .25
+flash 42 .65 .25
+flash 46 .25 .2
+flash 47.5 .3 .2
+flash 50 .95 .5

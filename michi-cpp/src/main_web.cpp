@@ -47,7 +47,7 @@ static void fit(bool first) {
   if (!first) G.resize(w, h);
 }
 EM_JS(void, keep, (), { Module.keepSettings(); });
-EM_JS(void, tell, (double fps, double mb, int playing), { Module.state = {fps, mb, playing: !!playing}; });
+EM_JS(void, tell, (double fps, double mb, int playing, int ready), { Module.state = {fps, mb, playing: !!playing, ready: !!ready}; });
 static void frame() {
   static double last = nowSeconds(), kept = 0;
   double now = nowSeconds();
@@ -57,7 +57,7 @@ static void frame() {
   game.frame((float)(now - last), (float)w / s, (float)h / s, s);
   G.engine->execute();
   last = now;
-  if (now - kept > 2) kept = now, keep(), tell(game.fps, memoryMB(), game.playing());
+  if (now - kept > 2) kept = now, keep(), tell(game.fps, memoryMB(), game.playing(), !game.loading());
   if (game.quit) game.quit = false, game.set.save(), sound.hush(), keep(), emscripten_run_script("location.href='/'");
 }
 int main() {

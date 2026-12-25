@@ -76,14 +76,14 @@ export function FeaturesPage() {
         'MICHI は、ブラウザ・Windows・Macで動く日本の3Dドライブゲームです。できることをすべて紹介します（新機能もスクリーンショット付きで追加していきます）。',
       )}
     >
-      <Section id="trailer" title={t('Release trailer', 'リリース映像')}>
+      <Section id="trailer" title={t('Trailer', '予告編')}>
         <p>
           {t(
-            'One minute recorded inside the game: car, motorbike, bicycle and e-bike, the driving school, the town by day, by night and in the rain.',
-            'ゲーム内で録画した1分間の映像：車・バイク・自転車・電動アシスト、教習所、昼・夜・雨の街。',
+            'One minute from the game for Windows and Mac: the garage, the four maps, cars and motorbikes, your instructor, jobs, the back camera, day, night, rain and snow. At the end it shows how to download and play.',
+            'Windows・Mac版ゲームの1分間の映像：ガレージ、4つのマップ、車とバイク、教官、仕事、バックカメラ、昼・夜・雨・雪。最後にダウンロードと遊び方を紹介します。',
           )}
         </p>
-        <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/town-cockpit.jpg" playsInline>
+        <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/trailer.jpg" playsInline>
           <source src="/video/michi-release.mp4" type="video/mp4" />
         </video>
       </Section>

@@ -6,7 +6,7 @@ and rules. It runs entirely in the browser — no install, no back end.
 
 **▶ Play online: [michi-driving-sim.vercel.app](https://michi-driving-sim.vercel.app)** — best in desktop Chrome or Edge.
 **⬇ The game for Windows and Mac: [michi-driving-sim.vercel.app/downloads](https://michi-driving-sim.vercel.app/downloads)** — a normal installer for each, rebuilt automatically on every push, plus an offline zip for any browser.
-**🎬 Release trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (recorded in the simulator with `frontend/trailer.html`).
+**🎬 Trailer:** [frontend/public/video/michi-release.mp4](frontend/public/video/michi-release.mp4) (one minute from the C++ game, made with `michi-cpp/tools/trailer/make.sh`).
 
 ![Driver's view in the town](frontend/public/img/town-cockpit.jpg)
 

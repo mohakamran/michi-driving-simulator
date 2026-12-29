@@ -16,6 +16,21 @@ export interface RiderView {
   update(speedKmh: number, batteryPct: number | null, assist: boolean): void;
 }
 
+/** A flat plate with round corners, its picture stretched over it as over a plane. */
+function roundedPlate(w: number, h: number, r: number): THREE.BufferGeometry {
+  const [x, y] = [w / 2, h / 2];
+  const s = new THREE.Shape();
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  const geo = new THREE.ShapeGeometry(s, 6);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / w + 0.5, uv.getY(i) / h + 0.5);
+  return geo;
+}
+
 export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] = []): RiderView | null {
   const grips = model.root.userData.grips as [THREE.Vector3, THREE.Vector3] | undefined;
   const pivot = model.root.userData.pivot as THREE.Group | undefined;
@@ -25,7 +40,7 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
   const group = new THREE.Group();
   group.visible = false;
   ((pivot.userData.level as THREE.Group | undefined) ?? pivot).add(group);
-  // Sports bike: mirrors and instrument are mounted on the fairing and stay still while the bars turn.
+  // Sports bike: the instrument, and mirrors that are mounted on the fairing, stay still while the bars turn.
   const real = model.root.userData.realFit as RealFit | undefined;
   const cockpit = model.root.userData.fixedCockpit as { display: THREE.Vector3; tilt: number; width: number; height: number } | undefined;
   const fixed = new THREE.Group();
@@ -34,8 +49,12 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
   // Grips are stored in the body frame; the pivot sits at the front axle.
   const toPivot = (p: THREE.Vector3) => p.clone().sub((pivot.userData.origin as THREE.Vector3 | undefined) ?? pivot.position);
   const onFairing = !!cockpit || (!!real && (kind === 'motorcycle' || kind === 'sport' || kind === 'cruiser'));
-  const mirrorParent = onFairing ? fixed : group;
-  const mirrorPos = (p: THREE.Vector3) => (onFairing ? p.clone() : toPivot(p));
+  const dashParent = onFairing ? fixed : group;
+  const dashPos = (p: THREE.Vector3) => (onFairing ? p.clone() : toPivot(p));
+  // A mirror on the bars goes round with them: left behind, it would hang in the air.
+  const mirrorsTurn = real?.mirror?.bars ?? !onFairing;
+  const mirrorParent = mirrorsTurn ? group : fixed;
+  const mirrorPos = (p: THREE.Vector3) => (mirrorsTurn ? toPivot(p) : p.clone());
 
   // Bar-end mirrors: the rider sees their glass, so give it a reflective face (sky and road).
   // With live textures (one rear camera per mirror) they work like real mirrors.
@@ -46,7 +65,7 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     const own = real?.mirror;
     const round = own ? !!own.round : kind === 'cruiser';
     const [w, h] = own ? [own.w, own.h] : round ? [0.092, 0.092] : [motor ? 0.1 : 0.08, 0.06];
-    const geo = round ? new THREE.CircleGeometry(w / 2, 28) : new THREE.PlaneGeometry(w, h);
+    const geo = round ? new THREE.CircleGeometry(w / 2, 28) : own ? roundedPlate(w, h, h * 0.28) : new THREE.PlaneGeometry(w, h);
     // A mirror shows the scene left–right reversed.
     const uv = geo.attributes.uv as THREE.BufferAttribute;
     for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));
@@ -55,13 +74,22 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     glassFace.userData.mirrorGlass = true;
     glassFace.position.copy(mirrorPos(m)).add(new THREE.Vector3(0, 0, own ? -0.004 : round ? -0.052 : -0.012));
     glassFace.rotation.y = Math.PI;
+    if (own?.n) {
+      // Flat on the model's own mirror, which looks a little inward, at the rider.
+      const n = new THREE.Vector3(Math.sign(m.x) * own.n[0] * Math.sign(own.at[0]), own.n[1], own.n[2]).normalize();
+      const side = new THREE.Vector3(0, 1, 0).cross(n).normalize();
+      glassFace.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n.clone().cross(side), n));
+      glassFace.position.copy(mirrorPos(m)).addScaledVector(n, 0.003);
+    }
     mirrorParent.add(glassFace);
     if (own?.stalk) {
       // A mirror the downloaded model lacks: a housing on a stalk from the bar.
       const black = new THREE.MeshStandardMaterial({ color: '#15161a', roughness: 0.45 });
       const back = new THREE.Mesh(new RoundedBoxGeometry(w + 0.016, h + 0.016, 0.03, 3, 0.012), black);
       back.position.copy(mirrorPos(m)).add(new THREE.Vector3(0, 0, 0.012));
-      const foot = mirrorPos(new THREE.Vector3(Math.sign(m.x) * own.stalk[0], own.stalk[1], own.stalk[2]));
+      const s = Math.sign(m.x);
+      const grip = grips.find((g) => Math.sign(g.x) === s) ?? grips[0];
+      const foot = mirrorPos(grip.clone().add(new THREE.Vector3(s * own.stalk[0], own.stalk[1], own.stalk[2])));
       const top = back.position.clone().setY(back.position.y - h / 2);
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, foot.distanceTo(top), 10), black);
       stalk.position.copy(foot).add(top).multiplyScalar(0.5);
@@ -101,20 +129,21 @@ export function buildRiderView(model: CarModel, mirrorTextures: THREE.Texture[] 
     mount.add(bezel, face);
     fixed.add(mount);
   } else if (needsDisplay) {
-    const mid = mirrorPos(grips[0]).add(mirrorPos(grips[1])).multiplyScalar(0.5);
+    const mid = dashPos(grips[0]).add(dashPos(grips[1])).multiplyScalar(0.5);
     const w = motor ? 0.17 : 0.09;
     const h = motor ? 0.106 : 0.056;
     const housing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.04), new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.5 }));
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     // Mounted ahead of the bar centre, tilted toward the rider.
-    const at = mid.clone().add(new THREE.Vector3(0, motor ? 0.07 : 0.03, motor ? 0.06 : 0.0));
+    const own = model.root.userData.displayAt as THREE.Vector3 | undefined;
+    const at = own ? dashPos(own) : mid.add(new THREE.Vector3(0, motor ? 0.07 : 0.03, motor ? 0.06 : 0.0));
     const mount = new THREE.Group();
     mount.position.copy(at);
     mount.rotation.x = 0.55; // face tipped up toward the rider's eyes
     face.position.set(0, 0, -0.021);
     face.rotation.y = Math.PI; // the plane faces back, toward the rider
     mount.add(housing, face);
-    mirrorParent.add(mount);
+    dashParent.add(mount);
   }
 
   let lastDraw = -1;

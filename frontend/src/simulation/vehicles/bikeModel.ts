@@ -19,16 +19,22 @@ export interface RealFit {
   exact?: boolean;
   foot?: P3;
   lean?: number;
-  /** Centre and size (w, h) of the model's own mirror glass; `round` discs; `stalk` builds a mirror the model lacks. */
-  mirror?: { at: P3; w: number; h: number; round?: boolean; stalk?: P3 };
+  /**
+   * Centre and size (w, h) of the model's own mirror glass and the way it faces (`n`, measured on the model);
+   * `round` discs; `stalk` builds a mirror the model lacks, its foot given from the grip. `bars`: it turns with the
+   * bars (a mirror on the fairing stays still).
+   */
+  mirror?: { at: P3; w: number; h: number; n?: P3; round?: boolean; stalk?: P3; bars?: boolean };
+  /** Where the add-on display sits (otherwise between the grips). */
+  display?: P3;
   /** The model's own speedometer: centre, radius and tilt from level (rad); null = leave the model's dials alone. */
   gauge?: { at: P3; r: number; tilt: number } | null;
 }
 const REAL_POSE: Partial<Record<RealId, RealFit>> = {
-  hayabusa: { seat: [0, 0.83, -0.42], grip: [0.34, 0.985, 0.42], exact: true, foot: [0.2, 0.42, -0.24], lean: 0.6, mirror: { at: [0.4, 1.205, 0.63], w: 0.125, h: 0.08 }, gauge: null },
-  zx10r: { grip: [0.32, 0.86, 0.42], mirror: { at: [0.36, 1.09, 0.42], w: 0.12, h: 0.07, stalk: [0.25, 0.87, 0.42] } },
-  vino: { grip: [0.27, 0.888, 0.2], mirror: { at: [0.349, 1.16, 0.146], w: 0.088, h: 0.088, round: true }, gauge: { at: [0, 1.012, 0.262], r: 0.047, tilt: 0.47 } },
-  ebike: { grip: [0.34, 0.91, 0.23] },
+  hayabusa: { seat: [0, 0.83, -0.42], grip: [0.34, 0.985, 0.42], exact: true, foot: [0.2, 0.42, -0.24], lean: 0.6, mirror: { at: [0.395, 1.212, 0.661], w: 0.128, h: 0.094, n: [-0.288, 0.101, -0.952] }, gauge: null },
+  zx10r: { grip: [0.32, 0.86, 0.42], mirror: { at: [0.36, 1.09, 0.42], w: 0.12, h: 0.07, stalk: [-0.075, 0.005, 0.035], bars: true } },
+  vino: { grip: [0.27, 0.888, 0.2], mirror: { at: [0.348, 1.159, 0.159], w: 0.092, h: 0.092, n: [-0.208, -0.036, -0.978], round: true, bars: true }, gauge: { at: [0, 1.012, 0.262], r: 0.047, tilt: 0.47 } },
+  ebike: { grip: [0.34, 0.91, 0.23], display: [0, 0.95, 0.31] },
 };
 
 /**
@@ -109,8 +115,46 @@ export interface SteerAxis {
 }
 
 /**
+ * Real parts do not stretch: every separate piece of a model (points joined by triangles, or lying on the same spot)
+ * turns with the bars as a whole or not at all, by the average share of its points. Changes `w` in place.
+ */
+export function wholePieces(points: ArrayLike<number>, index: ArrayLike<number> | null, w: Float32Array, limit: number, never?: (centre: THREE.Vector3, width: number) => boolean): void {
+  const n = w.length;
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (i: number) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const at = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const key = `${Math.round(points[i * 3] * 2000)},${Math.round(points[i * 3 + 1] * 2000)},${Math.round(points[i * 3 + 2] * 2000)}`;
+    const first = at.get(key);
+    if (first === undefined) at.set(key, i);
+    else parent[find(i)] = find(first);
+  }
+  const count = index ? index.length : n;
+  for (let t = 0; t + 2 < count; t += 3) {
+    const [a, b, c] = index ? [index[t], index[t + 1], index[t + 2]] : [t, t + 1, t + 2];
+    parent[find(a)] = find(b);
+    parent[find(b)] = find(c);
+  }
+  const pieces = new Map<number, { n: number; share: number; box: THREE.Box3; turns: number }>();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const root = find(i);
+    let p = pieces.get(root);
+    if (!p) pieces.set(root, (p = { n: 0, share: 0, box: new THREE.Box3(), turns: 0 }));
+    p.n++;
+    p.share += w[i];
+    p.box.expandByPoint(v.set(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]));
+  }
+  for (const p of pieces.values()) p.turns = p.share / p.n >= limit && !never?.(p.box.getCenter(v), p.box.max.x - p.box.min.x) ? 1 : 0;
+  for (let i = 0; i < n; i++) w[i] = pieces.get(find(i))!.turns;
+}
+
+/**
  * Downloaded bikes are one solid mesh. This makes their front end (wheel, fork, bars, basket) turn about the
- * steering axis: every vertex gets a share of the turn, 1 for parts that steer, 0 for the frame.
+ * steering axis: every vertex gets a share of the turn by where it lies, then each separate piece turns whole.
  */
 function steerable(group: THREE.Object3D, kind: BikeKind, axis: SteerAxis, grip: THREE.Vector3, zFront: number, R: number, angle: () => number, own: Set<THREE.Material>): void {
   const step = THREE.MathUtils.smoothstep;
@@ -137,10 +181,14 @@ function steerable(group: THREE.Object3D, kind: BikeKind, axis: SteerAxis, grip:
     const m = toGroup.clone().multiply(mesh.matrixWorld);
     const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
     const w = new Float32Array(pos.count);
+    const points = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m);
       w[i] = share(v.x, v.y, v.z);
+      v.toArray(points, i * 3);
     }
+    // A scooter's leg shield (its indicators, key and lamp too) and the inside of a fairing stay with the frame.
+    wholePieces(points, mesh.geometry.index?.array ?? null, w, fairing ? 0.53 : 0.7, (c, width) => c.y < grip.y - 0.12 && (kind === 'scooter' ? Math.abs(c.x) > 0.105 : fairing && width > 0.32));
     mesh.geometry.setAttribute('aSteer', new THREE.BufferAttribute(w, 1));
     mesh.frustumCulled = false;
     mesh.onBeforeRender = () => {
@@ -636,17 +684,14 @@ export function buildBikeModel(
       grips = own.exact ? both(own.grip) : snapGrips(fit.group, body, both(own.grip));
       if (own.mirror) barMirrors.splice(0, 9, ...both(own.mirror.at));
       root.userData.realFit = own;
+      if (own.display) root.userData.displayAt = V(...own.display);
     } else grips = findModelGrips(fit.group, body, grips);
   }
 
   // What the bars turn about: straight up through the axle on the simple bikes, the raked head tube on the real ones.
   const axis: SteerAxis = { p: V(0, 0, D.zFront), d: V(0, 1, 0) };
-  if (real && !opts.light) {
-    const mid = grips[0].clone().add(grips[1]).multiplyScalar(0.5);
-    axis.p.set(0, mid.y, mid.z + 0.07);
-    axis.d.copy(axis.p).sub(V(0, R, D.zFront - 0.05)).normalize();
-    steerable(body.getObjectByName('realShell')!, kind, axis, mid, D.zFront, R, () => pivot.rotation.y, new Set<THREE.Material>([paint, glass, headMat, tailMat]));
-    // Parts added to the bars later (mirrors, instrument) go on `level`, whose axes are the body's.
+  // The pivot leans with the head tube. Parts on the bars go on `level`, whose axes are the body's.
+  const leanPivot = (): THREE.Group => {
     const rake = new THREE.Group();
     rake.position.copy(axis.p);
     rake.quaternion.setFromUnitVectors(UP, axis.d);
@@ -658,6 +703,25 @@ export function buildBikeModel(
     pivot.userData.origin = axis.p;
     rake.add(pivot);
     body.add(rake);
+    return level;
+  };
+  if (real && !opts.light) {
+    const mid = grips[0].clone().add(grips[1]).multiplyScalar(0.5);
+    axis.p.set(0, mid.y, mid.z + 0.07);
+    axis.d.copy(axis.p).sub(V(0, R, D.zFront - 0.05)).normalize();
+    steerable(body.getObjectByName('realShell')!, kind, axis, mid, D.zFront, R, () => pivot.rotation.y, new Set<THREE.Material>([paint, glass, headMat, tailMat]));
+    leanPivot();
+  } else if (cycle && !real && !opts.light) {
+    // The simple bicycles too: about the line from the axle through the top of the fork, so fork and frame stay together.
+    axis.p.set(0, 0.82, D.zFront - 0.1);
+    axis.d.copy(axis.p).sub(V(0, R, D.zFront)).normalize();
+    const parts = [...pivot.children];
+    const level = leanPivot();
+    const front = new THREE.Group();
+    front.position.set(0, 0, D.zFront).sub(axis.p);
+    front.add(...parts);
+    level.add(front);
+    root.userData.displayAt = V(0, 1.055, D.zFront - 0.13); // on the stem
   }
 
   if (opts.rider !== false) {
@@ -690,7 +754,7 @@ export function buildBikeModel(
 
   root.userData.bike = kind;
   root.userData.barMirrors = barMirrors;
-  // For the rider's first-person view: the grips (body frame), the steering pivot and the bike kind.
+  // For the rider's first-person view: where the add-on display sits (`displayAt`), the grips (body frame), the steering pivot and the bike kind.
   root.userData.grips = grips;
   root.userData.riderPose = { seat, grips, feet, lean, axis };
   root.userData.pivot = pivot;

@@ -3,6 +3,7 @@
  *   cd frontend && npx vite --port 5174 --strictPort      (in another terminal)
  *   CHROME=/path/to/chrome node michi-cpp/tools/export.mjs [world] [map] [vehicles] [ai] [people]
  * MAP=jp-school-01 (default), jp-urban-01, jp-country-01 or jp-city-01 chooses the map for `world` and `map`.
+ * ONLY=scooter,cruiser-1300 limits `vehicles` to these.
  * The page builds everything with the game's own code; this script only stores what it sends.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -77,7 +78,7 @@ try {
   await send('Page.navigate', { url: `${BASE}/about` });
   await z(3000);
   const page = fs.readFileSync(path.join(import.meta.dirname, 'export-page.js'), 'utf8');
-  for (const w of what) await js(`const SINK=${JSON.stringify(sink)};const WHAT=${JSON.stringify(w)};const MAP=${JSON.stringify(process.env.MAP ?? 'jp-school-01')};${page}`);
+  for (const w of what) await js(`const SINK=${JSON.stringify(sink)};const WHAT=${JSON.stringify(w)};const MAP=${JSON.stringify(process.env.MAP ?? 'jp-school-01')};const ONLY=${JSON.stringify(process.env.ONLY ?? '')};${page}`);
 } catch (e) {
   failed = true;
   console.error(e);

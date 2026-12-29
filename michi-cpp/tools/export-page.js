@@ -282,6 +282,7 @@ if (WHAT === 'vehicles') {
   const a = await PR.loadOwnBody();
   const STEER = Array.from({ length: 21 }, (_, i) => i / 10 - 1);
   for (const v of VEHICLE_MODELS) {
+    if (ONLY && !ONLY.split(',').includes(v.id)) continue;
     TAGS.clear();
     const bike = VM.isTwoWheeler(v);
     const car = VM.buildVehicleModel(v, '#ffffff', { lights: true });

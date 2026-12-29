@@ -3,6 +3,7 @@
 #include "coach.h"
 #include "lessons.h"
 #include "people.h"
+#include "police.h"
 #include "traffic.h"
 namespace sim {
 struct Setup {
@@ -29,15 +30,16 @@ struct Note { // short message for the driver
 };
 struct Walker {
   Vec2 pos;
-  double yaw = 0, v = 0, phase = 0;
+  double yaw = 0, v = 0, phase = 0, y = 0;
 };
 /** Things that stand in the way on purpose: cones fly off, barriers do not. */
 struct Cone {
   Vec2 pos, vel;
   double yaw = 0, fall = 0, spin = 0, up = 0, upV = 0;
   bool hit = false;
+  double y = 0; // height of the ground
 };
-struct Barrier { Vec2 pos; double yaw = 0; int kind = 0; }; // 0 striped board, 1 bend marker
+struct Barrier { Vec2 pos; double yaw = 0; int kind = 0; double y = 0; }; // 0 striped board, 1 bend marker
 /** Paid work in free driving: fetch something or somebody and bring it, gently. */
 struct Job {
   enum Stage { None, Offer, Fetch, Deliver } stage = None;
@@ -61,6 +63,9 @@ struct Drive {
   double prevHeight = 0;
   Traffic traffic;
   Pedestrians people;
+  Police police;
+  Railway railway;
+  bool runOver = false; // a train has hit you
   Course course;
   Coach coach;
   Routine routine;
@@ -99,6 +104,7 @@ struct Drive {
   double damage = 0;
   int collisions = 0;
   bool wrecked = false;
+  bool ended() const { return wrecked || runOver || police.state == Police::Arrested; }
   double lastHit = -99, hitSpeed = 0;
   double leadGap = -1, guide = 0;
   std::function<void(const Note &)> note;
@@ -108,6 +114,7 @@ struct Drive {
 
   void init(Map &m, const Setup &s);
   void step();
+  bool mustBrake() const; // is there a good reason to brake hard?
   bool dark() const; // must the headlights be on?
   double friction() const;
   void setIndicator(int side);
@@ -146,15 +153,27 @@ private:
   double waited = 0;
   bool heldOver = false, prevHand = false;
   std::unordered_map<std::string, double> contacts;
-  struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; bool arrow = false; double at = 0, yaw = 0, v = 0; };
+  struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
+    double at = 0, yaw = 0, v = 0; };
   std::vector<Ap> aps;
+  void railStep(double dt);
+  double stuckT = 0, blockT = 0, hornT = 0; bool cutTold = false, left = false; int horns = 0;
+  std::unordered_map<int, double> beside;
+  std::vector<Vec2> busStops;
+  bool hornNeed = false;
+  bool behind() const;
+  bool noStopping(Vec2 p, Say &why) const;
   struct Rail { Vec2 line, dir; double half; bool has = false; double d = 0, minV = INF; };
   std::vector<Rail> rails;
   struct Cw { bool in = false; };
   std::vector<Cw> cws;
   std::unordered_map<std::string, double> wheels;
   std::unordered_map<int, double> nearMiss;
-  double brakeT = 0; bool brakeOn = false;
+  double brakeT = 0, brakeFrom = 0; bool brakeOn = false;
+  struct Struck { Vec2 at; double t = -99, stood = 0; } struck; // somebody you hit and have not stopped for yet
+  void lawStep(double dt);
+  void called();
+  bool arrestTold = false;
   double over = 0, under = 0, maxV = 0, limitStart = 0; bool speeding = false;
   bool off = false, wrongSide = false; double wrongT = 0;
   Location lastLane; bool hasLane = false;

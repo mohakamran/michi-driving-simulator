@@ -55,13 +55,24 @@ void Game::drawMap(float cx, float cy, float r) {
   }
   for (int pass = 0; pass < 2; pass++)
     for (auto &o : map.roads) seg(P(o.fullStart), P(o.fullStart + o.dir * o.fullLength), (float)((o.halfWidth * 2 + (pass ? 0 : 2)) * k) * S, pass ? rgb(0xf2f4fa) : rgb(0x1c2745));
+  if (auto &T = q.railway; T.has) { // the railway: black and white, as on Japanese maps
+    double x0 = std::max(T.x0, me.x - 130), x1 = std::min(T.x1, me.x + 130);
+    if (std::abs(me.z - T.z) < 130) {
+      seg(P({x0, T.z}), P({x1, T.z}), 4 * S, rgb(0x1c2030));
+      for (double x = std::floor(x0 / 12) * 12; x < x1; x += 12) seg(P({x, T.z}), P({x + 6, T.z}), 2.2f * S, IM_COL32_WHITE);
+      if (T.running) seg(P({T.head, T.z}), P({T.head - T.dir * T.length(), T.z}), 6.5f * S, rgb(0x1fae6b));
+      for (auto &c : T.crossings) if (c.real && c.closed) dotIn(P(c.c), 5 * S, rgb(std::fmod(uiClock, .8) < .4 ? 0xff2a1e : 0x7a1410));
+    }
+  }
+  if (q.police.out && q.police.active()) dotIn(P(q.police.pose.p()), 6 * S, rgb(std::fmod(uiClock, .5) < .25 ? 0xff2a3c : 0x2a6bff));
   for (auto &a : q.traffic.agents) dotIn(P({a.pose.x, a.pose.z}), (a.two ? 2.2f : 3.2f) * S, rgb(BLUE));
   for (auto &p : q.people.peds) dotIn(P({p.pose.x, p.pose.z}), 1.7f * S, rgb(0xff8a3c));
   for (auto &a : map.approaches) {
     auto it = map.signals.find(a.ix);
     if (it == map.signals.end() || dist(a.line, me) > 110) continue;
     auto as = it->second.aspect(a.group, q.time);
-    dotIn(P(a.line), 3.4f * S, as == sim::Aspect::Green ? rgb(0x10b45a) : as == sim::Aspect::Yellow ? rgb(0xf0a800) : rgb(0xe0281e));
+    int turn = q.indicator == 2 ? 4 : q.indicator == 1 ? 2 : 1;
+    dotIn(P(a.line), 3.4f * S, as == sim::Aspect::Green || it->second.arrow(a.group, q.time, turn) ? rgb(0x10b45a) : as == sim::Aspect::Yellow ? rgb(0xf0a800) : rgb(0xe0281e));
   }
   if (q.walking) dotIn(P(q.car.pos), 5 * S, rgb(GOLD));
   for (auto &b : q.barriers) if (!b.kind && dist(b.pos, me) < 110) dotIn(P(b.pos), 3.2f * S, rgb(0xff8a1f));
@@ -182,6 +193,32 @@ void Game::drawHud() {
     text(bold, 17, x, y + 20, IM_COL32_WHITE, I(sd) + " m", .5f);
   }
 
+  // A closing level crossing ahead
+  const sim::RailCrossing *shut = nullptr;
+  for (auto &c : q.railway.crossings) {
+    sim::Vec2 at = q.walking ? q.walker.pos : q.front(), r = c.c - at;
+    double al = dot(r, sim::fwd(q.walking ? q.walker.yaw : q.car.yaw));
+    if (c.closed && al > 0 && al < 60 && len(r) < 62) shut = &c;
+  }
+  if (shut && !q.police.active()) {
+    float bw = 372, x = w / 2 - bw / 2, y = 118;
+    bool flip = std::fmod(q.time, .9) < .45;
+    panel(x, y, bw, 78, 16, .86f, 0x3a0d14);
+    for (int i = 0; i < 2; i++) l->AddCircleFilled({(x + 36 + i * 36) * S, (y + 39) * S}, 14 * S, flip == (i == 0) ? rgb(0xff3a2e) : rgb(0x4a1512), 32);
+    text(heavy, 25, x + 102, y + 10, rgb(0xffb3aa), t("TRAIN COMING: WAIT", "電車が来ます：止まる"));
+    text(body, 16, x + 103, y + 45, rgb(0xffe3df), t("Stay behind the barrier until it opens", "遮断機が上がるまで待ちましょう"));
+  }
+  // The police are after you
+  if (q.police.active()) {
+    float bw = 470, x = w / 2 - bw / 2, y = 118;
+    bool flip = std::fmod(uiClock, .5) < .25;
+    for (int i = 0; i < 2; i++) l->AddRectFilled({(i ? w - 10 : 0) * S, 0}, {(i ? w : 10) * S, h * S}, rgb(flip == (i == 0) ? 0xff1f2e : 0x2a58ff, .8f));
+    panel(x, y, bw, 86, 16, .9f, 0x141c46);
+    l->AddRect({x * S, y * S}, {(x + bw) * S, (y + 86) * S}, rgb(flip ? 0xff3344 : 0x4a7bff), 16 * S, 0, 4 * S);
+    icon(Ic::Warn, x + 44, y + 42, 40, rgb(flip ? 0xff5a5a : 0x7fa2ff));
+    text(heavy, 27, x + 84, y + 10, IM_COL32_WHITE, t("POLICE: PULL OVER AND STOP", "警察です。左に寄せて停車"));
+    text(body, 17, x + 85, y + 48, rgb(0xcfdcff), q.police.out ? t("Patrol car ", "パトカーまで ") + I(dist(q.police.pose.p(), q.walking ? q.walker.pos : q.car.pos)) + t(" m behind you", " m") : t("They have been called", "通報されました"));
+  }
   // The signal for people on foot
   if (q.walking && q.walkSignal >= 0 && q.kerbAway < 4) {
     bool go = q.walkSignal == 2 || (q.walkSignal == 1 && std::fmod(uiClock, .6) < .36), red = q.walkSignal == 0;
@@ -264,7 +301,7 @@ void Game::drawHud() {
     if (p.talk <= 0 || !q.walking || dist(p.pose.p(), q.walker.pos) > 9) continue;
     static const Say WORDS[4][3] = {{{"こんにちは！", "Konnichiwa! Hello!"}, {"いい天気ですね", "Lovely day, isn’t it?"}, {"お気をつけて！", "Take care on the road!"}}, {{"あ、すみません", "Oh, excuse me"}, {"どうぞ、お先に", "After you"}, {"失礼しました", "Sorry about that"}}, {{"いたっ！走らないで！", "Ouch! Please don’t run!"}, {"危ないですよ！", "Watch where you’re going!"}, {"気をつけてください！", "Please be careful!"}}, {{"ありがとう！", "Thank you!"}, {"ありがとう！", "Thank you!"}, {"ありがとう！", "Thank you!"}}};
     std::string s = ui::t(WORDS[p.line][p.id % 3]);
-    double4 c = G.cam->getProjectionMatrix() * G.cam->getViewMatrix() * double4(p.pose.x, map.groundHeight(p.pose.p()) + p.height + .28, p.pose.z, 1);
+    double4 c = G.cam->getProjectionMatrix() * G.cam->getViewMatrix() * double4(p.pose.x, p.y + p.height + .28, p.pose.z, 1);
     if (c.w < .3) continue;
     float x = (float)(c.x / c.w * .5 + .5) * w, y = (float)(.5 - c.y / c.w * .5) * h, bw = size(bold, 19, s).x / S + 32;
     y = std::max(210.f, y);
@@ -379,10 +416,10 @@ void Game::drawHud() {
 keyStrip(hint, w / 2, h - 110, .5f);
   }
   if (endAt >= 0) {
-    bool ok = q.course.status == 1 && !q.wrecked;
+    bool ok = q.course.status == 1 && !q.ended();
     float k = (float)std::min(1.0, (uiClock - endAt) * 3);
     slant(w / 2 - 330 * k, h / 2 - 60, 660 * k, 110, 26, ok ? TEAL : RED, ok ? BLUE : PINK, .94f);
-    std::string s = q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
+    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.runOver ? t("HIT BY A TRAIN", "列車と衝突") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
     text(heavy, 60, w / 2 + 10, h / 2 - (ja ? 40 : 46), rgb(WHITE, k), s, .5f);
   }
   if (help) menuControls();

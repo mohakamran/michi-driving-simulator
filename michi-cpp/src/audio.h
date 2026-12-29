@@ -13,6 +13,7 @@ struct Sound {
     float walk = 0; // your own steps, metres per second
     bool menu = false;
     float music = 0;
+    float bell = 0, train = 0, trainV = 0, siren = 0; // the level crossing, the train itself, the patrol car
     int horn = 0; // 1 car, 2 motorcycle, 3 bell
     Near near[3];
   };

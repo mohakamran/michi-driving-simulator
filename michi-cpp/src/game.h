@@ -5,6 +5,7 @@
 #include "ui.h"
 #include "world.h"
 #include "extras.h"
+#include "special.h"
 #include "sim/wheel.h"
 
 /** The maps: the driving school and three places with public roads. */
@@ -30,6 +31,8 @@ enum class Key { Up, Down, Left, Right, Hand, LookL, LookR, LookB, Horn, Shift, 
 struct Game {
   Settings set;
   bool quit = false, bare = false; // bare: pictures without the display
+  bool watch = false; // for pictures: look from here to there
+  double3 watchFrom, watchAt;
   std::string shot; // save the next frame here
   std::function<void(bool)> onFullscreen;
   double simSpeed = 1;
@@ -74,6 +77,7 @@ private:
   MyVehicle mine;
   Others others;
   Extras extras;
+  Special special;
   bool named = false; // the name has sounded
   struct Pay { int yen; sim::Say why; double at; } paid{0, {}, -99};
   int paidTotal = 0;

@@ -129,11 +129,10 @@ class Pack {
 const PLACE = { 'jp-school-01': '', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city' }[MAP];
 const TAGS = new Map(), SURFACES = new Map(), NIGHT = new Map(), SNOW = new Set();
 
-const { FREE_DRIVE } = await import(`${S}/scenarios/types.ts`);
-const { SimulationEngine } = await import(`${S}/engine/SimulationEngine.ts`);
-const scenario = { ...FREE_DRIVE, mapId: MAP, vehicleId: 'compact-rhd', pedestrians: { ...FREE_DRIVE.pedestrians, density: 'high' }, traffic: { ...FREE_DRIVE.traffic, density: 'high' } };
+const { Town } = await import(`${S}/town.ts`);
 const { ensureRealVehicles, ensureDetailed, REAL_DEFS } = await import(`${S}/vehicles/realVehicles.ts`);
 const { loadRealProps } = await import(`${S}/world/realProps.ts`);
+const mats0 = (root) => { const s = new Set(); root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) s.add(m); }); return s; };
 const plain = (g, keepUv) => { const n = g.index ? g.toNonIndexed() : g; return n; };
 
 /** Meshes of `root`, joined per material under the nearest named (moving) part. */
@@ -162,8 +161,9 @@ if (WHAT === 'world') {
   const TR = await import(`${S}/world/trees.ts`);
   for (const [n, f] of [['asphalt', T.asphaltTexture], ['paving', T.pavingTexture], ['lot', T.lotTexture], ['grass', T.grassTexture], ['paddy', T.paddyTexture], ['field', T.fieldTexture], ['concrete', T.concreteTexture], ['bark', TR.barkTexture], ['bark', () => TR.barkTexture(true)]]) if (f) SURFACES.set(f().source, n);
   const { buildWorld } = await import(`${S}/world/buildWorld.ts`);
-  const e = new SimulationEngine(scenario);
+  const e = new Town(MAP);
   const w = buildWorld(e, { shadows: true, grass: 0 });
+  if (![...mats0(w.root)].some((m) => SURFACES.get(m.map?.source) === 'asphalt')) throw new Error('Surfaces are not recognised: a file changed while vite was running. Restart it.');
   // Lamps are recognised by when they light up: compare each material's rhythm with the signals' own.
   const mats = new Set();
   w.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) mats.add(m); });
@@ -184,11 +184,12 @@ if (WHAT === 'world') {
   for (const [id, c] of e.signals) for (const g of ['A', 'B']) {
     for (const a of ['green', 'yellow', 'red']) add(`${id}|${g}|${a}`, (t) => c.aspect(g, t) === a);
     if (c.hasArrow) add(`${id}|${g}|arrow`, (t) => c.rightArrow(g, t));
+    if (c.allArrows) add(`${id}|${g}|ahead`, (t) => c.aheadArrow(g, t));
   }
-  e.pedestrians.links.forEach((l, i) => { if (l.signal) for (const a of ['stop', 'walk']) add(`ped|${i}|${a}`, (t) => { const st = e.pedestrians.signalFor(l, e.signals, t); return a === 'stop' ? st === 'dont_walk' : st === 'walk' || (st === 'flash' && Math.floor(t * 2) % 2 === 0); }); });
+  e.walkways.links.forEach((l, i) => { if (l.signal) for (const a of ['stop', 'walk']) add(`ped|${i}|${a}`, (t) => { const st = e.walkways.signalFor(l, e.signals, t); return a === 'stop' ? st === 'dont_walk' : st === 'walk' || (st === 'flash' && Math.floor(t * 2) % 2 === 0); }); });
   add('flash|A|yellow', (t) => t % 1 < 0.5);
   let tagged = 0;
-  for (const m of glow) { const n = names.get(rhythm.get(m)); if (n) { const want = m.emissiveMap ? n.find((k) => /ped|arrow/.test(k)) : n[0]; TAGS.set(m, want ?? n[0]); tagged++; } }
+  for (const m of glow) { const n = names.get(rhythm.get(m)); if (n) { const want = m.emissiveMap ? n.find((k) => /ped|arrow|ahead/.test(k)) : n[0]; TAGS.set(m, want ?? n[0]); tagged++; } }
   // Push-button lamps idle: find them by place instead.
   console.log('lamps recognised', tagged, 'of', glow.filter((m) => rhythm.get(m).includes('1') && rhythm.get(m).includes('0')).length);
   w.update(0);
@@ -223,7 +224,7 @@ if (WHAT === 'world') {
 }
 
 if (WHAT === 'map') {
-  const e = new SimulationEngine(scenario);
+  const e = new Town(MAP);
   const net = e.network;
   const { VEHICLE_MODELS, kindOf } = await import(`${S}/vehicles/catalog.ts`);
   const { isTwoWheeler } = await import(`${S}/vehicles/vehicleModel.ts`);
@@ -241,7 +242,7 @@ if (WHAT === 'map') {
     rules: RU.RULES, fines: RU.FINES_BY_CLASS, advice: RU.RULE_ADVICE,
     groundAreas: e.layout.groundAreas,
     course: e.course.pieces.map((c) => ({ def: c.def, length: c.line.length, cum: c.line.cum })),
-    links: e.pedestrians.links, pedPaths: Object.fromEntries(Object.entries(e.pedestrians).filter(([k, v]) => Array.isArray(v) && k !== 'peds' && k !== 'links')),
+    links: e.walkways.links, pedPaths: Object.fromEntries(Object.entries(e.walkways).filter(([k, v]) => Array.isArray(v) && k !== 'peds' && k !== 'links')),
     vehicles: VEHICLE_MODELS.map((v) => ({ ...v, kind: kindOf(v) })),
     lessons: Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v !== 'function')), quiz: Object.fromEntries(L.LESSONS.filter((l) => l.quiz && l.stage !== '検定').map((l) => [l.id, Q.quizFor(l, L.LESSONS)])),
   };
@@ -361,7 +362,7 @@ if (WHAT === 'ai') {
   const { aiSpec } = await import(`${S}/vehicles/carModel.ts`);
   const { buildBikeModel } = await import(`${S}/vehicles/bikeModel.ts`);
   const HV = await import(`${S}/vehicles/heavyVehicles.ts`);
-  const { CAR_STYLE_DIMS } = await import(`${S}/traffic/TrafficSystem.ts`);
+  const { CAR_STYLE_DIMS } = await import(`${S}/traffic/styles.ts`);
   const T = await import(`${S}/world/textures.ts`);
   const a = await PR.loadPeople();
   const p = new Pack();
@@ -485,4 +486,35 @@ if (WHAT === 'people') {
   }
   p.extra = { people };
   await p.save('people.pk');
+}
+
+if (WHAT === 'police') {
+  await ensureRealVehicles();
+  const a = await PR.loadPeople();
+  const { buildPatrolCar } = await import(`${S}/world/patrolCar.ts`);
+  const { carEye } = await import(`${S}/vehicles/carInstancing.ts`);
+  const { aiSpec } = await import(`${S}/vehicles/carModel.ts`);
+  const car = buildPatrolCar(4.69, 1.8);
+  const p = new Pack();
+  const named = new Map([[car.body, 'body']]);
+  car.wheels.forEach((w, i) => named.set(w.mesh, `wheel${w.front ? 'F' : 'R'}${i}`));
+  car.frontWheelPivots.forEach((q, i) => named.set(q, `pivot${i}`));
+  car.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^bar\d$/.test(m.name)) TAGS.set(m, m.name); });
+  if (car.headLights) TAGS.set(car.headLights, 'head');
+  if (car.brakeLights) TAGS.set(car.brakeLights, 'tail');
+  await tree(p, car.root, named);
+  p.extra = { driver: await bakeRider(p, RR.motoristSpec(carEye(aiSpec('sedan', 4.69, 1.8)), 0), [{}], a) };
+  await p.save('police.pk');
+}
+
+if (WHAT === 'train') {
+  const { buildTrainCar, TRAIN } = await import(`${S}/world/train.ts`);
+  const p = new Pack();
+  for (const kind of ['metro_cab', 'metro_mid', 'rural_cab']) {
+    const car = buildTrainCar(kind);
+    for (const o of car.children) if (/^train/.test(o.material.name)) TAGS.set(o.material, o.material.name);
+    await tree(p, car, new Map([[car, kind]]));
+  }
+  p.extra = { length: TRAIN.length, width: TRAIN.width };
+  await p.save('train.pk');
 }

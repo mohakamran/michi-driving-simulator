@@ -89,7 +89,7 @@ void Game::init(const std::string &assets) {
 }
 void Game::loadStep() {
   if (stage == 0) map.load(readFile(G.assets + "/data/map.json")), lessons = sim::loadLessons(map);
-  if (stage == 1) placeNow = -1, loadPlace(set.place), world.lawn = [this](float x, float z) { return map.lawn(x, z); };
+  if (stage == 1) placeNow = -1, loadPlace(set.place), world.lawn = [this](float x, float z) { return map.lawn(x, z); }, world.land = [this](float x, float z) { return (float)map.land(x, z); };
   if (stage == 2) others.load();
   if (stage == 3) {
     showVehicle(false);
@@ -208,6 +208,7 @@ void Game::makeDrive(int l, bool background) {
   if (!background && d->dark() && l < 0) d->setLights(1);
   others.begin(*d);
   extras.begin(*d);
+  special.begin(*d);
   snap = true;
 }
 void Game::startDrive(int l) {
@@ -392,13 +393,14 @@ void Game::camera(float dt, float aspect, float alpha) {
   float v = (float)q.car.speed();
   auto put = [&](float3 p, float3 at, float f, float nearZ, float3 up = {0, 1, 0}, bool soft = true) {
     fov = snap || !soft ? f : fov + (f - fov) * std::min(1.f, dt * 6);
-    if (p.y < 0.3f) p.y = 0.3f;
+    if (float low = (float)map.land(p.x, p.z) + .3f; p.y < low) p.y = low;
     eye = p;
     G.cam->setProjection(fov, aspect, nearZ, 3500, Camera::Fov::VERTICAL);
     G.cam->lookAt(double3(p), double3(at), double3(up));
   };
   camTime += dt;
   G.backOn = false;
+  if (watch) return put(float3(watchFrom), float3(watchAt), 55, .1f, {0, 1, 0}, false);
   if (screen != Screen::Drive && screen != Screen::Paused && screen != Screen::Results && screen != Screen::Quiz) {
     // Menu: circle slowly round your vehicle, which stands to the right of the menu.
     float a = yaw + 0.75f + 0.09f * camTime, r = (screen == Screen::Garage ? 1.35f : 1.65f) * std::max(3.2f, mine.bike ? 2.6f : (float)q.par.length);
@@ -419,7 +421,7 @@ void Game::camera(float dt, float aspect, float alpha) {
   if (q.walking) {
     float wy = (float)q.walker.yaw;
     smoothYaw = snap ? wy : mixAngle(smoothYaw, wy, 1 - std::exp(-dt * 6));
-    float3 p((float)q.walker.pos.x, (float)map.groundHeight(q.walker.pos), (float)q.walker.pos.z);
+    float3 p((float)q.walker.pos.x, (float)q.walker.y, (float)q.walker.pos.z);
     if (footCam) put(p + float3(0, 2.0f, 0) - dir(smoothYaw + lookYaw, 0) * 3.4f, p + float3(0, 1.35f, 0) + dir(smoothYaw + lookYaw, 0) * 2, 55, 0.1f);
     else {
       float bob = std::sin((float)q.walker.phase * 4.2f) * 0.02f * std::min(1.f, std::abs((float)q.walker.v));
@@ -433,7 +435,7 @@ void Game::camera(float dt, float aspect, float alpha) {
   smoothY += (y - smoothY) * (1 - std::exp(-dt * 8));
   const mat4f &B = mine.bodyMatrix();
   float roll = seenRoll;
-  float pitch = (float)q.car.pitch;
+  float pitch = (float)(q.car.pitch + q.car.slope);
   auto upOf = [&](float yw, float k) { float3 l(std::cos(yw), 0, -std::sin(yw)); return normalize(float3(0, std::cos(roll * k), 0) - l * std::sin(roll * k)); };
   int c = cam();
   float len = (float)q.par.length, sp = std::min(v, 30.f);
@@ -483,11 +485,11 @@ void Game::camera(float dt, float aspect, float alpha) {
   } else if (c == 6) {
     float3 p = xform(yawAt(x, smoothY, z, yaw), float3((float)q.par.width / 2 + .85f, 1.05f, -len / 2 - .9f));
     put(p, p + dir(yaw - .12f, -.14f), 60, .05f);
-  } else if (c == 8) put(float3(x, smoothY + 21, z) - dir(smoothYaw, 0) * 24.f, float3(x, 0, z) + dir(smoothYaw, 0) * 9.f, 52, .5f);
+  } else if (c == 8) put(float3(x, smoothY + 21, z) - dir(smoothYaw, 0) * 24.f, float3(x, smoothY, z) + dir(smoothYaw, 0) * 9.f, 52, .5f);
   else if (c == 9) {
     float a = smoothYaw + 2.36f + camTime * .12f;
     put(float3(x + std::sin(a) * 7.5f, smoothY + 1.4f, z + std::cos(a) * 7.5f), at + float3(0, .7f, 0), 44, .1f);
-  } else put(float3(x, 85, z), float3(x, 0, z), 55, 1, {0, 0, -1});
+  } else put(float3(x, y + 85, z), float3(x, y, z), 55, 1, {0, 0, -1});
   snap = false;
 }
 
@@ -499,7 +501,7 @@ void Game::updateWorld(float dt, float alpha) {
   MyVehicle::Frame f;
   f.at = float3((float)(q.prev.x + (c.pos.x - q.prev.x) * alpha), (float)(q.prevHeight + (c.height - q.prevHeight) * alpha), (float)(q.prev.z + (c.pos.z - q.prev.z) * alpha));
   f.yaw = (float)(q.prev.yaw + sim::wrap(c.yaw - q.prev.yaw) * alpha);
-  f.pitch = (float)c.pitch;
+  f.pitch = (float)c.pitch, f.slope = (float)c.slope;
   if (mine.bike) {
     float to = -std::max(-.65f, std::min(.65f, (float)std::atan(c.vx * c.yawRate / 9.81)));
     lean = snap ? to : lean + (to - lean) * (1 - std::exp(-dt * 5));
@@ -522,7 +524,7 @@ void Game::updateWorld(float dt, float alpha) {
   f.indicator = q.indicator, f.lights = menu ? (G.env.night() > .2f ? 1 : 0) : q.lights, f.t = q.time;
   mine.update(f);
   others.update(q, alpha, dt, eye, G.env.weather == Weather::Rain || G.env.weather == Weather::Snow, G.env.night());
-  float3 foot((float)q.walker.pos.x, (float)map.groundHeight(q.walker.pos), (float)q.walker.pos.z);
+  float3 foot((float)q.walker.pos.x, (float)q.walker.y, (float)q.walker.pos.z);
   me.update(q.walking, foot, (float)q.walker.yaw, (float)q.walker.v, dt, !footCam);
   // Lamps of the signals
   G.roof((float)map.inTunnel(q.walking ? q.walker.pos : q.car.pos));
@@ -540,10 +542,12 @@ void Game::updateWorld(float dt, float alpha) {
     if (it == map.signals.end()) return false;
     int gi = g == "B";
     if (w == "arrow") return it->second.arrow(gi, q.time);
+    if (w == "ahead") return it->second.arrow(gi, q.time, 3);
     auto as = it->second.aspect(gi, q.time);
     return w == "green" ? as == sim::Aspect::Green : w == "yellow" ? as == sim::Aspect::Yellow : as == sim::Aspect::Red;
   });
   extras.update(q, map, eye, q.time);
+  special.update(q, alpha, eye, G.env.night());
   // Where the lesson or the job wants you
   sim::Vec2 t;
   bool on = screen == Screen::Drive && q.set.lesson && q.course.status == 0 && !(q.hasRoutine && !q.routine.complete()) && q.course.target(t);
@@ -619,6 +623,13 @@ void Game::sounds() {
     n.gain = (float)(.5 * std::pow(1 - dd / 45, 1.5) / (1 + dd / 7));
     n.pan = dd > .5 ? (float)std::max(-.85, std::min(.85, -(dx * std::cos(yaw) - dz * std::sin(yaw)) / dd)) : 0;
   }
+  if (auto &R = q.railway; R.has) {
+    for (auto &c : R.crossings)
+      if (c.closed) if (double dd = dist(c.c, L); dd < 75) f.bell = std::max(f.bell, (float)((1 - dd / 75) * (1 - dd / 75)));
+    double x = std::max(std::min(L.x, std::max(R.head, R.head - R.dir * R.length())), std::min(R.head, R.head - R.dir * R.length())), dd = std::hypot(L.x - x, L.z - R.z);
+    if (R.running && dd < 90) f.train = (float)((1 - dd / 90) * (1 - dd / 90) * std::min(1.0, .15 + R.v / 15)), f.trainV = (float)R.v;
+  }
+  if (q.police.active() && q.police.out) if (double dd = dist(q.police.pose.p(), L); dd < 220) f.siren = (float)((1 - dd / 220) * (1 - dd / 220));
   f.horn = keys[(int)Key::Horn] && screen == Screen::Drive && !q.walking ? (q.par.kind == sim::Kind::Bicycle ? 3 : q.par.kind == sim::Kind::Car ? 1 : 2) : 0;
   q.horn = f.horn != 0;
   // Over the limit: a beep that goes on until you slow down
@@ -714,16 +725,16 @@ void Game::frame(float dt, float w, float h, float scale) {
   updateWorld(live || menu ? dt : 0, alpha);
   camera(live || menu ? dt : 0, w / h, alpha);
   sounds();
-  if (live && q.set.lesson && (q.course.status != 0 || q.wrecked)) {
+  if (live && q.set.lesson && (q.course.status != 0 || q.ended())) {
     if (endAt < 0) endAt = uiClock, sound.click(q.course.status == 1 ? 2 : 3);
     if (uiClock - endAt > 3.2) {
       quiz = q.course.status == 1 ? sim::questions(map, lessons, lessons[(size_t)lesson], rng) : std::vector<sim::Question>{};
       quizAt = quizWrong = 0, quizPick = -1;
       go(quiz.empty() ? Screen::Results : Screen::Quiz);
     }
-  } else if (live && q.wrecked) {
-    if (endAt < 0) endAt = uiClock;
-    if (uiClock - endAt > 2.5) go(Screen::Results);
+  } else if (live && q.ended()) {
+    if (endAt < 0) endAt = uiClock, sound.click(3);
+    if (uiClock - endAt > 3) go(Screen::Results);
   }
   if ((pad.fwd || forwardClick) && assign < 0 && screen != Screen::Drive) goForward();
   forwardClick = false;

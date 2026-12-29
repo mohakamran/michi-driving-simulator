@@ -123,6 +123,10 @@ struct Mixer {
   double startAt = -9, nextCuckoo = 0, nextPiyo = 0, nextStep = 0, nextBell = 0;
   bool lastOn = false, petrol = true;
   int lastBlink = -1;
+  double nextGong = 0, nextJoint = 0;
+  Smooth gTrain, gSiren;
+  Filter fTrain, fSiren;
+  float phSi = 0;
   double nextMine = 0, themeAt = 0;
   int themeStep = 0;
   uint32_t seed = 7;
@@ -216,6 +220,18 @@ struct Mixer {
         tones.push_back(t);
         nextStep = now + .28 + .2 * std::abs(noise());
       }
+      if (live.bell > .004f && nextGong < now + .1) { // カンカン
+        double t = std::max(now, nextGong);
+        for (auto &b : {std::array<float, 3>{712, .20f, .42f}, {748, .16f, .40f}, {1430, .05f, .22f}, {2160, .03f, .12f}}) tones.push_back({t, b[0], b[0], b[2], b[1] * live.bell, 4, b[0] < 800 ? 1 : 0, 0, {}, 0});
+        nextGong = t + .46;
+      }
+      if (live.train > .01f && live.trainV > 1 && nextJoint < now + .05) { // wheels over the rail joints, two and two
+        for (double at : {now, now + 2.0 / live.trainV}) {
+          Tone t{at, 0, 0, .09f, .5f * live.train, 7, 2, 0, {}, 0};
+          t.fl.set(260, 1.6f, rate), tones.push_back(t);
+        }
+        nextJoint = now + 10 / live.trainV;
+      }
       if (live.horn == 3 && now >= nextBell) {
         for (double at : {now, now + .13})
           for (auto &b : {std::array<float, 3>{1, .09f, .9f}, {2.32f, .05f, .55f}, {4.25f, .03f, .3f}}) tones.push_back({at, 2350 * b[0], 2350 * b[0], b[2], b[1], 5, 0, 0, {}, 0});
@@ -233,6 +249,7 @@ struct Mixer {
     lastBlink = live.blink;
     fRoad.set(500, .7f, rate), fScrub.set(850, 1.2f, rate), fScreech.set(1500, 7, rate), fTraffic.set(380, 1, rate), fRain.set(1800, .5f, rate);
     fMurmur.set(550 + std::sin((float)now * 2.3f) * 120 + std::sin((float)now * 5.1f) * 80, 3, rate);
+    fTrain.set(220, .8f, rate), fSiren.set(1100, .7f, rate);
     fHorn.set(live.horn == 2 ? 1300 : 900, .8f, rate);
     fOwn.set(live.inCar ? 1500 + live.throttle * 2200 : 9000, .5f, rate);
     fExtL.set(live.inCar ? 2600 : 9000, .6f, rate), fExtR.set(live.inCar ? 2600 : 9000, .6f, rate);
@@ -269,6 +286,13 @@ struct Mixer {
       if (phA > 1) phA -= 1;
       if (phB > 1) phB -= 1;
       fHorn.run(std::tanh(((phA < .5f ? 1 : -1) + (phB < .5f ? 1 : -1)) * 1.1f)), s += fHorn.bp * fHorn.q * gHorn.to(blare && act > 0 ? (q.horn == 1 ? .3f : .22f) : 0, fast);
+      fTrain.run(z), s += (fTrain.lo * 1.1f + fTrain.bp * .35f) * gTrain.to(fx * q.train, slow) * .8f;
+      { // the patrol car's wail: up for four seconds, and down again
+        float w = (float)std::fmod(t, 8), u = w < 4 ? 1 - std::exp(-w * 1.1f) : std::exp(-(w - 4) * .75f);
+        phSi += (430 + 440 * u) / rate;
+        if (phSi > 1) phSi -= 1;
+        fSiren.run(std::tanh(std::sin(phSi * TAU) * 2.4f)), s += fSiren.lo * gSiren.to(fx * q.siren * .38f, slow);
+      }
       // Outside: other vehicles, crowd, signals
       float l = 0, r = 0;
       for (int c = 0; c < 3; c++) {

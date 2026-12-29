@@ -486,9 +486,9 @@ void Game::menuResults() {
   float w = W / S, h = H / S, x = 60, y = 40;
   dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .5f));
   gradient(0, 0, w, h, 0x0f1846, 0x2b1656, 0, .82f);
-  bool lessonRun = q.set.lesson, ok = lessonRun ? q.course.status == 1 && !q.wrecked : !q.wrecked && q.penalties.empty();
+  bool lessonRun = q.set.lesson, caught = q.police.state == sim::Police::Arrested, ok = lessonRun ? q.course.status == 1 && !q.ended() : !q.ended() && q.penalties.empty();
   slant(x - 14, y + 4, 540, 88, 20, ok ? TEAL : RED, ok ? BLUE : PINK);
-  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
+  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, caught ? t("ARRESTED", "逮捕されました") : q.runOver ? t("TRAIN ACCIDENT", "踏切事故") : q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
   if (lessonRun) {
     if (ok && !saved) {
       saved = true;
@@ -522,6 +522,11 @@ void Game::menuResults() {
     stat(Ic::Yen, t("Fines", "反則金"), yen(q.fines), q.fines ? RED : GREEN);
     if (w > 1330) stat(Ic::Heart, t("Earned", "かせいだお金"), yen(paidTotal), GOLD);
     stat(Ic::Warn, t("Collisions", "衝突"), I(q.collisions), q.collisions ? RED : GREEN);
+  }
+  if (!lessonRun && (caught || q.runOver)) {
+    text(heavy, 34, x + 560, y + 18, rgb(0xff8a7e), "GAME OVER");
+    std::string s = caught ? ui::t(q.police.reason) + (ui::ja ? "。" : ". ") + ui::t(q.police.how) : t("Never enter once the bell rings. Trapped inside? Drive on through the barrier: it gives way.", "警報が鳴ったら入らない。閉じ込められたら、遮断棒を車で押して外に出ましょう。");
+    text(body, 18, x + 560, y + 62, rgb(0xffd7d2), s, 0, w - x - 620);
   }
   // What went wrong, and how to do it better
   float ly = y + (lessonRun ? 276 : 246), lim = h - 120;

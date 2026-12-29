@@ -56,13 +56,15 @@ static void busy(Map &m, const char *name) {
       double nose = a.s + a.length / 2;
       if (e.lane && e.approach >= 0 && prevEl[a.id] == a.el && prevS[a.id] < e.stopS && nose >= e.stopS) {
         auto &ap = m.approaches[(size_t)e.approach];
-        if (ap.signal && m.signals[ap.ix].aspect(ap.group, d.time) == Aspect::Red && !m.signals[ap.ix].arrow(ap.group, d.time)) red++, printf("  %s ran %s at %.1f km/h, decided %d, turn %d\n", a.style.c_str(), ap.id.c_str(), a.v * 3.6, a.yellow, a.planned < 0 ? -1 : m.lanes[(size_t)a.planned].turn);
+        if (getenv("DBG") && a.style == "bus" && ap.id == getenv("DBG")) printf("   crossing at %.1f\n", d.time);
+        if (ap.signal && m.signals[ap.ix].aspect(ap.group, d.time) == Aspect::Red && !m.signals[ap.ix].arrow(ap.group, d.time, a.planned < 0 ? 0 : 1 << m.lanes[(size_t)a.planned].turn)) red++, printf("  %s ran %s at %.1f km/h, decided %d, turn %d\n", a.style.c_str(), ap.id.c_str(), a.v * 3.6, a.yellow, a.planned < 0 ? -1 : m.lanes[(size_t)a.planned].turn);
       }
+      if (getenv("DBG") && n % 60 == 0 && a.style == "bus" && e.lane && e.approach >= 0 && m.approaches[(size_t)e.approach].id == getenv("DBG")) printf("   %.1f bus s %.1f of %.1f stop %.1f v %.1f acc %.2f as %d y %d\n", d.time, nose, e.length, e.stopS, a.v, a.acc, (int)m.signals[m.approaches[(size_t)e.approach].ix].aspect(m.approaches[(size_t)e.approach].group, d.time), a.yellow);
       prevS[a.id] = nose, prevEl[a.id] = a.el;
       if (n % 30 == 0)
         for (auto &o : d.traffic.agents) {
           Contact c;
-          if (o.id > a.id && dist(o.pose.p(), a.pose.p()) < 11 && collide({false, a.pose.p(), a.length / 2 - 0.1, a.width / 2 - 0.1, a.pose.yaw}, {false, o.pose.p(), o.length / 2 - 0.1, o.width / 2 - 0.1, o.pose.yaw}, c)) pairs[{a.id, o.id}] = true;
+          if (o.id > a.id && dist(o.pose.p(), a.pose.p()) < 11 && collide({false, a.pose.p(), a.length / 2 - 0.1, a.width / 2 - 0.1, a.pose.yaw}, {false, o.pose.p(), o.length / 2 - 0.1, o.width / 2 - 0.1, o.pose.yaw}, c) && !pairs[{a.id, o.id}]) pairs[{a.id, o.id}] = true, printf("  touched at %.0f s: %s %.1f km/h turn %d lateral %.1f and %s %.1f km/h turn %d lateral %.1f at %.0f %.0f %s\n", d.time, a.style.c_str(), a.v * 3.6, e.lane ? -1 : e.turn, a.lateral, o.style.c_str(), o.v * 3.6, m.lanes[(size_t)o.el].lane ? -1 : m.lanes[(size_t)o.el].turn, o.lateral, a.pose.x, a.pose.z, e.lane ? e.road.c_str() : e.ix.c_str());
         }
     }
     for (auto &p : d.people.peds) crossed += prevMode[p.id] == (int)PedMode::Wait && p.mode == PedMode::Cross, prevMode[p.id] = (int)p.mode;
@@ -71,11 +73,284 @@ static void busy(Map &m, const char *name) {
   double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   printf("%s: %zu vehicles, %zu people, %.1f km driven, %d crossed the road, %d on red, %d pairs touched, %.3f ms per step\n", name, d.traffic.agents.size(), d.people.peds.size(), dist0 / 1000, crossed, red, touch, ms / (120 * 180));
   CHECK(dist0 > 210 * (double)d.traffic.agents.size(), "%s: traffic stuck: %.0f m", name, dist0);
-  for (auto &a : d.traffic.agents) CHECK(m.locate(a.pose.p()).kind == Place::Road || m.locate(a.pose.p()).kind == Place::Intersection, "%s: a %s left the road", name, a.style.c_str());
+  for (auto &a : d.traffic.agents) CHECK(m.locate(a.pose.p(), a.y).kind == Place::Road || m.locate(a.pose.p(), a.y).kind == Place::Intersection, "%s: a %s left the road", name, a.style.c_str());
   CHECK(red == 0, "%s: %d AI vehicles ran a red light", name, red);
   CHECK(touch <= 2, "%s: %d pairs touched", name, touch);
   CHECK(crossed * 3 > (int)d.people.peds.size(), "%s: only %d crossings", name, crossed);
   }
+
+/** A person is hit hard: the police must come and catch you, on every map but the driving school. */
+static void law(Map &m, const char *name, bool school) {
+  enum { Stops, Flees, OnFoot, HitAndRun, Stays };
+  for (int how : {Stops, Flees, OnFoot, HitAndRun, Stays})
+    for (uint32_t seed : {3u, 11u}) {
+      Drive d;
+      Setup s;
+      s.traffic = 2, s.people = 2, s.seed = seed;
+      d.init(m, s);
+      int calls = 0, arrests = 0;
+      d.onEvent = [&](const std::string &e) { calls += e == "police_called", arrests += e == "police_arrest"; };
+      Bot bot{d, {}};
+      bot.top = 45;
+      const PathEl *el = nullptr; // along the lanes, straight on where possible
+      double best = INF;
+      for (auto &l : m.lanes) if (auto [q, e] = l.project(d.car.pos); l.lane && e < best && std::cos(l.at(q).yaw - d.car.yaw) > .5) best = e, el = &l;
+      double from = el->project(d.car.pos).first;
+      for (int i = 0; i < 40 && el; i++) {
+        for (double q = i ? 0 : from + 4; q < el->length; q += 3) bot.way.push_back(el->at(q).p());
+        const PathEl *n = nullptr;
+        for (int k : el->next) if (!n || !m.lanes[(size_t)k].turn) n = &m.lanes[(size_t)k];
+        el = n;
+      }
+      for (int n = 0; n < 120 * 5; n++) bot.tick();
+      Ped &p = d.people.peds[0];
+      p.mode = PedMode::Stagger, p.modeTime = 0, p.vel = {}, p.pose.x = d.car.pos.x + std::sin(d.car.yaw) * (d.par.length / 2 + d.par.bodyCentre + .2), p.pose.z = d.car.pos.z + std::cos(d.car.yaw) * (d.par.length / 2 + d.par.bodyCentre + .2);
+      if (how >= HitAndRun) d.car.vx = 4.2; else d.car.vx = std::max(d.car.vx, 9.0);
+      double hit = d.time;
+      int n = 0;
+      while (!d.ended() && n++ < 120 * 90) {
+        if (how == Flees || how == HitAndRun) {
+          bot.tick();
+          if (d.collisions > 4) break;
+        } else {
+          d.analogOn = true, d.analog = {0, 1, 0, false, 'D'}, d.step();
+          Say why;
+          if (how == OnFoot && !d.walking) d.getOut(why);
+          if (how == OnFoot && d.walking && d.time - hit < 12) d.keys.up = true;
+        }
+      }
+      bool come = !school && how != Stays;
+      CHECK(calls == come && arrests == come && (d.police.state == Police::Arrested) == come, "%s, case %d seed %u: %d calls, %d arrests, state %d, gap %.0f after %.0f s", name, how, seed, calls, arrests, d.police.state, d.police.gap, d.time - hit);
+      if (come && how != Flees && how != HitAndRun) CHECK(d.time - hit < 45, "%s, case %d: they took %.0f s", name, how, d.time - hit);
+      if (come && seed == 3) printf("  %s, case %d: arrested after %.0f s (%s)\n", name, how, d.time - hit, d.police.how.en.c_str());
+    }
+}
+/** The brake key: an ordinary stop is no harsh braking; standing on it at speed for nothing is. */
+static void brakes(Map &m) {
+  for (double kmh : {30.0, 40.0, 50.0, 60.0}) {
+    Drive d;
+    Setup s;
+    s.traffic = s.people = 0;
+    d.init(m, s);
+    int harsh = 0;
+    d.onEvent = [&](const std::string &e) { harsh += e == "hard_braking"; };
+    d.car.vx = kmh / 3.6, d.keys.down = true;
+    double x = d.car.odometer, t = d.time;
+    while (d.car.vx > .1 && d.time - t < 15) d.step();
+    CHECK(!harsh, "the brake key at %.0f km/h counts as harsh", kmh);
+    CHECK(d.car.odometer - x < kmh * kmh / 65, "the brake key needs %.0f m from %.0f km/h", d.car.odometer - x, kmh);
+    Drive e;
+    e.init(m, s);
+    harsh = 0, e.onEvent = d.onEvent;
+    e.car.vx = kmh / 3.6, e.keys.down = e.keys.hand = true;
+    for (int n = 0; n < 120 * 6; n++) e.step();
+    if (kmh >= 50 && !e.mustBrake()) CHECK(harsh == 1, "an emergency stop from %.0f km/h for nothing: %d", kmh, harsh);
+  }
+}
+/** 歩車分離: while people walk every car has red, and the other way round. */
+static void scrambles(Map &m, const char *name) {
+  int k = 0;
+  for (auto &kv : m.signals) {
+    auto &s = kv.second;
+    if (!s.scramble) continue;
+    k++;
+    bool walked = false;
+    for (double t = 0; t < 2 * s.cycle; t += .25) {
+      bool walk = s.aspect(2, t) == Aspect::Green;
+      walked |= walk;
+      CHECK(!walk || (s.aspect(0, t) == Aspect::Red && s.aspect(1, t) == Aspect::Red), "%s: %s: cars and people green together", name, kv.first.c_str());
+    }
+    CHECK(walked, "%s: %s never lets people walk", name, kv.first.c_str());
+  }
+  printf("%s: %d junctions with one green for all people\n", name, k);
+}
+/** Slopes, and roads that pass over others: the car stays on its own level, in both directions, over and under. */
+static void heights(Map &m, const char *name) {
+  int n = 0;
+  auto drive = [&](const PathEl &l, double from, double to, bool above, double kmh) {
+    Drive d;
+    Setup s;
+    s.traffic = s.people = 0;
+    d.init(m, s);
+    d.police.allowed = false;
+    Pose a = l.at(from);
+    d.car.pos = a.p(), d.car.yaw = a.yaw, d.car.height = m.laneHeight(l, a.p()), d.car.vx = kmh / 3.6;
+    Bot bot{d, {}};
+    bot.top = kmh;
+    for (double q = from; q <= to; q += 4) bot.way.push_back(l.at(q).p());
+    double worst = 0, t = 0, top = 0;
+    while (bot.tick() > 6 && (t += Drive::DT) < 60) worst = std::max(worst, std::abs(d.car.height - m.laneHeight(l, d.car.pos))), top = std::max(top, std::abs(d.car.slope));
+    CHECK(t < 60 && worst < 0.08 && !d.collisions && d.penalties.empty(), "%s: %s %s: %.0f s, %.2f m off the road, %d hits, %zu penalties", name, l.road.c_str(), above ? "over" : "under", t, worst, d.collisions, d.penalties.size());
+    if (above) CHECK(top > 0.05 && top < 0.115, "%s: %s: slope %.3f", name, l.road.c_str(), top);
+    n++;
+  };
+  for (auto &l : m.lanes)
+    if (l.lane && l.over >= 0) drive(l, 6, l.length - 8, true, 38);
+  for (auto &r : m.roads)
+    if (r.over)
+      for (auto &l : m.lanes) {
+        if (!l.lane || l.over >= 0) continue;
+        double s = -1;
+        for (double q = 0; q < l.length && s < 0; q += 1)
+          if (double u = dot(l.at(q).p() - r.fullStart, r.dir); std::abs(dot(l.at(q).p() - r.fullStart, r.left)) < 1 && u > r.up1 && u < r.down0) s = q;
+        if (s > 0) drive(l, std::max(4.0, s - 40), std::min(l.length - 12, s + 40), false, 38);
+      }
+  // A steep street: the handbrake holds, and a car that rolls downhill gathers speed
+  double best = 0;
+  const PathEl *steep = nullptr;
+  double at = 0;
+  for (auto &l : m.lanes)
+    if (l.lane && !m.hills.empty())
+      for (double q = 5; q < l.length - 5; q += 2)
+        if (double g = std::abs(m.gradeAt(l.at(q).p(), l.at(q).yaw)); g > best) best = g, steep = &l, at = q;
+  if (steep) {
+    Drive d;
+    Setup s;
+    s.traffic = s.people = 0;
+    d.init(m, s);
+    Pose a = steep->at(at);
+    d.car.pos = a.p(), d.car.yaw = a.yaw, d.car.height = m.groundHeight(a.p());
+    d.analogOn = true, d.analog = {0, 0, 0, true, 'D'};
+    for (int i = 0; i < 240; i++) d.step();
+    CHECK(dist(d.car.pos, a.p()) < 0.05, "%s: the handbrake slips %.2f m on a slope of %.0f %%", name, dist(d.car.pos, a.p()), best * 100);
+    d.analog.handbrake = false;
+    for (int i = 0; i < 240; i++) d.step();
+    CHECK(d.car.speed() > 0.5, "%s: nothing rolls on a slope of %.0f %%", name, best * 100);
+  }
+  double hi = 0;
+  for (auto &l : m.lanes) for (auto &p : l.pts) hi = std::max(hi, m.laneHeight(l, p));
+  printf("%s: %d drives over and under, roads up to %.1f m high, %.0f %% steep\n", name, n, hi, best * 100);
+}
+/** ← ↑ and → arrows: go only the way the arrow points. */
+static void arrows(Map &m, const char *name) {
+  int k = 0;
+  for (auto &a : m.approaches) {
+    if (!a.signal || !m.signals[a.ix].allArrows) continue;
+    const Signal &s = m.signals[a.ix];
+    for (int turn : {0, 1, 2})
+      for (int ways : {3, 4}) {
+        const PathEl *in = nullptr, *mid = nullptr;
+        for (auto &l : m.lanes)
+          if (l.lane && l.approach >= 0 && &m.approaches[(size_t)l.approach] == &a)
+            for (int q : l.next) if (m.lanes[(size_t)q].turn == turn) in = &l, mid = &m.lanes[(size_t)q];
+        if (!mid) continue;
+        Drive d;
+        Setup set;
+        set.traffic = set.people = 0;
+        d.init(m, set);
+        d.police.allowed = false;
+        Pose p = in->at(in->stopS - 14);
+        d.car.pos = p.p(), d.car.yaw = p.yaw, d.car.vx = 5, d.car.height = m.groundHeight(p.p());
+        double t = 0; // the arrow has just come on
+        while (!(s.arrow(a.group, t, ways) && s.arrow(a.group, t + 4.5, ways) && !s.arrow(a.group, t - .3, ways))) t += .25;
+        d.steps = (long)(t * 120), d.time = t;
+        int red = 0;
+        d.onPenalty = [&](const Penalty &x) { red += x.code == "signal_disregard"; };
+        Bot bot{d, {}};
+        bot.top = 18;
+        for (double q = in->stopS - 10; q < in->length; q += 2) bot.way.push_back(in->at(q).p());
+        for (double q = 0; q < mid->length; q += 2) bot.way.push_back(mid->at(q).p());
+        for (double q = 0; q < 30; q += 2) bot.way.push_back(m.lanes[(size_t)mid->next[0]].at(q).p());
+        for (int i = 0; i < 120 * 14; i++) bot.tick();
+        bool may = ways & (1 << turn);
+        CHECK((red == 0) == may && red <= 1, "%s: %s turn %d with arrows %d: %d red-light penalties", name, a.id.c_str(), turn, ways, red);
+        k++;
+      }
+  }
+  printf("%s: %d drives at junctions with arrow signals\n", name, k);
+}
+/** Trains: the crossings close in time, nobody is on the track, and everything flows again afterwards. */
+static void trains(Map &m, const char *name) {
+  Drive d;
+  Setup s;
+  s.traffic = 3, s.people = 3, s.seed = 11;
+  d.init(m, s);
+  auto &R = d.railway;
+  CHECK(R.has, "%s: no railway", name);
+  size_t real = 0;
+  for (auto &c : R.crossings) real += c.real;
+  for (auto &r : m.roads) { // every road that meets the line has its crossing
+    double a = r.fullStart.z, b = a + r.dir.z * dist(r.start, r.fullStart) * 2 + r.dir.z * r.length;
+    if ((a - R.z) * (b - R.z) >= 0) continue;
+    bool found = false;
+    for (auto &c : R.crossings) found |= c.real && c.road == r.id;
+    CHECK(found, "%s: %s meets the railway without a crossing", name, r.id.c_str());
+  }
+  for (double x = R.x0; x < R.x1; x += 5) CHECK(std::abs(m.land({x, R.z}) - R.y) < 0.01, "%s: the line is not level at %.0f", name, x);
+  int runs = 0, hits = 0, shut = 0, stops = 0, waited = 0;
+  bool was = false, stood = false;
+  double least = 99;
+  std::vector<bool> closed(R.crossings.size());
+  for (int n = 0; n < 120 * 420 && runs < 3; n++) {
+    d.step();
+    if (R.running && !was) runs++;
+    was = R.running;
+    if (R.running && R.v < 0.1 && !stood) stops++, stood = true;
+    if (R.v > 5) stood = false;
+    for (size_t i = 0; i < R.crossings.size(); i++) {
+      auto &c = R.crossings[i];
+      shut += c.closed && !closed[i], closed[i] = c.closed;
+      double nose = (c.c.x - R.head) * R.dir - c.walk;
+      if (c.real && R.running && nose < 0 && nose > -1) { least = std::min(least, c.since); CHECK(c.arm[0] == 1 && c.arm[1] == 1, "%s: a train at an open crossing", name); }
+    }
+    if (n % 10 || !R.running) continue;
+    Contact k;
+    for (auto &a : d.traffic.agents) {
+      if (std::abs(a.pose.z - R.z) > 12) continue;
+      waited += a.v < 0.1;
+      if (collide(R.box(), {false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw}, k)) { if (!hits++) printf("  %s on %s in front of the train at %.1f %.1f, train %.1f m/s\n", a.style.c_str(), m.lanes[(size_t)a.el].road.c_str(), a.pose.x, a.pose.z, R.v); }
+    }
+    for (auto &p : d.people.peds)
+      if (std::abs(p.pose.z - R.z) < 2 && collide(R.box(), {true, p.pose.p(), 0.2}, k)) { if (!hits++) printf("  a person in front of the train at %.1f %.1f\n", p.pose.x, p.pose.z); }
+  }
+  printf("%s: %zu level crossings, %d trains, %d closings, bell %.0f s before the train, %d emergency stops, %d touched\n", name, real, runs, shut, least, stops, hits);
+  CHECK(runs == 3 && hits == 0 && waited > 0, "%s: trains %d, touched %d", name, runs, hits);
+  CHECK(least > 14 && least < 60, "%s: bell only %.1f s", name, least);
+  CHECK(stops <= 2, "%s: %d emergency stops", name, stops);
+  // You: waiting costs nothing; driving in costs money; standing on the track stops the train; running in front of it ends the game
+  for (int k = 0; k < 4; k++) {
+    Drive q;
+    s.traffic = s.people = 0;
+    q.init(m, s);
+    auto &c = *std::find_if(q.railway.crossings.begin(), q.railway.crossings.end(), [](auto &x) { return x.real; });
+    const Road *r = m.road(c.road);
+    double lane = (r->lanes - 0.5) * r->laneWidth;
+    auto put = [&](double back) { q.car.pos = c.c - c.dir * back + r->left * lane, q.car.yaw = yawOf(c.dir), q.car.vx = 0; };
+    put(k == 2 ? 0 : 22);
+    q.analogOn = true, q.analog.handbrake = true;
+    int closedFine = 0, stopFine = 0, onTrack = 0;
+    q.onPenalty = [&](const Penalty &p) { if (getenv("DBG")) printf("   %d %s\n", k, p.code.c_str()); closedFine += p.code == "railroad_closed" && p.fine == 12000 && p.points == 2, stopFine += p.code == "railroad_stop", onTrack += p.code == "junction_blocking"; };
+    int n = 0;
+    while (n++ < 120 * 120 && !(c.closed && c.since > (k == 3 ? 17.3 : 3))) q.step(), k == 2 ? void() : (q.car.vx = 0, void());
+    if (k == 1 || k == 3) q.analog.handbrake = false, q.analog.throttle = 1;
+    for (n = 0; n < 120 * (k == 2 ? 26 : 14) && !q.runOver; n++) {
+      if (k == 3) q.car.vx = 7; // no way to stop any more
+      q.step();
+    }
+    if (k == 0) CHECK(closedFine == 0 && !q.runOver && q.penalties.empty(), "%s: fined while waiting at the barrier: %s", name, q.penalties.empty() ? "" : q.penalties[0].code.c_str());
+    if (k == 1) CHECK(closedFine == 1 && stopFine == 0, "%s: drove into a closing crossing: %d fines", name, closedFine);
+    if (k == 2) CHECK(!q.runOver && q.railway.v < 1 && onTrack == 1, "%s: the train did not stop for you (%.1f m/s, told %d)", name, q.railway.v, onTrack);
+    if (k == 3) CHECK(q.runOver && q.ended(), "%s: drove in front of the train and nothing happened", name);
+  }
+}
+/** New rules on public roads: where nobody may park. */
+static void parking(Map &m, const char *name) {
+  Drive d;
+  Setup s;
+  s.traffic = s.people = 0;
+  d.init(m, s);
+  const Crosswalk &c = m.crosswalks[m.crosswalks.size() / 2];
+  std::string got;
+  int fine = 0;
+  d.onPenalty = [&](const Penalty &p) { got = p.code, fine = p.fine; };
+  d.car.pos = c.c + leftOf(c.dir) * (c.halfSpan / 2) - c.dir * 6, d.car.yaw = yawOf(c.dir);
+  for (int i = 0; i < 60; i++) d.step();
+  Say why;
+  if (!d.getOut(why)) { printf("%s: no getting out there: %s\n", name, why.en.c_str()); return; }
+  d.walker.pos = d.car.pos - c.dir * 14;
+  for (int i = 0; i < 10; i++) d.step();
+  CHECK(got == "parking_left" && fine == 18000, "%s: left the car at a crosswalk: '%s' %d", name, got.c_str(), fine);
+}
 static std::string slurp(const std::string &f) {
   std::ifstream i(f, std::ios::binary);
   std::stringstream b;
@@ -240,14 +515,8 @@ static void street(Map &m) {
     CHECK(money > 800 && d->job.stage == Job::None && d->jobsDone == 1, "paid %d yen", money);
   }
 }
-int main(int argc, char **argv) {
-  wheels();
-  if (argc > 1 && !strcmp(argv[1], "--lines")) { // for tools/record-voice.py
-    for (auto &s : coachLines()) printf("%s\t%s\n", s.ja.c_str(), s.en.c_str());
-    return 0;
-  }
-  Map m;
-  m.load(slurp("assets/data/map.json"));
+/** The driving school, its course and all lessons there. */
+static void school(Map &m) {
   street(m);
   printf("map: %zu roads, %zu lanes, %zu obstacles, %zu signals, %zu course pieces\n", m.roads.size(), m.lanes.size(), m.obstacles.all.size(), m.signals.size(), m.course.size());
   // Places
@@ -303,6 +572,8 @@ int main(int argc, char **argv) {
     CHECK(!d.getOut(why), "left a moving car");
   }
   busy(m, "school");
+  law(m, "school", true);
+  scrambles(m, "school");
   // Lessons
   auto L = loadLessons(m);
   int stages = 0;
@@ -358,7 +629,7 @@ int main(int argc, char **argv) {
     d.init(m, s);
     const ApproachDef *a = nullptr;
     for (auto &q : m.approaches) if (q.id == "X:cw") a = &q;
-    while (m.signals["X"].aspect(a->group, d.time) != Aspect::Red || m.signals["X"].arrow(a->group, d.time)) d.step();
+    while (m.signals["X"].aspect(a->group, d.time) != Aspect::Red || m.signals["X"].arrow(a->group, d.time, 7) || m.signals["X"].arrow(a->group, d.time + 3, 7)) d.step();
     d.car.pos = a->line - a->dir * 14, d.car.yaw = yawOf(a->dir), d.car.vx = 8;
     d.keys.up = true;
     std::vector<std::string> heard;
@@ -433,8 +704,21 @@ int main(int argc, char **argv) {
       CHECK((heard.find("crossing on red") != std::string::npos) == (want == 0), "told about it: %s", heard.c_str());
     }
   }
+}
+int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "--lines")) { // for tools/record-voice.py
+    for (auto &s : coachLines()) printf("%s\t%s\n", s.ja.c_str(), s.en.c_str());
+    return 0;
+  }
+  const char *only = argc > 1 ? argv[1] : ""; // one map alone, so that all four can be checked side by side
+  Map m;
+  m.load(slurp("assets/data/map.json"));
+  auto L = loadLessons(m);
+  Rng r(3);
+  if (!*only || !strcmp(only, "school")) wheels(), school(m), heights(m, "school"), arrows(m, "school"), trains(m, "school");
   // The public roads
   for (const char *name : {"town", "country", "city"}) {
+    if (*only && strcmp(only, name)) continue;
     m.load(slurp(std::string("assets/data/map_") + name + ".json"));
     printf("%s: %zu roads, %zu lanes, %zu obstacles, %zu signals\n", name, m.roads.size(), m.lanes.size(), m.obstacles.all.size(), m.signals.size());
     CHECK(m.locateAny(m.spawn).kind == Place::Road, "%s: starts on a road", name);
@@ -446,13 +730,17 @@ int main(int argc, char **argv) {
     for (auto &l : m.lanes)
       for (double q = 0; q <= l.length; q += 1) {
         Pose a = l.at(q);
-        auto k = m.locate(a.p()).kind;
+        double y = m.laneHeight(l, a.p());
+        auto k = m.locate(a.p(), y).kind;
         astray += k != Place::Road && k != Place::Intersection;
         Contact c;
-        m.obstacles.query(a.p(), 3, [&](const Obstacle &o) { if (collide({false, a.p(), 2.3, 0.9, a.yaw}, o.shape, c)) { if (!blocked) printf("  %s in the way at %.1f %.1f\n", o.tag.c_str(), a.x, a.z); blocked++; } });
+        m.obstacles.query(a.p(), 3, [&](const Obstacle &o) { if (o.at(y) && collide({false, a.p(), 2.3, 0.9, a.yaw}, o.shape, c)) { if (!blocked) printf("  %s in the way at %.1f %.1f\n", o.tag.c_str(), a.x, a.z); blocked++; } });
       }
     CHECK(!blocked && !astray, "%s: %d places blocked, %d off the road", name, blocked, astray);
     busy(m, name);
+    law(m, name, false);
+    scrambles(m, name), heights(m, name), arrows(m, name), trains(m, name), parking(m, name);
+    brakes(m);
     int n = 0;
     for (auto &l : L) {
       if (l.map != m.j["map"]["id"].str()) continue;

@@ -21,7 +21,7 @@ void Traffic::init(Map &m, int count, uint32_t seed, Vec2 avoid) {
   rails.clear(), stops.clear();
   for (auto &r : m.j["map"]["railCrossings"].a) {
     const Road *rd = m.road(r["roadId"].str());
-    rails.push_back({rd->id, r["s"].num() - dot(rd->start - rd->fullStart, rd->dir), r["width"].num()});
+    rails.push_back({rd->id, r["s"].num() - dot(rd->start - rd->fullStart, rd->dir), r["width"].num(), rails.size()});
   }
   const bool school = m.j["map"]["kind"].str() == "school";
   const double share = school ? 0 : m.j["map"]["heavyShare"].num(0.12);
@@ -55,7 +55,7 @@ void Traffic::init(Map &m, int count, uint32_t seed, Vec2 avoid) {
     Pose q = l.at(s);
     if (dist(q.p(), avoid) < 35) continue;
     bool near = false;
-    for (auto &a : agents) near |= a.el == id && std::abs(a.s - s) < 14;
+    for (auto &a : agents) near |= a.el == id && std::abs(a.s - s) < 18;
     if (near) continue;
     Agent a;
     a.id = (int)agents.size();
@@ -81,7 +81,7 @@ void Traffic::init(Map &m, int count, uint32_t seed, Vec2 avoid) {
     a.color = rng.below(20);
     a.paint = a.two ? BIKE_PAINT[a.color % 8] : school ? SCHOOL_PAINT[a.color % 8] : a.style == "taxi" ? TAXI_PAINT[a.color % 3] : heavy(a.style) ? HEAVY_PAINT[a.color % 5] : ROAD_PAINT[a.color];
     dims(a.style, a.length, a.width);
-    a.el = id, a.s = s, a.v = l.limit * 0.5, a.pose = a.prev = q;
+    a.el = id, a.s = s, a.v = std::min(l.limit * 0.5, std::sqrt(2 * std::max(0.0, l.length - s - 14))), a.pose = a.prev = q, a.y = a.prevY = m.laneHeight(l, q.p());
     if (a.style == "bicycle") a.vmax = rng.range(12, 20) / 3.6, a.lateral = 1.0;
     else if (a.style == "scooter") a.vmax = rng.range(27, 31) / 3.6, a.lateral = 0.75;
     else if (a.two) a.lateral = 0.35;
@@ -106,13 +106,13 @@ double Traffic::bikeLateral(const Agent &a, const PathEl &e) const {
   (void)a;
   return std::min(1.0, r ? r->laneWidth / 2 - 0.45 : 1.0);
 }
-void Traffic::update(double dt, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Vec2> &hz) {
+void Traffic::update(double dt, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Hazard> &hz) {
   on.clear();
-  for (auto &a : agents) on[a.el].push_back(&a), a.prev = a.pose;
+  for (auto &a : agents) on[a.el].push_back(&a), a.prev = a.pose, a.prevY = a.y;
   for (auto &a : agents) a.acc = decide(a, t, pl, busy, hz);
   for (auto &a : agents) integrate(a, dt);
 }
-double Traffic::decide(Agent &a, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Vec2> &hz) {
+double Traffic::decide(Agent &a, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Hazard> &hz) {
   if (a.stunned > 0) return -9;
   const Profile &p = *a.p;
   const PathEl &el = map->lanes[(size_t)a.el];
@@ -179,7 +179,7 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     auto [s, d] = seq[i].e->project(pl.pos);
     if (d > 1.9) continue;
     double al = seq[i].off + s;
-    if (al <= -half || al > 80) continue;
+    if (al <= -half || al > 80 || std::abs(map->laneHeight(*seq[i].e, pl.pos) - pl.y) > 2.5) continue;
     Pose lp = seq[i].e->at(s);
     if (pl.bicycle && dot(pl.pos - lp.p(), leftOfYaw(lp.yaw)) > 0.55 && al > 0 && room(*seq[i].e, al)) {
       passing = true;
@@ -191,20 +191,41 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     break;
   }
   if (a.two && a.style != "bicycle") a.lateralTarget = a.keepLeft;
-  for (Vec2 h : hz) {
+  for (auto &[h, hy] : hz) {
     if (std::abs(h.x - a.pose.x) > 60 || std::abs(h.z - a.pose.z) > 60) continue;
     for (int i = 0; i < ns; i++) {
       auto [s, d] = seq[i].e->project(h);
-      if (d > 1.8) continue;
+      if (d > 1.8 || std::abs(map->laneHeight(*seq[i].e, h) - hy) > 2.5) continue;
       double al = seq[i].off + s;
       if (al > -0.5 && al < 60) consider(al - half - 0.4, a.v);
       break;
     }
   }
+  // Somebody stands across the way, half in another lane or in the middle of a junction
+  if ((!el.lane || el.length - a.s < 14) && a.held < 5) {
+    bool stop = false;
+    for (auto &o : agents) {
+      if (o.id == a.id || o.v > 2 || o.el == a.el || std::abs(o.pose.x - a.pose.x) > 24 || std::abs(o.pose.z - a.pose.z) > 24 || std::abs(o.y - a.y) > 2.5) continue;
+      double first = INF;
+      for (int i = 0; i < ns; i++) {
+        if (o.el == seq[i].e->id) { first = INF; break; } // followed already
+        for (double k : {-0.45, 0.0, 0.45}) {
+          Vec2 q = o.pose.p() + fwd(o.pose.yaw) * (o.length * k);
+          auto [s, d] = seq[i].e->project(q);
+          double al = seq[i].off + s;
+          if (d < (a.width + o.width) / 2 + 0.25 && al > half + 0.2 && s > 0.1 && s < seq[i].e->length - 0.1) first = std::min(first, al);
+        }
+      }
+      if (first < 24) consider(first - half - 1.2, a.v), stop = true;
+    }
+    a.held = stop && a.v < 0.2 ? a.held + 1.0 / 120 : 0;
+  }
   // Signals and stop lines
-  if (el.lane && el.approach >= 0 && el.stopS >= 0) {
-    const ApproachDef &ap = map->approaches[(size_t)el.approach];
-    double d = el.stopS - a.s - half;
+  // (in a junction already for the next one: a long bus would reach a line close behind it too late)
+  const PathEl &sl = el.lane || el.next.empty() ? el : map->lanes[(size_t)el.next[0]];
+  if (sl.lane && sl.approach >= 0 && sl.stopS >= 0) {
+    const ApproachDef &ap = map->approaches[(size_t)sl.approach];
+    double d = sl.stopS - a.s - half + (el.lane ? 0 : el.length);
     if (d > -half) {
       bool stop = false;
       if (ap.signal && ap.hasGroup) {
@@ -214,12 +235,16 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
         else if (as == Aspect::Red) {
           double left = 0;
           c.phaseAt(t, nullptr, &left);
-          bool arrow = a.planned >= 0 && map->lanes[(size_t)a.planned].turn == 2 && c.arrow(ap.group, t) && (d < 0 || left > d / std::max(a.v, 2.0) + 0.3); // no yellow follows an arrow: only those who will make it go
-          if (arrow && d > -0.5 && d < a.v * a.v / (2 * p.yellow) + 0.5) a.yellow = 2;
+          // No yellow follows the arrow →: only those who will make it go. After ← ↑ comes the yellow lamp.
+          int turn = a.planned >= 0 ? map->lanes[(size_t)a.planned].turn : 0;
+          bool arrow = c.arrow(ap.group, t, 1 << turn) && (turn != 2 || d < 0 || left > d / std::max(a.v, 2.0) + 0.3);
+          if (arrow && turn != 2) a.yellow = 0;
+          if (arrow && turn == 2 && d > -0.5 && d < a.v * a.v / (2 * p.yellow) + 0.5) a.yellow = 2;
           stop = !arrow && a.yellow != 2 && d > -0.5;
         } else {
-          if (!a.yellow) a.yellow = d > 0 && a.v * a.v / (2 * std::max(d, 0.1)) <= p.yellow ? 1 : 2;
-          stop = a.yellow == 1;
+          if (!el.lane) stop = true;
+          else if (!a.yellow) a.yellow = d > 0 && a.v * a.v / (2 * std::max(d, 0.1)) <= p.yellow ? 1 : 2;
+          stop |= a.yellow == 1;
         }
       } else if (ap.stop && !a.stopCleared) stop = true;
       if (stop) line(d);
@@ -236,13 +261,27 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     }
   }
   for (auto &r : rails) {
-    if (!el.lane || a.railCleared || r.road != el.road) continue;
+    if (!el.lane || r.road != el.road) continue;
     double sc = el.side > 0 ? r.s : map->road(r.road)->length - r.s, d = sc - (r.width / 2 + 3) - a.s - half;
-    if (d >= -1) {
-      if (d < 2.5 && a.v < 0.3) a.railTimer += 1.0 / 120;
-      if (a.railTimer > 1.5) a.railCleared = true, a.railTimer = 0;
-      else line(d);
+    if (d < -1) continue;
+    bool shut = railway && r.ix < railway->crossings.size() && railway->crossings[r.ix].shut();
+    if (shut && d > -0.4 && (a.v < 1 || a.v * a.v / (2 * std::max(d, 0.1)) < 6)) a.railCleared = false, a.railTimer = 0;
+    if (a.railCleared) continue;
+    if (d < 2.5 && a.v < 0.3) {
+      // Stop, look, listen; and go only when there is room for you on the other side
+      double need = sc + r.width / 2 + a.length + 2;
+      bool room = true;
+      if (auto it = on.find(a.el); it != on.end())
+        for (Agent *o : it->second) room &= !(o->s > a.s && o->s - o->length / 2 < need && o->v < 2.5 && !o->two);
+      if (std::abs(pl.speed) < 2.5 && dist(pl.pos, a.pose.p()) < 40) {
+        auto [ps, pd] = el.project(pl.pos);
+        room &= !(pd < 1.8 && ps > a.s && ps - pl.length / 2 < need);
+      }
+      if (shut || !room) a.railTimer = std::min(a.railTimer, 0.6);
+      else a.railTimer += 1.0 / 120;
     }
+    if (a.railTimer > 1.5) a.railCleared = true, a.railTimer = 0;
+    else line(std::max(d, 0.0));
   }
   for (int i = 0; i < ns; i++)
     if (seq[i].e->lane)
@@ -262,6 +301,15 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     if (d < 30 && !arm && blocked(a, map->lanes[(size_t)a.planned], &pl)) line(std::max(d, 0.05));
   }
   if (!passing && !a.two) a.lateralTarget = 0;
+  if (siren && el.lane) { // 緊急自動車: keep left, stop, and stay out of the junction
+    Vec2 r = a.pose.p() - sirenAt.p(), f = fwd(sirenAt.yaw);
+    double al = dot(r, f);
+    if (al > -4 && al < 30 + sirenV * 2 && std::abs(dot(r, leftOf(f))) < 9) {
+      if (a.style != "bicycle") a.lateralTarget = el.laneNo == el.lanes ? 0.7 : 0.4;
+      acc = std::min(acc, idm(1.5, 200, 0));
+    }
+    if (double d = el.length - a.s - half; d > 0 && d < 30 && dist(el.pts.back(), sirenAt.p()) < 60) line(std::max(d, 0.05));
+  }
   return std::max(-9.0, std::min(acc, p.accel));
 }
 bool Traffic::blocked(const Agent &a, const PathEl &c, const Player *pl) {
@@ -317,6 +365,7 @@ void Traffic::integrate(Agent &a, double dt) {
     a.planned = -1;
     a.el = next;
     el = &map->lanes[(size_t)next];
+    a.held = 0;
     if (el->lane) {
       a.planned = choose(*el, a);
       a.stopCleared = a.railCleared = false;
@@ -331,6 +380,9 @@ void Traffic::integrate(Agent &a, double dt) {
   Vec2 l = leftOfYaw(a.pose.yaw);
   a.pose.x += l.x * a.lateral, a.pose.z += l.z * a.lateral;
   a.wheel += a.v * dt;
+  a.y = map->laneHeight(*el, a.pose.p());
+  Vec2 f = fwd(a.pose.yaw);
+  a.slope = std::atan(map->laneHeight(*el, a.pose.p() + f * 0.5) - map->laneHeight(*el, a.pose.p() - f * 0.5));
   if (a.two) a.lean += (clampd(std::atan(a.v * wrap(a.pose.yaw - a.prev.yaw) / dt / 9.81), -0.5, 0.5) - a.lean) * std::min(1.0, dt * 6);
 }
 } // namespace sim

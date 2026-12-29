@@ -21,6 +21,8 @@ struct World {
   void update(double simTime, float3 eye, const std::function<bool(const std::string &)> &lit);
   /** Lawn at this place? (set by the map) */
   std::function<bool(float, float)> lawn;
+  /** Height of the land there (set by the map) */
+  std::function<float(float, float)> land;
 
 private:
   struct Tile {
@@ -33,6 +35,7 @@ private:
   std::vector<Geo> tufts;
   MaterialInstance *grassMi = nullptr;
   void growGrass(float3 eye);
+  mat4f slant(float x, float z, float yaw) const;
   struct Thing { Entity e; float3 at; float r; bool cast; };
   std::vector<Thing> things;
   size_t next = 0;

@@ -1,10 +1,10 @@
 /**
- * Turns the web game's maps, vehicles and people into plain files for the C++ game.
- *   cd frontend && npx vite --port 5174 --strictPort      (in another terminal)
- *   CHROME=/path/to/chrome node michi-cpp/tools/export.mjs [world] [map] [vehicles] [ai] [people]
+ * Turns the workshop's maps, vehicles and people into plain files for the C++ game.
+ *   cd michi-cpp/workshop && npm install && npm run dev      (in another terminal)
+ *   CHROME=/path/to/chrome node michi-cpp/tools/export.mjs [world] [map] [vehicles] [ai] [people] [police] [train]
  * MAP=jp-school-01 (default), jp-urban-01, jp-country-01 or jp-city-01 chooses the map for `world` and `map`.
  * ONLY=scooter,cruiser-1300 limits `vehicles` to these.
- * The page builds everything with the game's own code; this script only stores what it sends.
+ * The page builds everything with the workshop's code; this script only stores what it sends.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -18,7 +18,7 @@ const TEX = path.join(OUT, 'tex');
 fs.mkdirSync(TEX, { recursive: true });
 const BASE = process.env.BASE ?? 'http://localhost:5174';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const what = process.argv.slice(2).length ? process.argv.slice(2) : ['world', 'map', 'vehicles', 'ai', 'people'];
+const what = process.argv.slice(2).length ? process.argv.slice(2) : ['world', 'map', 'vehicles', 'ai', 'people', 'police', 'train'];
 const z = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Files come back over a tiny local server: textures are named after their contents, so none is stored twice.
@@ -75,7 +75,7 @@ const js = async (code) => {
 let failed = false;
 try {
   await send('Runtime.enable');
-  await send('Page.navigate', { url: `${BASE}/about` });
+  await send('Page.navigate', { url: `${BASE}/` });
   await z(3000);
   const page = fs.readFileSync(path.join(import.meta.dirname, 'export-page.js'), 'utf8');
   for (const w of what) await js(`const SINK=${JSON.stringify(sink)};const WHAT=${JSON.stringify(w)};const MAP=${JSON.stringify(process.env.MAP ?? 'jp-school-01')};const ONLY=${JSON.stringify(process.env.ONLY ?? '')};${page}`);
@@ -90,4 +90,8 @@ try {
   fs.rmSync(profile, { recursive: true, force: true });
 }
 if (!failed && !process.env.NOFIX) failed = spawnSync('python3', [path.join(path.dirname(new URL(import.meta.url).pathname), 'fix-packs.py')], { stdio: 'inherit' }).status !== 0; // wheels and flat surfaces
+if (!failed && !process.env.NOFIX && what.includes('world')) { // hills and slopes
+  const place = { 'jp-school-01': 'school', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city' }[process.env.MAP ?? 'jp-school-01'];
+  failed = spawnSync('node', [path.join(import.meta.dirname, 'shape-land.mjs'), place], { stdio: 'inherit' }).status !== 0;
+}
 process.exit(failed ? 1 : 0);

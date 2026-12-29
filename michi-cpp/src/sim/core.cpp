@@ -92,9 +92,9 @@ bool collide(const Shape &a, const Shape &s, Contact &out) {
   else out = {v * (pv > 0 ? -1 : 1), s.c, dv + s.r};
   return true;
 }
-void SpatialHash::insert(const std::string &tag, const Shape &s) {
+void SpatialHash::insert(const std::string &tag, const Shape &s, double y0, double y1) {
   int id = (int)all.size();
-  all.push_back({id + 1, tag, s});
+  all.push_back({id + 1, tag, s, y0, y1});
   double r = s.bound();
   for (int i = (int)std::floor((s.c.x - r) / 16); i <= (int)std::floor((s.c.x + r) / 16); i++)
     for (int j = (int)std::floor((s.c.z - r) / 16); j <= (int)std::floor((s.c.z + r) / 16); j++) cells[((int64_t)i << 32) ^ (uint32_t)j].push_back(id);
@@ -127,7 +127,7 @@ double Signal::timeToChange(int g, double t) const {
   int i;
   double r;
   Phase p = phaseAt(t, &i, &r);
-  auto of = [g](const Phase &q) { return g == 0 ? q.a : q.b; };
+  auto of = [g](const Phase &q) { return seen(q, g); };
   Aspect now = of(p);
   if (push) {
     if (r == INF) return INF;
@@ -170,6 +170,11 @@ void Map::load(const std::string &text) {
   max = v2(m["bounds"]["max"]);
   spawn = v2(m["spawn"]["position"]);
   spawnYaw = m["spawn"]["yaw"].num();
+  for (auto &h : m["hills"].a) {
+    Hill q{h["h"].num(), h.has("x"), h.has("z"), {}, {}};
+    for (size_t i = 0; i < 4; i++) q.x[i] = h["x"][i].num(), q.z[i] = h["z"][i].num();
+    hills.push_back(q);
+  }
   for (auto &r : j["roads"].a) {
     Road q;
     const Json &d = r["def"];
@@ -177,7 +182,8 @@ void Map::load(const std::string &text) {
     q.dir = v2(r["dir"]), q.left = v2(r["left"]), q.start = v2(r["start"]), q.end = v2(r["end"]), q.fullStart = v2(r["fullStart"]);
     q.length = r["length"].num(), q.fullLength = r["fullLength"].num(), q.halfWidth = r["halfWidth"].num(), q.laneHalfWidth = r["laneHalfWidth"].num();
     q.flareStart = r["flareStart"].num(), q.flareEnd = r["flareEnd"].num();
-    q.lanes = d["lanesPerDirection"].i(1), q.laneWidth = d["laneWidth"].num(), q.shoulder = d["shoulderWidth"].num(), q.sidewalk = d["sidewalkWidth"].num(), q.limit = d["speedLimitKmh"].num();
+    q.lanes = d["lanesPerDirection"].i(1), q.laneWidth = d["laneWidth"].num(), q.shoulder = d["shoulderWidth"].num(), q.sidewalk = d["sidewalkWidth"].num(), q.limit = d["speedLimitKmh"].num(), q.busy = d["busy"].num(1), q.yellow = d["centreLine"].str() == "yellow-solid";
+    if (const Json &o = d["over"]) q.over = true, q.rise = o["h"].num(), q.up0 = o["up0"].num(), q.up1 = o["up1"].num(), q.down0 = o["down0"].num(), q.down1 = o["down1"].num();
     roads.push_back(q);
   }
   for (auto &i : j["intersections"].a) {
@@ -197,11 +203,13 @@ void Map::load(const std::string &text) {
       s.id = q.id;
       s.offset = t["offset"].num();
       double ar = t["rightArrow"].num();
-      Phase p[8] = {{t["greenA"].num(), Aspect::Green, Aspect::Red, 0}, {t["yellow"].num(), Aspect::Yellow, Aspect::Red, 0}, {ar, Aspect::Red, Aspect::Red, 1}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0},
-                    {t["greenB"].num(), Aspect::Red, Aspect::Green, 0}, {t["yellow"].num(), Aspect::Red, Aspect::Yellow, 0}, {ar, Aspect::Red, Aspect::Red, 2}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0}};
+      const bool all = t["arrows"].b();
+      auto go = [&](int g, double dur) { return all ? Phase{dur, Aspect::Red, Aspect::Red, g + 1, false, 3} : Phase{dur, g ? Aspect::Red : Aspect::Green, g ? Aspect::Green : Aspect::Red, 0}; };
+      Phase p[] = {go(0, t["greenA"].num()), {t["yellow"].num(), Aspect::Yellow, Aspect::Red, 0}, {ar, Aspect::Red, Aspect::Red, 1}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0},
+                    go(1, t["greenB"].num()), {t["yellow"].num(), Aspect::Red, Aspect::Yellow, 0}, {ar, Aspect::Red, Aspect::Red, 2}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0}, {t["scramble"].num(0), Aspect::Red, Aspect::Red, 0, true}, {t["scramble"].num(0) > 0 ? 3.0 : 0.0, Aspect::Red, Aspect::Red, 0}};
       for (auto &x : p)
         if (x.dur > 0) s.phases.push_back(x), s.cycle += x.dur;
-      s.hasArrow = ar > 0;
+      s.allArrows = all, s.hasArrow = ar > 0, s.scramble = t["scramble"].num(0) > 0;
       signals[q.id] = s;
     }
   }
@@ -247,6 +255,8 @@ void Map::load(const std::string &text) {
     for (auto &c : l["crosswalks"].a) e.cws.push_back({c["id"].str(), c["s0"].num(), c["s1"].num()});
     e.turn = l["turn"].str() == "left" ? 1 : l["turn"].str() == "right" ? 2 : 0;
     e.bend = l["bend"].num();
+    for (size_t k = 0; k < roads.size(); k++)
+      if (roads[k].over && roads[k].id == e.road) e.over = (int)k;
     e.fromLane = l["fromLane"].i(-1), e.toLane = l["toLane"].i(-1);
     lanes.push_back(std::move(e));
   }
@@ -271,7 +281,32 @@ void Map::load(const std::string &text) {
     q.c = v2(s["center"]);
     if (q.circle) q.r = s["radius"].num();
     else q.u = s["halfU"].num(), q.v = s["halfV"].num(), q.yaw = s["yaw"].num();
-    obstacles.insert(o["tag"].str(), q);
+    const std::string &tag = o["tag"].str();
+    obstacles.insert(tag, q, -INF, tag == "building" ? INF : land(q.c) + 5);
+  }
+  // Flyovers: parapets on both sides, the solid ends of the ramps and the pillars
+  for (auto &r : roads) {
+    if (!r.over) continue;
+    constexpr double OPEN = 4.2, DECK = 0.9;
+    auto at = [&](double s, double t) { return r.fullStart + r.dir * s + r.left * t; };
+    const double yaw = yawOf(r.dir), s0 = dot(r.start - r.fullStart, r.dir);
+    double ends[2] = {0, 0};
+    for (double s = std::max(s0, r.up0); s < std::min(s0 + r.length, r.down1); s += 3) {
+      double e = overHeight(r, s + 1.5), y = land(at(s + 1.5, 0));
+      if (e >= OPEN) ends[1] = s + 3, ends[0] = ends[0] ? ends[0] : s;
+      if (e < 0.25) continue;
+      for (int t : {-1, 1}) obstacles.insert("guardrail", {false, at(s + 1.5, t * (r.halfWidth - 0.125)), 1.55, 0.125, yaw}, e >= OPEN ? y + e - DECK - 0.4 : -INF, y + e + 1.2);
+    }
+    for (int i = 0; i < 2; i++) obstacles.insert("guardrail", {false, at(ends[i], 0), 0.2, r.halfWidth, yaw}, -INF, land(at(ends[i], 0)) + OPEN - DECK - 0.5);
+    for (auto &q : roads) {
+      if (&q == &r || std::abs(dot(q.dir, r.dir)) > 0.5) continue;
+      double s = dot(q.fullStart - r.fullStart, r.dir), u = dot(r.fullStart - q.fullStart, q.dir);
+      if (s < ends[0] || s > ends[1] || u < 0 || u > q.fullLength) continue;
+      for (int f : {-1, 1}) {
+        double c = s + f * (q.halfWidth + q.sidewalk + 1), e = std::min(overHeight(r, c - 0.8), overHeight(r, c + 0.8));
+        if (e >= OPEN) obstacles.insert("pole", {false, at(c, 0), 0.55, r.halfWidth - 0.9, yaw}, -INF, land(at(c, 0)) + e - DECK);
+      }
+    }
   }
 }
 double Map::inTunnel(Vec2 p) const {
@@ -304,8 +339,30 @@ int Map::cornerAt(Vec2 p, int &on) const {
   }
   return -1;
 }
-Location Map::locate(Vec2 p) const {
+const Road *Map::deckAt(Vec2 p, double y, double &e) const {
+  for (auto &r : roads) {
+    if (!r.over || std::abs(dot(p - r.fullStart, r.left)) > r.halfWidth) continue;
+    double s = dot(p - r.start, r.dir);
+    if (s < 0 || s > r.length) continue;
+    e = overHeight(r, dot(p - r.fullStart, r.dir));
+    if (e < 2.5 || y - land(p) > e - 2.5) return &r;
+  }
+  return nullptr;
+}
+Location Map::locate(Vec2 p, double y) const {
   Location l;
+  auto on1 = [&](const Road &r, double t) {
+    double at = std::abs(t);
+    l.kind = Place::Road;
+    l.road = r.id;
+    l.side = t >= 0 ? 1 : -1;
+    l.lane = at <= r.laneHalfWidth ? r.lanes - (int)std::floor(at / r.laneWidth) : 0;
+    l.limit = r.limit;
+    l.lateral = t;
+    return l;
+  };
+  double e;
+  if (const Road *r = deckAt(p, y, e)) return on1(*r, dot(p - r->start, r->left));
   int on = 0, k = cornerAt(p, on);
   if (k >= 0) {
     if (on == 0) {
@@ -334,15 +391,14 @@ Location Map::locate(Vec2 p) const {
     if (s < -r.flareStart || s > r.length + r.flareEnd) continue;
     double t = dot(q, r.left), at = std::abs(t);
     if (at <= r.halfWidth && s >= 0 && s <= r.length) {
-      l.kind = Place::Road;
-      l.road = r.id;
-      l.side = t >= 0 ? 1 : -1;
-      l.lane = at <= r.laneHalfWidth ? r.lanes - (int)std::floor(at / r.laneWidth) : 0;
-      l.limit = r.limit;
-      l.lateral = t;
-      return l;
+      if (r.over) continue; // you are under it
+      return on1(r, t);
     }
     if (at <= r.halfWidth + r.sidewalk) {
+      if (r.over) { // another road may pass here, below
+        if (l.kind == Place::Offroad) l.kind = Place::Sidewalk, l.road = r.id, l.lateral = t;
+        continue;
+      }
       l.kind = Place::Sidewalk;
       l.road = r.id;
       l.lateral = t;
@@ -377,15 +433,17 @@ double Map::hillHeight(const CoursePiece &c, double s) {
   if (s < c.down1) return c.rise * (1 - ease((s - c.down0) / (c.down1 - c.down0)));
   return 0;
 }
-double Map::groundHeight(Vec2 p) const {
+double Map::groundHeight(Vec2 p, double y) const {
   CourseHit h;
-  if (courseAt(p, h) && h.paved) return CURB * clampd(std::min(h.s, h.piece->line.length - h.s) / 3, 0, 1) + hillHeight(*h.piece, h.s);
+  double e;
+  if (deckAt(p, y, e)) return land(p) + e;
+  if (courseAt(p, h) && h.paved) return land(p) + CURB * clampd(std::min(h.s, h.piece->line.length - h.s) / 3, 0, 1) + hillHeight(*h.piece, h.s);
   auto l = locate(p);
-  return l.kind == Place::Road || l.kind == Place::Intersection ? 0 : CURB;
+  return land(p) + (l.kind == Place::Road || l.kind == Place::Intersection ? 0 : CURB);
 }
-double Map::wheelHeight(Vec2 p, bool &soft) const {
+double Map::wheelHeight(Vec2 p, bool &soft, double y) const {
   soft = false;
-  auto l = locate(p);
+  auto l = locate(p, y);
   if (l.kind == Place::Road || l.kind == Place::Intersection) return 0;
   CourseHit h;
   if (courseAt(p, h)) {
@@ -396,13 +454,19 @@ double Map::wheelHeight(Vec2 p, bool &soft) const {
   if (l.kind != Place::Sidewalk) soft = lawn(p.x, p.z);
   return CURB;
 }
-double Map::gradeAt(Vec2 p, double yaw) const {
+double Map::gradeAt(Vec2 p, double yaw, double y) const {
   CourseHit h;
-  if (!courseAt(p, h) || !h.piece->hill) return 0;
+  Vec2 f = fwd(yaw) * 0.5;
+  double e = 0, rise = hills.empty() ? 0 : land(p + f) - land(p - f);
+  if (const Road *r = deckAt(p, y, e)) {
+    double s = dot(p - r->fullStart, r->dir);
+    rise += (overHeight(*r, s + 0.5) - overHeight(*r, s - 0.5)) * dot(f, r->dir) * 2;
+  }
+  if (!courseAt(p, h) || !h.piece->hill) return std::atan(rise);
   double dh = hillHeight(*h.piece, h.s + 0.5) - hillHeight(*h.piece, h.s - 0.5);
-  return std::atan2(dh, 1.0) * std::cos(yaw - h.piece->line.at(h.s).yaw);
+  return std::atan(rise + dh * std::cos(yaw - h.piece->line.at(h.s).yaw));
 }
-Location Map::locateAny(Vec2 p) const {
+Location Map::locateAny(Vec2 p, double y) const {
   CourseHit h;
   if (courseAt(p, h) && h.paved) {
     Location l;
@@ -411,7 +475,7 @@ Location Map::locateAny(Vec2 p) const {
     l.course = h.piece->id;
     return l;
   }
-  Location l = locate(p);
+  Location l = locate(p, y);
   if (l.kind == Place::Offroad || l.kind == Place::Sidewalk)
     for (auto &a : areas)
       if (a.kind == "asphalt_lot" && p.x >= a.x0 && p.x <= a.x1 && p.z >= a.z0 && p.z <= a.z1) {

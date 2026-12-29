@@ -71,7 +71,7 @@ struct MyVehicle {
   void load(const std::string &id, float3 paint, bool lhd, bool lesson);
   void unload();
   void setPaint(float3 c);
-  struct Frame { float3 at; float yaw, pitch, roll, spinF, spinR, steer, wheel, crank, speed; bool inside, onFoot, brake, reverse, blink; int indicator, lights; double t; bool own, passenger = false; };
+  struct Frame { float3 at; float yaw, slope = 0, pitch, roll, spinF, spinR, steer, wheel, crank, speed; bool inside, onFoot, brake, reverse, blink; int indicator, lights; double t; bool own, passenger = false; };
   void update(const Frame &f);
   void dash(const DashState &s);
   mat4f bodyMatrix() const { return bodyM; }

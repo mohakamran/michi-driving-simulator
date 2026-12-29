@@ -7,6 +7,15 @@ static const Row ROWS[] = {
     {"red_light_violation", {{"信号無視です。", "You ran a red light."}, {"赤信号では、停止線の手前で必ず止まります。", "At a red light, always stop before the line."}}},
     {"stop_sign_violation", {{"一時停止をしていません。", "You did not stop at the stop sign."}, {"タイヤを完全に止めて、左右を確認してから進みましょう。", "Bring the car to a full stop, look both ways, and then go."}}},
     {"railroad_stop_violation", {{"踏切の前で止まっていません。", "You did not stop at the level crossing."}, {"踏切の前では必ず止まって、左右の安全を確かめます。", "Always stop before the crossing and check both ways."}}},
+    {"railroad_closed_entry", {{"踏切が閉まり始めています。", "The crossing is closing."}, {"警報が鳴ったら、絶対に入ってはいけません。閉じ込められたら、遮断棒を車で押して出ましょう。", "Never go in once the bell rings. If you are ever trapped, drive on through the barrier: it gives way."}}},
+    {"railroad_blocked", {{"線路の上で止まっています。すぐに出ましょう。", "You have stopped on the railway track. Get off it now."}, {"踏切の向こうに自分の車が入るすき間ができてから進みましょう。", "Go only when there is room for your car on the far side."}}},
+    {"junction_blocked", {{"交差点の中で止まっています。", "You have stopped inside the junction."}, {"先がつまっているときは、青でも停止線で待ちましょう。", "When the road ahead is full, wait at the line even on green."}}},
+    {"overtaking_prohibited", {{"ここは追越し禁止です。", "Overtaking is prohibited here."}, {"黄色の中央線は、はみ出してはいけません。後ろに戻りましょう。", "Never cross a yellow centre line. Drop back behind."}}},
+    {"cyclist_too_close", {{"自転車に近すぎます。", "That was too close to the bicycle."}, {"1メートル以上あけるか、速度を落として通りましょう。", "Leave more than a metre, or pass slowly."}}},
+    {"turn_wrong_lane", {{"曲がる車線がちがいます。", "That was the wrong lane for your turn."}, {"左折は左の車線から、右折は右の車線から曲がります。", "Turn left from the left lane and right from the right lane."}}},
+    {"priority_violation", {{"優先道路の車の前に出ました。", "You pulled out in front of traffic with priority."}, {"車が通り過ぎるまで待ってから進みましょう。", "Wait until it has passed, then go."}}},
+    {"right_turn_cut", {{"対向車の前を横切りました。", "You turned across an oncoming car."}, {"右折では、直進車を先に行かせましょう。", "When you turn right, let oncoming traffic go first."}}},
+    {"horn_misuse", {{"必要のないクラクションです。", "There was no need for the horn."}, {"クラクションは危険をさけるときだけ使います。", "Use it only to avoid danger."}}},
     {"tailgating_start", {{"前の車に近すぎます。", "You are too close to the car in front."}, {"アクセルを戻して、間をあけましょう。", "Ease off and let the gap grow."}}},
     {"following_close", {{"車間距離が短いです。", "The gap in front is getting short."}, {"少し間をあけましょう。", "Drop back a little."}}},
     {"off_road_start", {{"道路から出ています。", "You are off the road."}, {"ゆっくり道路に戻りましょう。", "Slow down and steer gently back onto the road."}}},
@@ -34,6 +43,7 @@ static const Say EARLY[] = {
     {"合図が出たままです。", "Your indicator is still on."},
     {"駐車ブレーキがかかっています。", "The parking brake is on."},
     {"赤信号です。青になるまで待ちましょう。", "The signal is red. Wait for the green man."},
+    {"踏切の警報が鳴っています。手前で止まって待ちましょう。", "The crossing bell is ringing. Stop before the barrier and wait."},
 };
 Teaching teaching(const std::string &k, double limit) {
   if (k == "speeding_start") {
@@ -72,11 +82,16 @@ bool Coach::look(const Drive &d, Say &out) {
     Aspect as = Aspect::Green;
     if (auto *a = d.upcoming(dist, as); a && dist > 1) {
       if (a->signal) {
-        bool arrow = d.indicator == 2 && d.map->signals.at(a->ix).arrow(a->group, now);
+        bool arrow = d.map->signals.at(a->ix).arrow(a->group, now, d.indicator == 2 ? 4 : d.indicator == 1 ? 2 : 1);
         if (as == Aspect::Red && !arrow && late(dist) && give(0, 14)) return true;
       } else if (late(dist) && give(1, 14)) return true;
     }
     Vec2 f = fwd(d.car.yaw), p = d.front();
+    for (auto &c : d.railway.crossings) {
+      Vec2 r = c.c - p;
+      double al = dot(r, f) - c.reach - 1.5;
+      if (c.closed && al > 1 && al < 50 && std::abs(dot(r, leftOf(f))) < c.half && late(al) && give(6, 20)) return true;
+    }
     for (size_t i = 0; i < d.people.links.size(); i++) {
       auto &l = d.people.links[i];
       Vec2 r = l.cw.c - p;

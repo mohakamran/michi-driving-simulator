@@ -329,11 +329,12 @@ void MyVehicle::unload() {
   hasTeacher = false;
 }
 void MyVehicle::update(const Frame &f) {
-  G.setPose(root, yawAt(f.at.x, f.at.y, f.at.z, f.yaw));
+  mat4f stand = yawAt(f.at.x, f.at.y, f.at.z, f.yaw) * mat4f::rotation(-f.slope, float3(1, 0, 0));
+  G.setPose(root, stand);
   mat4f b = mat4f::rotation(f.roll, float3(0, 0, 1));
   b = mat4f::rotation(-f.pitch, float3(1, 0, 0)) * b;
   G.setPose(body, b);
-  bodyM = yawAt(f.at.x, f.at.y, f.at.z, f.yaw) * b;
+  bodyM = stand * b;
   auto turn = [&](int n, float a, float3 ax) { G.setPose(nodes[(size_t)n], local[(size_t)n] * mat4f::rotation(a, ax)); };
   for (int n : wheelF) turn(n, std::fmod(f.spinF, 6.2831853f), {1, 0, 0});
   for (int n : wheelR) turn(n, std::fmod(f.spinR, 6.2831853f), {1, 0, 0});
@@ -594,7 +595,7 @@ void Others::update(const sim::Drive &d, float alpha, float dt, float3 eye, bool
     c.rider.show(show && (a.two || near));
     if (c.teacher.bones) c.teacher.show(show && near);
     if (!show) continue;
-    mat4f m = yawAt(x, 0, z, yaw);
+    mat4f m = yawAt(x, (float)(a.prevY + (a.y - a.prevY) * alpha), z, yaw) * mat4f::rotation(-(float)a.slope, float3(1, 0, 0));
     if (a.two) m = m * mat4f::rotation(-(float)a.lean, float3(0, 0, 1));
     G.setPose(c.root, m);
     if (near && c.radius > 0)
@@ -661,7 +662,7 @@ void Others::update(const sim::Drive &d, float alpha, float dt, float3 eye, bool
     w.body.rows(mx.bones, mx.bones, 0);
     bool road = p.mode == M::Cross || p.mode == M::Down || p.mode == M::Stagger || p.mode == M::Rising || (p.mode == M::Return && p.link >= 0);
     float fall = (float)p.fall;
-    mat4f r = mat4f::translation(float3(x, (road ? 0 : 0.15f) + fall * 0.13f, z)) * mat4f::rotation(fall > 0.01f ? (float)p.fallYaw : w.yaw, float3(0, 1, 0)) * mat4f::rotation(fall * 1.52f, float3(1, 0, 0)) * mat4f::scaling(float3(w.scale));
+    mat4f r = mat4f::translation(float3(x, (float)p.y + (road ? 0 : 0.15f) + fall * 0.13f, z)) * mat4f::rotation(fall > 0.01f ? (float)p.fallYaw : w.yaw, float3(0, 1, 0)) * mat4f::rotation(fall * 1.52f, float3(1, 0, 0)) * mat4f::scaling(float3(w.scale));
     G.setPose(w.body.root, r);
     float3 hand(mx.marks[0], mx.marks[1], mx.marks[2]), hd(mx.marks[3], mx.marks[4], mx.marks[5]), back(mx.marks[6], mx.marks[7], mx.marks[8]);
     auto at = [&](float3 q, float rx = 0) { return r * mat4f::translation(q) * mat4f::rotation(rx, float3(1, 0, 0)); };

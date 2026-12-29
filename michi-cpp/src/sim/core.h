@@ -87,11 +87,13 @@ struct Obstacle {
   int id;
   std::string tag;
   Shape shape;
+  double y0 = -INF, y1 = INF; // from this height to that one: a flyover has things above and below it
+  bool at(double y) const { return y + 1 > y0 && y < y1; }
 };
 struct SpatialHash {
   std::vector<Obstacle> all;
   std::unordered_map<int64_t, std::vector<int>> cells;
-  void insert(const std::string &tag, const Shape &s);
+  void insert(const std::string &tag, const Shape &s, double y0 = -INF, double y1 = INF);
   template <class F> void query(Vec2 c, double r, F f) const {
     thread_local std::vector<int> seen;
     seen.clear();
@@ -113,19 +115,28 @@ enum class Aspect { Green, Yellow, Red };
 struct Phase {
   double dur;
   Aspect a, b;
-  int arrow; // 0 none, 1 = A, 2 = B
+  int arrow; // green arrows under the red lamp: 0 none, 1 = A, 2 = B
+  bool walk = false; // 歩車分離: green for everybody on foot, red for every car
+  int ways = 4;      // which arrows: 1 straight on, 2 left, 4 right
 };
 struct Signal {
   std::string id;
   bool push = false;
   std::vector<Phase> phases;
   double cycle = 0, offset = 0;
-  bool hasArrow = false;
+  bool hasArrow = false, scramble = false, allArrows = false;
   double cycleStart = -1, carGreenSince = -INF;
   int requests = 0;
   Phase phaseAt(double t, int *index = nullptr, double *remaining = nullptr) const;
-  Aspect aspect(int group, double t) const { auto p = phaseAt(t); return group == 0 ? p.a : p.b; }
-  bool arrow(int group, double t) const { return phaseAt(t).arrow == group + 1; }
+  Aspect aspect(int group, double t) const { auto p = phaseAt(t); return seen(p, group); }
+  /** Group 0 A, 1 B; on foot: 2 with 歩車分離, 3 and 4 beside the cars of A and B, which go on green or on the arrow ↑. */
+  static Aspect seen(const Phase &p, int group) {
+    if (group == 2) return p.walk ? Aspect::Green : Aspect::Red;
+    if (group > 2) return seen(p, group - 3) == Aspect::Green || (p.arrow == group - 2 && (p.ways & 1)) ? Aspect::Green : Aspect::Red;
+    return group == 0 ? p.a : p.b;
+  }
+  /** Is one of these green arrows lit? 1 straight on, 2 left, 4 right; `turn` as in PathEl: 1 << turn. */
+  bool arrow(int group, double t, int ways = 4) const { auto p = phaseAt(t); return p.arrow == group + 1 && (p.ways & ways); }
   double timeToChange(int group, double t) const;
   bool pending(double t) const { return cycleStart >= 0 && t < cycleStart + 21; }
   bool request(double t);
@@ -143,11 +154,14 @@ struct Location {
   bool bend = false;
 };
 struct Road {
+  bool yellow = false; // yellow centre line: nobody may cross it to overtake
   std::string id, from, to, name, nameJa, kind;
   Vec2 dir, left, start, end, fullStart;
   double length = 0, fullLength = 0, halfWidth = 0, laneHalfWidth = 0, flareStart = 0, flareEnd = 0;
   int lanes = 1;
-  double laneWidth = 3, shoulder = 0, sidewalk = 0, limit = 40;
+  double laneWidth = 3, shoulder = 0, sidewalk = 0, limit = 40, busy = 1;
+  bool over = false; // a flyover: its surface climbs, `rise` high between up1 and down0 (metres from the start of the full road)
+  double rise = 0, up0 = 0, up1 = 0, down0 = 0, down1 = 0;
 };
 struct Junction {
   std::string id;
@@ -184,6 +198,7 @@ struct Crosswalk {
 struct PathEl : Polyline {
   int id = 0;
   bool lane = true;
+  int over = -1; // the road, when it is a flyover
   double limit = 10; // m/s
   std::vector<int> next, conflicts, yields;
   std::string road, toIx, ix;
@@ -239,15 +254,32 @@ struct Map {
   double spawnYaw = 0;
   void load(const std::string &json);
   const Road *road(const std::string &id) const;
-  Location locate(Vec2 p) const;
-  Location locateAny(Vec2 p) const; // course and car parks included
-  double groundHeight(Vec2 p) const;
+  // Heights: `y` says which level you are on where a road passes over another; without it, the lower one.
+  static constexpr double BELOW = -1e6, ABOVE = 1e6;
+  struct Hill { double h; bool hasX, hasZ; double x[4], z[4]; };
+  std::vector<Hill> hills;
+  /** Height of the land itself: slopes and mountains. */
+  double land(double x, double z) const {
+    double y = 0;
+    for (auto &h : hills) y += h.h * (h.hasX ? bump(x, h.x) : 1) * (h.hasZ ? bump(z, h.z) : 1);
+    return y;
+  }
+  double land(Vec2 p) const { return land(p.x, p.z); }
+  static double ramp(double t) { return t <= 0 ? 0 : t >= 1 ? 1 : t < 0.25 ? t * t / 0.375 : t > 0.75 ? 1 - (1 - t) * (1 - t) / 0.375 : (t - 0.125) / 0.75; }
+  static double bump(double v, const double *r) { return ramp((v - r[0]) / (r[1] - r[0])) * (1 - ramp((v - r[2]) / (r[3] - r[2]))); }
+  static double overHeight(const Road &r, double s) { const double q[4] = {r.up0, r.up1, r.down0, r.down1}; return r.rise * bump(s, q); }
+  /** The flyover you are on at p, and how high it is there above the land. */
+  const Road *deckAt(Vec2 p, double y, double &e) const;
+  double laneHeight(const PathEl &l, Vec2 p) const { return land(p) + (l.over < 0 ? 0 : overHeight(roads[(size_t)l.over], dot(p - roads[(size_t)l.over].fullStart, roads[(size_t)l.over].dir))); }
+  Location locate(Vec2 p, double y = BELOW) const;
+  Location locateAny(Vec2 p, double y = BELOW) const; // course and car parks included
+  double groundHeight(Vec2 p, double y = BELOW) const;
   /** What a wheel stands on, hills left out: the road 0, pavement and grass 0.15, the kerb stones of the practice course higher. */
-  double wheelHeight(Vec2 p, bool &soft) const;
+  double wheelHeight(Vec2 p, bool &soft, double y = BELOW) const;
   bool lawn(double x, double z) const;
   bool courseAt(Vec2 p, CourseHit &out) const;
   static double hillHeight(const CoursePiece &c, double s);
-  double gradeAt(Vec2 p, double yaw) const;
+  double gradeAt(Vec2 p, double yaw, double y = BELOW) const;
 
 private:
   int cornerAt(Vec2 p, int &on) const; // on: 0 road, 1 walk, 2 off

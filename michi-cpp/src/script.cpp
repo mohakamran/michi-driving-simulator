@@ -54,30 +54,37 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       else if (b == "manual") S.manual = x;
       else if (b == "place") S.place = x;
       else if (b == "bare") game.bare = x;
-    } else if (a == "at") { // put the car: x z yaw
-      std::string yw;
-      q >> yw;
+    } else if (a == "eye") { // look from x y z towards x y z; alone: your own view again
+      std::string r[4];
+      for (auto &x : r) q >> x;
+      game.watch = !b.empty();
+      if (game.watch) game.watchFrom = {atof(b.c_str()), atof(v.c_str()), atof(r[0].c_str())}, game.watchAt = {atof(r[1].c_str()), atof(r[2].c_str()), atof(r[3].c_str())};
+    } else if (a == "at") { // put the car: x z yaw, and "up" for the upper of two roads
+      std::string yw, up;
+      q >> yw >> up;
       auto &car = game.drive()->car;
       car.pos = {atof(b.c_str()), atof(v.c_str())}, car.yaw = atof(yw.c_str()), car.vx = car.vy = 0;
-      game.drive()->prev = {car.pos.x, car.pos.z, car.yaw};
+      auto &D = *game.drive();
+      car.height = D.map->groundHeight(car.pos, up == "up" ? sim::Map::ABOVE : sim::Map::BELOW), car.heightVel = 0;
+      D.prev = {car.pos.x, car.pos.z, car.yaw}, D.prevHeight = car.height;
       game.setCamera(game.set.camera);
     } else if (a == "foot") { // stand here on foot: x z yaw
       std::string yw;
       q >> yw;
       auto &d = *game.drive();
-      d.walking = true, d.walker.pos = {atof(b.c_str()), atof(v.c_str())}, d.walker.yaw = atof(yw.c_str());
+      d.walking = true, d.walker.pos = {atof(b.c_str()), atof(v.c_str())}, d.walker.yaw = atof(yw.c_str()), d.walker.y = d.map->groundHeight(d.walker.pos);
     } else if (a == "meet") { // on foot, face to face with somebody, this far apart
       auto &d = *game.drive();
       for (auto &p : d.people.peds)
         if (p.mode == sim::PedMode::Walk && p.kind == sim::PedKind::Adult && !p.distracted) {
-          d.walking = true, d.walker.pos = p.pose.p() + sim::fwd(p.pose.yaw) * atof(b.c_str()), d.walker.yaw = p.pose.yaw + sim::PI;
+          d.walking = true, d.walker.pos = p.pose.p() + sim::fwd(p.pose.yaw) * atof(b.c_str()), d.walker.yaw = p.pose.yaw + sim::PI, d.walker.y = p.y;
           break;
         }
     } else if (a == "works") { // drive up to the first roadworks
       auto &d = *game.drive();
       auto &c = d.cones[0], &e = d.cones[1];
       double y = sim::yawOf(e.pos - c.pos);
-      d.car.pos = c.pos - sim::fwd(y) * atof(b.c_str()) + sim::leftOfYaw(y) * -1.3, d.car.yaw = y, d.car.vx = d.car.vy = 0, d.prev = {d.car.pos.x, d.car.pos.z, y};
+      d.car.pos = c.pos - sim::fwd(y) * atof(b.c_str()) + sim::leftOfYaw(y) * -1.3, d.car.yaw = y, d.car.vx = d.car.vy = 0, d.car.height = d.prevHeight = d.map->groundHeight(d.car.pos), d.prev = {d.car.pos.x, d.car.pos.z, y};
       game.setCamera(game.set.camera);
     } else if (a == "rig") { // a pretend wheel: rig new 046d:c24f · rig axis 0 -0.5 · rig button 4 1
       static std::vector<sim::RawPad> rigs;
@@ -94,6 +101,15 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       auto &d = *game.drive();
       printf("pos %.1f %.1f yaw %.2f  %.1f km/h gear %s  points %d fines %d hits %d  score %d status %d step %d\n", d.car.pos.x, d.car.pos.z, d.car.yaw, d.car.speed() * 3.6, d.gear().c_str(), d.points, d.fines, d.collisions, d.course.score, d.course.status, d.course.step);
       fflush(stdout);
+    } else if (a == "train") { // the next one is this many seconds away from the crossing nearest to you
+      auto &d = *game.drive();
+      auto &R = d.railway;
+      const sim::RailCrossing *best = nullptr;
+      for (auto &c : R.crossings) if (c.real && (!best || dist(c.c, d.car.pos) < dist(best->c, d.car.pos))) best = &c;
+      if (best) R.running = true, R.v = R.top, R.head = R.prevHead = best->c.x - R.dir * (atof(b.c_str()) * R.top + best->walk);
+    } else if (a == "police") { // somebody has been hurt
+      auto &d = *game.drive();
+      d.police.call({"歩行者をはねた重大な人身事故", "You struck a pedestrian: a serious injury accident"});
     } else if (a == "pass") game.drive()->course.status = 1;
     else if (a == "memory") {
       printf("memory %.0f MB\n", memoryMB()), fflush(stdout);

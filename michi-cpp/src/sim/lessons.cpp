@@ -120,6 +120,7 @@ void Course::judge(const Event &e, double t) {
     if (e.t("what") == "pole") D(10, "ポールに接触", "Touched a pole");
     else if (e.g("impact") > 0.5) fail(t, {"接触事故", "Collision"});
   } else if (k == "red_light_violation") fail(t, {"信号無視", "Ran a red light"});
+  else if (k == "railroad_closed_entry") fail(t, {"遮断踏切立入り", "Entered a closing level crossing"});
   else if (k == "railroad_stop_violation") fail(t, {"踏切不停止", "Did not stop at the level crossing"});
   else if (k == "railroad_stop_compliance") railDone = true;
   else if (k == "stop_sign_violation") D(20, "一時不停止", "Did not stop at 止まれ");

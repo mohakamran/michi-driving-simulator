@@ -87,6 +87,14 @@ void Extras::begin(const sim::Drive &d) {
     Shape3 l;
     l.ring(.94f, .05f, 1.06f, .05f, 0xffffff), l.ring(1.06f, .05f, 1.065f, .001f, 0xffffff);
     geo[3] = l.make();
+    Shape3 a;
+    a.box({0, -.045f, -.03f}, {1, .045f, .03f}, YE);
+    for (int i = 0; i < 4; i++) a.box({i * .25f, -.047f, -.032f}, {i * .25f + .125f, .047f, .032f}, BK);
+    geo[4] = a.make();
+    Shape3 r;
+    r.ring(0, .115f, .012f, .115f, 0xffffff), r.ring(.012f, .115f, .02f, .001f, 0xffffff);
+    geo[5] = r.make();
+    red[0] = G.instance("glow"), red[1] = G.instance("glow");
   }
   auto &tm = G.engine->getTransformManager();
   auto fit = [&](std::vector<Entity> &v, size_t n, Geo &g, MaterialInstance *m, bool shadow) {
@@ -104,21 +112,52 @@ void Extras::begin(const sim::Drive &d) {
   for (auto &b : d.barriers) fit(boards, boards.size() + 1, geo[b.kind ? 2 : 1], mi, true);
   fit(cones, d.cones.size(), geo[0], mi, true), fit(lamps, zero, geo[3], lamp, false);
   (void)one;
+  size_t real = 0;
+  for (auto &c : d.railway.crossings) real += c.real;
+  for (auto *v : {&arms, &reds}) { // rebuilt, because a lamp keeps its material
+    for (Entity e : *v) G.scene->remove(e), G.engine->destroy(e), em.destroy(e);
+    v->clear();
+  }
+  fit(arms, real * 4, geo[4], mi, true);
+  for (size_t i = 0; i < real * 4; i++) fit(reds, i + 1, geo[5], red[i % 2], false);
 }
 void Extras::update(const sim::Drive &d, const sim::Map &map, float3 eye, double t) {
   auto near = [&](sim::Vec2 p) { return std::hypot(p.x - eye.x, p.z - eye.z) < 170; };
   for (size_t i = 0; i < cones.size() && i < d.cones.size(); i++) {
     auto &c = d.cones[i];
     G.show(cones[i], near(c.pos));
-    float y = (float)(c.hit ? map.groundHeight(c.pos) : 0) + (float)c.up + (float)c.fall * .15f;
+    float y = (float)(c.hit ? map.groundHeight(c.pos) : c.y) + (float)c.up + (float)c.fall * .15f;
     G.setPose(cones[i], yawAt((float)c.pos.x, y, (float)c.pos.z, (float)c.yaw) * mat4f::rotation((float)c.fall * 1.45f, float3(1, 0, 0)));
+  }
+  // 踏切: barriers and red lamps
+  size_t n = 0, m2 = 0;
+  for (int i = 0; i < 2; i++) red[i]->setParameter("baseColor", float4((std::fmod(t, .9) < .45) == (i == 0) ? float3(1, .03f, .02f) * (G.env.daylight() ? 3.f : .8f) : float3(.10f, .005f, .005f), 1));
+  for (auto &c : d.railway.crossings) {
+    if (!c.real) continue;
+    bool seen = near(c.c);
+    for (int side : {1, -1})
+      for (int k : {1, -1}) {
+        sim::Vec2 go = c.dir * side, p = c.c - go * c.reach + leftOf(go) * (k * (c.half + .6));
+        float open = (1 - (float)c.arm[k < 0]) * 1.48f, y = (float)d.railway.y + .15f;
+        if (n >= arms.size()) break;
+        G.show(arms[n], seen);
+        if (seen) G.setPose(arms[n], yawAt((float)p.x, y + .92f, (float)p.z, (float)sim::yawOf(go * -k)) * mat4f::translation(float3(0, 0, -.27f * k)) * mat4f::rotation(open, float3(0, 0, 1)) * mat4f::scaling(float3((float)c.half + .35f, 1, 1)));
+        n++;
+        if (k < 0) continue;
+        for (float x : {-.32f, .32f}) {
+          bool lit = seen && c.closed;
+          G.show(reds[m2], lit);
+          if (lit) G.setPose(reds[m2], yawAt((float)p.x, y, (float)p.z, (float)sim::yawOf(go * -1)) * mat4f::translation(float3(x, 2.45f, .112f)) * mat4f::rotation(1.5708f, float3(1, 0, 0)));
+          m2++;
+        }
+      }
   }
   size_t k = 0;
   bool on = std::fmod(t, 1) < .5;
   lamp->setParameter("baseColor", float4(float3(1, .32f, .03f) * (on ? (G.env.daylight() ? 1.6f : .5f) : .0f), 1));
   for (size_t i = 0; i < boards.size() && i < d.barriers.size(); i++) {
     auto &b = d.barriers[i];
-    mat4f m = yawAt((float)b.pos.x, .15f, (float)b.pos.z, (float)b.yaw);
+    mat4f m = yawAt((float)b.pos.x, (float)b.y + .15f, (float)b.pos.z, (float)b.yaw);
     G.show(boards[i], near(b.pos)), G.setPose(boards[i], m);
     if (!b.kind && k < lamps.size()) G.show(lamps[k], on && near(b.pos)), G.setPose(lamps[k++], m);
   }

@@ -1,0 +1,106 @@
+#include "special.h"
+static void drop(Entity &e) {
+  if (!e) return;
+  G.scene->remove(e), G.engine->destroy(e), utils::EntityManager::get().destroy(e);
+  e = {};
+}
+void Model::make(Pack &p, const std::string &kind) {
+  destroy();
+  root = G.node({}, mat4f());
+  const Json &nj = p.head["nodes"];
+  std::vector<bool> mine(nj.size());
+  auto vec = [](const Json &j) { return float3(j[0].f(), j[1].f(), j[2].f()); };
+  for (size_t i = 0; i < nj.size(); i++) {
+    const Json &n = nj[i];
+    int up = n["parent"].i(-1);
+    mine[i] = kind.empty() || n["name"].str() == kind || (up >= 0 && mine[(size_t)up]);
+    local.push_back(mat4f::translation(vec(n["p"])) * mat4f(quatf(n["q"][3].f(), n["q"][0].f(), n["q"][1].f(), n["q"][2].f())) * mat4f::scaling(vec(n["s"])));
+    nodes.push_back(mine[i] ? G.node(up >= 0 ? nodes[(size_t)up] : root, local.back()) : Entity{});
+  }
+  std::vector<MaterialInstance *> use(p.mats.size(), nullptr);
+  for (size_t i = 0; i < p.mats.size(); i++)
+    if (!p.mats[i].tag.empty()) {
+      use[i] = MaterialInstance::duplicate(p.mats[i].mi), own.push_back(use[i]);
+      lamps[p.mats[i].tag].push_back(use[i]);
+    }
+  for (auto &m : p.meshes)
+    if (m.node < 0 || mine[(size_t)m.node]) parts.push_back(G.mesh(p, m, m.node >= 0 ? nodes[(size_t)m.node] : root, m.m, &use));
+  shown = true;
+}
+void Model::lit(const char *tag, float3 c, float k) {
+  for (auto *m : lamps[tag]) m->setParameter("emissive", float4(c * k, 0));
+}
+void Model::show(bool on) {
+  if (on == shown) return;
+  shown = on;
+  for (Entity e : parts) G.show(e, on);
+}
+void Model::destroy() {
+  for (auto &e : parts) drop(e);
+  for (size_t i = nodes.size(); i-- > 0;) drop(nodes[i]);
+  drop(root);
+  for (auto *m : own) G.engine->destroy(m);
+  parts.clear(), nodes.clear(), local.clear(), own.clear(), lamps.clear();
+}
+
+void Special::begin(const sim::Drive &d) {
+  auto &R = d.railway;
+  for (auto &c : cars) c.destroy();
+  cars.clear();
+  if (R.has) {
+    if (!trains) trains = G.load("train.pk");
+    cars.resize((size_t)R.cars);
+    for (int i = 0; i < R.cars; i++) cars[(size_t)i].make(*trains, R.rural ? "rural_cab" : i == 0 || i == R.cars - 1 ? "metro_cab" : "metro_mid"), cars[(size_t)i].show(false);
+  }
+  if (d.police.allowed && !made) {
+    made = true;
+    cast.load();
+    police = G.load("police.pk");
+    patrol.make(*police, "");
+    const Json &nj = police->head["nodes"];
+    for (size_t i = 0; i < nj.size(); i++) {
+      const std::string &n = nj[i]["name"].str();
+      if (n.rfind("wheel", 0) == 0) wheels.push_back((int)i);
+      if (n.rfind("pivot", 0) == 0) pivots.push_back((int)i);
+    }
+    officer.make(*police, police->extra()["driver"], patrol.root);
+    officer.set(0);
+  }
+  if (made) patrol.show(false), officer.show(false);
+}
+void Special::update(const sim::Drive &d, float alpha, float3 eye, float night) {
+  auto &R = d.railway;
+  float dim = G.env.daylight() ? 1.f : .35f;
+  double head = R.prevHead + (R.head - R.prevHead) * alpha;
+  for (size_t i = 0; i < cars.size(); i++) {
+    double x = head - R.dir * (R.CAR / 2 + (double)i * (R.CAR + R.GAP));
+    bool on = R.running && std::abs(x - eye.x) < 900;
+    cars[i].show(on);
+    if (!on) continue;
+    bool last = i + 1 == cars.size() && i > 0;
+    int to = last ? -R.dir : R.dir;
+    G.setPose(cars[i].root, yawAt((float)x, (float)R.y + .1f, (float)R.z, to > 0 ? 1.5708f : -1.5708f));
+    cars[i].lit("trainHead", {1, .95f, .85f}, i == 0 ? 14 * dim : 0);
+    cars[i].lit("trainTail", {1, .04f, .02f}, last ? 7 * dim : 0);
+    cars[i].lit("trainWin", {1, 1, 1}, night > .2f ? .9f * night : 0);
+  }
+  if (!made) return;
+  auto &P = d.police;
+  bool on = P.out && std::hypot(P.pose.x - eye.x, P.pose.z - eye.z) < 320;
+  patrol.show(on), officer.show(on);
+  if (!on) return;
+  float x = (float)(P.prev.x + (P.pose.x - P.prev.x) * alpha), z = (float)(P.prev.z + (P.pose.z - P.prev.z) * alpha), y = (float)(P.prevY + (P.y - P.prevY) * alpha);
+  G.setPose(patrol.root, yawAt(x, y, z, (float)(P.prev.yaw + sim::wrap(P.pose.yaw - P.prev.yaw) * alpha)) * mat4f::rotation(-(float)P.slope, float3(1, 0, 0)));
+  float turn = (float)std::fmod(P.wheel / .32, 6.2831853);
+  for (int n : wheels) G.setPose(patrol.nodes[(size_t)n], patrol.local[(size_t)n] * mat4f::rotation(turn, float3(1, 0, 0)));
+  float steer = P.v > .5 ? (float)std::max(-.5, std::min(.5, sim::wrap(P.pose.yaw - P.prev.yaw) * 120 / P.v * 2.7)) : 0;
+  for (int n : pivots) G.setPose(patrol.nodes[(size_t)n], patrol.local[(size_t)n] * mat4f::rotation(steer, float3(0, 1, 0)));
+  float phase = (float)std::fmod(d.time * 6, 4);
+  for (int i = 0; i < 4; i++) {
+    float a = std::abs(phase - i), k = std::min(a, 4 - a);
+    char tag[8];
+    snprintf(tag, sizeof tag, "bar%d", i);
+    patrol.lit(tag, {1, .02f, .03f}, std::max(.3f, 12 * (1 - k / 1.5f)) * dim);
+  }
+  patrol.lit("head", {1, .96f, .88f}, 6 * dim), patrol.lit("tail", {1, .03f, .02f}, P.v < 1 ? 4 * dim : 1);
+}

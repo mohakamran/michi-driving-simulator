@@ -121,6 +121,14 @@ void World::setEnv(const Env &e) {
     }
 }
 
+/** A square of grass lies on the land as it slopes there. */
+mat4f World::slant(float x, float z, float yaw) const {
+  if (!land) return yawAt(x, .15f, z, yaw);
+  float h = land(x, z), gx = (land(x + 3, z) - land(x - 3, z)) / 6, gz = (land(x, z + 3) - land(x, z - 3)) / 6;
+  mat4f m = yawAt(x, h + .15f, z, 0);
+  m[0].y = gx, m[2].y = gz;
+  return m * mat4f::rotation(yaw, float3(0, 1, 0));
+}
 void World::growGrass(float3 eye) {
   const float S = 6;
   const int R = 4;
@@ -175,7 +183,7 @@ void World::growGrass(float3 eye) {
       Geo &g = tufts[(size_t)((ix * 7 + iz * 13) & 3)];
       t.e = utils::EntityManager::get().create();
       RenderableManager::Builder(1).geometry(0, RenderableManager::PrimitiveType::TRIANGLES, g.vb, g.ib).material(0, grassMi).boundingBox(g.box).castShadows(false).receiveShadows(true).build(*G.engine, t.e);
-      G.engine->getTransformManager().create(t.e, {}, yawAt(x, 0.15f, z, (float)((ix * 3 + iz) & 3) * 1.5708f));
+      G.engine->getTransformManager().create(t.e, {}, slant(x, z, (float)((ix * 3 + iz) & 3) * 1.5708f));
       G.scene->addEntity(t.e);
     }
 }

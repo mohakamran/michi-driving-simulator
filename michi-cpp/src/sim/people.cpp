@@ -20,7 +20,7 @@ void Pedestrians::init(Map &m, int count, uint32_t seed) {
     for (auto &c : m.crosswalks)
       if (c.id == id) q.cw = c;
     for (int e = 0; e < 2; e++) q.kerb[e] = v2(l["ends"][(size_t)e]["kerb"]), q.path[e] = l["ends"][(size_t)e]["path"].i(), q.s[e] = l["ends"][(size_t)e]["s"].num();
-    if (l["signal"].kind == Json::Obj) q.signal = l["signal"]["intersectionId"].str(), q.group = l["signal"]["group"].str() == "B";
+    if (l["signal"].kind == Json::Obj) q.signal = l["signal"]["intersectionId"].str(), q.group = m.signals[q.signal].scramble ? 2 : 3 + (l["signal"]["group"].str() == "B");
     links.push_back(q);
   }
   for (auto &o : m.obstacles.all)
@@ -60,7 +60,7 @@ void Pedestrians::init(Map &m, int count, uint32_t seed) {
     p.cooldown = R(0, 10);
     p.look = rng.below(1000000);
     place(p);
-    p.prev = p.pose;
+    p.prev = p.pose, p.y = m.land(p.pose.p());
     peds.push_back(p);
   }
 }
@@ -107,6 +107,12 @@ void Pedestrians::walk(Ped &p, double dt) {
   const Polyline &path = paths[(size_t)p.path];
   p.blocked = heldUp(p, p.pose.p() + fwd(p.pose.yaw) * 0.45, leftOfYaw(p.pose.yaw) * p.dir, 1.1, dt);
   if (p.blocked) return;
+  if (railway) { // 遮断機: wait outside until the train has gone; whoever is on the track walks on
+    Vec2 q = p.pose.p() + fwd(p.pose.yaw) * 0.4;
+    double off = std::abs(p.pose.z - railway->z);
+    if (off < 5.4 && off > 4.4 && std::abs(q.z - railway->z) < off)
+      if (auto *c = railway->at(q, 0.5); c && c->shut()) { p.blocked = true; return; }
+  }
   if (p.blockedFor == 0 && std::abs(p.offset) > 0.45) p.offset -= sgn(p.offset) * std::min(std::abs(p.offset) - 0.45, 0.3 * dt);
   double before = p.s;
   p.s += p.dir * p.speed * dt;
@@ -188,7 +194,7 @@ void Pedestrians::incident(Ped &p, double dt) {
   }
   auto to = [&](PedMode m) { p.mode = m, p.modeTime = 0; };
   if (p.mode == PedMode::Stagger && p.modeTime > 1.2) to(PedMode::Return);
-  else if (p.mode == PedMode::Down && p.modeTime > 12) to(PedMode::Rising);
+  else if (p.mode == PedMode::Down && p.modeTime > (p.grave ? 60 : 12)) p.grave = false, to(PedMode::Rising);
   else if (p.mode == PedMode::Rising && p.modeTime > 2.5) to(PedMode::Return);
   else if (p.mode == PedMode::Return) {
     if (p.resume == PedMode::Cross && p.link >= 0) { p.mode = PedMode::Cross; return; }
@@ -236,6 +242,8 @@ void Pedestrians::update(double dt, double t, const std::vector<Mover> &vs, cons
     }
     p.fall = p.mode == PedMode::Down ? std::min(1.0, p.fall + dt * 3.5) : std::max(0.0, p.fall - dt * (p.mode == PedMode::Rising ? 0.8 : 3));
   }
+  if (!map->hills.empty())
+    for (auto &p : peds) p.y = map->land(p.pose.p());
   busy.clear();
   for (auto &p : peds)
     if (p.link >= 0 && p.mode != PedMode::Walk && p.mode != PedMode::Return && (p.mode != PedMode::Wait || links[(size_t)p.link].signal.empty())) busy[links[(size_t)p.link].cw.id] = 1;

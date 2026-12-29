@@ -35,8 +35,8 @@ double steerLimit(const Params &p, double v) {
 const Input &Shaper::step(const Keys &k, double dt) {
   Input &o = out;
   o.throttle = approach(o.throttle, k.up, (k.up ? 2.5 : 5) * dt);
-  // A tap brakes gently; keep the key down and the pedal goes further, down to an emergency stop.
-  o.brake = approach(o.brake, k.down, (k.down ? (o.brake < 0.42 ? 3.2 : 0.75) : 6) * dt);
+  // The key brakes as a careful foot does. Held for three seconds, or together with Space, it becomes an emergency stop.
+  o.brake = approach(o.brake, k.down, (!k.down ? 6 : k.hand ? 5 : o.brake < 0.34 ? 2.2 : o.brake < 0.5 ? 0.06 : 1.4) * dt);
   double t = (k.left ? 1 : 0) - (k.right ? 1 : 0);
   bool ret = t == 0 || sgn(t) != sgn(o.steer);
   o.steer = approach(o.steer, t, (ret ? 3.2 : 1.8) * dt);
@@ -136,12 +136,13 @@ void stepVehicle(Vehicle &s, const Input &in, const Params &p, double dt, double
 
   // Body on its springs
   double wn = 2 * PI * p.suspHz, k = wn * wn, q = 2 * p.suspDamp * wn;
-  s.pitchVel += (k * (-s.axLong * p.pitchK - s.tilt - s.pitch) - q * s.pitchVel) * dt;
+  s.pitchVel += (k * (s.axLong * p.pitchK + s.tilt - s.pitch) - q * s.pitchVel) * dt;
   s.pitch += s.pitchVel * dt;
   s.rollVel += (k * (s.ayLat * p.rollK + s.cant - s.roll) - q * s.rollVel) * dt;
   s.roll += s.rollVel * dt;
   double wh = 2 * PI * 3;
-  s.heightVel += (wh * wh * (ground - s.height) - 0.9 * wh * s.heightVel) * dt;
+  double climb = s.vx * std::tan(grade); // on a slope the ground itself rises
+  s.heightVel += (wh * wh * (ground - s.height) - 0.9 * wh * (s.heightVel - climb)) * dt;
   s.height += s.heightVel * dt;
 }
 

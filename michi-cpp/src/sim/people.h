@@ -1,6 +1,6 @@
 // Pedestrians: pavement loops, crossings, push buttons, being hit and getting up again.
 #pragma once
-#include "core.h"
+#include "train.h"
 namespace sim {
 enum class PedMode { Walk, Wait, Cross, Stagger, Down, Rising, Return };
 enum class PedKind { Child, Teen, Adult, Elderly };
@@ -18,6 +18,7 @@ struct Ped {
   int path = 0, dir = 1;
   double s = 0, speed = 1.3, offset = 0;
   Pose pose, prev;
+  double y = 0; // height of the ground there
   double height = 1.65, phase = 0;
   int link = -1, from = 0;
   double t = 0, cooldown = 0, waitTime = 0;
@@ -29,7 +30,7 @@ struct Ped {
   int look = 0;
   Vec2 vel;
   double modeTime = 0, fall = 0, fallYaw = 0, blockedFor = 0;
-  bool blocked = false;
+  bool blocked = false, grave = false; // grave: does not get up; an ambulance comes later
   double talk = 0, faceYaw = 0, quiet = 0; // speaking to the player: time left, looking where; then silent for a while
   int line = 0; // 0 hello, 1 excuse me, 2 hey!, 3 thank you
   double mass() const { return kind == PedKind::Adult ? 70 : kind == PedKind::Teen ? 58 : kind == PedKind::Child ? 30 : 62; }
@@ -45,6 +46,7 @@ struct Pedestrians {
   std::unordered_map<std::string, int> busy;
   Rng rng{1};
   double crossP = 0.55;
+  const Railway *railway = nullptr;
   void init(Map &m, int count, uint32_t seed);
   void update(double dt, double t, const std::vector<Mover> &vehicles, const std::vector<Shape> &boxes);
   int signalFor(const Link &l, double t) const; // −1 none, 0 don't walk, 1 flash, 2 walk

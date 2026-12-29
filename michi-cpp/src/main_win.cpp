@@ -138,6 +138,8 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
   static LONG once = 0;
   if (InterlockedExchange(&once, 1)) return EXCEPTION_CONTINUE_SEARCH;
   fprintf(stderr, "CRASH %08lx at %p, game at %p, stack %p, touching %p\n", code, e->ExceptionRecord->ExceptionAddress, (void *)GetModuleHandleA(nullptr), (void *)e->ContextRecord->Rsp, (void *)(e->ExceptionRecord->NumberParameters > 1 ? e->ExceptionRecord->ExceptionInformation[1] : 0));
+  HMODULE in = nullptr; // code that belongs to no file is made while running: shaders, by a graphics driver that draws in software
+  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)e->ExceptionRecord->ExceptionAddress, &in)) fprintf(stderr, "IN GENERATED SHADER CODE\n");
   fflush(stderr);
   HANDLE p = GetCurrentProcess();
   SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME), SymInitialize(p, nullptr, TRUE);

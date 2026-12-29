@@ -508,9 +508,9 @@ if (WHAT === 'police') {
 }
 
 if (WHAT === 'train') {
-  const { buildTrainCar, TRAIN } = await import(`${S}/world/train.ts`);
+  const { buildTrainCar, TRAIN, TRAINS } = await import(`${S}/world/train.ts`);
   const p = new Pack();
-  for (const kind of ['metro_cab', 'metro_mid', 'rural_cab']) {
+  for (const kind of TRAINS) {
     const car = buildTrainCar(kind);
     for (const o of car.children) if (/^train/.test(o.material.name)) TAGS.set(o.material, o.material.name);
     await tree(p, car, new Map([[car, kind]]));

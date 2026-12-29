@@ -38,7 +38,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     else if (a == "shot") game.shot = b, run(dt);
     else if (a == "cam") game.setCamera(atoi(b.c_str())), run(.6);
     else if (a == "lesson") game.startDrive(atoi(b.c_str()));
-    else if (a == "page") game.openPage(atoi(b.c_str()));
+    else if (a == "page") game.openPage(atoi(b.c_str()), atoi(v.c_str()));
     else if (a == "set") {
       auto &S = game.set;
       int x = atoi(v.c_str());
@@ -106,7 +106,17 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       auto &R = d.railway;
       const sim::RailCrossing *best = nullptr;
       for (auto &c : R.crossings) if (c.real && (!best || dist(c.c, d.car.pos) < dist(best->c, d.car.pos))) best = &c;
-      if (best) R.running = true, R.v = R.top, R.head = R.prevHead = best->c.x - R.dir * (atof(b.c_str()) * R.top + best->walk);
+      if (best) {
+        auto &t = R.trains[v.empty() ? 0 : (size_t)atoi(v.c_str()) % R.trains.size()];
+        t.v = R.top, t.s = t.prev = std::fmod(best->at[t.track] - best->walk - atof(b.c_str()) * R.top + 2 * R.tracks[(size_t)t.track].length, R.tracks[(size_t)t.track].length);
+      }
+    } else if (a == "fleet") { // these trains instead: numbers of Railway::liveries()
+      auto &R = game.drive()->railway;
+      std::vector<int> l = {atoi(b.c_str())};
+      if (!v.empty()) l.push_back(atoi(v.c_str()));
+      for (int x; q >> x;) l.push_back(x);
+      for (size_t i = 0; i < R.trains.size() && i < l.size(); i++) R.trains[i].look = l[i], R.trains[i].cars = std::clamp(R.trains[i].cars, R.liveries()[(size_t)l[i]].least, R.liveries()[(size_t)l[i]].most);
+      game.newTrains();
     } else if (a == "stranded") { // drive up behind a broken-down vehicle, this far away
       auto &d = *game.drive();
       for (auto &o : d.traffic.agents)

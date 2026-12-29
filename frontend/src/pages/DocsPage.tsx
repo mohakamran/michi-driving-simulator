@@ -110,9 +110,10 @@ export function DocsPage() {
         <Figure src="/img/game/town.jpg" alt={t('The screen while driving', '運転中の画面')} />
         <List>
           <li>{t('Top left: your licence points, fines and money. In a lesson, the score.', '左上：違反点数・反則金・所持金。教習中は得点。')}</li>
+          <li>{t('Too much talking? Choose how you are warned: Off, Sound only, Notices only, or Sound and notices. You find it as “Voice and warnings” before a free drive, and under Options → Instructor, separately for free driving and for lessons. Cars, trains, horns and people have their own switches under Options → Sound. Rules and fines count either way.', '声が多いと感じたら、警告の受け取り方を選べます：なし・音声だけ・お知らせだけ・音声とお知らせ。自由走行の前の「教官の声と警告」か、設定 → 教官・ミラーで、自由走行と教習を別々に決められます。車・電車・クラクション・人の声は、設定 → 音で切り替えます。どの設定でも違反と反則金は記録されます。')}</li>
           <li>{t('Top middle: what the instructor says to you. A red box means: act now.', '上中央：教官の言葉。赤い枠は「すぐに行動」の合図です。')}</li>
           <li>{t('Top right: the next signal and how far away it is.', '右上：次の信号と、そこまでの距離。')}</li>
-          <li>{t('Bottom left: the map. The black and white line is the railway, a green bar is a train, a blinking red and blue dot is the police.', '左下：地図。白黒の線は線路、緑の棒は電車、赤と青に光る点は警察です。')}</li>
+          <li>{t('Bottom left: the map. The black and white line is the railway, a coloured bar is a train, a blinking red and blue dot is the police.', '左下：地図。白黒の線は線路、色のついた棒は電車、赤と青に光る点は警察です。')}</li>
           <li>{t('Bottom right: speed, gear and the speed limit. The limit flashes when you are too fast.', '右下：速度・ギア・制限速度。速すぎると標識が点滅します。')}</li>
         </List>
       </Section>
@@ -210,13 +211,13 @@ export function DocsPage() {
 
       <Section id="trains" title={t('Trains and level crossings', '電車と踏切')}>
         <Figure src="/img/world/train.jpg" alt={t('A train at a closed level crossing', '遮断機が下りた踏切と電車')} />
-        <p>{t('A railway runs through all four maps. About 20 seconds before the train, the bell rings and the red lamps flash; then the barriers fall. Everybody waits. When the train has passed, the barriers open.', '4つのマップすべてに線路があります。電車が来る約20秒前に警報が鳴り、赤い灯が点滅し、遮断機が下ります。みんなが待ち、電車が通り過ぎると開きます。')}</p>
+        <p>{t('A railway runs through all four maps in a closed loop, so the track never ends and the trains never stop coming, in both directions in the town and the city. They have their own colours and lengths, as in Japan: green, orange, sky-blue, yellow, red and purple commuter trains of 2 to 8 carriages, a white limited express, freight trains, and small railcars in the countryside. Every drive brings different ones. About 20 seconds before the train, the bell rings and the red lamps flash; then the barriers fall. Everybody waits. When the train has passed, the barriers open, unless another one is close behind.', '4つのマップすべてを線路がぐるりと一周しています。線路に終わりはなく、電車はいつも走り続け、町と都市では上りと下りの両方が来ます。日本と同じように色も長さもさまざまです。緑・オレンジ・水色・黄・赤・紫の通勤電車（2〜8両）、白い特急、貨物列車、田舎では小さな気動車。運転するたびに顔ぶれが変わります。電車が来る約20秒前に警報が鳴り、赤い灯が点滅し、遮断機が下ります。みんなが待ち、電車が通り過ぎると開きます。次の電車が近いときは閉まったままです。')}</p>
         <List>
           <li>{t('Stop before every level crossing, even when it is open. Look and listen, then go.', '開いていても、踏切の前では必ず一時停止。目と耳で確かめてから渡ります。')}</li>
           <li>{t('Go only when there is room for your car on the other side.', '向こう側に自分の車が入るすき間があるときだけ進みます。')}</li>
           <li>{t('Once the bell rings, do not enter.', '警報が鳴ったら、入ってはいけません。')}</li>
           <li>{t('Trapped inside? Drive on through the barrier; it gives way.', '閉じ込められたら、遮断棒を車で押して出ます。')}</li>
-          <li>{t('The train brakes if you stand on the track, but it needs a long way to stop. If it hits you, the game is over.', '線路上に車がいると電車はブレーキをかけますが、すぐには止まれません。ぶつかるとゲームオーバーです。')}</li>
+          <li>{t('The train brakes if you stand on the track, but it needs a long way to stop. If it hits you, the car is wrecked and the drive starts again by itself after a few seconds.', '線路上に車がいると電車はブレーキをかけますが、すぐには止まれません。ぶつかると車は大破し、数秒後に自動で最初から始まります。')}</li>
         </List>
       </Section>
 

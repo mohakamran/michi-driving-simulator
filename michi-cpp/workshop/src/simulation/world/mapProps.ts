@@ -1,4 +1,4 @@
-import { RAIL_FENCE, railSpans } from './railway';
+import { railEnd, railFence, railHalf, railSpans } from './railway';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapDef } from '../maps/types';
@@ -111,58 +111,97 @@ export function animalSign(p: Prop): THREE.Group {
   return place(g, p) as THREE.Group;
 }
 
-/** Single-track railway across the whole map: ballast, sleepers, rails and line-side posts, open at each road. */
+/** The railway: a closed loop of one or two tracks, open at each road inside the map and turning round outside it. */
 export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): THREE.Group {
   const root = new THREE.Group();
-  const z = map.railZ!;
-  const wires = !map.trains?.rural;
-  const spans = railSpans(map, net);
+  const def = map.railway!;
+  const wires = !def.rural;
+  const half = railHalf(def);
+  const fence = railFence(def);
   const beds: THREE.BufferGeometry[] = [];
   const rails: THREE.BufferGeometry[] = [];
-  const sleepers: number[] = [];
-  const posts: number[] = [];
-  for (const [a, b] of spans) {
-    const L = b - a;
-    const m = (a + b) / 2;
-    beds.push(new THREE.BoxGeometry(L, 0.2, 3).translate(m, 0.09, z));
-    for (const o of [-0.53, 0.53]) rails.push(new THREE.BoxGeometry(L, 0.09, 0.08).translate(m, 0.235, z + o));
-    for (let x = a + 0.4; x < b; x += 0.7) sleepers.push(x);
-    for (let x = a + 8; x < b - 6; x += 45) posts.push(x);
+  const lines: THREE.BufferGeometry[] = [];
+  const fences: THREE.BufferGeometry[] = [];
+  const M = () => new THREE.Matrix4();
+  const sleepers: THREE.Matrix4[] = [];
+  const posts: THREE.Matrix4[] = [];
+  const stakes: THREE.Matrix4[] = [];
+  type P = { x: number; z: number };
+  /** Something as long as the way from a to b, `o` metres to its side. */
+  const bar = (to: THREE.BufferGeometry[], a: P, b: P, w: number, h: number, y: number, o = 0) => {
+    const L = Math.hypot(b.x - a.x, b.z - a.z);
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    to.push(new THREE.BoxGeometry(w, h, L).translate(o, y, 0).rotateY(yaw).translate((a.x + b.x) / 2, 0, (a.z + b.z) / 2));
+  };
+  /** Points every `step` metres along a path, with its direction. */
+  const along = (p: P[], step: number, from: number, put: (q: P, yaw: number) => void) => {
+    let next = from;
+    let s = 0;
+    for (let i = 1; i < p.length; i++) {
+      const L = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+      for (; next < s + L; next += step) {
+        const t = (next - s) / L;
+        put({ x: p[i - 1].x + (p[i].x - p[i - 1].x) * t, z: p[i - 1].z + (p[i].z - p[i - 1].z) * t }, Math.atan2(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z));
+      }
+      s += L;
+    }
+  };
+  /** A stretch of line: `path(o)` is the way `o` metres to one side of its middle. */
+  const stretch = (path: (o: number) => P[], fenced: boolean) => {
+    const each = (o: number, f: (a: P, b: P) => void) => {
+      const p = path(o);
+      for (let i = 1; i < p.length; i++) f(p[i - 1], p[i]);
+    };
+    each(0, (a, b) => bar(beds, a, b, 3 + 2 * half, 0.2, 0.09));
+    for (const t of half ? [-half, half] : [0]) {
+      for (const o of [-0.53, 0.53]) each(t + o, (a, b) => bar(rails, a, b, 0.08, 0.09, 0.235));
+      along(path(t), 0.7, 0.4, (q, yaw) => sleepers.push(M().makeRotationY(yaw).setPosition(q.x, 0.17, q.z)));
+      if (wires) for (const y of [5.35, 5.95]) each(t, (a, b) => bar(lines, a, b, 0.025, 0.025, y));
+    }
+    along(path(half + 2.6), 45, 8, (q, yaw) => posts.push(M().makeRotationY(yaw).setPosition(q.x, 0, q.z)));
+    if (fenced)
+      for (const f of [-fence, fence]) {
+        for (const y of [0.65, 1.05]) each(f, (a, b) => bar(fences, a, b, 0.03, 0.06, y));
+        along(path(f), 2, 0.05, (q, yaw) => stakes.push(M().makeRotationY(yaw).setPosition(q.x, 0.55, q.z)));
+      }
+  };
+  for (const z of def.lines) {
+    for (const [a, b] of railSpans(map, net, z)) stretch((o) => [{ x: a, z: z + o }, { x: b, z: z + o }], wires);
+    // The wires go on over the roads.
+    if (wires) for (const rc of map.railCrossings ?? []) {
+      const r = net.road(rc.roadId);
+      if (Math.abs(r.fullStart.z + r.dir.z * rc.s - z) > 1) continue;
+      const w = r.halfWidth + r.def.sidewalkWidth + 0.2;
+      for (const t of half ? [-half, half] : [0]) for (const y of [5.35, 5.95]) bar(lines, { x: r.fullStart.x - w, z: z + t }, { x: r.fullStart.x + w, z: z + t }, 0.025, 0.025, y);
+    }
   }
+  for (const side of [1, -1] as const) stretch((o) => railEnd(map, side, o), true);
   add(root as THREE.Group, mergeGeometries(beds)!, std({ color: '#7b766d', roughness: 1 }));
   add(root, mergeGeometries(rails)!, std({ color: '#8b8d91', metalness: 0.8, roughness: 0.35 }));
-  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, xs: number[], y: number, dz: number, cast: boolean) => {
-    const im = new THREE.InstancedMesh(geo, mat, xs.length);
-    xs.forEach((x, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z + dz)));
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, at: THREE.Matrix4[], cast: boolean) => {
+    const im = new THREE.InstancedMesh(geo, mat, at.length);
+    at.forEach((m, i) => im.setMatrixAt(i, m));
     im.castShadow = cast;
     root.add(im);
   };
-  inst(new THREE.BoxGeometry(0.22, 0.08, 2), std({ color: '#5a4a3a' }), sleepers, 0.17, 0, false);
-  inst(new THREE.CylinderGeometry(0.1, 0.12, 7, 7), std({ color: wires ? '#9a9c98' : '#6d6458' }), posts, 3.5, 2.6, shadows);
-  if (wires) {
-    // 架線: brackets, the contact wire and the messenger wire above it.
-    const steel = std({ color: '#6f757b', metalness: 0.5, roughness: 0.5 });
-    inst(new THREE.BoxGeometry(0.07, 0.07, 3.1), steel, posts, 6.1, 1.1, false);
-    inst(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6), std({ color: '#e8e4da' }), posts, 5.72, -0.1, false);
-    const [xa, xb] = [spans[0][0], spans[spans.length - 1][1]];
-    const lines = [5.35, 5.95].map((y) => new THREE.BoxGeometry(xb - xa, 0.025, 0.025).translate((xa + xb) / 2, y, z));
-    add(root, mergeGeometries(lines)!, std({ color: '#2c2f33' }));
-    // The fence on both sides.
-    const rails2: THREE.BufferGeometry[] = [];
-    const stakes: number[] = [];
-    for (const [a, b] of spans) {
-      for (const dz of [-RAIL_FENCE, RAIL_FENCE]) for (const y of [0.55, 0.95]) rails2.push(new THREE.BoxGeometry(b - a, 0.06, 0.03).translate((a + b) / 2, y + 0.1, z + dz));
-      for (let x = a + 0.05; x < b; x += 2) stakes.push(x);
-      stakes.push(b - 0.05);
-    }
-    const paint = std({ color: '#dfe3e2', metalness: 0.3, roughness: 0.5 });
-    add(root, mergeGeometries(rails2)!, paint);
-    for (const dz of [-RAIL_FENCE, RAIL_FENCE]) inst(new THREE.BoxGeometry(0.06, 1.1, 0.06), paint, stakes, 0.55, dz, false);
+  // Sleepers in one piece: thousands of single ones would each have to be drawn.
+  const wood = new THREE.PlaneGeometry(2, 0.22).rotateX(-Math.PI / 2).translate(0, 0.04, 0); // only the top shows above the stones
+  const heaps = new Map<string, THREE.BufferGeometry[]>();
+  for (const m of sleepers) {
+    const k = `${Math.floor(m.elements[12] / 80)},${Math.floor(m.elements[14] / 80)}`;
+    heaps.set(k, [...(heaps.get(k) ?? []), wood.clone().applyMatrix4(m)]);
   }
+  const brown = std({ color: '#5a4a3a' });
+  for (const h of heaps.values()) add(root, mergeGeometries(h)!, brown);
+  inst(new THREE.CylinderGeometry(0.1, 0.12, 7, 7).translate(0, 3.5, 0), std({ color: wires ? '#9a9c98' : '#6d6458' }), posts, shadows);
+  const paint = std({ color: '#dfe3e2', metalness: 0.3, roughness: 0.5 });
+  add(root, mergeGeometries(fences)!, paint);
+  inst(new THREE.BoxGeometry(0.06, 1.1, 0.06), paint, stakes, false);
+  if (wires) add(root, mergeGeometries(lines)!, std({ color: '#2c2f33' }));
   // River bridges: steel girders either side of the track.
   for (const v of net.rivers) {
     if (v.def.axis !== 'z') continue;
-    for (const o of [-1.9, 1.9]) add(root, new THREE.BoxGeometry(v.def.width + 4, 1.1, 0.25).translate(v.def.at, 0.45, z + o), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
+    for (const z of def.lines) for (const o of [-1.9 - half, 1.9 + half]) add(root, new THREE.BoxGeometry(v.def.width + 4, 1.1, 0.25).translate(v.def.at, 0.45, z + o), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
   }
   return root;
 }
@@ -251,7 +290,8 @@ export function skyTower(p: Prop, shadows: boolean): { group: THREE.Group; light
 }
 
 /** Hazy silhouettes of more towers beyond the edge of the map. */
-export function citySkyline(b: MapDef['bounds']): THREE.InstancedMesh {
+export function citySkyline(map: MapDef): THREE.InstancedMesh {
+  const b = map.bounds;
   const rng = new SeededRandom(77);
   const n = 170;
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), std({ color: '#ffffff', roughness: 0.6 }), n);
@@ -263,7 +303,10 @@ export function citySkyline(b: MapDef['bounds']): THREE.InstancedMesh {
     const a = (i / n) * Math.PI * 2 + rng.range(-0.02, 0.02);
     const r = base + 25 + rng.range(0, 210);
     const h = rng.range(25, 130) + (rng.chance(0.15) ? 70 : 0);
-    im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * r, -1, cz + Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(rng.range(18, 42), h, rng.range(18, 42))));
+    const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+    // Not where the railway turns round.
+    const onLine = !!map.railway && x > b.min.x - map.railway.out - 34 && x < b.max.x + map.railway.out + 34 && z > map.railway.lines[0] - 34 && z < map.railway.lines[1] + 34;
+    im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, onLine ? -400 : -1, z), new THREE.Quaternion(), new THREE.Vector3(rng.range(18, 42), h, rng.range(18, 42))));
     im.setColorAt(i, c.set(rng.pick(['#8fa1b0', '#9fb0bd', '#7f909f', '#adb8bf', '#94a3a8'])));
   }
   im.computeBoundingSphere();
@@ -275,7 +318,10 @@ export function citySkyline(b: MapDef['bounds']): THREE.InstancedMesh {
 /** 山: wooded foothills with higher ridges behind them, all round the map; the rivers come out between them. */
 export function buildMountains(map: MapDef): THREE.Mesh {
   const rng = new SeededRandom(map.dressingSeed + 5);
-  const { min, max } = map.bounds;
+  // The hills begin behind the bends of the railway.
+  const room = map.railway ? map.railway.out + 6 : 0;
+  const min = { x: map.bounds.min.x - room, z: map.bounds.min.z };
+  const max = { x: map.bounds.max.x + room, z: map.bounds.max.z };
   const parts: THREE.BufferGeometry[] = [];
   const colour = new THREE.Color();
   const peak = (x: number, z: number, r: number, h: number, far: boolean) => {

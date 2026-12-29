@@ -127,7 +127,7 @@ bool Drive::getOut(Say &why) {
   walker.pos = car.pos + leftOfYaw(car.yaw) * ((leftDoor ? 1 : -1) * (par.width / 2 + 0.55)) + fwd(car.yaw) * 0.2;
   walker.yaw = car.yaw, walker.y = map->groundHeight(walker.pos, car.height);
   walking = true, left = false;
-  if (Say no; note && noStopping(car.pos, no)) note({{no.ja + "。離れると放置駐車違反になります", no.en + ". Walk away and you will be fined"}, 2});
+  if (Say no; note && noStopping(car.pos, no)) note({{no.ja + "。離れると放置駐車違反になります", no.en + ". Walk away and you will be fined"}, 2, true});
   car.gear = 'D', car.mt = 1, car.reverseHold = 0, car.vx = car.vy = car.yawRate = 0;
   setIndicator(0);
   // The driving is over for now: nothing measured in the car may still count while you walk
@@ -196,7 +196,8 @@ void Drive::walk(double dt) {
   }
   for (auto &c : cones) if (!c.hit) push({true, c.pos, 0.18});
   for (auto &b : barriers) push({false, b.pos, 0.08, b.kind ? 0.5 : 0.65, b.yaw});
-  w.pos.x = clampd(w.pos.x, map->min.x + 2, map->max.x - 2), w.pos.z = clampd(w.pos.z, map->min.z + 2, map->max.z - 2);
+  const double past = railway.has ? railway.tracks[0].x1 - map->max.x + 4 : -2; // along the track you may walk out of the map
+  w.pos.x = clampd(w.pos.x, map->min.x - past, map->max.x + past), w.pos.z = clampd(w.pos.z, map->min.z + 2, map->max.z - 2);
   w.y = map->groundHeight(w.pos, w.y);
   walkRules(dt);
   if (Say why; !left && toVehicle() > 12) {
@@ -311,7 +312,7 @@ void Drive::step() {
 
 void Drive::hit(const std::string &key, double v, const std::string &what) {
   auto it = contacts.find(key);
-  if (walking) { contacts[key] = time; return; } // somebody touched your parked car: not your fault
+  if (walking || runOver) { contacts[key] = time; return; } // somebody touched your parked car: not your fault
   if (v > 0.3 && (it == contacts.end() || time - it->second > 0.75)) {
     damage = std::min(100.0, damage + std::max(0.0, v - 1) * 4);
     collisions++;
@@ -378,30 +379,38 @@ void Drive::collisionsStep() {
 /** Trains: who is in the way, and what happens to those who are. */
 void Drive::railStep(double dt) {
   if (!railway.has) return;
-  auto on = [&](const RailCrossing &c, Vec2 p, double r) { return std::abs(p.z - railway.z) < c.band + r && std::abs(p.x - c.c.x) < c.walk + r; };
+  auto on = [&](const RailCrossing &c, Vec2 p, double r) { return std::abs(p.z - c.c.z) < c.band + r && std::abs(p.x - c.c.x) < c.walk + r; };
   railway.update(dt, [&](const RailCrossing &c) {
     if (on(c, box().c, par.length / 2 - 0.2) || (walking && on(c, walker.pos, 0.2)) || (police.out && on(c, police.pose.p(), 2))) return true;
     for (auto &a : traffic.agents) if (on(c, a.pose.p(), a.length / 2 - 0.2)) return true;
     for (auto &p : people.peds) if (on(c, p.pose.p(), 0.1)) return true;
     return false;
   });
-  const Shape t = railway.box();
-  auto struck = [&](Vec2 p) { return std::abs(p.z - railway.z) < 8 && std::abs(p.x - t.c.x) < t.v + 8; };
-  Contact c;
-  if (!runOver && struck(car.pos) && car.height < railway.y + 2.5 && collide(box(), t, c)) {
-    double before = railway.v;
-    double hitV = resolveContact(car, c, par);
-    if (before > 1 && railway.running) {
-      Vec2 push{railway.dir * before * 0.8, (car.pos.z < railway.z ? -1 : 1) * 2.5};
-      car.vx = dot(push, fwd(car.yaw)), car.vy = dot(push, leftOfYaw(car.yaw)), car.yawRate = 1.6 * railway.dir;
-      damage = 100, hitSpeed = before, lastHit = time;
-      if (!walking) runOver = true;
-      if (!walking) emit(Event("train_accident"));
-    } else hit("train", hitV, "train");
+  const Train *t = nullptr;
+  int i = 0;
+  if (!runOver && car.height < railway.y + 2.5 && railway.nearest(car.pos, t, i) < par.length) {
+    for (int k = std::max(0, i - 1); k <= std::min(t->cars - 1, i + 1) && !runOver; k++) {
+      Contact c;
+      if (!collide(box(), railway.box(*t, k), c)) continue;
+      const double yaw = railway.carriage(*t, k).yaw, hitV = resolveContact(car, c, par);
+      if (t->v > 1) { // thrown along by the train
+        Vec2 out = car.pos - railway.carriage(*t, k).p(), side = leftOfYaw(yaw);
+        double lr = dot(out, side) < 0 ? -1 : 1;
+        Vec2 push = fwd(yaw) * (t->v * 0.8) + side * (lr * 3.5);
+        car.vx = dot(push, fwd(car.yaw)), car.vy = dot(push, leftOfYaw(car.yaw)), car.yawRate = 2.2 * lr;
+        damage = 100, hitSpeed = t->v, lastHit = time;
+        if (!walking) runOver = true, emit(Event("train_accident"));
+      } else hit("train", hitV, "train");
+    }
   }
-  if (walking && !runOver && struck(walker.pos) && dist(closestOnBox(walker.pos, t), walker.pos) < 0.3) {
-    if (railway.v > 1) runOver = true, walker.v = 0, emit(Event("train_accident"));
-    else walker.pos.z = railway.z + (walker.pos.z < railway.z ? -1 : 1) * (t.u + 0.31);
+  if (walking && !runOver && railway.nearest(walker.pos, t, i) < 0.3) {
+    if (t->v > 1) runOver = true, walker.v = 0, emit(Event("train_accident"));
+    else {
+      Pose q = railway.carriage(*t, i);
+      Vec2 side = leftOfYaw(q.yaw);
+      double d = dot(walker.pos - q.p(), side);
+      walker.pos = walker.pos + side * ((d < 0 ? -1 : 1) * (Railway::WIDTH / 2 + 0.31) - d);
+    }
   }
   // Stopped on the track: never go in before there is room for you on the far side
   const RailCrossing *at = walking ? nullptr : railway.at(car.pos, 0);
@@ -634,7 +643,7 @@ void Drive::monitors(double dt) {
     if (!ix.empty()) {
       if (!reminded && std::abs(d) > 0.25 && v > 0.5 && turnSig != turn && indicator != turn) {
         reminded = true;
-        if (note) note({{"合図を出しましょう（Q 左・E 右）", "Indicate your turn (Q left, E right)"}, 2});
+        if (note) note({{"合図を出しましょう（Q 左・E 右）", "Indicate your turn (Q left, E right)"}, 2, true});
       }
     } else {
       if (std::abs(d) > 0.6 && v > 0.5) {
@@ -685,7 +694,7 @@ void Drive::monitors(double dt) {
   } else {
     if (hornT > 0.15 && !hornNeed) {
       if (++horns % 3 == 0) emit(Event("horn_misuse"));
-      else if (note) note({{"クラクションは危険をさけるときだけ使います", "The horn is only for avoiding danger"}, 2});
+      else if (note) note({{"クラクションは危険をさけるときだけ使います", "The horn is only for avoiding danger"}, 2, true});
     }
     hornT = 0;
   }
@@ -811,7 +820,7 @@ void Drive::kerbs(double dt, const Pose &was, double vxWas) {
       car.pos = was.p(), car.yaw = was.yaw, car.vx = -0.2 * vxWas, car.vy = 0, car.yawRate = 0;
       if (v > 0.25 && time - kerbSaid > 6) {
         kerbSaid = time;
-        if (note && !walking) note({{"縁石です。ハンドルを切り直すか、アクセルを踏み込むと乗り越えます", "That is a kerb. Steer away from it, or press the accelerator harder to climb it"}, 2});
+        if (note && !walking) note({{"縁石です。ハンドルを切り直すか、アクセルを踏み込むと乗り越えます", "That is a kerb. Steer away from it, or press the accelerator harder to climb it"}, 2, true});
       }
       if (v > 0.4) kerbHit = v, emit(Event("kerb").num("v", v));
       return;
@@ -905,7 +914,7 @@ void Drive::conesStep(double dt) {
       c.hit = true, c.vel = v * 0.9 + n * (1 + len(v) * 0.2), c.upV = 1 + std::min(3.5, len(v) * 0.3), c.spin = 4 + len(v) * 0.6;
       if (time - knocked > 3) {
         knocked = time, kerbHit = 2, emit(Event("cone"));
-        if (note && !walking) note({{"コーンに当たりました。工事のそばは徐行し、間隔をとりましょう", "You knocked over a cone. Slow down and leave space beside roadworks"}, 2});
+        if (note && !walking) note({{"コーンに当たりました。工事のそばは徐行し、間隔をとりましょう", "You knocked over a cone. Slow down and leave space beside roadworks"}, 2, true});
       }
     } else if (len(c.vel) > 0.02 || c.up > 0) {
       c.pos = c.pos + c.vel * dt;
@@ -1025,13 +1034,13 @@ void Drive::emit(Event e) {
     Event c("safety_check");
     c.num("turn", turn).num("side", side).num("done", done);
     if (set.lesson) course.event(c, time);
-    else if (!done && note) advise(c, 60), note({side == 1 ? Say{"左後方を目で確認しましょう（Z）", "Look over your left shoulder first (Z)"} : Say{"右後方を目で確認しましょう（X）", "Look over your right shoulder first (X)"}, 2});
+    else if (!done && note) advise(c, 60), note({side == 1 ? Say{"左後方を目で確認しましょう（Z）", "Look over your left shoulder first (Z)"} : Say{"右後方を目で確認しましょう（X）", "Look over your right shoulder first (X)"}, 2, true});
   }
-  if (e.type == "stop_sign_compliance" && note && !set.lesson) note({{"一時停止よし", "Good full stop"}, 1});
-  if (e.type == "railroad_stop_compliance" && note && !set.lesson) note({{"踏切の一時停止よし", "Good stop at the crossing"}, 1});
+  if (e.type == "stop_sign_compliance" && note && !set.lesson) note({{"一時停止よし", "Good full stop"}, 1, true});
+  if (e.type == "railroad_stop_compliance" && note && !set.lesson) note({{"踏切の一時停止よし", "Good stop at the crossing"}, 1, true});
   if (e.type == "train_accident" && note) note({{"列車と衝突しました", "You were hit by a train"}, 3});
-  if (e.type == "following_close" && note && !set.lesson) note({{"車間距離が短いです（" + I(e.g("guide")) + "m以上）", "Leave more room to the car ahead (" + I(e.g("guide")) + " m)"}, 2});
-  if (e.type == "pedestrian_near_miss" && note) note({{"歩行者に近すぎます", "Too close to a pedestrian"}, 2});
+  if (e.type == "following_close" && note && !set.lesson) note({{"車間距離が短いです（" + I(e.g("guide")) + "m以上）", "Leave more room to the car ahead (" + I(e.g("guide")) + " m)"}, 2, true});
+  if (e.type == "pedestrian_near_miss" && note) note({{"歩行者に近すぎます", "Too close to a pedestrian"}, 2, true});
   assess(e);
 }
 void Drive::assess(const Event &e) {

@@ -109,9 +109,8 @@ void Pedestrians::walk(Ped &p, double dt) {
   if (p.blocked) return;
   if (railway) { // 遮断機: wait outside until the train has gone; whoever is on the track walks on
     Vec2 q = p.pose.p() + fwd(p.pose.yaw) * 0.4;
-    double off = std::abs(p.pose.z - railway->z);
-    if (off < 5.4 && off > 4.4 && std::abs(q.z - railway->z) < off)
-      if (auto *c = railway->at(q, 0.5); c && c->shut()) { p.blocked = true; return; }
+    if (auto *c = railway->at(q, 0.5); c && c->shut())
+      if (double off = std::abs(p.pose.z - c->c.z) - railway->half; off < 5.4 && off > 4.4 && std::abs(q.z - c->c.z) - railway->half < off) { p.blocked = true; return; }
   }
   if (p.blockedFor == 0 && std::abs(p.offset) > 0.45) p.offset -= sgn(p.offset) * std::min(std::abs(p.offset) - 0.45, 0.3 * dt);
   double before = p.s;

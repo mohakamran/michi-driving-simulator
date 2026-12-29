@@ -330,8 +330,8 @@ export function FeaturesPage() {
       <Feature id="trains" title={t('Trains and level crossings', '電車と踏切')} img="/img/world/train.jpg" caption={t('The bell rings, the barrier falls, and everybody waits.', '警報が鳴り、遮断機が下り、みんなが待ちます。')}>
         <p>
           {t(
-            'A railway runs through all four maps, the driving school included. Before each train the bell rings, red lamps flash and the barriers close; when it has passed they open again. Drive in front of a train and the game is over.',
-            '教習所をふくむ4つのマップすべてに線路があります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。通り過ぎると開きます。電車の前に出るとゲームオーバーです。',
+            'A railway loops round all four maps, the driving school included, so there is always a train on its way: commuter trains in the colours of their lines, a limited express, freight trains and country railcars, long and short. Before each train the bell rings, red lamps flash and the barriers close; when it has passed they open again. Drive in front of a train and you crash; the drive then starts again.',
+            '教習所をふくむ4つのマップすべてを線路が一周し、いつも電車が走っています。路線の色の通勤電車、特急、貨物列車、田舎の気動車。長い編成も短い編成もあります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。通り過ぎると開きます。電車の前に出ると衝突し、運転は最初からやり直しになります。',
           )}
         </p>
       </Feature>

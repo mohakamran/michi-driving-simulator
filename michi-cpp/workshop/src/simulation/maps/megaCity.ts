@@ -74,8 +74,9 @@ for (const id of OVER) {
   intersections.splice(intersections.findIndex((i) => i.id === id), 1);
 }
 
-/** z of the railway: it crosses all seven avenues between Minami-dōri and the canal. */
+/** z of the railway: it crosses all seven avenues twice, between Minami-dōri and the canal and south of Kita-dōri. */
 const RAIL_Z = 230;
+const RAIL_N = -150;
 
 export const MEGA_CITY_MAP: MapDef = {
   id: 'jp-city-01',
@@ -93,9 +94,11 @@ export const MEGA_CITY_MAP: MapDef = {
   bendRadius: 9,
   intersections,
   roads,
-  railZ: RAIL_Z,
-  trains: { cars: 6, kmh: 58 },
-  railCrossings: X.map((_, xi) => ({ id: `line${xi}`, roadId: `v${xi}4`, s: RAIL_Z - 200, width: 6 })),
+  railway: { lines: [RAIL_N, RAIL_Z], out: 95, radius: 70, double: true, kmh: 62, trains: 3 },
+  railCrossings: X.flatMap((_, xi) => [
+    { id: `line${xi}`, roadId: `v${xi}4`, s: RAIL_Z - 200, width: 10 },
+    { id: `north${xi}`, roadId: `v${xi}0`, s: RAIL_N + 200, width: 10 },
+  ]),
   midblockCrosswalks: [],
   reserved: [
     { id: 'station', min: { x: 14, z: 16 }, max: { x: 110, z: 74 } },

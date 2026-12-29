@@ -21,7 +21,7 @@ struct Special {
 
 private:
   Pack *trains = nullptr, *police = nullptr;
-  std::vector<Model> cars; // the carriages, the first one in front
+  std::vector<std::vector<Model>> cars; // the carriages of each train, the first one in front
   Model patrol;
   Seated officer;
   std::vector<int> wheels, pivots;

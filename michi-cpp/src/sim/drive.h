@@ -26,7 +26,7 @@ struct Penalty {
 };
 struct Note { // short message for the driver
   Say text;
-  int tone = 0; // 0 plain, 1 good, 2 warning, 3 violation
+  int tone = 0; bool rule = false; // 0 plain, 1 good, 2 warning, 3 violation
 };
 struct Walker {
   Vec2 pos;

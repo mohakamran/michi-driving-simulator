@@ -29,7 +29,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 ## What is in it
 
 - 22 lessons and 15 challenges with an instructor beside you, start-up routine, scoring, quiz, and the licence tests
-- The instructor tells you what you did wrong and how to do it right, warns you before a red light, a stop sign or people at a crossing, and keeps quiet in a test (Options › Instructor)
+- The instructor tells you what you did wrong and how to do it right, warns you before a red light, a stop sign or people at a crossing, and keeps quiet in a test. Sound, notices, both or neither: Options › Instructor, separately for free driving and lessons
 - A beep and a flashing sign while you are over the speed limit
 - On foot, pedestrian rules apply instead of car rules: the walking signal is shown, and crossing on red goes on your record
 - People are solid: they stop, look at you and answer when you greet or bump into them
@@ -37,7 +37,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - Kerbs you feel, bend markers on the S-curve, roadworks with cones and barriers you can knock over
 - 20 vehicles: 12 cars and 8 two-wheelers, right- or left-hand drive, automatic or manual
 - Clear, rain, fog and snow; five times of day; traffic and pedestrians from none to many
-- Trains on every map, with level crossings that ring, close and open again
+- Trains on every map, always running round closed loops, in many colours and lengths, with level crossings that ring, close and open again
 - Police in the town, countryside and city: they chase you after a serious accident; an arrest ends the game
 - Signals with arrows, and scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
 - Tyre grip, weight and steering of each vehicle; Japanese rules, points and fines for each class of vehicle

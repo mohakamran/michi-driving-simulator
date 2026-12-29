@@ -1,4 +1,4 @@
-import { onRailway } from './railway';
+import { onRailway, railHalf } from './railway';
 import * as THREE from 'three';
 import type { MapDef } from '../maps/types';
 import { CURB_HEIGHT, type RoadNetwork } from '../maps/RoadNetwork';
@@ -171,82 +171,34 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
     panel.scale.set(rc.width - 2, r.halfWidth * 2 + 2.4, 1);
     panel.position.set(c.x, 0.013, c.z);
     root.add(panel);
-    // A short mock track (模擬踏切) like a real driving school: rails set flush into the road surface,
-    // a low ballast bed on the ground either side, and a buffer stop (車止め) at each end. Nothing floats:
-    // the bed sits on the ground and never passes over the carriageway.
     const railMat = std({ color: '#7d7f83', metalness: 0.8, roughness: 0.35 });
-    const sleeperMat = std({ color: '#5a4a3a' });
-    const ballastMat = std({ color: '#7b766d', roughness: 1 });
     const yaw = Math.atan2(across.x, across.z);
-    const roadHalf = r.halfWidth + 0.2;
-    const stub = real ? 0 : 14; // m of track each side beyond the road edge
-    const BED = 0.16; // ballast bed height (≈ kerb height, so it meets the footway flush)
+    const half = real ? railHalf(map.railway!) : 0;
+    const offs = (half ? [-half, half] : [0]).flatMap((m) => [m - 0.53, m + 0.53]);
     const at = (t: number, o: number, y: number) => new THREE.Vector3(c.x + across.x * t + along.x * o, y, c.z + across.z * t + along.z * o);
-    // Rails across the road: flush with the crossing panel.
-    for (const o of [-0.53, 0.53]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, roadHalf * 2), railMat);
-      rail.position.copy(at(0, o, 0.02));
+    // Rails across the road: flush with the crossing panel. The open track is drawn by buildRailway; the practice crossing
+    // (模擬踏切) has none, so it is a crossing and nothing more.
+    for (const o of offs) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, (r.halfWidth + 0.2) * 2), railMat);
+      rail.position.copy(at(0, o, 0.045)); // just above the panel, or the road hides it
       rail.rotation.y = yaw;
       root.add(rail);
     }
     // Where the pavements cross the line: a raised deck with the rails let into it.
-    if (real)
-      for (const side of [-1, 1]) {
-        const w = r.def.sidewalkWidth + 0.2;
-        const mid = side * (r.halfWidth + w / 2);
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(rc.width - 2, 0.2, w), std({ color: '#3a3b3d', roughness: 0.85 }));
-        deck.position.copy(at(mid, 0, 0.063));
-        deck.rotation.y = yaw;
-        root.add(deck);
-        for (const o of [-0.53, 0.53]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, w), railMat);
-          rail.position.copy(at(mid, o, 0.165));
-          rail.rotation.y = yaw;
-          root.add(rail);
-        }
-      }
-    const sleeperGeo = new THREE.BoxGeometry(2.0, 0.08, 0.22);
-    const perSide = Math.floor(stub / 0.6);
-    const sleepers = !stub ? null : new THREE.InstancedMesh(sleeperGeo, sleeperMat, perSide * 2);
-    let k = 0;
-    const stopMat = std({ color: '#c8322b', roughness: 0.6 });
-    const stopWhite = std({ color: '#f1f1ee', roughness: 0.6 });
-    // On a real railway line the open track is drawn by buildRailway.
-    for (const side of stub ? [-1, 1] : []) {
-      const mid = side * (roadHalf + stub / 2);
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(2.8, BED, stub), ballastMat);
-      bed.position.copy(at(mid, 0, BED / 2));
-      bed.rotation.y = yaw;
-      bed.receiveShadow = true;
-      root.add(bed);
-      for (const o of [-0.53, 0.53]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, stub), railMat);
-        rail.position.copy(at(mid, o, BED + 0.09));
+    for (const side of [-1, 1]) {
+      const w = r.def.sidewalkWidth + 0.2;
+      const mid = side * (r.halfWidth + w / 2);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(rc.width - 2, 0.2, w), std({ color: '#3a3b3d', roughness: 0.85 }));
+      deck.position.copy(at(mid, 0, 0.063));
+      deck.rotation.y = yaw;
+      root.add(deck);
+      for (const o of offs) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, w), railMat);
+        rail.position.copy(at(mid, o, 0.165));
         rail.rotation.y = yaw;
         root.add(rail);
       }
-      for (let i = 0; i < perSide; i++) {
-        const t = side * (roadHalf + 0.4 + i * 0.6);
-        sleepers!.setMatrixAt(k++, new THREE.Matrix4().compose(at(t, 0, BED + 0.03), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + Math.PI / 2), new THREE.Vector3(1, 1, 1)));
-      }
-      // 車止め: red-and-white buffer beam on two posts at the end of the stub.
-      const end = side * (roadHalf + stub - 0.4);
-      const g = new THREE.Group();
-      g.position.copy(at(end, 0, BED));
-      g.rotation.y = yaw + Math.PI / 2;
-      for (const o of [-0.53, 0.53]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.14), stopMat);
-        post.position.set(o, 0.4, 0);
-        g.add(post);
-      }
-      for (let b = 0; b < 4; b++) {
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.18), b % 2 ? stopWhite : stopMat);
-        seg.position.set(-0.6 + b * 0.4, 0.7, 0);
-        g.add(seg);
-      }
-      root.add(g);
     }
-    if (sleepers) root.add(sleepers);
   }
 
   // Props specific to the school: crossing gates, bay poles, sign board, flag pole.

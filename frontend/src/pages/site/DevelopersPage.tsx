@@ -96,7 +96,7 @@ node tools/site-data.mjs           # the tables on this website`}</Code>
       </Section>
 
       <Section id="tests" title={t('Tests', 'テスト')}>
-        <Code>{`tests/run.sh              # about 50,000 checks: rules, traffic, trains, lessons
+        <Code>{`tests/run.sh              # about 120,000 checks: rules, traffic, trains, lessons
 tests/look.sh             # drives, opens every menu, keeps the pictures
 tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # your own script`}</Code>
       </Section>

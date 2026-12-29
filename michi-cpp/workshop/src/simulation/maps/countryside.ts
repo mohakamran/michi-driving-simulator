@@ -9,7 +9,7 @@ import type { MapDef, RoadDef } from './types';
  *   MW ────────MA ──────── (tunnel) ───────────ME ────MEE    mountain road, 40 km/h
  *   │    river  │ ~~~~~~~~~~ stream ~~~~~~~~~~~~│       │
  *   NW ─────────NA────────────NB─────────NC────NE ─────NEE   prefectural ring road, 40 km/h
- *   │    river  │ farm lane   │ village  │      │ river │
+ *   ┼ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ┼─ railway ┼ ─ ─ ─┼ ─ ─ ─ ┼    it is a loop: its two ends meet outside the map
  *   W ══════════ A ═══════════ B ═══════ C ════ E ═════ EE   national road, 50 km/h
  *   │    river  │             │ village  │ farm │ river │
  *   ┼ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ┼─ railway ┼ ─ ─ ─┼ ─ ─ ─ ┼    level crossings (踏切): always stop
@@ -27,8 +27,9 @@ const lane = (id: string, from: string, to: string, name: string): RoadDef => ({
   id, from, to, name, kind: 'residential', lanesPerDirection: 1, laneWidth: 2.6, shoulderWidth: 0.4, sidewalkWidth: 2.4, speedLimitKmh: 30, centreLine: 'none',
 });
 
-/** z of the single-track railway. */
+/** z of the single-track railway: south and north of the national road. */
 const RAIL_Z = 120;
+const RAIL_N = -100;
 
 export const COUNTRYSIDE_MAP: MapDef = {
   id: 'jp-country-01',
@@ -54,8 +55,7 @@ export const COUNTRYSIDE_MAP: MapDef = {
     { axis: 'x', at: -262, width: 9, from: -223, to: 359.5, name: 'Tanigawa Stream', nameJa: '谷川' },
   ],
   tunnels: [{ roadId: 'yama_2', s0: 170, s1: 290, nameJa: 'みどりトンネル' }],
-  railZ: RAIL_Z,
-  trains: { cars: 2, kmh: 60, rural: true },
+  railway: { lines: [RAIL_N, RAIL_Z], out: 95, radius: 70, rural: true, kmh: 60, trains: 2 },
   villages: [
     { x: 0, z: 25, r: 78 },
     { x: 0, z: -200, r: 45 },
@@ -139,6 +139,7 @@ export const COUNTRYSIDE_MAP: MapDef = {
     { id: 'rail_e', roadId: 'r_e2', s: RAIL_Z, width: 6 },
     { id: 'rail_a', roadId: 'farm_a2', s: RAIL_Z, width: 6 },
     { id: 'rail_f', roadId: 'r_f3', s: RAIL_Z, width: 6 },
+    ...['r_w1', 'farm_a', 'vil_n', 'farm_c2', 'r_e1', 'r_f2'].map((roadId, i) => ({ id: `north${i}`, roadId, s: RAIL_N + 200, width: 6 })),
   ],
   midblockCrosswalks: [],
   reserved: [

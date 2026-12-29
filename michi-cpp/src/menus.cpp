@@ -136,6 +136,13 @@ void Game::menuMaps() {
   }
   if (button(x0, h - 104, 170, 50, t("Back", "戻る"), 0x5a6791) || pad.back) goBack();
 }
+/** Off, sound, notices or both: how the instructor and the warnings reach you. */
+void Game::tellRow(float x, float y, float w, const char *name, bool lessons) {
+  if (!choice(x, y, w, name, L({"Off", "Sound only", "Notices only", "Sound and notices"}, {"なし", "音声だけ", "お知らせだけ", "音声とお知らせ"}), lessons ? set.tellLesson : set.tellFree, Ic::Teacher)) return;
+  if (!(tells() & 1)) sound.hush();
+  if (!(tells() & 2)) slips.clear();
+  if (d) d->set.coach = tells() ? 2 : 0, d->course.teach = tells() > 0;
+}
 void Game::menuSetup() {
   ui::page(2);
   float cw = 640;
@@ -154,6 +161,7 @@ void Game::menuSetup() {
   envCh |= slider(x, y += s, w, t("Strength of the weather", "天気の強さ"), set.intensity, 0, 1, I(set.intensity * 100) + "%", Ic::Drop);
   if (choice(x, y += s, w, t("Traffic", "交通量"), L({"None", "Light", "Normal", "Busy"}, {"なし", "少ない", "ふつう", "多い"}), set.traffic, Ic::Traffic)) makeDrive(-1, true);
   if (choice(x, y += s, w, t("Pedestrians", "歩行者"), L({"None", "Few", "Normal", "Many"}, {"なし", "少ない", "ふつう", "多い"}), set.people, Ic::Walker)) makeDrive(-1, true);
+  tellRow(x, y += s, w, t("Voice and warnings", "教官の声と警告"), false);
   if (envCh) applyEnv(set.time, set.weather);
   y += s + 14;
   if (button(x + 8, y, 400, 62, t("START DRIVING", "出発する"), RED, Ic::Wheel)) return startDrive(-1);
@@ -290,7 +298,6 @@ void Game::menuOptions() {
     slider(x, y += s, w, t("Menu music", "メニューの音楽"), set.music, 0, 1, I(set.music * 100) + "%", Ic::Volume);
     choice(x, y += s, w, t("Engine sounds", "エンジン音"), on, set.engine, Ic::Engine);
     choice(x, y += s, w, t("Signals, rain and people", "信号・雨・人の音"), on, set.effects, Ic::Rain);
-    choice(x, y += s, w, t("Beep over the speed limit", "速度超過の警告音"), on, set.chime, Ic::Bell);
   } else if (tab == 3) {
     std::vector<std::string> names = {ja ? "自動で認識" : "Recognise it"};
     for (size_t i = 1; i < sim::wheelModels().size(); i++) names.push_back(sim::wheelModels()[i].name);
@@ -316,12 +323,13 @@ void Game::menuOptions() {
     if (button(x + 8, y, 624, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
     y += 14;
   } else {
-    if (choice(x, y, w, t("Instructor’s advice", "教官のアドバイス"), L({"Off", "In lessons", "Always"}, {"なし", "教習中だけ", "いつも"}), set.coach, Ic::Teacher) && d) d->set.coach = set.coach;
+    tellRow(x, y, w, t("Warnings in free driving", "警告（自由走行）"), false);
+    tellRow(x, y += s, w, t("Warnings in lessons", "警告（教習）"), true);
     slider(x, y += s, w, t("Side mirrors: in / out", "ミラーの向き（内・外）"), set.mirrorYaw, -.2f, .2f, I(set.mirrorYaw * 57.3) + "°", Ic::Mirror);
     slider(x, y += s, w, t("Side mirrors: down / up", "ミラーの向き（下・上）"), set.mirrorPitch, -.15f, .15f, I(set.mirrorPitch * 57.3) + "°", Ic::Mirror);
     choice(x, y += s, w, t("Back camera in reverse", "後退時のバックカメラ"), on, set.back, Ic::Camera);
     choice(x, y += s, w, t("Show the main keys while driving", "運転中に主なキーを表示"), on, set.keys, Ic::Keys);
-    text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("The instructor tells you what went wrong and how to do it right, and warns you before a red light, a stop sign or people at a crossing. In a test the instructor keeps quiet.", "教官は、まちがいと正しい運転を教えます。赤信号や一時停止、横断歩道の人の手前では先に注意します。検定中は話しません。"), 0, w - 12);
+    text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("Sound: the instructor’s voice, and the beeps when you break a rule or drive too fast. Notices: the same on the screen, with points and fines. Cars, trains, horns and people are under Sound. What to do next in a lesson is always written, and rules count either way.", "音声：教官の声と、違反や速度超過の警告音。お知らせ：画面の表示（点数・反則金）。車・列車・クラクション・人の声は「音」で設定します。教習の課題はいつも表示され、どの設定でも違反は記録されます。"), 0, w - 12);
     y += s * 1.8f;
   }
   y += s + 22;

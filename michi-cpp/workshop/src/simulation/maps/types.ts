@@ -124,6 +124,25 @@ export interface CoursePieceDef {
   hill?: { rise: number; up0: number; up1: number; down0: number; down1: number };
 }
 
+/**
+ * 環状線: a railway in a closed loop. It crosses the map from west to east at two z (add a railCrossing for each road it
+ * meets there) and turns round outside the map, so it has no end. The land must be level under all of it.
+ */
+export interface RailwayDef {
+  /** z of the northern and of the southern stretch. */
+  lines: [number, number];
+  /** How far beyond the edge of the map the loop reaches, and the radius of its bends (m). */
+  out: number;
+  radius: number;
+  /** Two tracks side by side, the trains on them running opposite ways. */
+  double?: boolean;
+  /** No overhead wires and no fences: diesel railcars in the country. */
+  rural?: boolean;
+  kmh: number;
+  /** What may run here (see TRAINS in world/train.ts and `src/sim/train.cpp`), and how many trains at a time. */
+  trains: number;
+}
+
 /** Level crossing (踏切) across a road at arc length s from the road's `from` end. */
 export interface RailCrossingDef {
   id: string;
@@ -179,10 +198,7 @@ export interface MapDef {
   heavyShare?: number;
   /** Country maps: where houses stand (everything else is farmland). */
   villages?: { x: number; z: number; r: number }[];
-  /** Railway running east–west across the whole map at this z (add a railCrossing per road it meets). */
-  railZ?: number;
-  /** The trains on it: how many carriages, how fast (km/h), and a diesel railcar without overhead wires in the country. */
-  trains?: { cars: number; kmh: number; rural?: boolean };
+  railway?: RailwayDef;
   /** Fenced campus area (school maps): blocks inside are not filled with houses. */
   campus?: { min: Vec2; max: Vec2 };
   coursePieces?: CoursePieceDef[];

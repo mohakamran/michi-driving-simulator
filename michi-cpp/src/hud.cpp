@@ -56,13 +56,15 @@ void Game::drawMap(float cx, float cy, float r) {
   for (int pass = 0; pass < 2; pass++)
     for (auto &o : map.roads) seg(P(o.fullStart), P(o.fullStart + o.dir * o.fullLength), (float)((o.halfWidth * 2 + (pass ? 0 : 2)) * k) * S, pass ? rgb(0xf2f4fa) : rgb(0x1c2745));
   if (auto &T = q.railway; T.has) { // the railway: black and white, as on Japanese maps
-    double x0 = std::max(T.x0, me.x - 130), x1 = std::min(T.x1, me.x + 130);
-    if (std::abs(me.z - T.z) < 130) {
-      seg(P({x0, T.z}), P({x1, T.z}), 4 * S, rgb(0x1c2030));
-      for (double x = std::floor(x0 / 12) * 12; x < x1; x += 12) seg(P({x, T.z}), P({x + 6, T.z}), 2.2f * S, IM_COL32_WHITE);
-      if (T.running) seg(P({T.head, T.z}), P({T.head - T.dir * T.length(), T.z}), 6.5f * S, rgb(0x1fae6b));
-      for (auto &c : T.crossings) if (c.real && c.closed) dotIn(P(c.c), 5 * S, rgb(std::fmod(uiClock, .8) < .4 ? 0xff2a1e : 0x7a1410));
-    }
+    for (int pass = 0; pass < 2; pass++)
+      for (auto &g : T.shape)
+        if (dist(g[0], me) < 140) seg(P(g[0]), P(pass ? (g[0] + g[1]) * .5 : g[1]), (pass ? 2.2f : 4) * S, pass ? IM_COL32_WHITE : rgb(0x1c2030));
+    for (auto &t : T.trains)
+      for (int i = 0; i < t.cars; i++) {
+        sim::Pose c = T.carriage(t, i);
+        if (dist(c.p(), me) < 140) seg(P(c.p() + sim::fwd(c.yaw) * 9.5), P(c.p() - sim::fwd(c.yaw) * 9.5), 6 * S, rgb(T.liveries()[(size_t)t.look].colour));
+      }
+    for (auto &c : T.crossings) if (c.real && c.closed && dist(c.c, me) < 140) dotIn(P(c.c), 5 * S, rgb(std::fmod(uiClock, .8) < .4 ? 0xff2a1e : 0x7a1410));
   }
   if (q.police.out && q.police.active()) dotIn(P(q.police.pose.p()), 6 * S, rgb(std::fmod(uiClock, .5) < .25 ? 0xff2a3c : 0x2a6bff));
   for (auto &a : q.traffic.agents) dotIn(P({a.pose.x, a.pose.z}), (a.two ? 2.2f : 3.2f) * S, rgb(BLUE));
@@ -333,7 +335,7 @@ void Game::drawHud() {
   }
 
   // The instructor's words
-  double age = uiClock - spoken.at;
+  double age = q.runOver ? 99 : uiClock - spoken.at;
   bool lessonOn = q.set.lesson && q.course.status == 0;
   auto now = spoken;
   if (lessonOn && spoken.kind != 0 && age > 7.5 && !task.en.empty()) now = {task, 0, uiClock}; // back to what you were asked to do
@@ -421,6 +423,13 @@ void Game::drawHud() {
     slant(w / 2 - 330 * k, h / 2 - 60, 660 * k, 110, 26, ok ? TEAL : RED, ok ? BLUE : PINK, .94f);
     std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.runOver ? t("HIT BY A TRAIN", "列車と衝突") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
     text(heavy, 60, w / 2 + 10, h / 2 - (ja ? 40 : 46), rgb(WHITE, k), s, .5f);
+    if (q.runOver) {
+      int n = std::max(1, (int)std::ceil(AGAIN - (uiClock - endAt)));
+      std::string again = t("The game starts again in ", "あと ") + I(n) + t("", " 秒で最初から始まります");
+      float tw = size(bold, 26, again).x / S;
+      panel(w / 2 - tw / 2 - 26, h / 2 + 62, tw + 52, 48, 16, .88f * k);
+      text(bold, 26, w / 2, h / 2 + (ja ? 72 : 69), rgb(WHITE, k), again, .5f);
+    }
   }
   if (help) menuControls();
   if (set.keys && !help) {

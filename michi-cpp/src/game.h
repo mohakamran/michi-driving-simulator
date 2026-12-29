@@ -22,7 +22,7 @@ struct Settings {
   int vehicle = 0, colour = 0, lhd = 0, manual = 0;
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
-  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, coach = 2, chime = 1, back = 1, keys = 1, money = 0, jobs = 0, sprays = 0;
+  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, sprays = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
   void load(), save() const;
 };
@@ -52,9 +52,10 @@ struct Game {
   void startDrive(int lesson); // −1 free
   sim::Drive *drive() { return d.get(); }
   void setCamera(int c) { set.camera = c, snap = true; }
-  void openPage(int p);
+  void openPage(int p, int tab = 0);
   float fps = 60;
 
+  void newTrains() { special.begin(*d); } // for the script
 private:
   enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel } screen = Screen::Main;
   std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
@@ -141,9 +142,13 @@ private:
   void sounds();
   void updateWorld(float dt, float alpha);
   void actions(Key k);
+  static constexpr double AGAIN = 6; // seconds from the crash with a train to the new start
   void toast(const sim::Say &s, int tone);
+  /** The instructor and the warnings about broken rules: 1 heard, 2 read, 3 both, 0 neither. Free driving and lessons are set apart. */
+  int tells() const { return lesson >= 0 ? set.tellLesson : set.tellFree; }
   void drawHud();
   void drawMap(float cx, float cy, float r);
+  void tellRow(float x, float y, float w, const char *name, bool lessons);
   void menuMain(), menuLessons(), menuGarage(), menuSetup(), menuOptions(), menuControls(), menuCredits(), menuPause(), menuQuiz(), menuResults(), menuWheel(), drawLoading();
   void drawBack();
   void backdrop(float w, const std::string &title, const std::string &sub);

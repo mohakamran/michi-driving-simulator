@@ -272,46 +272,87 @@ static void trains(Map &m, const char *name) {
   CHECK(R.has, "%s: no railway", name);
   size_t real = 0;
   for (auto &c : R.crossings) real += c.real;
-  for (auto &r : m.roads) { // every road that meets the line has its crossing
-    double a = r.fullStart.z, b = a + r.dir.z * dist(r.start, r.fullStart) * 2 + r.dir.z * r.length;
-    if ((a - R.z) * (b - R.z) >= 0) continue;
-    bool found = false;
-    for (auto &c : R.crossings) found |= c.real && c.road == r.id;
-    CHECK(found, "%s: %s meets the railway without a crossing", name, r.id.c_str());
+  std::vector<double> lines;
+  for (auto &c : R.crossings) if (c.real && std::find_if(lines.begin(), lines.end(), [&](double z) { return std::abs(z - c.c.z) < 1; }) == lines.end()) lines.push_back(c.c.z);
+  for (auto &r : m.roads) // every road that meets the railway has its crossing
+    for (const Json &z : m.j["map"]["railway"]["lines"].a) {
+      double a = r.fullStart.z, b = a + r.dir.z * dist(r.start, r.fullStart) * 2 + r.dir.z * r.length;
+      if ((a - z.num()) * (b - z.num()) >= 0) continue;
+      bool found = false;
+      for (auto &c : R.crossings) found |= c.real && c.road == r.id && std::abs(c.c.z - z.num()) < 1;
+      CHECK(found, "%s: %s meets the railway without a crossing", name, r.id.c_str());
+    }
+  for (auto &t : R.tracks) { // a closed loop: no gap, no kink, the two ends are the same point, and level all the way
+    Pose a = t.at(0);
+    double way = 0, turn = 0;
+    for (double u = 1; u <= t.length + 1; u++) {
+      Pose b = t.at(std::min(u, t.length));
+      double step = dist(a.p(), b.p());
+      CHECK(step < 1.01 && std::abs(wrap(b.yaw - a.yaw)) < 0.05, "%s: the track jumps at %.0f m", name, u);
+      CHECK(std::abs(m.land(b.p()) - R.y) < 0.01, "%s: the line is not level at %.0f %.0f", name, b.x, b.z);
+      way += step, turn += wrap(b.yaw - a.yaw), a = b;
+      for (auto &o : m.obstacles.all) // nothing stands on the track, inside or outside the map
+        if (dist(o.shape.c, b.p()) < o.shape.bound() + 2) {
+          Contact k;
+          CHECK(!collide({false, b.p(), 0.5, Railway::WIDTH / 2, b.yaw}, o.shape, k), "%s: %s stands on the track at %.1f %.1f", name, o.tag.c_str(), b.x, b.z);
+        }
+    }
+    CHECK(dist(t.at(0).p(), t.at(t.length).p()) < 0.01 && std::abs(way - t.length) < 1 && std::abs(std::abs(turn) - 2 * PI) < 0.05, "%s: the track does not close (%.1f of %.1f m)", name, way, t.length);
   }
-  for (double x = R.x0; x < R.x1; x += 5) CHECK(std::abs(m.land({x, R.z}) - R.y) < 0.01, "%s: the line is not level at %.0f", name, x);
-  int runs = 0, hits = 0, shut = 0, stops = 0, waited = 0;
-  bool was = false, stood = false;
-  double least = 99;
-  std::vector<bool> closed(R.crossings.size());
-  for (int n = 0; n < 120 * 420 && runs < 3; n++) {
+  int hits = 0, shut = 0, stops = 0, waited = 0, passed = 0;
+  const size_t count = R.trains.size();
+  std::vector<bool> closed(R.crossings.size()), stood(count);
+  std::vector<double> gone(count), open(R.crossings.size());
+  double least = 99, most = 0;
+  const int N = 120 * 240;
+  for (int n = 0; n < N; n++) {
     d.step();
-    if (R.running && !was) runs++;
-    was = R.running;
-    if (R.running && R.v < 0.1 && !stood) stops++, stood = true;
-    if (R.v > 5) stood = false;
+    for (size_t k = 0; k < count; k++) {
+      auto &t = R.trains[k];
+      gone[k] += t.s - t.prev;
+      if (t.v < 0.1 && !stood[k]) stops++, stood[k] = true;
+      if (t.v > 5) stood[k] = false;
+    }
     for (size_t i = 0; i < R.crossings.size(); i++) {
       auto &c = R.crossings[i];
-      shut += c.closed && !closed[i], closed[i] = c.closed;
-      double nose = (c.c.x - R.head) * R.dir - c.walk;
-      if (c.real && R.running && nose < 0 && nose > -1) { least = std::min(least, c.since); CHECK(c.arm[0] == 1 && c.arm[1] == 1, "%s: a train at an open crossing", name); }
+      if (!c.real) continue;
+      shut += c.closed && !closed[i], closed[i] = c.closed, open[i] += !c.shut() * Drive::DT;
+      for (auto &t : R.trains) {
+        double L = R.tracks[(size_t)t.track].length, nose = std::fmod(t.s - c.at[t.track] + c.walk + 2 * L, L);
+        if (nose >= t.v * Drive::DT || t.v <= 0) continue;
+        passed++, least = std::min(least, c.since);
+        CHECK(c.arm[0] == 1 && c.arm[1] == 1, "%s: a train at an open crossing (%s)", name, c.road.c_str());
+      }
     }
-    if (n % 10 || !R.running) continue;
+    if (n % 10) continue;
     Contact k;
+    for (size_t x = 0; x < count; x++) for (size_t y = x + 1; y < count; y++) for (int i = 0; i < R.trains[x].cars; i++) for (int j = 0; j < R.trains[y].cars; j++)
+      if (dist(R.carriage(R.trains[x], i).p(), R.carriage(R.trains[y], j).p()) < 21) CHECK(!collide(R.box(R.trains[x], i), R.box(R.trains[y], j), k), "%s: two trains touch", name);
     for (auto &a : d.traffic.agents) {
-      if (std::abs(a.pose.z - R.z) > 12) continue;
+      const Train *t = nullptr;
+      int i = 0;
+      if (std::none_of(lines.begin(), lines.end(), [&](double z) { return std::abs(a.pose.z - z) < 14; })) continue;
       waited += a.v < 0.1;
-      if (collide(R.box(), {false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw}, k)) { if (!hits++) printf("  %s on %s in front of the train at %.1f %.1f, train %.1f m/s\n", a.style.c_str(), m.lanes[(size_t)a.el].road.c_str(), a.pose.x, a.pose.z, R.v); }
+      if (R.nearest(a.pose.p(), t, i) < 6 && collide(R.box(*t, i), {false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw}, k)) { if (!hits++) printf("  %s on %s in front of the train at %.1f %.1f, train %.1f m/s\n", a.style.c_str(), m.lanes[(size_t)a.el].road.c_str(), a.pose.x, a.pose.z, t->v); }
     }
-    for (auto &p : d.people.peds)
-      if (std::abs(p.pose.z - R.z) < 2 && collide(R.box(), {true, p.pose.p(), 0.2}, k)) { if (!hits++) printf("  a person in front of the train at %.1f %.1f\n", p.pose.x, p.pose.z); }
+    for (auto &p : d.people.peds) {
+      const Train *t = nullptr;
+      int i = 0;
+      if (std::any_of(lines.begin(), lines.end(), [&](double z) { return std::abs(p.pose.z - z) < 4; }) && R.nearest(p.pose.p(), t, i) < 0.2) { if (!hits++) printf("  a person in front of the train at %.1f %.1f\n", p.pose.x, p.pose.z); }
+    }
   }
-  printf("%s: %zu level crossings, %d trains, %d closings, bell %.0f s before the train, %d emergency stops, %d touched\n", name, real, runs, shut, least, stops, hits);
-  CHECK(runs == 3 && hits == 0 && waited > 0, "%s: trains %d, touched %d", name, runs, hits);
-  CHECK(least > 14 && least < 60, "%s: bell only %.1f s", name, least);
-  CHECK(stops <= 2, "%s: %d emergency stops", name, stops);
+  double slow = INF, free = 1;
+  for (double g : gone) slow = std::min(slow, g / (N * Drive::DT) / R.top), most = std::max(most, g);
+  for (size_t i = 0; i < open.size(); i++) if (R.crossings[i].real) free = std::min(free, open[i] / (N * Drive::DT));
+  printf("%s: %zu crossings, %zu trains, %d passed in 4 min, %d closings, bell %.0f s before, slowest train %.0f %% of its speed, busiest crossing open %.0f %% of the time, %d emergency stops, %d touched\n", name, real, count, passed, shut, least, slow * 100, free * 100, stops, hits);
+  CHECK(hits == 0 && waited > 0 && passed >= 4 && count >= 2, "%s: touched %d, passed %d", name, hits, passed);
+  CHECK(least > 14, "%s: bell only %.1f s", name, least);
+  CHECK(slow > 0.6 && stops <= 4, "%s: the trains stand too often (%d stops, %.0f %%)", name, stops, slow * 100);
+  CHECK(free > 0.25, "%s: a crossing is open only %.0f %% of the time", name, free * 100);
   // You: waiting costs nothing; driving in costs money; standing on the track stops the train; running in front of it ends the game
-  for (int k = 0; k < 4; k++) {
+  bool caught = false;
+  for (int k = 0; k < 6; k++) { // 3, 4, 5: in front of the train, each time a second later
+    if (k > 3 && caught) break;
     Drive q;
     s.traffic = s.people = 0;
     q.init(m, s);
@@ -324,17 +365,22 @@ static void trains(Map &m, const char *name) {
     int closedFine = 0, stopFine = 0, onTrack = 0;
     q.onPenalty = [&](const Penalty &p) { if (getenv("DBG")) printf("   %d %s\n", k, p.code.c_str()); closedFine += p.code == "railroad_closed" && p.fine == 12000 && p.points == 2, stopFine += p.code == "railroad_stop", onTrack += p.code == "junction_blocking"; };
     int n = 0;
-    while (n++ < 120 * 120 && !(c.closed && c.since > (k == 3 ? 17.3 : 3))) q.step(), k == 2 ? void() : (q.car.vx = 0, void());
-    if (k == 1 || k == 3) q.analog.handbrake = false, q.analog.throttle = 1;
+    while (n++ < 120 * 300 && !(c.closed && c.since > (k > 2 ? 14.3 + k : 3))) q.step(), k == 2 ? void() : (q.car.vx = 0, void());
+    if (k == 1 || k > 2) q.analog.handbrake = false, q.analog.throttle = 1;
     for (n = 0; n < 120 * (k == 2 ? 26 : 14) && !q.runOver; n++) {
-      if (k == 3) q.car.vx = 7; // no way to stop any more
+      if (k > 2) q.car.vx = 7; // no way to stop any more
       q.step();
     }
     if (k == 0) CHECK(closedFine == 0 && !q.runOver && q.penalties.empty(), "%s: fined while waiting at the barrier: %s", name, q.penalties.empty() ? "" : q.penalties[0].code.c_str());
     if (k == 1) CHECK(closedFine == 1 && stopFine == 0, "%s: drove into a closing crossing: %d fines", name, closedFine);
-    if (k == 2) CHECK(!q.runOver && q.railway.v < 1 && onTrack == 1, "%s: the train did not stop for you (%.1f m/s, told %d)", name, q.railway.v, onTrack);
-    if (k == 3) CHECK(q.runOver && q.ended(), "%s: drove in front of the train and nothing happened", name);
+    if (k == 2) {
+      double v = INF;
+      for (auto &t : q.railway.trains) v = std::min(v, t.v);
+      CHECK(!q.runOver && v < 1 && onTrack == 1, "%s: the train did not stop for you (%.1f m/s, told %d)", name, v, onTrack);
+    }
+    if (k > 2) caught |= q.runOver && q.ended();
   }
+  CHECK(caught, "%s: drove in front of the train and nothing happened", name);
 }
 /** New rules on public roads: where nobody may park. */
 static void parking(Map &m, const char *name) {

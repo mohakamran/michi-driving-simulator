@@ -31,7 +31,7 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Four maps** | Driving school, town, countryside with a mountain road, and a big city with six-lane avenues, flyovers and slopes |
 | **20 vehicles** | 12 cars, 4 motorbikes and scooters, 4 bicycles, each with its own weight, tyre grip, dashboard and engine sound |
 | **Lessons** | 22 lessons in the order of a Japanese driving school, 15 challenges, a speaking instructor and questions as in the written test |
-| **Trains** | A railway on every map: bells ring, barriers close, everybody waits |
+| **Trains** | A railway loops round every map, with trains of many colours and lengths: bells ring, barriers close, everybody waits |
 | **Junctions** | Signals with arrows, and scramble crossings where all walkers go together |
 | **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |

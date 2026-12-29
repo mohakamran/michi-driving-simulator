@@ -26,7 +26,9 @@ Roads carry a height, a weight for traffic (`busy`) and a speed limit. All posit
 **Signals.** Each junction has a list of phases: straight on, arrows, and at some junctions a phase for all walkers. No phase
 gives green to roads that cross each other. The tests let traffic run on every map and allow nobody through on red.
 
-**Trains.** One railway for each map. A crossing closes before the train by time, not by distance, and opens when the last
+**Trains.** One railway for each map: a closed loop (`maps/*.ts` → `railway`), one or two tracks, that turns round outside the
+map. `railEnd()` in the workshop draws it and `Railway::init` runs the trains on it, so change both together. Trains are never
+made or removed while you drive; they keep their distance and their colours come from `Railway::liveries()`. A crossing closes before the train by time, not by distance, and opens when the last
 car has passed. Vehicles and people treat a closed crossing like a red light.
 
 **Other drivers.** They keep a time gap, stop at signals, stop lines, crossings and trains, give way, and go round a bicycle or

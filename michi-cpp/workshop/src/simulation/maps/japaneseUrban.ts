@@ -70,7 +70,7 @@ const residential = (id: string, from: string, to: string, name = 'Hinode-chō S
   centreLine: 'white-dashed',
 });
 
-/** z of the railway: it crosses eight streets south of Main Road. */
+/** z of the railway where it crosses eight streets south of Main Road; it comes back behind the paddies. */
 const RAIL_Z = 80;
 
 export const JAPANESE_URBAN_MAP: MapDef = {
@@ -246,9 +246,8 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     residential('sak_n', 'ONq', 'Nq', 'Sakamichi Street (Zone 30)'),
     residential('sak_s', 'Sq', 'OSq', 'Mizuho Street (Zone 30)'),
   ],
-  railZ: RAIL_Z,
-  trains: { cars: 3, kmh: 54 },
-  railCrossings: ['out_w3', 'tsu_s', 'ring_ws', 'nis_s', 'cen_s', 'hig_s', 'ring_es', 'out_e3'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z, width: 6 })),
+  railway: { lines: [RAIL_Z, 222], out: 95, radius: 70, double: true, kmh: 54, trains: 2 },
+  railCrossings: ['out_w3', 'tsu_s', 'ring_ws', 'nis_s', 'cen_s', 'hig_s', 'ring_es', 'out_e3'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z, width: 10 })),
   midblockCrosswalks: [
     { id: 'xw_main_w', roadId: 'main_w', s: 26, width: 4, pushButton: true },
     { id: 'xw_cen_s', roadId: 'cen_s', s: 54, width: 3.5, pushButton: true },

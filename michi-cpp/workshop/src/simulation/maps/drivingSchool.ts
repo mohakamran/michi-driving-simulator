@@ -64,7 +64,7 @@ function crank(x: number, z0: number, z1: number, jog: number): Vec2[] {
   ];
 }
 
-/** z of the railway through the town. */
+/** z of the railway through the town; it comes back behind Kitamachi Street. */
 const RAIL_Z = -135;
 
 export const DRIVING_SCHOOL_MAP: MapDef = {
@@ -180,11 +180,10 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   ],
   midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 32, width: 4 }],
   // 踏切: one for practice on the course, without trains, and the real line through the north of the town.
-  railZ: RAIL_Z,
-  trains: { cars: 3, kmh: 54 },
+  railway: { lines: [-215, RAIL_Z], out: 75, radius: 39, double: true, kmh: 54, trains: 2 },
   railCrossings: [
     { id: 'rail1', roadId: 'yn', s: 45, width: 6 },
-    ...['t_w1', 'gate_n', 't_e1', 't_f1'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z + 180, width: 6 })),
+    ...['t_w1', 'gate_n', 't_e1', 't_f1'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z + 180, width: 10 })),
   ],
   coursePieces: [
     { id: 'scurve', kind: 'scurve', name: 'S-curve', nameJa: 'S字', points: sCurve(40, -4.0, -86.0, 7.5), width: 4.2, speedLimitKmh: 15 },

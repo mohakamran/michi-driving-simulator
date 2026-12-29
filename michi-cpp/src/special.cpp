@@ -45,12 +45,17 @@ void Model::destroy() {
 
 void Special::begin(const sim::Drive &d) {
   auto &R = d.railway;
-  for (auto &c : cars) c.destroy();
+  for (auto &t : cars) for (auto &c : t) c.destroy();
   cars.clear();
-  if (R.has) {
-    if (!trains) trains = G.load("train.pk");
-    cars.resize((size_t)R.cars);
-    for (int i = 0; i < R.cars; i++) cars[(size_t)i].make(*trains, R.rural ? "rural_cab" : i == 0 || i == R.cars - 1 ? "metro_cab" : "metro_mid"), cars[(size_t)i].show(false);
+  if (R.has && !trains) trains = G.load("train.pk");
+  for (auto &t : R.trains) {
+    const sim::Livery &l = R.liveries()[(size_t)t.look];
+    auto &v = cars.emplace_back((size_t)t.cars);
+    for (int i = 0; i < t.cars; i++) {
+      bool end = i == 0 || i == t.cars - 1;
+      std::string kind = l.freight ? i == 0 ? "loco" : "wagon" + std::to_string((i * 7 + t.cars) % 3) : std::string(l.model) + (end || l.rural ? "_cab" : "_mid");
+      v[(size_t)i].make(*trains, kind), v[(size_t)i].show(false);
+    }
   }
   if (d.police.allowed && !made) {
     made = true;
@@ -71,18 +76,21 @@ void Special::begin(const sim::Drive &d) {
 void Special::update(const sim::Drive &d, float alpha, float3 eye, float night) {
   auto &R = d.railway;
   float dim = G.env.daylight() ? 1.f : .35f;
-  double head = R.prevHead + (R.head - R.prevHead) * alpha;
-  for (size_t i = 0; i < cars.size(); i++) {
-    double x = head - R.dir * (R.CAR / 2 + (double)i * (R.CAR + R.GAP));
-    bool on = R.running && std::abs(x - eye.x) < 900;
-    cars[i].show(on);
-    if (!on) continue;
-    bool last = i + 1 == cars.size() && i > 0;
-    int to = last ? -R.dir : R.dir;
-    G.setPose(cars[i].root, yawAt((float)x, (float)R.y + .1f, (float)R.z, to > 0 ? 1.5708f : -1.5708f));
-    cars[i].lit("trainHead", {1, .95f, .85f}, i == 0 ? 14 * dim : 0);
-    cars[i].lit("trainTail", {1, .04f, .02f}, last ? 7 * dim : 0);
-    cars[i].lit("trainWin", {1, 1, 1}, night > .2f ? .9f * night : 0);
+  for (size_t k = 0; k < cars.size() && k < R.trains.size(); k++) {
+    auto &t = R.trains[k];
+    bool freight = R.liveries()[(size_t)t.look].freight;
+    for (size_t i = 0; i < cars[k].size(); i++) {
+      Model &m = cars[k][i];
+      sim::Pose p = R.carriage(t, (int)i, alpha);
+      bool on = std::hypot(p.x - eye.x, p.z - eye.z) < 900;
+      m.show(on);
+      if (!on) continue;
+      bool last = i + 1 == cars[k].size() && i > 0;
+      G.setPose(m.root, yawAt((float)p.x, (float)R.y + .1f, (float)p.z, (float)p.yaw + (last && !freight ? 3.14159265f : 0)));
+      m.lit("trainHead", {1, .95f, .85f}, i == 0 ? 14 * dim : 0);
+      m.lit("trainTail", {1, .04f, .02f}, last ? 7 * dim : 0);
+      m.lit("trainWin", {1, 1, 1}, night > .2f ? .9f * night : 0);
+    }
   }
   if (!made) return;
   auto &P = d.police;

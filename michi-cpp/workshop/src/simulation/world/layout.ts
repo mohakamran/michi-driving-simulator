@@ -1,4 +1,4 @@
-import { onRailway, RAIL_FENCE, railSpans } from './railway';
+import { onRailway, railBands, railEnd, railFence, railSpans } from './railway';
 import { roadsUnder } from './flyover';
 import { footbridgeSolids } from './footbridge';
 import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/RoadNetwork';
@@ -205,7 +205,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const rivers = network.rivers;
   for (const v of rivers) reserved.push({ minX: v.minX - 1.5, maxX: v.maxX + 1.5, minZ: v.minZ - 1.5, maxZ: v.maxZ + 1.5 });
   // 線路: the railway keeps its strip clear.
-  if (map.railZ !== undefined) reserved.push({ minX: map.bounds.min.x, maxX: map.bounds.max.x, minZ: map.railZ - 4, maxZ: map.railZ + 4 });
+  for (const b of railBands(map, 4)) reserved.push({ minX: map.bounds.min.x, maxX: map.bounds.max.x, ...b });
   const inRiver = (p: Vec2) => rivers.some((v) => pointInRect(p, v, 0.3)) && network.locate(p).kind === 'offroad';
   let nextBuildingId = 1;
   // Separate stream for street dressing added later, so the base town keeps its layout.
@@ -255,7 +255,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const COURSE_MARKERS = new Set<Prop['kind']>(['traffic_cone']);
   const addProp = (p: Prop): Prop => {
     if (inRiver(p.pos)) return p; // would stand in the water
-    if (map.railZ !== undefined && Math.abs(p.pos.z - map.railZ) < (/tree/.test(p.kind) ? 5 : 3.3) && p.kind !== 'rail_gate') return p; // or on the railway
+    if (p.kind !== 'rail_gate' && railBands(map, /tree/.test(p.kind) ? 5 : 3.3).some((b) => p.pos.z > b.minZ && p.pos.z < b.maxZ) && !(p.length && p.yaw === 0)) return p; // or on the railway
     if (!COURSE_MARKERS.has(p.kind) && onCourse(p.pos, /tree/.test(p.kind) ? 1.8 : 1.0)) return p;
     props.push(p);
     switch (p.kind) {
@@ -672,7 +672,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       for (const q of ns ? [v.minX - 0.35, v.maxX + 0.35] : [v.minZ - 0.35, v.maxZ + 0.35]) {
         if (ns ? q < b.min.x || q > b.max.x : q < b.min.z || q > b.max.z) continue;
         // One railing per stretch between the mouths of other rivers.
-        const stops = others.filter((o) => (ns ? q > o.minX - 1 && q < o.maxX + 1 : q > o.minZ - 1 && q < o.maxZ + 1)).map((o) => (ns ? [o.minZ, o.maxZ] : [o.minX, o.maxX])).sort((x, y) => x[0] - y[0]);
+        const stops = others.filter((o) => (ns ? q > o.minX - 1 && q < o.maxX + 1 : q > o.minZ - 1 && q < o.maxZ + 1)).map((o) => (ns ? [o.minZ, o.maxZ] : [o.minX, o.maxX]));
+        if (ns) stops.push(...railBands(map, 2.6).map((o) => [o.minZ, o.maxZ])); // open where the railway crosses
+        stops.sort((x, y) => x[0] - y[0]);
         let from = ns ? Math.max(inner.minZ, v.minZ) : Math.max(inner.minX, v.minX);
         const end = ns ? Math.min(inner.maxZ, v.maxZ) : Math.min(inner.maxX, v.maxX);
         for (const [a, z] of [...stops, [end, end]]) {
@@ -682,6 +684,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         }
       }
     }
+    if (ns && map.railway) for (const z of map.railway.lines) for (const o of [-1, 1]) addBox('guardrail', { x: v.def.at, z: z + o * railFence(map.railway) }, v.def.width / 2 + 1, 0.1, Math.PI / 2);
     for (const r of network.bridges(v)) {
       const off = r.halfWidth + r.def.sidewalkWidth - 0.15;
       for (const side of [1, -1]) {
@@ -708,8 +711,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const edge: PropKind = style === 'country' ? 'fence' : 'wall';
   addProp({ kind: edge, pos: { x: (min.x + max.x) / 2, z: min.z }, yaw: Math.PI / 2, length: W });
   addProp({ kind: edge, pos: { x: (min.x + max.x) / 2, z: max.z }, yaw: Math.PI / 2, length: W });
-  addProp({ kind: edge, pos: { x: min.x, z: (min.z + max.z) / 2 }, yaw: 0, length: H });
-  addProp({ kind: edge, pos: { x: max.x, z: (min.z + max.z) / 2 }, yaw: 0, length: H });
+  // On the west and the east side it opens where the railway leaves the map.
+  const gaps = railBands(map, 3.2).sort((a, b) => a.minZ - b.minZ);
+  let z0 = min.z;
+  for (const g of [...gaps, { minZ: min.z + H, maxZ: 0 }]) {
+    for (const x of [min.x, max.x]) addProp({ kind: edge, pos: { x, z: (z0 + g.minZ) / 2 }, yaw: 0, length: g.minZ - z0 });
+    z0 = g.maxZ;
+  }
 
   // 踏切: posts with the bell, the red lamps and the barrier, on the left going in (and, on the real line, on the right as well).
   for (const rc of map.railCrossings ?? []) {
@@ -724,10 +732,24 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     }
   }
   // 線路の柵: a fence keeps people off the track, except in the country.
-  if (map.railZ !== undefined && !map.trains?.rural)
-    for (const [a, b] of railSpans(map, network))
-      for (const dz of [-RAIL_FENCE, RAIL_FENCE])
-        for (let x = a; x < b; x += 12) addBox('guardrail', { x: (x + Math.min(b, x + 12)) / 2, z: map.railZ + dz }, (Math.min(b, x + 12) - x) / 2, 0.06, Math.PI / 2);
+  if (map.railway) {
+    const f = railFence(map.railway);
+    if (!map.railway.rural)
+      for (const z of map.railway.lines)
+        for (const [a, b] of railSpans(map, network, z))
+          for (const dz of [-f, f])
+            for (let x = a; x < b; x += 12) addBox('guardrail', { x: (x + Math.min(b, x + 12)) / 2, z: z + dz }, (Math.min(b, x + 12) - x) / 2, 0.06, Math.PI / 2);
+    // Outside the map it stands on every line, so nobody gets lost in the hills.
+    for (const side of [1, -1] as const)
+      for (const o of [-f, f]) {
+        const p = railEnd(map, side, o);
+        for (let i = 1; i < p.length; i++) {
+          const d = sub(p[i], p[i - 1]);
+          const n = Math.ceil(Math.hypot(d.x, d.z) / 12);
+          for (let k = 0; k < n; k++) addBox('guardrail', add(p[i - 1], scale(d, (k + 0.5) / n)), Math.hypot(d.x, d.z) / n / 2 + 0.03, 0.06, yawFromDir(d));
+        }
+      }
+  }
   return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles, parkingBays };
 
   // ────────────────────────────────────────────────────────────────────────
@@ -1237,7 +1259,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       (map.railCrossings ?? []).some((rc) => {
         const r = network.road(rc.roadId);
         const c = { x: r.fullStart.x + r.dir.x * rc.s, z: r.fullStart.z + r.dir.z * rc.s };
-        return Math.abs((p.x - c.x) * r.dir.x + (p.z - c.z) * r.dir.z) < 6;
+        return Math.abs((p.x - c.x) * r.dir.x + (p.z - c.z) * r.dir.z) < rc.width / 2 + 3;
       });
     const ok = (p: Vec2, r: number) => network.locate(p).kind === 'offroad' && !nearCourse(p, 6) && !inReserved(p) && !nearRail(p) && !blocked(p, r);
     // Practice bus stops beside the longest course roads, just behind the footway.
@@ -1715,12 +1737,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     const nz = Math.max(1, Math.round((inner.maxZ - inner.minZ) / 30));
     const dx = (inner.maxX - inner.minX) / nx;
     const dz = (inner.maxZ - inner.minZ) / nz;
-    const railBand: Rect | null = map.railZ === undefined ? null : { minX: -1e4, maxX: 1e4, minZ: map.railZ - 4, maxZ: map.railZ + 4 };
+    const bands = railBands(map, 4).map((b): Rect => ({ minX: -1e4, maxX: 1e4, ...b }));
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const plot: Rect = { minX: inner.minX + i * dx + 0.8, maxX: inner.minX + (i + 1) * dx - 0.8, minZ: inner.minZ + j * dz + 0.8, maxZ: inner.minZ + (j + 1) * dz - 0.8 };
         // The railway cuts a plot short rather than removing it.
-        if (railBand && rectsOverlap(plot, railBand)) {
+        for (const railBand of bands) {
+          if (!rectsOverlap(plot, railBand)) continue;
           if (railBand.minZ - plot.minZ > plot.maxZ - railBand.maxZ) plot.maxZ = railBand.minZ;
           else plot.minZ = railBand.maxZ;
         }

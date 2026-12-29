@@ -47,7 +47,7 @@ static std::string settingsFile() {
 }
 template <class F> static void eachSetting(Settings &s, F f) {
   f("vehicle", s.vehicle), f("colour", s.colour), f("lhd", s.lhd), f("manual", s.manual), f("time", s.time), f("weather", s.weather), f("traffic", s.traffic), f("people", s.people);
-  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("coach", s.coach), f("chime", s.chime), f("back", s.back), f("keys", s.keys), f("money", s.money), f("jobs", s.jobs), f("sprays", s.sprays);
+  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("back", s.back), f("keys", s.keys), f("money", s.money), f("jobs", s.jobs), f("sprays", s.sprays);
 }
 template <class F> static void eachReal(Settings &s, F f) { f("intensity", s.intensity), f("darkness", s.darkness), f("volume", s.volume), f("voice", s.voice), f("mirrorYaw", s.mirrorYaw), f("mirrorPitch", s.mirrorPitch), f("wide", s.wide), f("music", s.music); }
 void Settings::load() {
@@ -59,7 +59,7 @@ void Settings::load() {
     if (k == "done") done.push_back(v);
   }
   auto fix = [](int &x, int lo, int hi) { x = std::max(lo, std::min(hi, x)); };
-  fix(time, 0, 4), fix(weather, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(coach, 0, 2), fix(place, 0, 3);
+  fix(time, 0, 4), fix(weather, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 3);
 }
 void Settings::save() const {
   std::ofstream f(settingsFile());
@@ -174,20 +174,22 @@ void Game::makeDrive(int l, bool background) {
   auto n = std::make_unique<sim::Drive>();
   sim::Setup s;
   s.vehicle = veh(set.vehicle)["id"].str();
-  s.manual = set.manual, s.traffic = set.traffic, s.people = set.people, s.time = set.time, s.weather = set.weather, s.intensity = set.intensity, s.darkness = set.darkness, s.coach = set.coach;
+  s.manual = set.manual, s.traffic = set.traffic, s.people = set.people, s.time = set.time, s.weather = set.weather, s.intensity = set.intensity, s.darkness = set.darkness, s.coach = tells() ? 2 : 0;
   s.lesson = l >= 0 ? &lessons[(size_t)l] : nullptr;
   s.seed = (uint32_t)rng.below(1 << 30) + 1;
   showVehicle(l >= 0);
   toasts.clear(), slips.clear(), spoken.at = -99, task = {}, endAt = -1, saved = false, quiz.clear(), quizAt = quizWrong = 0, quizPick = -1;
   acc = 0, crankA = 0;
-  n->note = [this](const sim::Note &x) { toast(x.text, x.tone); };
+  n->note = [this](const sim::Note &x) { if (!x.rule || (tells() & 2)) toast(x.text, x.tone); };
   n->say = [this](const Say &x, sim::SayKind k) {
-    spoken = {x, (int)k, uiClock};
+    if (d->runOver) return;
     if (k == sim::SayKind::Instruction) task = x;
+    if (k == sim::SayKind::Instruction || (tells() & 2)) spoken = {x, (int)k, uiClock}; // what to do next is always written
+    if (!(tells() & 1)) return;
     if (k == sim::SayKind::Warning) sound.click(4);
     if (set.voice > 0.01f) sound.say(ui::t(x), ui::ja, k == sim::SayKind::Instruction || k == sim::SayKind::Warning);
   };
-  n->onPenalty = [this](const sim::Penalty &p) { slips.push_back({p, uiClock}); sound.click(3); if (!d->set.lesson && p.fine > 0) set.money = std::max(0, set.money - p.fine); };
+  n->onPenalty = [this](const sim::Penalty &p) { if (tells() & 2) slips.push_back({p, uiClock}); if (tells() & 1) sound.click(3); if (!d->set.lesson && p.fine > 0) set.money = std::max(0, set.money - p.fine); };
   n->onOffer = [] { sound.click(7); };
   n->onPay = [this](int yen, const Say &why) { set.money += yen, paidTotal += yen, paid = {yen, why, uiClock}, sound.click(6); if (yen != 300) set.jobs++; set.save(); };
   n->jobs = !background && l < 0;
@@ -242,7 +244,7 @@ void Game::goBack() {
 void Game::goForward() {
   if (canForward()) turnTo(trail[++trailAt]);
 }
-void Game::openPage(int p) { go((Screen)p); }
+void Game::openPage(int p, int tab) { optionsTab = tab, go((Screen)p); }
 void Game::toast(const Say &s, int tone) {
   if (!toasts.empty() && toasts.back().text.en == s.en && uiClock - toasts.back().at < 4) { toasts.back().at = uiClock; return; }
   toasts.push_back({s, tone, uiClock});
@@ -624,14 +626,15 @@ void Game::sounds() {
   if (auto &R = q.railway; R.has) {
     for (auto &c : R.crossings)
       if (c.closed) if (double dd = dist(c.c, L); dd < 75) f.bell = std::max(f.bell, (float)((1 - dd / 75) * (1 - dd / 75)));
-    double x = std::max(std::min(L.x, std::max(R.head, R.head - R.dir * R.length())), std::min(R.head, R.head - R.dir * R.length())), dd = std::hypot(L.x - x, L.z - R.z);
-    if (R.running && dd < 90) f.train = (float)((1 - dd / 90) * (1 - dd / 90) * std::min(1.0, .15 + R.v / 15)), f.trainV = (float)R.v;
+    const sim::Train *T = nullptr;
+    int k = 0;
+    if (double dd = R.nearest(L, T, k); dd < 90) f.train = (float)((1 - dd / 90) * (1 - dd / 90) * std::min(1.0, .15 + T->v / 15)), f.trainV = (float)T->v;
   }
   if (q.police.active() && q.police.out) if (double dd = dist(q.police.pose.p(), L); dd < 220) f.siren = (float)((1 - dd / 220) * (1 - dd / 220));
   f.horn = keys[(int)Key::Horn] && screen == Screen::Drive && !q.walking ? (q.par.kind == sim::Kind::Bicycle ? 3 : q.par.kind == sim::Kind::Car ? 1 : 2) : 0;
   q.horn = f.horn != 0;
   // Over the limit: a beep that goes on until you slow down
-  bool over = f.active && set.chime && !q.walking && q.par.kind != sim::Kind::Bicycle && q.loc.limit > 0 && f.kmh > q.loc.limit + 1;
+  bool over = f.active && (tells() & 1) && !q.walking && q.par.kind != sim::Kind::Bicycle && q.loc.limit > 0 && f.kmh > q.loc.limit + 1;
   if (!over) beepAt = uiClock + .4;
   else if (uiClock > beepAt) beepAt = uiClock + 1.3, sound.click(5);
   sound.voiceVolume = set.voice * std::min(1.f, set.volume * 1.25f);
@@ -707,7 +710,10 @@ void Game::frame(float dt, float w, float h, float scale) {
   updateWorld(live || menu ? dt : 0, alpha);
   camera(live || menu ? dt : 0, w / h, alpha);
   sounds();
-  if (live && q.set.lesson && (q.course.status != 0 || q.ended())) {
+  if (live && q.runOver) { // hit by a train: the drive begins again by itself
+    if (endAt < 0) endAt = uiClock, sound.hush(), sound.impact(20);
+    if (uiClock - endAt > AGAIN) startDrive(lesson);
+  } else if (live && q.set.lesson && (q.course.status != 0 || q.ended())) {
     if (endAt < 0) endAt = uiClock, sound.click(q.course.status == 1 ? 2 : 3);
     if (uiClock - endAt > 3.2) {
       quiz = q.course.status == 1 ? sim::questions(map, lessons, lessons[(size_t)lesson], rng) : std::vector<sim::Question>{};

@@ -585,7 +585,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   root.add(pools);
 
   // ── Driving-school course elements ─────────────────────────────────────
-  if (town.map.railZ !== undefined) root.add(buildRailway(town.map, net, opts.shadows));
+  if (town.map.railway) root.add(buildRailway(town.map, net, opts.shadows));
   if (town.map.kind === 'school' || town.map.railCrossings?.length) root.add(buildCourse(town.map, net, layout.props, opts.shadows));
 
   // ── Overhead cables ────────────────────────────────────────────────────
@@ -632,7 +632,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
     high.forEach((b, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation((b.minX + b.maxX) / 2, b.height + 16, (b.minZ + b.maxZ) / 2)));
     root.add(im);
   }
-  if (style === 'city') root.add(citySkyline(town.map.bounds));
+  if (style === 'city') root.add(citySkyline(town.map));
   // 山: wooded mountains round every map (behind the towers in the city).
   root.add(buildMountains(town.map));
 

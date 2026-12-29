@@ -3,6 +3,7 @@
 #include "hid.h"
 #include "script.h"
 #include <windows.h>
+#include <dbghelp.h>
 #include <windowsx.h>
 #include <objbase.h>
 #include <shellapi.h>
@@ -130,7 +131,31 @@ static void controller() {
   on(B(XINPUT_GAMEPAD_RIGHT_THUMB), Key::BackCam, Key::Count), on(B(XINPUT_GAMEPAD_LEFT_SHOULDER), Key::IndL, Key::Prev), on(B(XINPUT_GAMEPAD_RIGHT_SHOULDER), Key::IndR, Key::Next), on(B(XINPUT_GAMEPAD_START), Key::Pause, Key::Back);
 }
 
+/** If the game ever stops by a fault: where in the code, on the error output (names need MICHI.pdb beside the game). */
+static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
+  HANDLE p = GetCurrentProcess();
+  SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME), SymInitialize(p, nullptr, TRUE);
+  fprintf(stderr, "CRASH %08lx at %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress);
+  CONTEXT c = *e->ContextRecord;
+  STACKFRAME64 f{};
+  f.AddrPC = {c.Rip, 0, AddrModeFlat}, f.AddrFrame = {c.Rbp, 0, AddrModeFlat}, f.AddrStack = {c.Rsp, 0, AddrModeFlat};
+  for (int i = 0; i < 32 && StackWalk64(IMAGE_FILE_MACHINE_AMD64, p, GetCurrentThread(), &f, &c, nullptr, SymFunctionTableAccess64, SymGetModuleBase64, nullptr) && f.AddrPC.Offset; i++) {
+    alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 300] = {};
+    auto *n = (SYMBOL_INFO *)room;
+    n->SizeOfStruct = sizeof(SYMBOL_INFO), n->MaxNameLen = 299;
+    DWORD64 off = 0;
+    DWORD col = 0;
+    IMAGEHLP_LINE64 l{};
+    l.SizeOfStruct = sizeof l;
+    const bool named = SymFromAddr(p, f.AddrPC.Offset, &off, n), line = SymGetLineFromAddr64(p, f.AddrPC.Offset, &col, &l);
+    fprintf(stderr, "  %llx %s %s:%lu\n", (unsigned long long)(f.AddrPC.Offset - SymGetModuleBase64(p, f.AddrPC.Offset)), named ? n->Name : "?", line ? l.FileName : "", line ? l.LineNumber : 0);
+  }
+  fflush(stderr);
+  return EXCEPTION_EXECUTE_HANDLER;
+}
 int main(int argc, char **argv) {
+  ULONG spare = 65536;
+  SetThreadStackGuarantee(&spare), SetUnhandledExceptionFilter(crashed);
   utils::Panic::setPanicHandler([](void *, utils::Panic const &p) { fprintf(stderr, "PANIC %s in %s:%d\n", p.getReason(), p.getFunction(), p.getLine()); }, nullptr);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   char exe[MAX_PATH * 4] = {};

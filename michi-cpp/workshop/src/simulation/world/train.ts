@@ -10,6 +10,10 @@ const METRO: Record<string, Paint> = {
   yellow: { band: '#1d3f8f', trim: '#1d3f8f', base: '#f2c51d', name: 'HIMAWARI LINE', full: true },
   red: { band: '#ffffff', trim: '#ffffff', base: '#c8261f', name: 'AKANE LINE  茜線', full: true },
   purple: { band: '#8a4fd0', trim: '#e58ac0', base: '#cfd2d8', name: 'FUJI LINE  藤線' },
+  shonan: { band: '#f08a24', trim: '#2f8a4c', base: '#cfd3d6', name: 'JR  湘南色' },
+  crimson: { band: '#b5253a', trim: '#ffffff', base: '#d5d8db', name: 'JR  普通' },
+  blue: { band: '#1f63c0', trim: '#7fb4ea', base: '#dfe3e8', name: 'JR  快速  RAPID' },
+  retro: { band: '#b3232f', trim: '#b3232f', base: '#efe2c0', name: 'JR  特急  LIMITED EXPRESS', full: true },
   express: { band: '#17449b', trim: '#e8b93a', base: '#f3f6fa', name: 'LIMITED EXPRESS  特急 はやかぜ', full: true },
 };
 const RURAL: Record<string, Paint> = {
@@ -17,8 +21,14 @@ const RURAL: Record<string, Paint> = {
   lake: { base: '#eef3f6', band: '#2f7fc4', trim: '#286daa', name: '' },
   leaf: { base: '#f3efda', band: '#4c9a3f', trim: '#40843a', name: '' },
 };
+/** 新幹線: a long nose, small windows and one door. `upper` above the stripe, `lower` below it, `skirt` down to the rails. */
+const SHINKANSEN: Record<string, { upper: string; stripe: string; lower: string; skirt: string; nose: number; name: string }> = {
+  shinkansen: { upper: '#f5f7f9', stripe: '#1c4fa3', lower: '#f5f7f9', skirt: '#c9ced3', nose: 7.6, name: 'JR  ひかり' },
+  hayate: { upper: '#0f8a72', stripe: '#e0559a', lower: '#f3f5f6', skirt: '#cfd4d8', nose: 8.8, name: 'JR  はやて' },
+  komachi: { upper: '#b8192b', stripe: '#c9ccd0', lower: '#f3f4f5', skirt: '#8f959b', nose: 7, name: 'JR  こまち' },
+};
 /** Every model in train.pk. The game's list of trains is Railway::liveries() in src/sim/train.cpp. */
-export const TRAINS: string[] = [...Object.keys(METRO).flatMap((k) => [`${k}_cab`, `${k}_mid`]), ...Object.keys(RURAL).map((k) => `${k}_cab`), 'loco', 'wagon0', 'wagon1', 'wagon2'];
+export const TRAINS: string[] = [...Object.keys(METRO).flatMap((k) => [`${k}_cab`, `${k}_mid`]), ...Object.keys(SHINKANSEN).flatMap((k) => [`${k}_cab`, `${k}_mid`]), ...Object.keys(RURAL).map((k) => `${k}_cab`), 'steam', 'coach', 'loco', 'wagon0', 'wagon1', 'wagon2'];
 /** Carriage length, width and the height of its roof above the rails. */
 export const TRAIN = { length: 19.5, width: 2.8, roof: 3.75 };
 
@@ -137,7 +147,10 @@ function front(rural: boolean, lit: boolean, c: Paint): THREE.Texture {
  */
 export function buildTrainCar(kind: string): THREE.Group {
   if (kind === 'loco' || kind.startsWith('wagon')) return freight(kind);
+  if (kind === 'steam') return steam();
+  if (kind === 'coach') return coach();
   const name = kind.split('_')[0];
+  if (name in SHINKANSEN) return shinkansen(name, kind.endsWith('_cab'));
   const rural = name in RURAL;
   const paint = rural ? RURAL[name] : METRO[name];
   const cab = kind.endsWith('_cab');
@@ -295,5 +308,153 @@ function freight(kind: string): THREE.Group {
     add(mergeGeometries(ribs)!, std({ color: '#5a5d60', roughness: 0.7 }));
   }
   if (kind !== 'loco') for (const x of [-0.9, 0.9]) add(new THREE.CircleGeometry(0.1, 14).rotateY(Math.PI).translate(x, 1.3, -L / 2 - 0.02), tail);
+  return g;
+}
+
+const plain = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p);
+const block = (w: number, h: number, l: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, l).translate(x, y, z);
+/** A group whose parts cast and receive shadows. */
+function parts(): { g: THREE.Group; add: (m: THREE.Material, ...geos: THREE.BufferGeometry[]) => void } {
+  const g = new THREE.Group();
+  return {
+    g,
+    add: (m, ...geos) => {
+      const me = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos.map((q) => (q.index ? q.toNonIndexed() : q)))! : geos[0], m);
+      me.castShadow = me.receiveShadow = true;
+      g.add(me);
+    },
+  };
+}
+const wheel = (r: number, x: number, z: number, t = 0.12) => new THREE.CylinderGeometry(r, r, t, 20).rotateZ(Math.PI / 2).translate(x, r, z);
+const bogies = (zs: number[]): THREE.BufferGeometry[] => zs.flatMap((z) => [...[-0.85, 0.85].map((x) => block(0.16, 0.34, 2.9, x, 0.55, z)), ...[-1, 1].flatMap((d) => [-0.53, 0.53].map((x) => wheel(0.42, x, z + d)))]);
+
+/** 新幹線: the body is drawn as rings that shrink towards the tip of the nose. */
+function shinkansen(name: string, cab: boolean): THREE.Group {
+  const c = SHINKANSEN[name];
+  const { g, add } = parts();
+  const { length: L, width: W, roof } = TRAIN;
+  const w = W / 2;
+  // Half of the outline, from below the floor up to the middle of the roof, in bands of one colour each.
+  const low = 0.42;
+  const roofLine = Array.from({ length: 9 }, (_, i): [number, number] => {
+    const a = (i / 8) * (Math.PI / 2);
+    return [(w - 0.05) * Math.cos(a) ** 0.62, 2.95 + (roof - 2.95) * Math.sin(a) ** 0.9];
+  });
+  const bands: [string, [number, number][]][] = [
+    [c.skirt, [[w - 0.22, low], [w - 0.08, 0.95]]],
+    [c.lower, [[w - 0.08, 0.95], [w, 1.2], [w, 1.72]]],
+    [c.stripe, [[w, 1.72], [w, 1.94]]],
+    [c.upper, [[w, 1.94], [w - 0.02, 2.6], ...roofLine]],
+  ];
+  const from = -L / 2 + 0.12;
+  const base = L / 2 - (cab ? c.nose : 0.12);
+  const N = cab ? 26 : 0;
+  const rings = [{ z: from, h: 1, k: 1 }, { z: base, h: 1, k: 1 }];
+  for (let i = 1; i <= N; i++) {
+    const t = i / N;
+    const e = t * t * (3 - 2 * t);
+    rings.push({ z: base + c.nose * (1 - (1 - t) ** 1.25), h: 1 - 0.8 * (0.35 * t + 0.65 * e), k: 1 - 0.62 * t ** 2.6 });
+  }
+  const at = ([x, y]: [number, number], q: { h: number; k: number }, side: number, out = 0): [number, number] => [side * (x * q.k + out), low + (y - low) * q.h + out];
+  const loft = (line: [number, number][], rs: { z: number; h: number; k: number }[], out = 0) => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (const side of [1, -1]) {
+      const at0 = pos.length / 3;
+      for (const q of rs) for (const p of line) { const [x, y] = at(p, q, side, out); pos.push(x, y, q.z); }
+      const m = line.length;
+      for (let i = 0; i + 1 < rs.length; i++) for (let j = 0; j + 1 < m; j++) {
+        const [a, b, d, e] = [at0 + i * m + j, at0 + i * m + j + 1, at0 + (i + 1) * m + j, at0 + (i + 1) * m + j + 1];
+        idx.push(...(side > 0 ? [a, b, e, a, e, d] : [a, e, b, a, d, e]));
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  for (const [colour, line] of bands) add(plain({ color: colour, roughness: 0.3, metalness: 0.1 }), loft(line, rings));
+  const glass = plain({ color: '#0f151a', roughness: 0.12, metalness: 0.25 });
+  if (cab) {
+    add(glass, loft(roofLine.slice(2), rings.slice(8, 14), 0.02)); // the windscreen, over the top of the nose
+    const tip = rings[rings.length - 1];
+    const cap = new THREE.Shape(bands.flatMap(([, l]) => l).map((p) => new THREE.Vector2(...at(p, tip, 1))).concat(bands.flatMap(([, l]) => l).reverse().map((p) => new THREE.Vector2(...at(p, tip, -1)))));
+    add(plain({ color: c.lower, roughness: 0.3 }), new THREE.ShapeGeometry(cap).translate(0, 0, tip.z));
+    for (const x of [-1, 1]) {
+      const q = rings[17];
+      const [px, py] = at([w * 0.72, 3.1], q, x, 0.02);
+      add(plain({ name: 'trainHead', color: '#f2f3f0', emissive: '#fff4dc', emissiveIntensity: 0 }), new THREE.SphereGeometry(0.17, 12, 8).scale(1, 0.6, 1.9).translate(px, py, q.z));
+      add(plain({ name: 'trainTail', color: '#5a0d0d', emissive: '#ff1c10', emissiveIntensity: 0 }), new THREE.SphereGeometry(0.1, 10, 8).scale(1, 0.7, 1.9).translate(px * 0.98, py - 0.2, q.z + 0.35));
+    }
+  }
+  // Small windows and one door, on both sides
+  const len = base - from - (cab ? 0.6 : 0.3);
+  const px = Math.round(len * 100);
+  const picture = (lit: boolean) => canvas(px, 110, (q) => {
+    q.fillStyle = lit ? '#000' : c.upper;
+    q.fillRect(0, 0, px, 110);
+    q.fillStyle = lit ? '#ffe9c0' : '#1a232b';
+    for (let x = 190; x < px - 60; x += 96) q.beginPath(), q.roundRect(x, 24, 58, 62, 16), q.fill();
+    q.beginPath(), q.roundRect(66, 26, 40, 54, 14), q.fill();
+    if (!lit) (q.strokeStyle = '#7d858c'), (q.lineWidth = 3), q.strokeRect(40, 4, 92, 104);
+  });
+  const skin = plain({ name: 'trainWin', map: picture(false), emissiveMap: picture(true), emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.3 });
+  for (const k of [1, -1]) add(skin, new THREE.PlaneGeometry(len, 0.92).rotateY((k * Math.PI) / 2).translate(k * (w + 0.008), 2.46, from + 0.15 + len / 2));
+  const sign = canvas(512, 64, (q) => {
+    q.fillStyle = c.lower;
+    q.fillRect(0, 0, 512, 64);
+    q.fillStyle = '#26323b';
+    q.font = `bold 44px ${FONT}`;
+    q.textBaseline = 'middle';
+    q.fillText(c.name, 8, 34);
+  });
+  for (const k of [1, -1]) add(plain({ map: sign, roughness: 0.4 }), new THREE.PlaneGeometry(2.6, 0.32).rotateY((k * Math.PI) / 2).translate(k * (w + 0.008), 1.45, -2));
+  const dark = plain({ color: '#24272a', roughness: 0.85 });
+  add(dark, ...bogies([-L / 2 + 3, L / 2 - 3 - (cab ? 1.5 : 0)]), block(1.7, 2.3, 0.5, 0, 2, -L / 2 - 0.05), block(2.2, 0.3, base - from - 1, 0, 0.72, (from + base) / 2), ...(cab ? [] : [block(1.7, 2.3, 0.2, 0, 2, L / 2 - 0.05)]));
+  if (!cab) add(plain({ color: '#d9dde0', roughness: 0.6 }), block(1.9, 0.3, 4.5, 0, roof + 0.1, 0), block(0.08, 1.35, 0.3, 0, 4.7, 0), block(1.8, 0.06, 0.4, 0, 5.33, 0));
+  return g;
+}
+
+/** 蒸気機関車: a black tank of steam on big wheels, the driver's cab, and the tender with coal. */
+function steam(): THREE.Group {
+  const { g, add } = parts();
+  const black = plain({ color: '#17191b', roughness: 0.42, metalness: 0.5 });
+  const cyl = (r: number, l: number, y: number, z: number) => new THREE.CylinderGeometry(r, r, l, 28).rotateX(Math.PI / 2).translate(0, y, z);
+  const up = (r: number, h: number, y: number, z: number, x = 0) => new THREE.CylinderGeometry(r, r, h, 18).translate(x, y, z);
+  add(black, cyl(0.86, 7.6, 2.35, 5), cyl(0.92, 1.5, 2.35, 8.7), up(0.24, 0.95, 3.6, 8.8), up(0.36, 0.55, 3.35, 6.6), up(0.3, 0.45, 3.32, 4.4),
+    block(2.7, 0.08, 8.6, 0, 1.62, 5.1), block(2.7, 0.3, 0.3, 0, 1.05, 9.5), block(1.5, 0.5, 9, 0, 1.1, 4.8),
+    block(2.7, 2.3, 0.1, 0, 2.5, 1.2), block(0.08, 1.2, 2.3, -1.33, 1.9, 0.05), block(0.08, 1.2, 2.3, 1.33, 1.9, 0.05), block(2.8, 0.12, 2.7, 0, 3.7, 0),
+    ...[-1.31, 1.31].flatMap((x) => [block(0.08, 1.2, 0.12, x, 3.05, 1.1), block(0.08, 1.2, 0.12, x, 3.05, -1.05), block(0.07, 1.3, 1.6, x, 2.25, 8.8)]),
+    block(2.6, 1.55, 6.6, 0, 1.95, -5.6), block(2.4, 0.3, 7.6, 0, 1.05, -5.6), block(0.5, 0.3, 0.8, 0, 0.9, -9.55));
+  add(plain({ color: '#0c0d0e', roughness: 1 }), new THREE.SphereGeometry(1.1, 12, 8).scale(1.05, 0.5, 2.2).translate(0, 2.72, -5)); // coal
+  add(plain({ color: '#c9a34a', roughness: 0.3, metalness: 0.8 }), cyl(0.875, 0.07, 2.35, 3.2), cyl(0.875, 0.07, 2.35, 6), block(0.9, 0.2, 0.03, 0, 2.35, 9.47));
+  add(plain({ color: '#24272a', roughness: 0.6, metalness: 0.4 }), ...[2.4, 4.15, 5.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.76, x * 1.15, z, 0.14))), ...[0.4, 7.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.42, x, z))), ...bogies([-3.8, -7.4]));
+  add(plain({ color: '#b9bec2', roughness: 0.3, metalness: 0.9 }), ...[-0.78, 0.78].flatMap((x) => [block(0.07, 0.12, 4.2, x, 0.62, 4.15), block(0.07, 0.1, 2.6, x, 0.95, 6.6)]));
+  add(plain({ color: '#1d2022', metalness: 0.5, roughness: 0.4 }), ...[-1.05, 1.05].map((x) => new THREE.CylinderGeometry(0.34, 0.34, 1.2, 18).rotateX(Math.PI / 2).translate(x, 1.0, 8.2)));
+  add(plain({ name: 'trainHead', color: '#f2efe2', emissive: '#fff0c8', emissiveIntensity: 0 }), new THREE.CylinderGeometry(0.17, 0.17, 0.22, 16).rotateX(Math.PI / 2).translate(0, 3.42, 9.3));
+  return g;
+}
+
+/** 旧型客車: an old brown carriage for the steam train. */
+function coach(): THREE.Group {
+  const { g, add } = parts();
+  const { length: L, width: W, roof } = TRAIN;
+  const picture = (lit: boolean) => canvas(1900, 230, (q) => {
+    q.fillStyle = lit ? '#000' : '#5b2f22';
+    q.fillRect(0, 0, 1900, 230);
+    if (!lit) (q.fillStyle = '#d9c38a'), q.fillRect(0, 124, 1900, 5);
+    q.fillStyle = lit ? '#ffdf9e' : '#1c2329';
+    for (let x = 170; x < 1700; x += 118) q.fillRect(x, 36, 78, 72);
+    for (const x of [46, 1796]) q.fillRect(x, 36, 56, 72);
+  });
+  const skin = plain({ name: 'trainWin', map: picture(false), emissiveMap: picture(true), emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.55 });
+  const brown = plain({ color: '#532a1e', roughness: 0.55 });
+  add(brown, block(W, 2.3, L - 0.5, 0, 2.15, 0));
+  for (const k of [1, -1]) add(skin, new THREE.PlaneGeometry(L - 0.5, 2.3).rotateY((k * Math.PI) / 2).translate(k * (W / 2 + 0.006), 2.15, 0));
+  add(plain({ color: '#4b4e50', roughness: 0.8 }), new THREE.CylinderGeometry(1.5, 1.5, L - 0.4, 28, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(0.95, 0.32, 1).translate(0, 3.28, 0), ...[-6, -2, 2, 6].map((z) => new THREE.CylinderGeometry(0.16, 0.2, 0.25, 12).translate(0, roof + 0.05, z)));
+  add(plain({ color: '#24272a', roughness: 0.85 }), ...bogies([-L / 2 + 3, L / 2 - 3]), block(1, 2, 0.3, 0, 2, -L / 2 + 0.15), block(1, 2, 0.3, 0, 2, L / 2 - 0.15), block(1.8, 0.4, 5, 0, 0.7, 0));
+  for (const x of [-1.1, 1.1]) add(plain({ name: 'trainTail', color: '#5a0d0d', emissive: '#ff1c10', emissiveIntensity: 0 }), new THREE.CircleGeometry(0.1, 14).translate(x, 1.35, L / 2 - 0.24)); // the last one runs backwards
   return g;
 }

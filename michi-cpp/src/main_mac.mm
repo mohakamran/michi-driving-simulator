@@ -14,7 +14,7 @@ static const std::unordered_map<int, Key> KEYS = {
     {12, Key::IndL}, {14, Key::IndR}, {37, Key::Lights}, {40, Key::High}, {8, Key::Camera}, {15, Key::Reset}, {51, Key::Reverse}, {47, Key::GearUp}, {43, Key::GearDown}, {3, Key::Leave}, {34, Key::Ignition}, {46, Key::Map},
     {17, Key::Time}, {16, Key::Weather}, {53, Key::Pause}, {35, Key::Pause}, {36, Key::Enter}, {76, Key::Enter}, {45, Key::Mute}, {4, Key::Help}, {111, Key::Shot}, {31, Key::BackCam}, {38, Key::Job}};
 
-@interface GameView : NSView
+@interface GameView : NSView <NSTextInputClient>
 @end
 @implementation GameView
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -22,6 +22,11 @@ static const std::unordered_map<int, Key> KEYS = {
 - (CALayer *)makeBackingLayer { return [CAMetalLayer layer]; }
 - (void)keyDown:(NSEvent *)e {
   if (e.modifierFlags & NSEventModifierFlagCommand) return;
+  if (game.typing()) { // a name: letters go to the input method, so Japanese works as well
+    const unsigned short k = e.keyCode;
+    const bool move = k == 36 || k == 76 || k == 53 || (k >= 123 && k <= 126);
+    if (!game.composing.empty() || !move) return [self interpretKeyEvents:@[ e ]];
+  }
   auto i = KEYS.find(e.keyCode);
   if (i != KEYS.end() && (!e.isARepeat || !game.playing())) game.key(i->second, true);
 }
@@ -29,6 +34,17 @@ static const std::unordered_map<int, Key> KEYS = {
   auto i = KEYS.find(e.keyCode);
   if (i != KEYS.end()) game.key(i->second, false);
 }
+- (void)insertText:(id)s replacementRange:(NSRange)r { game.composing.clear(), game.type([s isKindOfClass:NSAttributedString.class] ? [s string].UTF8String : [s UTF8String]); }
+- (void)setMarkedText:(id)s selectedRange:(NSRange)a replacementRange:(NSRange)r { game.composing = [s isKindOfClass:NSAttributedString.class] ? [s string].UTF8String : [s UTF8String]; }
+- (void)unmarkText { if (!game.composing.empty()) { std::string s = game.composing; game.composing.clear(), game.type(s); } }
+- (BOOL)hasMarkedText { return !game.composing.empty(); }
+- (NSRange)markedRange { return game.composing.empty() ? NSMakeRange(NSNotFound, 0) : NSMakeRange(0, @(game.composing.c_str()).length); }
+- (NSRange)selectedRange { return NSMakeRange(0, 0); }
+- (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText { return @[]; }
+- (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)r actualRange:(NSRangePointer)a { return nil; }
+- (NSUInteger)characterIndexForPoint:(NSPoint)p { return NSNotFound; }
+- (NSRect)firstRectForCharacterRange:(NSRange)r actualRange:(NSRangePointer)a { NSSize z = self.bounds.size; return [self.window convertRectToScreen:[self convertRect:NSMakeRect(z.width / 2 - 200, z.height / 2, 200, 30) toView:nil]]; }
+- (void)doCommandBySelector:(SEL)c { if (c == @selector(deleteBackward:)) game.type("\b"); }
 - (void)flagsChanged:(NSEvent *)e { game.key(Key::Shift, (e.modifierFlags & NSEventModifierFlagShift) != 0); }
 - (void)place:(NSEvent *)e { NSPoint p = [self convertPoint:e.locationInWindow fromView:nil]; ImGui::GetIO().AddMousePosEvent((float)p.x, (float)(self.bounds.size.height - p.y)); }
 - (void)mouseMoved:(NSEvent *)e { [self place:e]; }
@@ -41,8 +57,8 @@ static const std::unordered_map<int, Key> KEYS = {
 @interface Delegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @end
 @implementation Delegate
-- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a { game.quit = true; return NSTerminateCancel; }
-- (BOOL)windowShouldClose:(NSWindow *)w { game.quit = true; return NO; }
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a { game.askQuit(); return NSTerminateCancel; }
+- (BOOL)windowShouldClose:(NSWindow *)w { game.askQuit(); return NO; }
 - (void)windowDidResignKey:(NSNotification *)n { for (int k = 0; k <= (int)Key::Horn; k++) game.key((Key)k, false); }
 @end
 

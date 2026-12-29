@@ -153,6 +153,25 @@ bool Signal::request(double t) {
   requests++;
   return true;
 }
+bool Signal::press(int g, double t) {
+  if (wanted >> g & 1 || aspect(g, t) == Aspect::Green) return false;
+  wanted |= 1 << g, requests += !push;
+  serve(t);
+  return true;
+}
+void Signal::serve(double t) {
+  for (int g = 0; g < 5; g++) if (wanted >> g & 1 && aspect(g, t) == Aspect::Green) wanted &= ~(1 << g);
+  if (!wanted) return;
+  if (push) { request(t); return; }
+  double left;
+  const Phase p = phaseAt(t, nullptr, &left);
+  const int go = p.a == Aspect::Green || (p.arrow == 1 && p.ways & 1) ? 1 : p.b == Aspect::Green || (p.arrow == 2 && p.ways & 1) ? 2 : 0; // whose main green it is
+  if (!go) return;
+  bool inWay = false;
+  for (int g = 2; g < 5; g++) inWay |= (wanted >> g & 1) && g - 2 != go;
+  const double fair = std::max(10.0, p.dur * 0.6), rest = std::max(3.0, fair - (p.dur - left));
+  if (inWay && left > rest) offset += left - rest;
+}
 
 // ── Map ────────────────────────────────────────────────────────────────────
 static Vec2 v2(const Json &j) { return {j["x"].num(), j["z"].num()}; }
@@ -201,7 +220,7 @@ void Map::load(const std::string &text) {
     if (i["def"]["control"].str() == "signal" && t) {
       Signal s;
       s.id = q.id;
-      s.offset = t["offset"].num();
+      s.offset = s.offset0 = t["offset"].num();
       double ar = t["rightArrow"].num();
       const bool all = t["arrows"].b();
       auto go = [&](int g, double dur) { return all ? Phase{dur, Aspect::Red, Aspect::Red, g + 1, false, 3} : Phase{dur, g ? Aspect::Red : Aspect::Green, g ? Aspect::Green : Aspect::Red, 0}; };

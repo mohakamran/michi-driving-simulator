@@ -1,3 +1,4 @@
+import { allRails } from './railway';
 import { buildFlyover } from './flyover';
 import { animalSign, bigScreen, buildMountains, buildRailway, citySkyline, greenhouse, scarecrow, skyTower, tunnelHill } from './mapProps';
 import { Walkways } from '../pedestrians/Walkways';
@@ -585,7 +586,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   root.add(pools);
 
   // ── Driving-school course elements ─────────────────────────────────────
-  if (town.map.railway) root.add(buildRailway(town.map, net, opts.shadows));
+  for (const r of allRails(town.map)) root.add(buildRailway(town.map, r, net, opts.shadows));
   if (town.map.kind === 'school' || town.map.railCrossings?.length) root.add(buildCourse(town.map, net, layout.props, opts.shadows));
 
   // ── Overhead cables ────────────────────────────────────────────────────

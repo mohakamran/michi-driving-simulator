@@ -16,7 +16,7 @@ void Drive::init(Map &m, const Setup &s) {
     set.traffic = std::min(set.traffic, 3), set.traffic = l->traffic, set.people = l->people;
     if (l->hasEnv) set.time = l->time, set.weather = l->weather;
   }
-  for (auto &kv : m.signals) kv.second.cycleStart = -1, kv.second.carGreenSince = -INF, kv.second.requests = 0;
+  for (auto &kv : m.signals) kv.second.reset();
   car = {};
   car.pos = l ? l->start : m.spawn;
   car.yaw = l ? l->yaw : m.spawnYaw;
@@ -40,6 +40,16 @@ void Drive::init(Map &m, const Setup &s) {
   traffic.stranded = !l;
   traffic.init(m, (int)std::lround(CARS[set.traffic] * m.j["map"]["trafficScale"].num(1)), s.seed * 7919 + 13, car.pos);
   people.init(m, (int)std::lround(PEOPLE[set.people] * m.j["map"]["pedestrianScale"].num(1)), s.seed * 104729 + 7);
+  // Nobody begins the drive on a level crossing with a train coming: trains that are there go on, those before it wait.
+  auto taken = [&](const RailCrossing &c) {
+    auto in = [&](Vec2 p, double r) { return std::abs(dot(p - c.c, c.dir)) < c.band + 2 + r && std::abs(dot(p - c.c, leftOf(c.dir))) < c.walk + 2; };
+    return in(car.pos, 8) || std::any_of(traffic.agents.begin(), traffic.agents.end(), [&](auto &a) { return in(a.pose.p(), 16); }) || std::any_of(people.peds.begin(), people.peds.end(), [&](auto &p) { return in(p.pose.p(), 1); });
+  };
+  std::vector<const RailCrossing *> occupied;
+  for (auto &c : railway.crossings) if (c.real && taken(c)) occupied.push_back(&c);
+  auto meets = [&](const Train &t, double before) { return std::any_of(occupied.begin(), occupied.end(), [&](auto *c) { return railway.at(t, *c, before); }); };
+  for (int i = 0; i < 8000 && std::any_of(railway.trains.begin(), railway.trains.end(), [&](auto &t) { return meets(t, 3); }); i++) railway.update(0.05, [](auto &) { return false; });
+  for (auto &t : railway.trains) if (meets(t, t.v * t.v / 3.4 + 60)) t.v = 0;
   aps.assign(m.approaches.size(), {});
   cws.assign(people.links.size(), {});
   for (auto &r : m.j["map"]["railCrossings"].a) {
@@ -117,7 +127,15 @@ bool Drive::canLeave(Say &why) const {
   else if (car.speed() > 0.01 || car.drive > 0.05) why = par.kind == Kind::Car ? Say{"まだ動いています。完全に停止（0 km/h）してから F で降りましょう。", "The car is still moving. Stop completely (0 km/h), then press F to get out."} : Say{"まだ動いています。完全に停止（0 km/h）してから F で降りましょう。", "You are still moving. Stop completely (0 km/h), then press F to get off."};
   else if (loc.kind == Place::Intersection || loc.kind == Place::Course) why = {"ここでは降りられません。路肩か駐車場に止めましょう。", "Not here: park at the kerb or in a car park first."};
   else if (wrecked) why = {"車が大破しています。", "The car is wrecked."};
-  else return true;
+  else {
+    const Vec2 f = fwd(car.yaw), l = leftOf(f) * (par.eyeRight < 0 ? 1 : -1);
+    for (auto &a : traffic.agents) { // look before you open the door
+      const Vec2 r = a.pose.p() - car.pos;
+      const double side = dot(r, l), along = dot(r, f), v = dot(fwd(a.pose.yaw), f) * a.v;
+      if (std::abs(v) > 2 && side > 0 && side < par.width / 2 + 2.6 && std::abs(a.y - car.height) < 2.5 && -along / v > -0.5 && -along / v < 3) return why = {"車が来ています。通り過ぎるのを待ってから降りましょう。", "A vehicle is coming. Let it pass before you get out."}, false;
+    }
+    return true;
+  }
   return false;
 }
 bool Drive::getOut(Say &why) {
@@ -144,9 +162,9 @@ bool Drive::getIn() {
 }
 void Drive::walk(double dt) {
   Walker &w = walker;
-  double to = keys.up ? (keys.hand ? 3.4 : 1.5) : keys.down ? -0.9 : 0;
+  double to = dead() ? 0 : keys.up ? (keys.hand ? 3.4 : 1.5) : keys.down ? -0.9 : 0;
   w.v = approach(w.v, to, 6 * dt);
-  w.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * 2.2 * dt;
+  if (!dead()) w.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * 2.2 * dt;
   w.pos = w.pos + fwd(w.yaw) * (w.v * dt);
   w.phase += w.v * dt;
   auto push = [&](const Shape &s) {
@@ -168,8 +186,15 @@ void Drive::walk(double dt) {
   };
   map->obstacles.query(w.pos, 1, [&](const Obstacle &o) { if (o.at(w.y)) push(o.shape); });
   push(box());
+  auto vehicle = [&](const Shape &b, double v) {
+    Vec2 q = closestOnBox(w.pos, b), n = w.pos - q;
+    if (len(n) < 1e-6) n = w.pos - b.c;
+    if (!dead() && dist(q, w.pos) < 0.3 && v * dot(fwd(b.yaw), n * (1 / std::max(len(n), 1e-9))) > DEADLY_ON_FOOT) death = Death::Struck, hitSpeed = v, w.v = 0, emit(Event("struck"));
+    push(b);
+  };
   for (auto &a : traffic.agents)
-    if (dist(a.pose.p(), w.pos) < 5 && std::abs(a.y - w.y) < 2.5) push({false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw});
+    if (dist(a.pose.p(), w.pos) < a.length / 2 + 2 && std::abs(a.y - w.y) < 2.5) vehicle({false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw}, a.v);
+  if (police.out && dist(police.pose.p(), w.pos) < 5 && std::abs(police.y - w.y) < 2.5) vehicle(police.box(), police.v);
   // People are solid: walk into them and you both stop; they step back, look at you and say so.
   for (auto &p : people.peds) {
     if (std::abs(p.pose.x - w.pos.x) > 2.5 || std::abs(p.pose.z - w.pos.z) > 2.5 || p.mode == PedMode::Down || std::abs(p.y - w.y) > 2.5) continue;
@@ -196,7 +221,7 @@ void Drive::walk(double dt) {
   }
   for (auto &c : cones) if (!c.hit) push({true, c.pos, 0.18});
   for (auto &b : barriers) push({false, b.pos, 0.08, b.kind ? 0.5 : 0.65, b.yaw});
-  const double past = railway.has ? railway.tracks[0].x1 - map->max.x + 4 : -2; // along the track you may walk out of the map
+  const double past = railway.has ? railway.reach + 4 : -2; // along the track you may walk out of the map
   w.pos.x = clampd(w.pos.x, map->min.x - past, map->max.x + past), w.pos.z = clampd(w.pos.z, map->min.z + 2, map->max.z - 2);
   w.y = map->groundHeight(w.pos, w.y);
   walkRules(dt);
@@ -206,7 +231,20 @@ void Drive::walk(double dt) {
   }
 }
 /** On foot the signals count as well. */
-void Drive::walkRules(double dt) {
+Signal *Drive::button() const {
+  if (!walking || dead() || onCrossing || !kerbLink || kerbAway > 2.5 || kerbLink->signal.empty()) return nullptr;
+  auto it = map->signals.find(kerbLink->signal);
+  return it == map->signals.end() ? nullptr : &it->second;
+}
+bool Drive::pressButton() {
+  Signal *s = button();
+  if (!s) return false;
+  if (walkSignal == 2) { if (note) note({{"もう青です。左右を確認して渡りましょう", "It is green already. Look both ways and cross"}, 1}); return true; }
+  if (s->press(kerbLink->group, time)) emit(Event("button_pressed"));
+  if (note) note({{"ボタンを押しました。青になるまで待ちましょう", "Button pressed. Wait for the green man"}, 1});
+  return true;
+}
+void Drive::walkRules(double) {
   const Vec2 p = walker.pos;
   const Link *best = nullptr;
   kerbAway = 99;
@@ -225,17 +263,9 @@ void Drive::walkRules(double dt) {
   walkSignal = best && kerbAway < 7 ? people.signalFor(*best, time) : -1;
   if (in && !onCrossing && walkSignal == 0) emit(Event("walk_on_red"));
   if (in && !onCrossing && walkSignal == 1) emit(Event("walk_on_flash"));
-  // Stand at the kerb for a moment and you press the button
-  waited = best && !in && kerbAway < 2.5 && walkSignal == 0 && std::abs(walker.v) < .1 ? waited + dt : 0;
-  if (waited > 1.2) {
-    waited = -30;
-    auto it = map->signals.find(best->signal);
-    if (it != map->signals.end() && it->second.push && !it->second.pending(time)) {
-      it->second.request(time);
-      if (note) note({{"押しボタンを押しました。青になるまで待ちましょう", "You pressed the button. Wait for the green man"}, 1});
-    }
-  }
+  kerbLink = in ? nullptr : best;
   bool road = !in && map->locateAny(p, walker.y).kind == Place::Road;
+  if (road && !onRoad && watch) watch(Event("walk_off_crossing"));
   if (road && !onRoad && nearest < 45) advise(Event("walk_off_crossing"), 25);
   onCrossing = in, onRoad = road;
 }
@@ -294,9 +324,11 @@ void Drive::step() {
   for (auto &a : traffic.agents) if (low(a.pose.p(), a.y)) boxes.push_back({false, a.pose.p(), a.length / 2, a.width / 2, a.pose.yaw}), movers.push_back({a.pose.p(), fwd(a.pose.yaw) * a.v});
   if (police.out && low(police.pose.p(), police.y)) boxes.push_back(police.box()), movers.push_back({police.pose.p(), fwd(police.pose.yaw) * police.v});
   if (walking && low(walker.pos, walker.y)) boxes.push_back({false, walker.pos, 0.12, 0.12, walker.yaw});
+  for (auto &kv : map->signals) if (kv.second.wanted) kv.second.serve(time);
   people.update(dt, time, movers, boxes);
   collisionsStep();
   railStep(dt);
+  barStep(dt);
   conesStep(dt);
   lawStep(dt);
   if (!set.lesson && !walking && police.state == Police::Idle) jobStep(dt);
@@ -312,11 +344,12 @@ void Drive::step() {
 
 void Drive::hit(const std::string &key, double v, const std::string &what) {
   auto it = contacts.find(key);
-  if (walking || runOver) { contacts[key] = time; return; } // somebody touched your parked car: not your fault
+  if (walking || dead()) { contacts[key] = time; return; } // somebody touched your parked car: not your fault
   if (v > 0.3 && (it == contacts.end() || time - it->second > 0.75)) {
     damage = std::min(100.0, damage + std::max(0.0, v - 1) * 4);
     collisions++;
     lastHit = time, hitSpeed = v;
+    if (v >= deadly()) death = Death::Crash, damage = 100;
     if (damage >= 100 && !wrecked) {
       wrecked = true;
       if (note) note({{"車が大破しました。R でやり直せます。", "The vehicle is wrecked. Press R to start again."}, 3});
@@ -376,10 +409,57 @@ void Drive::collisionsStep() {
     if (vn > 0.4) hit("p" + std::to_string(p.id), vn, "pedestrian");
   }
 }
+/** The bars at a level crossing. From outside one stops you, or breaks when you are fast; from inside it gives way (閉じ込められたら押して出る). */
+void Drive::barStep(double dt) {
+  const double high = par.kind == Kind::Car ? 1.45 : 1.6;
+  if (steps % 120 == 0) walking ? railway.change(walker.pos, walker.yaw) : railway.change(car.pos, car.yaw);
+  for (auto &c : railway.crossings) {
+    if (!c.real) continue;
+    const double far = dist(c.c, walking ? walker.pos : car.pos);
+    if (far > c.reach + c.half + 14) {
+      if (far > 90 && !c.shut()) for (auto &b : c.bar) b = {};
+      if (std::none_of(c.bar, c.bar + 4, [](auto &b) { return b.broken; })) continue;
+    }
+    for (int i = 0; i < 4; i++) {
+      auto &b = c.bar[i];
+      if (b.broken) { // swings on its post and comes to rest
+        b.swing += b.rate * dt, b.rate -= (b.swing > 1.35 ? (b.swing - 1.35) * 160 + b.rate * 16 : b.rate * 3) * dt;
+        continue;
+      }
+      const Vec2 g = c.go(i);
+      const double L = c.barReach(i, high);
+      if (walking) { // on foot you can slip out, but not in
+        const double reach = c.barReach(i, 1.7);
+        const Shape q = c.barBox(i, reach);
+        const double d = dot(walker.pos - q.c, g), side = std::abs(dot(walker.pos - q.c, leftOf(g)));
+        if (reach > 0.4 && side < reach / 2 && d < 0 && d > -0.3 && dot(fwd(walker.yaw), g) > 0) walker.pos = walker.pos - g * (0.3 + d);
+        continue;
+      }
+      Contact k;
+      const bool under = collide(box(), c.barBox(i, c.barLength()), k);
+      if (L < 0.4 || b.over) { b.over = under && L < c.barLength(); continue; } // still up, or it came down on the roof
+      if (!collide(box(), c.barBox(i, L), k)) continue;
+      const double v = dot(fwd(car.yaw) * car.vx + leftOfYaw(car.yaw) * car.vy, g), into = std::abs(v);
+      const std::string key = "bar" + c.road + std::to_string(i);
+      if (std::abs(dot(car.pos - c.c, c.dir)) < c.reach) { // locked in: push it open
+        if (into < 0.05) continue;
+        b.broken = true, b.way = v < 0 ? -1 : 1, b.rate = std::max(1.2, into * 0.7);
+        car.vx *= 0.8, damage = std::min(100.0, damage + 3), hitSpeed = 2.5, lastHit = time;
+        emit(Event("barrier_pushed"));
+      } else if (into > 5.5) { // faster than 20 km/h: the bar snaps
+        b.broken = true, b.way = v < 0 ? -1 : 1, b.rate = into * 0.7;
+        car.vx *= par.kind == Kind::Car ? 0.72 : 0.45;
+        hit(key, std::min(into * (par.kind == Kind::Car ? 0.45 : 0.7), 7.0), "crossing barrier");
+        emit(Event("barrier_broken"));
+        if (note) note({{"遮断機を壊しました。電車が来ます。止まらずに出てください", "You broke the barrier. A train is coming: get off the track"}, 3});
+      } else hit(key, resolveContact(car, k, par), "crossing barrier");
+    }
+  }
+}
 /** Trains: who is in the way, and what happens to those who are. */
 void Drive::railStep(double dt) {
   if (!railway.has) return;
-  auto on = [&](const RailCrossing &c, Vec2 p, double r) { return std::abs(p.z - c.c.z) < c.band + r && std::abs(p.x - c.c.x) < c.walk + r; };
+  auto on = [&](const RailCrossing &c, Vec2 p, double r) { return std::abs(dot(p - c.c, c.dir)) < c.band + r && std::abs(dot(p - c.c, leftOf(c.dir))) < c.walk + r; };
   railway.update(dt, [&](const RailCrossing &c) {
     if (on(c, box().c, par.length / 2 - 0.2) || (walking && on(c, walker.pos, 0.2)) || (police.out && on(c, police.pose.p(), 2))) return true;
     for (auto &a : traffic.agents) if (on(c, a.pose.p(), a.length / 2 - 0.2)) return true;
@@ -388,8 +468,8 @@ void Drive::railStep(double dt) {
   });
   const Train *t = nullptr;
   int i = 0;
-  if (!runOver && car.height < railway.y + 2.5 && railway.nearest(car.pos, t, i) < par.length) {
-    for (int k = std::max(0, i - 1); k <= std::min(t->cars - 1, i + 1) && !runOver; k++) {
+  if (!dead() && railway.nearest(car.pos, t, i) < par.length && car.height < railway.line(*t).y + 2.5) {
+    for (int k = std::max(0, i - 1); k <= std::min(t->cars - 1, i + 1) && !dead(); k++) {
       Contact c;
       if (!collide(box(), railway.box(*t, k), c)) continue;
       const double yaw = railway.carriage(*t, k).yaw, hitV = resolveContact(car, c, par);
@@ -399,12 +479,12 @@ void Drive::railStep(double dt) {
         Vec2 push = fwd(yaw) * (t->v * 0.8) + side * (lr * 3.5);
         car.vx = dot(push, fwd(car.yaw)), car.vy = dot(push, leftOfYaw(car.yaw)), car.yawRate = 2.2 * lr;
         damage = 100, hitSpeed = t->v, lastHit = time;
-        if (!walking) runOver = true, emit(Event("train_accident"));
+        if (!walking) death = Death::Train, emit(Event("train_accident"));
       } else hit("train", hitV, "train");
     }
   }
-  if (walking && !runOver && railway.nearest(walker.pos, t, i) < 0.3) {
-    if (t->v > 1) runOver = true, walker.v = 0, emit(Event("train_accident"));
+  if (walking && !dead() && railway.nearest(walker.pos, t, i) < 0.3) {
+    if (t->v > 1) death = Death::Train, hitSpeed = t->v, walker.v = 0, emit(Event("train_accident"));
     else {
       Pose q = railway.carriage(*t, i);
       Vec2 side = leftOfYaw(q.yaw);
@@ -441,7 +521,7 @@ void Drive::lawStep(double dt) {
   }
 }
 void Drive::reset() {
-  if (walking || runOver || police.state == Police::Arrested) return;
+  if (walking || dead() || police.state == Police::Arrested) return;
   const Road *best = nullptr;
   Vec2 pos;
   double yaw = 0, bd = INF;
@@ -1026,6 +1106,7 @@ void Drive::emit(Event e) {
   }
   if (e.type != "collision" || e.g("impact") > .5) advise(e, e.type == "speeding_start" ? 11 : e.type == "following_close" ? 30 : 10);
   if (onEvent) onEvent(e.type);
+  if (watch) watch(e);
   if (set.lesson) course.event(e, time);
   if ((e.type == "turn" && e.g("side") == 1) || e.type == "lane_change") {
     bool turn = e.type == "turn";
@@ -1033,6 +1114,7 @@ void Drive::emit(Event e) {
     bool done = time - look[side] <= (turn ? 8 : 5);
     Event c("safety_check");
     c.num("turn", turn).num("side", side).num("done", done);
+    if (watch) watch(c);
     if (set.lesson) course.event(c, time);
     else if (!done && note) advise(c, 60), note({side == 1 ? Say{"左後方を目で確認しましょう（Z）", "Look over your left shoulder first (Z)"} : Say{"右後方を目で確認しましょう（X）", "Look over your right shoulder first (X)"}, 2, true});
   }

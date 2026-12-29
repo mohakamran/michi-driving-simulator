@@ -12,7 +12,7 @@ type Os = 'windows' | 'mac';
 const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/game-preview`;
 const APPS: Record<Os, { file: string; name: string; mb: number }> = {
   windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 110 },
-  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 165 },
+  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 175 },
 };
 const appUrl = (os: Os) => `${REPO_URL}/releases/download/game-preview/${APPS[os].file}`;
 
@@ -184,7 +184,7 @@ export function DownloadsPage() {
         )}
       </section>
       <p className="mt-5 text-base leading-7">
-        {t('Free. Windows and Mac get every new feature together: both are made from the same code each time the game changes. The Mac game needs Apple silicon (M1 or newer).', '無料です。Windows版とMac版は同じコードから作られ、新機能は同時に入ります。Mac版はAppleシリコン（M1以降）が必要です。')}
+        {t('Free. Windows and Mac get every new feature together: both are made from the same code each time the game changes. One Mac download fits every Mac from macOS 11 on, with an Intel or an Apple chip.', '無料です。Windows版とMac版は同じコードから作られ、新機能は同時に入ります。Mac版は1つのファイルで、IntelのMacにもAppleチップのMacにも対応します（macOS 11以降）。')}
       </p>
       <H2 id="new">{t('What is in the game', 'ゲームの内容')}</H2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -205,9 +205,10 @@ export function DownloadsPage() {
       <ul className="mt-5 list-disc space-y-1 pl-5 text-base leading-7 text-body">
         <li>{t('Lessons with an instructor who tells you what went wrong and how to do it right', '間違いと正しいやり方を教えてくれる教官つきの教習')}</li>
         <li>{t('Jobs that pay: passengers, parcels and medicine. Fines come out of your money', 'お金がかせげる仕事：乗客・荷物・薬。反則金はそこから引かれます')}</li>
-        <li>{t('Trains with closing level crossings on every map, flyovers, slopes, roadworks and broken-down cars', 'すべてのマップに電車と踏切。立体交差、坂道、工事、故障車も')}</li>
+        <li>{t('Shinkansen, local and steam trains on every map, level crossings that close, flyovers, slopes, roadworks and broken-down cars', 'すべてのマップに新幹線・普通電車・蒸気機関車と踏切。立体交差、坂道、工事、故障車も')}</li>
         <li>{t('Police in the town, the countryside and the city: hurt somebody and they come for you', '町・田舎・大都市には警察が。人をはねると追われます')}</li>
-        <li>{t('Get out and walk; then the rules for pedestrians apply', '車を降りて歩けます。歩行者のルールが適用されます')}</li>
+        <li>{t('Get out and walk; press the button at a crossing and wait for the green man', '車を降りて歩けます。横断歩道でボタンを押し、青信号を待ちましょう')}</li>
+        <li>{t('For research and teaching: save every drive as data (CSV) and as a report with advice (PDF)', '研究・教育向け：運転をデータ（CSV）とアドバイス付きレポート（PDF）で保存')}</li>
         <li>{t('Steering wheels from Logitech, Fanatec, Thrustmaster, MOZA and HORI, set up in four steps', 'ロジクール・Fanatec・Thrustmaster・MOZA・HORI のハンコンに対応。4ステップで設定')}</li>
       </ul>
       <p className="mt-4">
@@ -218,20 +219,20 @@ export function DownloadsPage() {
 
       <H2 id="specs">{t('System requirements', '動作環境')}</H2>
       <Table
-        head={[t('Part', '項目'), t('Minimum', '最低'), t('Recommended', '推奨')]}
+        head={['', 'Windows', 'Mac']}
         rows={[
-                ['Windows', t('Windows 10 (version 1809 or later), 64-bit', 'Windows 10（1809以降）64ビット'), t('Windows 11', 'Windows 11')],
-                ['Mac', t('macOS 13 Ventura on Apple silicon (M1 or newer)', 'macOS 13 Ventura・Appleシリコン（M1以降）'), t('The newest macOS', '最新の macOS')],
-                [t('Processor', 'CPU'), t('4 cores, about 2018 or newer', '4コア（2018年ごろ以降）'), t('6 cores, or Apple M1', '6コア、または Apple M1')],
-                [t('Memory', 'メモリ'), '8 GB', '16 GB'],
-                [t('Graphics', 'グラフィック'), t('Built-in graphics with Vulkan or OpenGL 4 (Intel UHD 620 class): lowest picture quality', 'Vulkan または OpenGL 4 対応の内蔵グラフィック（Intel UHD 620程度）：画質は一番低く'), t('Apple M1, or a card like the NVIDIA GTX 1650', 'Apple M1、または NVIDIA GTX 1650 程度')],
-                [t('Free space', '空き容量'), '1 GB', '2 GB'],
-                [t('Screen', '画面'), '1280 × 720', '1920 × 1080'],
-                [t('Controls', '操作'), t('Keyboard', 'キーボード'), t('USB steering wheel or game controller', 'USBハンドルまたはゲームパッド')],
-                [t('Internet', 'インターネット'), t('Only for the download', 'ダウンロード時のみ'), t('Not needed while playing', 'プレイ中は不要')],
-              ]}
+          [t('System', 'OS'), t('Windows 10 (version 1809) or Windows 11, 64-bit', 'Windows 10（1809以降）・Windows 11、64ビット'), t('macOS 11 Big Sur or newer', 'macOS 11 Big Sur 以降')],
+          [t('Processor', 'CPU'), t('Intel or AMD, 4 cores', 'Intel または AMD、4コア'), t('Intel with 4 cores, or any Apple chip', 'Intel（4コア）、または Apple チップ（全機種）')],
+          [t('Memory', 'メモリ'), '8 GB', '8 GB'],
+          [t('Graphics', 'グラフィック'), t('Built-in graphics are enough (Vulkan or OpenGL 4.5)', '内蔵グラフィックで可（Vulkan または OpenGL 4.5）'), t('Built-in graphics are enough (Metal)', '内蔵グラフィックで可（Metal）')],
+          [t('Free space', '空き容量'), '1 GB', '1 GB'],
+          [t('Screen', '画面'), '1280 × 720', '1280 × 720'],
+          [t('Controls', '操作'), t('Keyboard; a game controller or USB steering wheel if you like', 'キーボード（ゲームパッドやUSBハンドルも使えます）'), t('Keyboard; a game controller or USB steering wheel if you like', 'キーボード（ゲームパッドやUSBハンドルも使えます）')],
+          [t('Internet', 'インターネット'), t('Only for the download', 'ダウンロード時のみ'), t('Only for the download', 'ダウンロード時のみ')],
+        ]}
       />
-      <p className="mt-2 text-[0.95rem] text-muted">{t('Tested on a Mac with M1. The Windows game is new: it is checked automatically at every change, but its row is our estimate. If the game is slow, lower the picture quality in Options.', 'M1搭載Macで確認しています。Windows版は新しく、変更のたびに自動で検査していますが、必要な性能は目安です。重いときは「オプション」で画質を下げてください。')}</p>
+      <p className="mt-2">{t('This is the minimum, with the lowest picture quality. For high quality we suggest 16 GB of memory and a graphics card such as the NVIDIA GTX 1650 on Windows, or an Apple chip on a Mac. You choose the quality under Options → Picture.', 'これは画質を一番低くした場合の最低条件です。高画質には、メモリ16 GBと、WindowsならNVIDIA GTX 1650程度のグラフィックカード、MacならAppleチップをおすすめします。画質は「設定」→「画面」で選べます。')}</p>
+      <p className="mt-2 text-[0.95rem] text-muted">{t('How we know: the game is played on a Mac with an Apple chip and 8 GB. The Intel half of the Mac game has been tried on that Mac through Apple’s Rosetta, not yet on a real Intel Mac. The Windows game is played automatically at every change, on a computer without a graphics card. The minimum for the other parts is our estimate; please tell us how it runs on yours.', '確認の方法：Appleチップ・メモリ8 GBのMacで動かしています。Intel用の部分は、そのMacのRosettaで確認したもので、実物のIntel Macではまだ試していません。Windows版は変更のたびに、グラフィックカードのないパソコンで自動的に動かしています。そのほかの最低条件は目安です。お使いのパソコンでの様子をぜひお知らせください。')}</p>
 
       <H2 id="install">{t('How to install', 'インストール方法')}</H2>
       <OsTabs os={os} setOs={setOs} />
@@ -317,6 +318,8 @@ export function DownloadsPage() {
         {(
           [
             [t('The Windows game does not start, or the picture is broken', 'Windows版が起動しない・表示がおかしい'), t('Install the newest driver for your graphics card (from NVIDIA, AMD or Intel) and restart the computer. If it still fails, tell us on the Contact page which computer you have.', 'グラフィックカードの最新ドライバー（NVIDIA・AMD・Intel）を入れて再起動してください。直らないときは、お使いのパソコンの機種をお問い合わせページからお知らせください。')],
+            [t('The Mac says that MICHI is damaged or cannot be opened', 'Macで「壊れている」「開けません」と表示される'), t('Drag MICHI into Applications first and open it from there. Then allow it under System Settings → Privacy & Security → Open Anyway. If the download was interrupted, download it again.', '先にMICHIを「アプリケーション」へドラッグし、そこから開きます。次に「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可します。ダウンロードが途中で切れたときは、もう一度ダウンロードしてください。')],
+            [t('My computer is older than the table says', '表より古いパソコンを使っている'), t('It may still work: the download is free, so just try it, with the picture quality on Low and little traffic. It cannot start on 32-bit Windows, on Windows 8 or older, or on macOS 10.15 or older.', '動くこともあります。無料なので、画質を「低」、交通量を「少ない」にして試してください。32ビット版Windows、Windows 8以前、macOS 10.15以前では起動しません。')],
             [t('It is slow or jerky', '動きが重い・カクカクする'), t('Open Options and lower the picture quality, use the chase camera, and choose less traffic and fewer pedestrians. Close other programs and plug in your laptop charger.', 'オプションで画質を下げ、追従カメラにし、交通量と歩行者を減らします。他のソフトを閉じ、ノートPCは電源につなぎます。')],
           ] as [string, string][]
         ).map(([q, a]) => (

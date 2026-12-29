@@ -6,6 +6,161 @@ using sim::Say;
 static std::string I(double v) { return std::to_string((long)std::lround(v)); }
 static std::string yen(int v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return (ui::ja ? s + "円" : "¥" + s); }
 
+/** The whole map with everything on it, north at the top. The drive waits meanwhile. */
+void Game::menuAtlas() {
+  ui::page(15);
+  sim::Drive &q = *d;
+  auto *l = dl();
+  const float w = W / S, h = H / S, side = 330, x0 = 40, y0 = 112, x1 = w - side - 30, y1 = h - 40;
+  gradient(0, 0, w, h, 0x0c1440, 0x182463);
+  slant(40, 34, 10, 54, 9, RED, PINK);
+  text(heavy, 44, 70, 28, IM_COL32_WHITE, ui::t(MAPS[placeNow].name));
+  text(body, 17, w - 30, 52, rgb(MUTED), t("The drive waits while you look", "見ている間、運転は止まっています"), 1);
+  const sim::Vec2 me = q.walking ? q.walker.pos : q.car.pos;
+  const double yaw = q.walking ? q.walker.yaw : q.car.yaw;
+  sim::Vec2 lo = map.min, hi = map.max;
+  for (auto &g : q.railway.shape) lo = {std::min(lo.x, g[0].x), std::min(lo.z, g[0].z)}, hi = {std::max(hi.x, g[0].x), std::max(hi.z, g[0].z)};
+  const double fit = std::min((x1 - x0 - 24) / (hi.x - lo.x), (y1 - y0 - 24) / (hi.z - lo.z));
+  const float wheelTurn = ImGui::GetIO().MouseWheel;
+  const float before = atlasZoom;
+  if (pad.next || wheelTurn > 0) atlasZoom = std::min(6.f, atlasZoom * 1.5f);
+  if (pad.prev || wheelTurn < 0) atlasZoom = std::max(1.f, atlasZoom / 1.5f);
+  // The buttons
+  float bx = w - side, by = 112;
+  if (button(bx, by, side - 30, 52, t("Back to the road", "運転に戻る"), TEAL, Ic::Play) || pad.back) return go(Screen::Drive);
+  if (button(bx, by += 62, (side - 40) / 2, 46, t("Closer  E", "拡大  E"), BLUE)) atlasZoom = std::min(6.f, atlasZoom * 1.5f);
+  if (button(bx + (side - 20) / 2, by, (side - 40) / 2, 46, t("Wider  Q", "縮小  Q"), BLUE)) atlasZoom = std::max(1.f, atlasZoom / 1.5f);
+  setFocus(0); // the arrow keys move the map
+  if (atlasZoom < 1.02f) atlasZoom = 1, atlasPan = {};
+  else if (before == 1) atlasPan = {}; // closer means: closer to you
+  const double k = fit * atlasZoom, move = 90 / k;
+  if (atlasZoom > 1) atlasPan = atlasPan + sim::Vec2{(pad.right - pad.left) * move, (pad.down - pad.up) * move};
+  sim::Vec2 c = atlasZoom > 1 ? me + atlasPan : (lo + hi) * .5;
+  if (atlasZoom > 1) {
+    const double hw = (x1 - x0) / 2 / k, hh = (y1 - y0) / 2 / k;
+    auto keep = [](double v, double a, double b, double half) { return b - a < 2 * half ? (a + b) / 2 : std::clamp(v, a + half, b - half); };
+    c = {keep(c.x, lo.x - 20, hi.x + 20, hw), keep(c.z, lo.z - 20, hi.z + 20, hh)}, atlasPan = c - me;
+  }
+  auto P = [&](sim::Vec2 v) { return ImVec2(((x0 + x1) / 2 + (float)((v.x - c.x) * k)) * S, ((y0 + y1) / 2 + (float)((v.z - c.z) * k)) * S); };
+  auto box = [&](double ax, double az, double bx2, double bz, ImU32 col, float r = 0) { l->AddRectFilled(P({ax, az}), P({bx2, bz}), col, r); };
+  auto seg = [&](sim::Vec2 a, sim::Vec2 b, double metres, float least, ImU32 col) { l->AddLine(P(a), P(b), col, std::max((float)(metres * k), least) * S); };
+  l->PushClipRect({x0 * S, y0 * S}, {x1 * S, y1 * S}, true);
+  l->AddRectFilled({x0 * S, y0 * S}, {x1 * S, y1 * S}, rgb(0x35593b), 14 * S);
+  box(map.min.x, map.min.z, map.max.x, map.max.z, rgb(0x47734d));
+  for (auto &g : map.j["groundAreas"].a) {
+    const std::string &kind = g["kind"].str();
+    box(g["minX"].num(), g["minZ"].num(), g["maxX"].num(), g["maxZ"].num(), kind.find("lot") != std::string::npos ? rgb(0x78808f) : kind.find("rice") != std::string::npos || kind.find("paddy") != std::string::npos ? rgb(0x6fa04e) : rgb(0x5d9560));
+  }
+  for (auto &a : map.water) box(a[0], a[2], a[1], a[3], rgb(0x4f93d6));
+  for (auto &b : map.j["buildings"].a) box(b["minX"].num(), b["minZ"].num(), b["maxX"].num(), b["maxZ"].num(), rgb(0xb9c0d2));
+  for (int pass = 0; pass < 2; pass++)
+    for (auto &o : map.roads) seg(o.fullStart, o.fullStart + o.dir * o.fullLength, o.halfWidth * 2 + (pass ? 0 : 3), pass ? 2.2f : 3.4f, pass ? rgb(0xf4f6fb) : rgb(0x27325a));
+  for (auto &g : map.course)
+    for (size_t i = 0; i + 1 < g.line.pts.size(); i++) seg(g.line.pts[i], g.line.pts[i + 1], 4, 2, rgb(0xdfe4f0));
+  auto &R = q.railway;
+  for (auto &tr : R.tracks) { // black and white on the ground; with a blue edge on a bridge
+    if (tr.side) continue;
+    auto &line = R.lines[(size_t)tr.line];
+    for (int pass = line.high ? 0 : 1; pass < 3; pass++) // an unbroken dark line, so that it never disappears on a white road
+      for (double u = 0; u < tr.length; u += 8)
+        if (pass < 2 || std::fmod(u, 16) < 8) seg(tr.at(u).p(), tr.at(u + 8.4).p(), pass == 0 ? 9 : pass == 1 ? 5 : 2.4, pass == 0 ? 8.f : pass == 1 ? 4.6f : 2.2f, pass == 0 ? rgb(0x2f6fe0) : pass == 1 ? rgb(0x1c2030) : IM_COL32_WHITE);
+  }
+  for (auto &[high, way] : R.links) // the tracks that join them
+    for (int pass = high ? 0 : 1; pass < 3; pass++) {
+      double at = 0;
+      for (size_t i = 1; i < way.size(); i++) {
+        const double L = sim::dist(way[i - 1], way[i]);
+        for (double u = 0; u < L; u += 8, at += 8)
+          if (pass < 2 || std::fmod(at, 16) < 8) seg(way[i - 1] + (way[i] - way[i - 1]) * (u / L), way[i - 1] + (way[i] - way[i - 1]) * (std::min(u + 8.4, L) / L), pass == 0 ? 7 : pass == 1 ? 4 : 1.6, pass == 0 ? 6.4f : pass == 1 ? 3.6f : 1.5f, pass == 0 ? rgb(0x2f6fe0) : pass == 1 ? rgb(0x1c2030) : IM_COL32_WHITE);
+        at += std::min(0.0, L - std::ceil(L / 8) * 8);
+      }
+    }
+  for (auto &a : map.approaches) {
+    auto it = map.signals.find(a.ix);
+    if (it == map.signals.end()) continue;
+    auto as = it->second.aspect(a.group, q.time);
+    l->AddCircleFilled(P(a.line), std::max(2.2f, (float)std::min(5.0, 1.6 * k)) * S, as == sim::Aspect::Green ? rgb(0x10b45a) : as == sim::Aspect::Yellow ? rgb(0xf0a800) : it->second.arrow(a.group, q.time, 7) ? rgb(0x19c9a8) : rgb(0xe0281e));
+  }
+  for (auto &x : R.crossings) {
+    if (!x.real) continue;
+    ImVec2 p = P(x.c);
+    const float r = 6 * S;
+    l->AddCircleFilled(p, r * 1.45f, x.closed ? rgb(std::fmod(uiClock, .8) < .4 ? 0xff2a1e : 0x7a1410) : rgb(0xffd23c));
+    l->AddLine({p.x - r * .7f, p.y - r * .7f}, {p.x + r * .7f, p.y + r * .7f}, x.closed ? IM_COL32_WHITE : rgb(0x1c2030), 2.4f * S), l->AddLine({p.x - r * .7f, p.y + r * .7f}, {p.x + r * .7f, p.y - r * .7f}, x.closed ? IM_COL32_WHITE : rgb(0x1c2030), 2.4f * S);
+  }
+  for (auto &a : q.traffic.agents) l->AddCircleFilled(P(a.pose.p()), (a.two ? 1.8f : 2.6f) * S, rgb(BLUE));
+  for (auto &p : q.people.peds) l->AddCircleFilled(P(p.pose.p()), 1.5f * S, rgb(0xff8a3c));
+  for (auto &tr : R.trains)
+    for (int i = 0; i < tr.cars; i++) {
+      sim::Pose p = R.carriage(tr, i);
+      for (int pass = 0; pass < 2; pass++) seg(p.p() + sim::fwd(p.yaw) * 9.6, p.p() - sim::fwd(p.yaw) * 9.6, pass ? 4 : 6, pass ? 5.f : 8.f, pass ? rgb(R.liveries()[(size_t)tr.look].colour) : rgb(0x101630));
+    }
+  if (atlasZoom > 1.4f) { // the names of the streets
+    std::vector<std::string> told;
+    for (auto &o : map.roads) {
+      std::string n = ja && !o.nameJa.empty() ? o.nameJa : o.name;
+      if (n.empty() || std::find(told.begin(), told.end(), n) != told.end() || std::abs(o.dir.x) < .7 || o.fullLength * k < size(bold, 14, n).x / S + 10) continue;
+      told.push_back(n);
+      ImVec2 p = P(o.fullStart + o.dir * (o.fullLength / 2));
+      text(bold, 14, p.x / S, p.y / S - 9, rgb(0x27325a), n, .5f);
+    }
+  }
+  std::vector<ImVec4> taken;
+  for (auto &p : map.j["map"]["places"].a) { // schools, shops, stations …
+    std::string n = p[ja ? "nameJa" : "name"].str();
+    if (n.empty()) n = p["name"].str();
+    ImVec2 at = P({p["position"]["x"].num(), p["position"]["z"].num()});
+    const float px = at.x / S, py = at.y / S, tw = size(bold, 14, n).x / S + 16;
+    l->AddCircleFilled(at, 5 * S, IM_COL32_WHITE), l->AddCircleFilled(at, 3.4f * S, rgb(VIOLET));
+    const float lx = std::clamp(px - tw / 2, x0 + 4, std::max(x0 + 4, x1 - tw - 4));
+    float ly = py - 31;
+    bool room = false;
+    for (float dy : {-31.f, 8.f, -55.f, 32.f}) {
+      ly = py + dy;
+      room = std::none_of(taken.begin(), taken.end(), [&](const ImVec4 &t) { return lx < t.z && lx + tw > t.x && ly < t.w && ly + 23 > t.y; });
+      if (room) break;
+    }
+    if (!room) continue;
+    taken.push_back({lx, ly, lx + tw, ly + 23});
+    panel(lx, ly, tw, 23, 8, .82f), text(bold, 14, lx + 8, ly + 2, IM_COL32_WHITE, n);
+  }
+  if (q.police.out && q.police.active()) l->AddCircleFilled(P(q.police.pose.p()), 7 * S, rgb(std::fmod(uiClock, .5) < .25 ? 0xff2a3c : 0x2a6bff));
+  sim::Vec2 aim;
+  const bool work = !q.set.lesson && q.job.stage >= sim::Job::Fetch;
+  if (work) aim = q.job.target();
+  const bool goal = work || (q.set.lesson && q.course.status == 0 && q.course.target(aim));
+  if (goal) l->AddCircleFilled(P(aim), 11 * S, IM_COL32_WHITE), l->AddCircleFilled(P(aim), 8.5f * S, rgb(work ? TEAL : RED));
+  if (q.walking) l->AddCircleFilled(P(q.car.pos), 7 * S, IM_COL32_WHITE), l->AddCircleFilled(P(q.car.pos), 5 * S, rgb(GOLD));
+  const ImVec2 o = P(me); // you
+  const float beat = (float)std::fmod(uiClock, 1.4) / 1.4f, sn = (float)std::sin(yaw), cs = (float)std::cos(yaw);
+  l->AddCircle(o, (14 + 26 * beat) * S, rgb(RED, 1 - beat), 48, 4 * S);
+  auto arrow = [&](float r, ImU32 col) { l->AddTriangleFilled({o.x + sn * r * S, o.y + cs * r * S}, {o.x + (-sn * .75f + cs * .8f) * r * S, o.y + (-cs * .75f - sn * .8f) * r * S}, {o.x + (-sn * .75f - cs * .8f) * r * S, o.y + (-cs * .75f + sn * .8f) * r * S}, col); };
+  arrow(20, IM_COL32_WHITE), arrow(14, rgb(RED));
+  l->PopClipRect();
+  l->AddRect({x0 * S, y0 * S}, {x1 * S, y1 * S}, IM_COL32(255, 255, 255, 200), 14 * S, 0, 3 * S);
+  l->AddCircleFilled({(x1 - 34) * S, (y0 + 34) * S}, 19 * S, rgb(INK, .9f));
+  l->AddTriangleFilled({(x1 - 34) * S, (y0 + 18) * S}, {(x1 - 27) * S, (y0 + 33) * S}, {(x1 - 41) * S, (y0 + 33) * S}, rgb(RED)), text(bold, 14, x1 - 34, y0 + 32, IM_COL32_WHITE, "N", .5f);
+  // What the signs mean
+  by += 66;
+  auto sign = [&](const std::string &s, auto draw) { draw(bx + 18, by + 11), text(body, 16, bx + 46, by, rgb(0xe2e9ff), s), by += 29; };
+  auto dot = [&](uint32_t col, float r) { return [=](float x, float y) { dl()->AddCircleFilled({x * S, y * S}, r * S, rgb(col)); }; };
+  auto bar = [&](uint32_t a, uint32_t b) { return [=](float x, float y) { dl()->AddRectFilled({(x - 14) * S, (y - 4) * S}, {(x + 14) * S, (y + 4) * S}, rgb(a)), dl()->AddRectFilled({(x - 14) * S, (y - 2) * S}, {(x + 14) * S, (y + 2) * S}, rgb(b)); }; };
+  sign(t("You, pointing ahead", "あなた（向いている方向）"), [&](float x, float y) { dl()->AddTriangleFilled({x * S, (y - 9) * S}, {(x + 8) * S, (y + 7) * S}, {(x - 8) * S, (y + 7) * S}, rgb(RED)); });
+  if (q.walking) sign(t("Your vehicle", "あなたの車"), dot(GOLD, 6));
+  if (goal) sign(t("Where to go", "目的地"), dot(work ? TEAL : RED, 8));
+  sign(t("Railway on the ground", "地上の線路"), bar(0x1c2030, 0xffffff));
+  sign(t("Railway on a bridge", "高架の線路"), bar(0x2f6fe0, 0xffffff));
+  sign(t("Level crossing (red: closed)", "踏切（赤：閉まっている）"), dot(0xffd23c, 8));
+  sign(t("Signal, as it is now", "信号（今の色）"), dot(0x10b45a, 5));
+  sign(t("Other vehicles", "ほかの車"), dot(BLUE, 5)), sign(t("People", "歩行者"), dot(0xff8a3c, 4));
+  by += 8, text(bold, 17, bx + 4, by, rgb(0xffd4de), t("Trains running now", "いま走っている電車")), by += 29;
+  static const Say KIND[] = {{"普通・特急電車", "Passenger train"}, {"新幹線", "Shinkansen"}, {"貨物列車", "Cargo train"}, {"気動車", "Country railcar"}, {"蒸気機関車", "Steam train"}};
+  for (auto &tr : R.trains) if (by < h - 74) { auto &v = R.liveries()[(size_t)tr.look]; sign(ui::t(KIND[v.kind]) + (ja ? "（" + I(tr.cars) + "両）" : ", " + I(tr.cars) + (tr.cars == 1 ? " car" : " cars")), bar(0x101630, v.colour)); }
+  float hx = bx, hy = h - 40;
+  auto hint = [&](const char *key, const char *s) { hx += keycap(hx, hy, key, 13, .9f) + 7, text(body, 14, hx, hy + 1, rgb(MUTED), s), hx += size(body, 14, s).x / S + 14; };
+  if (atlasZoom > 1) hint("↑ ↓ ← →", t("Move", "動かす"));
+  hint("M", t("Close", "閉じる"));
+}
 static Ic weatherLamp(int w) { return w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : Ic::Snow; }
 /** Key caps with what they do, on a dark strip. */
 static void keyStrip(const std::vector<std::pair<const char *, const char *>> &k, float x, float y, float align) {
@@ -59,6 +214,10 @@ void Game::drawMap(float cx, float cy, float r) {
     for (int pass = 0; pass < 2; pass++)
       for (auto &g : T.shape)
         if (dist(g[0], me) < 140) seg(P(g[0]), P(pass ? (g[0] + g[1]) * .5 : g[1]), (pass ? 2.2f : 4) * S, pass ? IM_COL32_WHITE : rgb(0x1c2030));
+    for (auto &[high, way] : T.links)
+      for (size_t i = 1; i < way.size(); i++) // long straights in pieces, so that the near ones show
+        for (double L = dist(way[i - 1], way[i]), u = 0; u < L; u += 12)
+          if (sim::Vec2 a = way[i - 1] + (way[i] - way[i - 1]) * (u / L), b = way[i - 1] + (way[i] - way[i - 1]) * (std::min(u + 12, L) / L); dist(a, me) < 140) seg(P(a), P(b), 3 * S, rgb(0x1c2030)), seg(P(a), P((a + b) * .5), 1.4f * S, IM_COL32_WHITE);
     for (auto &t : T.trains)
       for (int i = 0; i < t.cars; i++) {
         sim::Pose c = T.carriage(t, i);
@@ -127,8 +286,46 @@ void Game::drawBack() { // what is behind the car, with lines that show where th
   float kx = x + 10 + keycap(x + 8, y + 8, "O", 14);
   text(bold, 16, kx + 6, y + 9, IM_COL32_WHITE, t("Back camera", "バックカメラ"), 0, 0, true);
 }
+/** After a fatal accident: a blow of light, red at the edges, then black. What happened, what to learn from it, and a new start. */
+void Game::drawDeath() {
+  using D = sim::Drive::Death;
+  sim::Drive &q = *d;
+  const float w = W / S, h = H / S, e = (float)(uiClock - endAt);
+  auto ease = [](float x) { x = std::clamp(x, 0.f, 1.f); return x * x * (3 - 2 * x); };
+  auto *l = dl();
+  const float beat = e < .3f ? 1 : .75f + .25f * std::cos(e * 9); // blood in the eyes
+  const float edge = std::min(w, h) * (.25f + .5f * ease(e / float(BLACK))) * S;
+  const uint32_t red = rgb(0x5a0000, .85f * beat), none = rgb(0x5a0000, 0);
+  l->AddRectFilledMultiColor({0, 0}, {W, edge}, red, red, none, none), l->AddRectFilledMultiColor({0, H - edge}, {W, H}, none, none, red, red);
+  l->AddRectFilledMultiColor({0, 0}, {edge, H}, red, none, none, red), l->AddRectFilledMultiColor({W - edge, 0}, {W, H}, none, red, red, none);
+  l->AddRectFilled({0, 0}, {W, H}, rgb(0x000000, ease((e - .35f) / float(BLACK - .35))));
+  if (e < .16f) l->AddRectFilled({0, 0}, {W, H}, rgb(0xffffff, .9f * (1 - e / .16f)));
+  if (e < BLACK + .6) return;
+  const float a = ease((e - float(BLACK) - .6f) / 1.4f), b = ease((e - float(BLACK) - 2.1f) / 1), y = h / 2 - 130, room = std::min(860.f, w - 80);
+  const int kmh = (int)std::lround(q.hitSpeed * 3.6);
+  text(heavy, 74, w / 2, y, rgb(0xb3161b, a), t("YOU DIED", "死亡事故"), .5f);
+  std::string what = q.death == D::Train ? q.walking ? t("You were hit by a train.", "列車にはねられました。") : t("A train hit your vehicle.", "列車と衝突しました。")
+      : q.death == D::Struck ? ui::ja ? "時速" + I(kmh) + "kmの車にはねられました。" : "A vehicle hit you at " + I(kmh) + " km/h."
+      : ui::ja ? "時速" + I(kmh) + "kmで衝突しました。" : "You crashed at " + I(kmh) + " km/h.";
+  const int metres = (int)std::lround(q.hitSpeed * q.hitSpeed / 19.62);
+  std::string learn = q.death == D::Train ? t("A train cannot steer and needs hundreds of metres to stop. Stop before the crossing, look and listen, and never enter once the bell rings.", "列車はよけられず、止まるまでに数百メートルかかります。踏切の手前で止まり、目と耳で確かめ、警報が鳴ったら絶対に入らないでください。")
+      : q.death == D::Struck ? t("At 50 km/h a car needs about 30 metres to stop. Cross at a crossing, look right, left and right again, and go only when the cars have stopped.", "時速50kmの車は、止まるまでに約30メートルかかります。横断歩道で右・左・右を確かめ、車が止まってから渡りましょう。")
+      : ui::ja ? "この速さの衝突は、高さ約" + I(metres) + "メートルから落ちるのと同じです。速度を落とし、車間距離をとりましょう。" : "A crash at this speed is like falling from a height of about " + I(metres) + " metres. Slow down and leave more room.";
+  auto middle = [&](float px, float at, uint32_t c, const std::string &s) { const float tw = size(body, px, s, room).x / S; text(body, px, w / 2 - std::min(tw, room) / 2, at, c, s, 0, room); };
+  middle(26, y + 106, rgb(0xe8e6e4, a), what);
+  float at = y + 158;
+  for (size_t from = 0, to; from < learn.size(); from = to) { // one sentence on each line
+    const size_t en = learn.find(". ", from), jp = learn.find("。", from);
+    to = std::min({en == std::string::npos ? learn.size() : en + 2, jp == std::string::npos ? learn.size() : jp + 3, learn.size()});
+    const std::string line = learn.substr(from, to - from);
+    middle(21, at, rgb(0xb4b1af, b), line), at += size(body, 21, line, room).y / S + 6;
+  }
+  const int n = std::max(1, (int)std::ceil(AGAIN - e));
+  text(body, 19, w / 2, h - 90, rgb(0x8f8c8a, b), ui::ja ? "あと" + I(n) + "秒で最初から始まります　・　Enter：すぐに始める" : "The drive starts again in " + I(n) + "   ·   Enter: start now", .5f);
+}
 void Game::drawHud() {
   sim::Drive &q = *d;
+  if (q.dead()) { if (endAt >= 0) drawDeath(); return; }
   auto *l = dl();
   float w = W / S, h = H / S;
   double kmh = q.car.speed() * 3.6;
@@ -231,7 +428,20 @@ void Game::drawHud() {
     l->AddRectFilled({(x + 12) * S, (y + 8) * S}, {(x + 50) * S, (y + 78) * S}, rgb(0x05070f), 7 * S);
     icon(Ic::Person, x + 31, y + 25, 29, red ? rgb(c) : rgb(0x3a2020)), icon(Ic::Walker, x + 31, y + 61, 29, go ? rgb(c) : rgb(0x16352a));
     text(heavy, 26, x + 66, y + 11, rgb(c), red ? (q.onCrossing ? t("RED: GET CLEAR", "赤：早く渡りきる") : t("RED: WAIT", "赤：待つ")) : q.walkSignal == 1 ? t("FLASHING: DON’T START", "点滅：渡り始めない") : t("GREEN: CROSS", "青：渡れます"));
-    text(body, 16, x + 67, y + 48, rgb(0xd9e2ff), red ? t("Crossing now is against the rules", "今渡ると信号無視です") : q.walkSignal == 1 ? t("Wait for the next green", "次の青を待ちましょう") : t("Look both ways first", "左右を確認してから"));
+    text(body, 16, x + 67, y + 48, rgb(0xd9e2ff), q.button() && red ? (q.buttonLit() ? t("Button pressed: green comes soon", "おまちください（ボタンを押しました）") : t("Press the button to ask for green", "ボタンを押すと青になります")) : red ? t("Crossing now is against the rules", "今渡ると信号無視です") : q.walkSignal == 1 ? t("Wait for the next green", "次の青を待ちましょう") : t("Look both ways first", "左右を確認してから"));
+  }
+
+  if (q.button() && q.walkSignal == 0) { // the yellow box on the pole
+    const float x = w / 2 + 182, y = 118;
+    const bool lit = q.buttonLit();
+    panel(x, y, 86, 86, 16, .95f, 0xe0b01c);
+    l->AddCircleFilled({(x + 43) * S, (y + 34) * S}, 21 * S, rgb(INK, .35f), 32), l->AddCircleFilled({(x + 43) * S, (y + 34) * S}, 17 * S, lit ? rgb(RED, .7f + .3f * std::sin((float)uiClock * 5)) : IM_COL32_WHITE, 32);
+    if (lit) text(bold, 14, x + 43, y + 61, rgb(INK), t("WAIT", "おまち下さい"), .5f);
+    else keycap(x + 32, y + 58, "E", 14);
+  }
+  if (rec) { // the player may know that data is being kept
+    const std::string s = t("Recording data", "データ記録中");
+    l->AddCircleFilled({30 * S, 10 * S}, 4.5f * S, rgb(RED, .65f + .35f * std::sin((float)uiClock * 3)), 20), text(body, 13.5f, 40, 2, rgb(WHITE, .9f), s, 0, 0, true);
   }
 
   // Points and fines, or the lesson's score
@@ -335,7 +545,7 @@ void Game::drawHud() {
   }
 
   // The instructor's words
-  double age = q.runOver ? 99 : uiClock - spoken.at;
+  double age = uiClock - spoken.at;
   bool lessonOn = q.set.lesson && q.course.status == 0;
   auto now = spoken;
   if (lessonOn && spoken.kind != 0 && age > 7.5 && !task.en.empty()) now = {task, 0, uiClock}; // back to what you were asked to do
@@ -421,19 +631,12 @@ void Game::drawHud() {
     bool ok = q.course.status == 1 && !q.ended();
     float k = (float)std::min(1.0, (uiClock - endAt) * 3);
     slant(w / 2 - 330 * k, h / 2 - 60, 660 * k, 110, 26, ok ? TEAL : RED, ok ? BLUE : PINK, .94f);
-    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.runOver ? t("HIT BY A TRAIN", "列車と衝突") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
+    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
     text(heavy, 60, w / 2 + 10, h / 2 - (ja ? 40 : 46), rgb(WHITE, k), s, .5f);
-    if (q.runOver) {
-      int n = std::max(1, (int)std::ceil(AGAIN - (uiClock - endAt)));
-      std::string again = t("The game starts again in ", "あと ") + I(n) + t("", " 秒で最初から始まります");
-      float tw = size(bold, 26, again).x / S;
-      panel(w / 2 - tw / 2 - 26, h / 2 + 62, tw + 52, 48, 16, .88f * k);
-      text(bold, 26, w / 2, h / 2 + (ja ? 72 : 69), rgb(WHITE, k), again, .5f);
-    }
   }
   if (help) menuControls();
   if (set.keys && !help) {
-    std::vector<std::pair<const char *, const char *>> k = {{"H", t("All keys", "操作一覧")}, {"C", t("Camera", "カメラ")}};
+    std::vector<std::pair<const char *, const char *>> k = {{"H", t("All keys", "操作一覧")}, {"C", t("Camera", "カメラ")}, {"M", t("Map", "地図")}};
     if (!mine.bike && !q.walking) k.push_back({"O", t("Back camera", "バックカメラ")});
     k.push_back({"Esc", t("Menu", "メニュー")});
     if (lessonOn || w < 1300) k.erase(k.begin() + 1, k.end() - 1); // room for the instructor

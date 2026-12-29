@@ -305,30 +305,30 @@
   {
    "id": "jp-school-01",
    "roads": 47,
-   "buildings": 648,
+   "buildings": 594,
    "signals": 28,
-   "crossings": 5
+   "crossings": 12
   },
   {
    "id": "jp-urban-01",
    "roads": 53,
-   "buildings": 530,
+   "buildings": 434,
    "signals": 33,
    "crossings": 8
   },
   {
    "id": "jp-country-01",
    "roads": 37,
-   "buildings": 92,
+   "buildings": 88,
    "signals": 14,
-   "crossings": 12
+   "crossings": 22
   },
   {
    "id": "jp-city-01",
-   "roads": 67,
-   "buildings": 433,
-   "signals": 40,
-   "crossings": 14
+   "roads": 63,
+   "buildings": 403,
+   "signals": 38,
+   "crossings": 7
   }
  ],
  "lessons": [

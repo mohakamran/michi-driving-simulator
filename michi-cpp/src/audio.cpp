@@ -33,6 +33,20 @@ void Sound::impact(float v) {
   mix.burst(mix.now, .35f + k * .3f, .3f + k * .7f, 500 + k * 900, 0);
   mix.tone(mix.now, 90, 45, .25f, .25f + k * .4f);
 }
+void Sound::fatal(float v, bool train) {
+  std::lock_guard<std::mutex> g(mix.m);
+  const double t = mix.now;
+  const float k = std::min(1.f, .55f + v / 40);
+  mix.tone(t, train ? 62 : 84, 28, .9f, .9f * k, 0, 4), mix.burst(t, .7f, 1.1f * k, 420, 0), mix.burst(t + .03, .45f, .7f * k, 1500, 1, 2); // the blow and the metal
+  for (int i = 0; i < 16; i++) { // glass
+    const float f = 2600 + 420 * (float)((i * 7) % 11);
+    mix.tone(t + .06 + .045 * i + .02 * (i % 3), f, f * .97f, .16f, .07f * k, 0, 6);
+  }
+  if (train) for (int i = 0; i < 9; i++) mix.burst(t + .25 + i * .13, .16f, .5f * k, 300 + 60 * (float)(i % 3), 0); // dragged along the rails
+  mix.tone(t + .15, 3400, 3380, 3.6f, .075f, 0, 3); // ears
+  for (double at : {1.9, 2.85, 4.0, 5.5}) mix.tone(t + at, 58, 40, .2f, .55f, 0, 5), mix.tone(t + at + .24, 50, 36, .2f, .38f, 0, 5); // slower and slower
+  for (int i = 0; i < 6; i++) mix.tone(t + 5.9 + i * .65, i % 2 ? 770 : 960, i % 2 ? 770 : 960, .64f, .012f + .004f * (float)i, 1); // ピーポー
+}
 void Sound::kerb(float v) {
   std::lock_guard<std::mutex> g(mix.m);
   float k = std::min(1.f, .25f + v / 10);

@@ -276,14 +276,14 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="signals" title={t('Japanese traffic signals: hoods, arrows and push buttons', '日本の信号機：フード・矢印・押しボタン')} img="/img/features/signal-arrow.jpg" caption={t('A main junction: three lamps with hoods, and the green right-turn arrow lit while the main signal is red.', '主要交差点：フード付きの3灯と、赤信号の間に点灯する右折の青矢印。')}>
+      <Feature id="signals" title={t('Japanese traffic signals: hoods, arrows and push buttons', '日本の信号機：フード・矢印・押しボタン')} img="/img/features/signal-arrow.jpg" caption={t('A main junction: the round lamp is red, and green arrows show the ways that may go.', '主要交差点：丸い灯は赤でも、青い矢印の方向には進めます。')}>
         <p>
-          {t('Vehicle signals have a hood (visor) over every lamp. At some large junctions an arrow unit sits under the lamps: the main light turns red and green arrows show who may still go. Turning on the arrow is legal; going straight on red is not. At one or two busy junctions all cars stop together and people cross in every direction at once (歩車分離式).', '車両用信号には、灯ごとにフード（ひさし）が付いています。大きな交差点の一部には矢印灯があり、赤になったあと、青矢印の方向にだけ進めます。赤信号での直進は違反です。人の多い1〜2か所の交差点は歩車分離式で、車がすべて止まり、歩行者が一斉に渡ります。')}
+          {t('Vehicle signals have a hood (visor) over every lamp. At 50 of the 113 junctions with signals, on all four maps, green arrows sit under the lamps: the main light is red and the arrows show who may still go. Turning on the arrow is legal; going straight on red is not. At one or two busy junctions all cars stop together and people cross in every direction at once (歩車分離式).', '車両用信号には、灯ごとにフード（ひさし）が付いています。4つのマップにある信号つき交差点113か所のうち50か所に矢印灯があり、赤のとき、青矢印の方向にだけ進めます。赤信号での直進は違反です。人の多い1〜2か所の交差点は歩車分離式で、車がすべて止まり、歩行者が一斉に渡ります。')}
         </p>
         <p>
           {t(
-            'Pedestrian signals hang from an arm on the same pole as the vehicle signal (or on their own pole across the road), with a red standing figure and a green walking figure made of LEDs. Push-button crossings have the 押ボタン式 plate and a yellow box on the pole (「おしてください」).',
-            '歩行者用信号は車両用信号と同じ柱の腕木（または道路の反対側の専用柱）に付き、赤の立ち姿・青の歩く姿がLEDで表示されます。押しボタン式の横断歩道には「押ボタン式」の表示板と、柱の黄色い押しボタン箱（「おしてください」）があります。',
+            'Pedestrian signals hang from an arm on the same pole as the vehicle signal (or on their own pole across the road), with a red standing figure and a green walking figure made of LEDs. Push-button crossings have the 押ボタン式 plate and a yellow box on the pole (「おしてください」). On foot, press E at the kerb: the light on the button says おまち下さい, and the green man comes sooner. Other pedestrians press it too.',
+            '歩行者用信号は車両用信号と同じ柱の腕木（または道路の反対側の専用柱）に付き、赤の立ち姿・青の歩く姿がLEDで表示されます。押しボタン式の横断歩道には「押ボタン式」の表示板と、柱の黄色い押しボタン箱（「おしてください」）があります。歩いているときは、歩道の端でEキーを押すと「おまち下さい」が光り、青になるのが早まります。ほかの歩行者も押します。',
           )}
         </p>
       </Feature>
@@ -327,12 +327,19 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="trains" title={t('Trains and level crossings', '電車と踏切')} img="/img/world/train.jpg" caption={t('The bell rings, the barrier falls, and everybody waits.', '警報が鳴り、遮断機が下り、みんなが待ちます。')}>
+      <Feature id="trains" title={t('Trains and level crossings', '電車と踏切')} img="/img/world/train.jpg" caption={t('A Shinkansen passes a level crossing in the countryside.', '田舎の踏切を通る新幹線。')}>
         <p>
           {t(
-            'A railway loops round all four maps, the driving school included, so there is always a train on its way: commuter trains in the colours of their lines, a limited express, freight trains and country railcars, long and short. Before each train the bell rings, red lamps flash and the barriers close; when it has passed they open again. Drive in front of a train and you crash; the drive then starts again.',
-            '教習所をふくむ4つのマップすべてを線路が一周し、いつも電車が走っています。路線の色の通勤電車、特急、貨物列車、田舎の気動車。長い編成も短い編成もあります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。通り過ぎると開きます。電車の前に出ると衝突し、運転は最初からやり直しになります。',
+            'Three railways with six tracks run in closed loops of different shapes on every map, joined by connecting tracks. Every kind of train comes, and they change while you drive: Shinkansen, JR local trains in the colours of their lines, a limited express, freight, country railcars and a steam train. In the town and the city some lines run on bridges and some on the ground; in the countryside they run on the ground. Before each train the bell rings, red lamps flash and the barriers close. The barriers are solid: they stop a slow car, and break and damage it when you are fast. Get in front of a train, in a car or on foot, and the screen goes black: the game tells you what killed you and what to do better, then starts again.',
+            'どのマップにも、形の違う3つの環状路線、合わせて6本の線路があり、連絡線でつながっています。いろいろな電車が入れ替わりながら走ります。新幹線、路線の色をしたJRの普通電車、特急、貨物列車、田舎の気動車、蒸気機関車。町と都市では高架の路線と地上の路線があり、田舎では地上を走ります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。遮断棒は本物の障害物で、ゆっくりなら車が止まり、速いと折れて車が傷つきます。車でも徒歩でも電車の前に出ると、画面は真っ黒に。原因と、どうすればよかったかが示され、最初からやり直しになります。',
           )}
+        </p>
+      </Feature>
+
+      <Feature id="research" title={t('Data for research and teaching', '研究・教育のためのデータ')} img="/img/game/data.jpg" caption={t('At the end of a drive: a name, then CSV, PDF or both.', '運転の終わりに名前を入れ、CSV・PDF・両方から選びます。')}>
+        <p>
+          {t('Switch it on in the options and every drive or walk is recorded: more than 120 columns on speed, lane position, distance to others, signals, violations and accidents, up to 60 times a second. The CSV file is for analysis, the PDF is a report with advice for the driver. Everything stays on your computer; while it is off, nothing is recorded.', '設定でオンにすると、運転や歩行を記録します。速度、車線内の位置、ほかの車や人との距離、信号、違反、事故など120以上の列を、最大で毎秒60回。CSVは分析用、PDFは運転者へのアドバイス付きレポートです。データはパソコンの中だけに保存され、オフのときは何も記録しません。')}{' '}
+          <Link to="/docs#research" className="text-accent underline">{t('How it works', '使い方')}</Link>
         </p>
       </Feature>
 
@@ -369,8 +376,8 @@ export function FeaturesPage() {
       <Feature id="devices" title={t('PC, Mac and steering wheels', 'Windows・Mac・ハンコン')}>
         <p>
           {t(
-            'The game runs on Windows 10 and 11 and on Macs with Apple silicon. Play with the keyboard, a game controller or a USB steering wheel with pedals (Fanatec, Logitech, Thrustmaster, MOZA, HORI and others). Known wheels are recognised, and a guided set-up covers the rest.',
-            'Windows 10・11と、Appleシリコン搭載のMacで動きます。キーボード、ゲームパッド、ペダル付きUSBハンコン（Fanatec、ロジクール、Thrustmaster、MOZA、HORIなど）で遊べます。対応機種は自動で認識し、ほかの機種は案内に沿って設定できます。',
+            'The game runs on Windows 10 and 11 and on every Mac from macOS 11 on. Play with the keyboard, a game controller or a USB steering wheel with pedals (Fanatec, Logitech, Thrustmaster, MOZA, HORI and others). Known wheels are recognised, and a guided set-up covers the rest.',
+            'Windows 10・11と、macOS 11以降のMacで動きます。キーボード、ゲームパッド、ペダル付きUSBハンコン（Fanatec、ロジクール、Thrustmaster、MOZA、HORIなど）で遊べます。対応機種は自動で認識し、ほかの機種は案内に沿って設定できます。',
           )}{' '}
           <Link to="/downloads" className="text-accent underline">
             {t('Download the game', 'ゲームをダウンロード')}

@@ -7,13 +7,14 @@ import { ContentsLayout, Section, Table, Tip, type Contents } from './SiteLayout
 
 const C = ({ children }: { children: string }) => <code className="[overflow-wrap:anywhere] rounded bg-panel px-1.5 py-0.5 font-mono text-[0.88em] text-ink">{children}</code>;
 const Out = ({ to, children }: { to: string; children: ReactNode }) => <a href={to} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{children}</a>;
+const List = ({ children }: { children: ReactNode }) => <ul className="list-disc space-y-2 pl-6">{children}</ul>;
 
 /** How the C++ game is built, changed, tested and published. */
 export function DevelopersPage() {
   const t = useT();
   const contents: Contents = [
-    [t('Begin', 'はじめに'), [['overview', t('How it fits together', '全体のしくみ')], ['build', t('Build it on your computer', '自分のPCで作る')], ['folders', t('Folders', 'フォルダー')]]],
-    [t('Change the game', 'ゲームを変える'), [['where', t('Where do I change…?', 'どこを変える？')], ['step', t('One simulation step', 'シミュレーションの1ステップ')], ['map', t('Maps and models', 'マップとモデル')], ['vehicle', t('Vehicles', '乗り物')], ['rule', t('Rules and fines', 'ルールと反則金')]]],
+    [t('Begin', 'はじめに'), [['overview', t('How it fits together', '全体のしくみ')], ['build', t('Build it on your computer', '自分のPCで作る')], ['first', t('Your first change', 'はじめての変更')], ['folders', t('Folders', 'フォルダー')]]],
+    [t('Change the game', 'ゲームを変える'), [['where', t('Where do I change…?', 'どこを変える？')], ['step', t('One simulation step', 'シミュレーションの1ステップ')], ['map', t('Maps and models', 'マップとモデル')], ['rail', t('Railways and signals', '線路と信号')], ['vehicle', t('Vehicles', '乗り物')], ['rule', t('Rules and fines', 'ルールと反則金')], ['data', t('Research data', '研究データ')]]],
     [t('Check and publish', '検査と公開'), [['tests', t('Tests', 'テスト')], ['publish', t('Publishing', '公開')], ['site', t('This website', 'このサイト')], ['help', t('Take part', '参加する')]]],
   ];
   return (
@@ -30,9 +31,15 @@ export function DevelopersPage() {
       </Section>
 
       <Section id="build" title={t('Build it on your computer', '自分のPCで作る')}>
-        <Code>{'tools/get-assets.sh      # maps, models, skies, voices\n./build.sh               # compile\nmac/package.sh           # dist/MICHI.app\nopen dist/MICHI.app'}</Code>
+        <Code>{'tools/setup.sh           # libraries, maps, models, voices (once)\n./build.sh               # compile\nmac/package.sh           # dist/MICHI.app\nopen dist/MICHI.app'}</Code>
         <p><Link to="/install" className="font-semibold text-accent underline">{t('Step by step, from an empty computer', '何もないパソコンからの手順')}</Link></p>
-        <Tip>{t('For Windows, the commands are in .github/workflows/game.yml. You do not need a Windows computer: GitHub builds and plays the Windows game for you.', 'Windowsの手順は .github/workflows/game.yml にあります。Windowsのパソコンがなくても、GitHubがWindows版を作って動かします。')}</Tip>
+        <Tip>{t('On Windows use windows\\build.bat instead of the last three lines. To publish, you do not need a Windows computer: GitHub builds and plays the Windows game for you.', 'Windowsでは、最後の3行の代わりに windows\\build.bat を使います。Windowsのパソコンがなくても、GitHubがWindows版を作って動かします。')}</Tip>
+      </Section>
+
+      <Section id="first" title={t('Your first change', 'はじめての変更')}>
+        <p>{t('Make the cars and riders in the traffic drive faster than the limit. Open ', 'ほかの車を制限速度より速く走らせてみましょう。')}<C>src/sim/traffic.cpp</C>{t(' and look for ', ' を開き、')}<C>FIRST CHANGE</C>{t(': the comment there says which number to change. Then:', ' を探します。どの数値を変えるかがコメントに書いてあります。次に：')}</p>
+        <Code>{'./build.sh && build/rel/MICHI.app/Contents/MacOS/MICHI --assets assets   # try it\ntests/run.sh                                                               # did a rule break?'}</Code>
+        <p>{t('Changes in src/ need only these two commands. Changes to maps or models are made in workshop/ and exported first.', 'src/ の変更に必要なのは、この2つのコマンドだけです。マップやモデルは workshop/ で変え、先に書き出します。')}</p>
       </Section>
 
       <Section id="folders" title={t('Folders', 'フォルダー')}>
@@ -61,6 +68,9 @@ docs/           how it is designed, and what comes next`}</Code>
             ['src/sim/train.cpp', t('Trains and level crossings', '電車と踏切')],
             ['src/sim/police.cpp', t('Patrol car, chase and arrest', 'パトカー・追跡・逮捕')],
             ['src/sim/drive.cpp', t('Your drive: what you do, which rule it breaks, jobs', 'プレイヤーの運転：操作、違反の判定、仕事')],
+            ['src/sim/core.cpp (Signal)', t('Signals: phases, arrows, push buttons', '信号：現示・矢印・押しボタン')],
+            ['src/sim/drive.h (deadly)', t('At which speed an accident is fatal', '死亡事故になる速度')],
+            ['src/sim/research.cpp, pdf.cpp', t('Research data: the columns, the report', '研究データ：列とレポート')],
             ['src/sim/coach.cpp', t('What the instructor says', '教官の言葉')],
             ['src/sim/lessons.cpp', t('Lessons, scoring, questions', '教習・採点・問題')],
             ['src/game.cpp, hud.cpp, menus.cpp', t('Cameras and sound cues, the driving screen, the menus', 'カメラと音、運転画面、メニュー')],
@@ -87,6 +97,10 @@ node tools/shape-land.mjs _town    # hills and bridges into the picture
 node tools/site-data.mjs           # the tables on this website`}</Code>
       </Section>
 
+      <Section id="rail" title={t('Railways, flyovers and arrow signals', '線路・立体交差・矢印信号')}>
+        <p>{t('In a map file, railways are closed loops of points with a height: above 0 the workshop builds a bridge with pillars, at 0 a level crossing with bells and barriers wherever a road crosses. Loops may not cross each other; railLinks join them with single tracks; and only one railway bridge may stand over a road; ', 'マップのファイルでは、線路は高さのある点をつないだ環状線です。高さが0より上なら橋脚つきの高架、0なら道路と交わる場所に警報機と遮断機つきの踏切ができます。路線どうしは交わらず、railLinks の単線でつながります。1本の道路の上の鉄道橋は1つまでです。')}<C>npm test</C>{t(' checks it. A junction gets arrow signals with one word in the same file. The types of train, their length and colour, are in ', ' が検査します。交差点の矢印信号も、同じファイルの1語で決まります。電車の種類・長さ・色は ')}<C>Railway::liveries()</C>{t(' in src/sim/train.cpp, their models in workshop/src/simulation/world/train.ts.', '（src/sim/train.cpp）、モデルは workshop/src/simulation/world/train.ts にあります。')}</p>
+      </Section>
+
       <Section id="vehicle" title={t('Vehicles', '乗り物')}>
         <p><C>workshop/src/simulation/vehicles/catalog.ts</C>{t(' holds weight, size, tyre grip, power, brakes and steering of each vehicle. Change a number, export with ', ' に、重さ・大きさ・タイヤのグリップ・力・ブレーキ・ハンドルの数値があります。変えたら ')}<C>node tools/export.mjs map</C>{t(', and drive. A new model is added with ', ' で書き出して試しましょう。新しいモデルは ')}<C>node tools/export.mjs vehicles</C>{t('.', ' で加えます。')}</p>
       </Section>
@@ -95,8 +109,26 @@ node tools/site-data.mjs           # the tables on this website`}</Code>
         <p>{t('A rule has two parts: its name, points and fine in ', 'ルールは2つに分かれています。名前・点数・反則金は ')}<C>workshop/src/simulation/rules/japaneseRules.ts</C>{t(', and the moment it is broken in ', '、違反の判定は ')}<C>src/sim/drive.cpp</C>{t('. Always note the official source and the date you read it, and add a check to ', ' です。公式の出典と確認日を必ず書き、')}<C>tests/sim_test.cpp</C>{t('.', ' に検査を加えてください。')}</p>
       </Section>
 
+      <Section id="data" title={t('Research data', '研究データ')}>
+        <p><Link to="/docs#research" className="font-semibold text-accent underline">{t('What the game records, and where the files are', 'ゲームが記録する内容とファイルの場所')}</Link></p>
+        <p>{t('All columns stand in one table, ', 'すべての列は1つの表、')}<C>Research::table()</C>{t(' in ', '（')}<C>src/sim/research.cpp</C>{t('. One line there is one column in the CSV file, and it appears in columns.txt by itself. Name, unit, digits, value, explanation:', '）にあります。1行がCSVの1列になり、columns.txt にも自動で載ります。順番は、名前・単位・小数の桁・値・説明です。')}</p>
+        <Code>{'car("my_turning_speed", "deg/s", 1, [](N n) { return n.yawRate * DEG; }, "Turning speed of the car");'}</Code>
+        <List>
+          <li>{t('num is for driving and walking, car only for driving, txt for words. n.d is the whole drive: vehicle, traffic, people, signals, trains, points.', 'num は運転と歩行、car は運転だけ、txt は文字の列です。n.d からは、乗り物・交通・歩行者・信号・電車・点数など、運転のすべてが読めます。')}</li>
+          <li>{t('Values for the whole drive (one line in sessions.csv) are added in the same file with add().', '運転全体の値（sessions.csv の1行）は、同じファイルの add() で加えます。')}</li>
+          <li>{t('To leave columns out you need no code: put # in front of their names in “MICHI Data/columns.txt”.', '列を減らすだけならコードは不要です。「MICHI Data/columns.txt」の名前の前に # を付けます。')}</li>
+          <li>{t('Under Options → Research data, “Same for everybody” starts every drive with the same traffic and events (one fixed seed; see traffic_seed). From then on the traffic reacts to the driver.', '「設定」→「研究データ」で「全員同じ」を選ぶと、どの運転も同じ交通と出来事で始まります（固定のシード値、列は traffic_seed）。その後の交通は、運転に反応して変わります。')}</li>
+        </List>
+        <p>{t('Reading it in Python:', 'Pythonで読む例：')}</p>
+        <Code>{`import pandas as pd
+d = pd.read_csv("MICHI_20261229-140512_P-012.csv")
+s = pd.read_csv("sessions.csv")          # one line for each drive
+print(d.speed_kmh.describe())
+print(s.groupby("participant").max_speed_kmh.mean())`}</Code>
+      </Section>
+
       <Section id="tests" title={t('Tests', 'テスト')}>
-        <Code>{`tests/run.sh              # about 120,000 checks: rules, traffic, trains, lessons
+        <Code>{`tests/run.sh              # about 290,000 checks: rules, traffic, trains, lessons, data
 tests/look.sh             # drives, opens every menu, keeps the pictures
 tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # your own script`}</Code>
       </Section>

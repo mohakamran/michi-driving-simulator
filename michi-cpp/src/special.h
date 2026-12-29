@@ -20,6 +20,8 @@ struct Special {
   void update(const sim::Drive &d, float alpha, float3 eye, float night);
 
 private:
+  void build(const sim::Train &t, std::vector<Model> &v); // its next carriage
+  std::vector<int> madeOf; // Train::made of the models
   Pack *trains = nullptr, *police = nullptr;
   std::vector<std::vector<Model>> cars; // the carriages of each train, the first one in front
   Model patrol;

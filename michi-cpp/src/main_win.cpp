@@ -43,8 +43,21 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   switch (m) {
   case WM_KEYDOWN: {
     if (a == VK_F11) return fullscreen(w, !full), game.set.fullscreen = full, 0;
+    if (game.typing() && a != VK_RETURN && a != VK_ESCAPE && (a < VK_LEFT || a > VK_DOWN)) return 0; // letters arrive as WM_CHAR
     auto i = KEYS.find((int)a);
     if (i != KEYS.end() && (!(b & 1 << 30) || !game.playing())) game.key(i->second, true);
+    return 0;
+  }
+  case WM_CHAR: {
+    static wchar_t high = 0;
+    if (!game.typing()) return 0;
+    if (a == 8) return game.type("\b"), 0;
+    if (a >= 0xd800 && a < 0xdc00) return high = (wchar_t)a, 0;
+    if (a < 32) return 0;
+    wchar_t u[2] = {high ? high : (wchar_t)a, (wchar_t)a};
+    char o[8] = {};
+    WideCharToMultiByte(CP_UTF8, 0, u, high ? 2 : 1, o, 7, nullptr, nullptr), high = 0;
+    game.type(o);
     return 0;
   }
   case WM_KEYUP: {
@@ -89,7 +102,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return 0;
   }
   case WM_ERASEBKGND: return 1;
-  case WM_CLOSE: game.quit = true; return 0;
+  case WM_CLOSE: game.askQuit(); return 0;
   }
   return DefWindowProcW(w, m, a, b);
 }

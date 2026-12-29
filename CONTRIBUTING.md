@@ -42,7 +42,7 @@ See [One change, every version](docs/ONE-PRODUCT.md).
   English text and say so in the pull request.
 - **Spoken lines.** The instructor's voice is recorded with `michi-cpp/tools/record-voice.py`. Say in the pull request
   when new lines still need recording: until then the computer's own voice reads them.
-- **Tests.** New rules, scoring and physics need a check in `michi-cpp/tests/sim_test.cpp`.
+- **Tests.** New rules, scoring, physics and research columns need a check in `michi-cpp/tests/sim_test.cpp`.
 - **The website** follows the game: change its guide together with the feature, and run `node michi-cpp/tools/site-data.mjs`.
 
 ## Reporting bugs and ideas

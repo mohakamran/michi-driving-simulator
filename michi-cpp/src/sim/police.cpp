@@ -124,6 +124,7 @@ bool Police::update(double dt, const Pose &you, double speed, double height, boo
   tail = gap < 14 ? tail + dt : std::max(0.0, tail - dt * 0.5);
   if (slow >= 1.5) return arrest({"停車したところを確保されました", "You stopped, and the police detained you"});
   if (tail >= 20) return arrest({"追跡の末に確保されました", "The patrol car stayed with you and boxed you in"});
+  if (stuck > (chased > 30 ? 4 : 8) && crawling && straight < 90) return arrest({"警察官が走って来て確保しました", "Officers left their car, ran up and detained you"});
   if (stuck > 5 && straight > 60) place(); // held up out of sight: another car takes over
   return false;
 }

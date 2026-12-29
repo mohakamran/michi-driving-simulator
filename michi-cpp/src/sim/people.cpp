@@ -110,7 +110,7 @@ void Pedestrians::walk(Ped &p, double dt) {
   if (railway) { // 遮断機: wait outside until the train has gone; whoever is on the track walks on
     Vec2 q = p.pose.p() + fwd(p.pose.yaw) * 0.4;
     if (auto *c = railway->at(q, 0.5); c && c->shut())
-      if (double off = std::abs(p.pose.z - c->c.z) - railway->half; off < 5.4 && off > 4.4 && std::abs(q.z - c->c.z) - railway->half < off) { p.blocked = true; return; }
+      if (double off = std::abs(dot(p.pose.p() - c->c, c->dir)) - (c->band - 2); off < 5.4 && off > 4.4 && std::abs(dot(q - c->c, c->dir)) - (c->band - 2) < off) { p.blocked = true; return; }
   }
   if (p.blockedFor == 0 && std::abs(p.offset) > 0.45) p.offset -= sgn(p.offset) * std::min(std::abs(p.offset) - 0.45, 0.3 * dt);
   double before = p.s;
@@ -135,7 +135,7 @@ void Pedestrians::walk(Ped &p, double dt) {
 }
 void Pedestrians::wait(Ped &p, double dt, double t, const std::vector<Mover> &vs) {
   const Link &l = links[(size_t)p.link];
-  if (p.waitTime == 0) p.willRisk = rng.next() < p.redRisk, p.react = 0, p.rushing = false;
+  if (p.waitTime == 0) p.willRisk = rng.next() < p.redRisk, p.react = 0, p.rushing = false, p.pressed = rng.next() < 0.25; // some just wait
   p.waitTime += dt;
   bool go = false;
   if (!l.signal.empty()) {
@@ -147,7 +147,7 @@ void Pedestrians::wait(Ped &p, double dt, double t, const std::vector<Mover> &vs
       else if (sig == 0 && p.willRisk && p.waitTime > p.patience && !approaching(l.cw, vs, p.gapS + 1)) go = p.rushing = true;
     }
     auto &c = map->signals[l.signal];
-    if (!go && c.push && p.waitTime > 1 && !c.pending(t)) c.request(t);
+    if (!go && sig == 0 && p.waitTime > 1 && (!p.pressed || c.push)) p.pressed = true, c.press(l.group, t);
   } else if (p.waitTime <= dt && rng.next() < p.dash) go = p.rushing = true;
   else go = !approaching(l.cw, vs, p.gapS) || p.waitTime > 45;
   if (go) p.mode = PedMode::Cross;

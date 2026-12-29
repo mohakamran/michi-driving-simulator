@@ -1,7 +1,7 @@
-import { railEnd, railFence, railHalf, railSpans } from './railway';
+import { allRails, along, openFor, railHeight, railCuts, railFence, railHalf, railOut, railPath, railPieces, railPiers, toRail } from './railway';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { MapDef } from '../maps/types';
+import type { MapDef, RailwayDef } from '../maps/types';
 import { CURB_HEIGHT, type RoadNetwork } from '../maps/RoadNetwork';
 import { SeededRandom } from '../../utils/rng';
 import type { Prop } from './layout';
@@ -111,10 +111,10 @@ export function animalSign(p: Prop): THREE.Group {
   return place(g, p) as THREE.Group;
 }
 
-/** The railway: a closed loop of one or two tracks, open at each road inside the map and turning round outside it. */
-export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): THREE.Group {
+/** A railway: a closed loop of one or two tracks, open at each road inside the map and turning round outside it, or on a viaduct. */
+export function buildRailway(map: MapDef, def: RailwayDef, net: RoadNetwork, shadows: boolean): THREE.Group {
   const root = new THREE.Group();
-  const def = map.railway!;
+  const deck = def.deck ?? 0;
   const wires = !def.rural;
   const half = railHalf(def);
   const fence = railFence(def);
@@ -126,28 +126,30 @@ export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): T
   const sleepers: THREE.Matrix4[] = [];
   const posts: THREE.Matrix4[] = [];
   const stakes: THREE.Matrix4[] = [];
+  const slabs: THREE.BufferGeometry[] = [];
   type P = { x: number; z: number };
   /** Something as long as the way from a to b, `o` metres to its side. */
   const bar = (to: THREE.BufferGeometry[], a: P, b: P, w: number, h: number, y: number, o = 0) => {
+    if (def.ramp && Math.hypot(b.x - a.x, b.z - a.z) > 6) { // short pieces follow the slope
+      const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      bar(to, a, m, w, h, y, o), bar(to, m, b, w, h, y, o);
+      return;
+    }
+    const [ya, yb] = [railHeight(def, a), railHeight(def, b)];
     const L = Math.hypot(b.x - a.x, b.z - a.z);
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-    to.push(new THREE.BoxGeometry(w, h, L).translate(o, y, 0).rotateY(yaw).translate((a.x + b.x) / 2, 0, (a.z + b.z) / 2));
+    to.push(new THREE.BoxGeometry(w, h, Math.hypot(L, yb - ya)).translate(o, y - (def.link ? 0.012 : 0), 0).rotateX(-Math.atan2(yb - ya, L)).translate(0, (ya + yb) / 2, 0).rotateY(yaw).translate((a.x + b.x) / 2, 0, (a.z + b.z) / 2));
   };
-  /** Points every `step` metres along a path, with its direction. */
-  const along = (p: P[], step: number, from: number, put: (q: P, yaw: number) => void) => {
-    let next = from;
-    let s = 0;
-    for (let i = 1; i < p.length; i++) {
-      const L = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
-      for (; next < s + L; next += step) {
-        const t = (next - s) / L;
-        put({ x: p[i - 1].x + (p[i].x - p[i - 1].x) * t, z: p[i - 1].z + (p[i].z - p[i - 1].z) * t }, Math.atan2(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z));
-      }
-      s += L;
-    }
+  /** A little longer at both ends, so that no gap shows on the outside of a bend. */
+  const longer = (a: P, b: P): [P, P] => {
+    const k = 0.15 / Math.hypot(b.x - a.x, b.z - a.z);
+    const [dx, dz] = [(b.x - a.x) * k, (b.z - a.z) * k];
+    return [{ x: a.x - dx, z: a.z - dz }, { x: b.x + dx, z: b.z + dz }];
   };
   /** A stretch of line: `path(o)` is the way `o` metres to one side of its middle. */
   const stretch = (path: (o: number) => P[], fenced: boolean) => {
+    /** The same for fences and walls: open where another track comes through. */
+    const eachOpen = (o: number, m: number, f: (a: P, b: P) => void) => openFor(map, def, path(o), m).forEach((p) => { for (let i = 1; i < p.length; i++) f(p[i - 1], p[i]); });
     const each = (o: number, f: (a: P, b: P) => void) => {
       const p = path(o);
       for (let i = 1; i < p.length; i++) f(p[i - 1], p[i]);
@@ -155,27 +157,38 @@ export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): T
     each(0, (a, b) => bar(beds, a, b, 3 + 2 * half, 0.2, 0.09));
     for (const t of half ? [-half, half] : [0]) {
       for (const o of [-0.53, 0.53]) each(t + o, (a, b) => bar(rails, a, b, 0.08, 0.09, 0.235));
-      along(path(t), 0.7, 0.4, (q, yaw) => sleepers.push(M().makeRotationY(yaw).setPosition(q.x, 0.17, q.z)));
-      if (wires) for (const y of [5.35, 5.95]) each(t, (a, b) => bar(lines, a, b, 0.025, 0.025, y));
+      along(path(t), 0.7, 0.4, (q, yaw) => sleepers.push(M().makeRotationY(yaw).setPosition(q.x, railHeight(def, q) + 0.17, q.z)));
+      if (wires && deck) for (const y of [5.35, 5.95]) each(t, (a, b) => bar(lines, a, b, 0.025, 0.025, y));
     }
-    along(path(half + 2.6), 45, 8, (q, yaw) => posts.push(M().makeRotationY(yaw).setPosition(q.x, 0, q.z)));
-    if (fenced)
+    along(path(half + 2.6), 45, 8, (q, yaw) => {
+      if (!allRails(map).some((r) => r !== def && toRail([r], q) < railHalf(r) + 2.2)) posts.push(M().makeRotationY(yaw).setPosition(q.x, railHeight(def, q), q.z));
+    });
+    if (deck) {
+      each(0, (a, b) => {
+        const [e, f] = longer(a, b);
+        bar(slabs, e, f, 5.8 + 2 * half, 0.45, -0.23);
+        bar(slabs, e, f, 2.4 + 2 * half, 1.15, -1.02);
+      });
+      for (const o of [-2.8 - half, 2.8 + half]) eachOpen(o, 2.7, (a, b) => bar(slabs, a, b, 0.2, 1.4, 0.25)); // the walls beside the track
+    } else if (fenced)
       for (const f of [-fence, fence]) {
-        for (const y of [0.65, 1.05]) each(f, (a, b) => bar(fences, a, b, 0.03, 0.06, y));
-        along(path(f), 2, 0.05, (q, yaw) => stakes.push(M().makeRotationY(yaw).setPosition(q.x, 0.55, q.z)));
+        for (const y of [0.65, 1.05]) eachOpen(f, 2.4, (a, b) => bar(fences, a, b, 0.03, 0.06, y));
+        for (const p of openFor(map, def, path(f), 2.4)) along(p, 2, 0.05, (q, yaw) => stakes.push(M().makeRotationY(yaw).setPosition(q.x, 0.55, q.z)));
       }
   };
-  for (const z of def.lines) {
-    for (const [a, b] of railSpans(map, net, z)) stretch((o) => [{ x: a, z: z + o }, { x: b, z: z + o }], wires);
-    // The wires go on over the roads.
-    if (wires) for (const rc of map.railCrossings ?? []) {
-      const r = net.road(rc.roadId);
-      if (Math.abs(r.fullStart.z + r.dir.z * rc.s - z) > 1) continue;
-      const w = r.halfWidth + r.def.sidewalkWidth + 0.2;
-      for (const t of half ? [-half, half] : [0]) for (const y of [5.35, 5.95]) bar(lines, { x: r.fullStart.x - w, z: z + t }, { x: r.fullStart.x + w, z: z + t }, 0.025, 0.025, y);
-    }
+  if (deck) stretch((o) => railPath(def, o), false);
+  else railPieces(map, net, def).forEach((mid, i) => {
+    const outside = mid.every((p) => p.x <= map.bounds.min.x || p.x >= map.bounds.max.x || Math.min(mid[0].x, mid[mid.length - 1].x) < map.bounds.min.x);
+    stretch((o) => railPieces(map, net, def, o)[i], wires || outside);
+  });
+  // The wires go on over the roads.
+  if (wires && !deck) for (const t of half ? [-half, half] : [0]) for (const y of [5.35, 5.95]) railPath(def, t).forEach((b, i, p) => i && bar(lines, p[i - 1], b, 0.025, 0.025, y));
+  for (const p of deck ? railPiers(net, def) : []) {
+    const box = (w: number, h: number, l: number, top: number) => slabs.push(new THREE.BoxGeometry(w, h, l).translate(0, top - h / 2, 0).rotateY(p.yaw).translate(p.pos.x, 0, p.pos.z));
+    const top = railHeight(def, p.pos);
+    box(2.2, top - 1.4, 1.8, top - 1.9); // into the ground, wherever that is
+    box(3.4 + 2 * half, 0.6, 1.8, top - 1.55);
   }
-  for (const side of [1, -1] as const) stretch((o) => railEnd(map, side, o), true);
   add(root as THREE.Group, mergeGeometries(beds)!, std({ color: '#7b766d', roughness: 1 }));
   add(root, mergeGeometries(rails)!, std({ color: '#8b8d91', metalness: 0.8, roughness: 0.35 }));
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, at: THREE.Matrix4[], cast: boolean) => {
@@ -195,14 +208,17 @@ export function buildRailway(map: MapDef, net: RoadNetwork, shadows: boolean): T
   for (const h of heaps.values()) add(root, mergeGeometries(h)!, brown);
   inst(new THREE.CylinderGeometry(0.1, 0.12, 7, 7).translate(0, 3.5, 0), std({ color: wires ? '#9a9c98' : '#6d6458' }), posts, shadows);
   const paint = std({ color: '#dfe3e2', metalness: 0.3, roughness: 0.5 });
-  add(root, mergeGeometries(fences)!, paint);
-  inst(new THREE.BoxGeometry(0.06, 1.1, 0.06), paint, stakes, false);
+  if (fences.length) add(root, mergeGeometries(fences)!, paint);
+  if (stakes.length) inst(new THREE.BoxGeometry(0.06, 1.1, 0.06), paint, stakes, false);
+  if (deck) add(root, mergeGeometries(slabs)!, std({ color: '#a9a79f', roughness: 0.95 }), shadows);
   if (wires) add(root, mergeGeometries(lines)!, std({ color: '#2c2f33' }));
   // River bridges: steel girders either side of the track.
-  for (const v of net.rivers) {
-    if (v.def.axis !== 'z') continue;
-    for (const z of def.lines) for (const o of [-1.9 - half, 1.9 + half]) add(root, new THREE.BoxGeometry(v.def.width + 4, 1.1, 0.25).translate(v.def.at, 0.45, z + o), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
+  if (!deck) for (const v of net.rivers) for (const { q } of railCuts([def], v.def.axis, v.def.at)) for (const o of [-1.9 - half, 1.9 + half]) {
+    const [w, l, x, z] = v.def.axis === 'z' ? [v.def.width + 4, 0.25, v.def.at, q + o] : [0.25, v.def.width + 4, q + o, v.def.at];
+    if (x > v.minX - 1 && x < v.maxX + 1 && z > v.minZ - 1 && z < v.maxZ + 1) add(root, new THREE.BoxGeometry(w, 1.1, l).translate(x, 0.45, z), std({ color: '#7a2f24', metalness: 0.3 }), shadows);
   }
+  // shape-land.mjs leaves everything named so at its height: the rails stay level over the hills.
+  if (deck) root.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).name = 'viaduct'; });
   return root;
 }
 
@@ -304,8 +320,8 @@ export function citySkyline(map: MapDef): THREE.InstancedMesh {
     const r = base + 25 + rng.range(0, 210);
     const h = rng.range(25, 130) + (rng.chance(0.15) ? 70 : 0);
     const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
-    // Not where the railway turns round.
-    const onLine = !!map.railway && x > b.min.x - map.railway.out - 34 && x < b.max.x + map.railway.out + 34 && z > map.railway.lines[0] - 34 && z < map.railway.lines[1] + 34;
+    // Not where a railway turns round.
+    const onLine = toRail(allRails(map), { x, z }) < 36;
     im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, onLine ? -400 : -1, z), new THREE.Quaternion(), new THREE.Vector3(rng.range(18, 42), h, rng.range(18, 42))));
     im.setColorAt(i, c.set(rng.pick(['#8fa1b0', '#9fb0bd', '#7f909f', '#adb8bf', '#94a3a8'])));
   }
@@ -318,8 +334,8 @@ export function citySkyline(map: MapDef): THREE.InstancedMesh {
 /** 山: wooded foothills with higher ridges behind them, all round the map; the rivers come out between them. */
 export function buildMountains(map: MapDef): THREE.Mesh {
   const rng = new SeededRandom(map.dressingSeed + 5);
-  // The hills begin behind the bends of the railway.
-  const room = map.railway ? map.railway.out + 6 : 0;
+  // The hills begin behind the bends of the railways.
+  const room = map.railways ? railOut(map) + 6 : 0;
   const min = { x: map.bounds.min.x - room, z: map.bounds.min.z };
   const max = { x: map.bounds.max.x + room, z: map.bounds.max.z };
   const parts: THREE.BufferGeometry[] = [];

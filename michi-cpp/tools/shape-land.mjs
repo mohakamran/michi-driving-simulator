@@ -66,6 +66,7 @@ function shape(place) {
   let cut = 0, lifted = 0;
   const far = new Set(head.mats.flatMap((m, i) => (m.vertexColors && m.roughness === 1 && !m.map ? [i] : [])));
   for (const m of head.meshes) {
+    if (head.mats[m.mats[0]].name === 'viaduct') continue; // level, high above the land
     if (m.count !== undefined) {
       const a = Float32Array.from(F(m.inst, m.count * 16));
       let any = false;

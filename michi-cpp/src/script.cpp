@@ -6,7 +6,7 @@
 
 /** key words of a test script */
 static Key word(const std::string &s) {
-  static const std::unordered_map<std::string, Key> M = {{"up", Key::Up}, {"down", Key::Down}, {"left", Key::Left}, {"right", Key::Right}, {"hand", Key::Hand}, {"lookl", Key::LookL}, {"lookr", Key::LookR}, {"lookb", Key::LookB}, {"horn", Key::Horn}, {"shift", Key::Shift}, {"q", Key::IndL}, {"e", Key::IndR}, {"lights", Key::Lights}, {"high", Key::High}, {"c", Key::Camera}, {"r", Key::Reset}, {"f", Key::Leave}, {"i", Key::Ignition}, {"esc", Key::Pause}, {"enter", Key::Enter}, {"t", Key::Time}, {"y", Key::Weather}, {"h", Key::Help}, {"rev", Key::Reverse}, {"o", Key::BackCam}, {"j", Key::Job}, {"next", Key::Next}, {"prev", Key::Prev}};
+  static const std::unordered_map<std::string, Key> M = {{"up", Key::Up}, {"down", Key::Down}, {"left", Key::Left}, {"right", Key::Right}, {"hand", Key::Hand}, {"lookl", Key::LookL}, {"lookr", Key::LookR}, {"lookb", Key::LookB}, {"horn", Key::Horn}, {"shift", Key::Shift}, {"q", Key::IndL}, {"e", Key::IndR}, {"lights", Key::Lights}, {"high", Key::High}, {"c", Key::Camera}, {"m", Key::Map}, {"r", Key::Reset}, {"f", Key::Leave}, {"i", Key::Ignition}, {"esc", Key::Pause}, {"enter", Key::Enter}, {"t", Key::Time}, {"y", Key::Weather}, {"h", Key::Help}, {"rev", Key::Reverse}, {"o", Key::BackCam}, {"j", Key::Job}, {"next", Key::Next}, {"prev", Key::Prev}};
   auto i = M.find(s);
   if (i == M.end()) fprintf(stderr, "unknown key %s\n", s.c_str()), exit(2);
   return i->second;
@@ -38,6 +38,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     else if (a == "shot") game.shot = b, run(dt);
     else if (a == "cam") game.setCamera(atoi(b.c_str())), run(.6);
     else if (a == "lesson") game.startDrive(atoi(b.c_str()));
+    else if (a == "type") game.type(b);
     else if (a == "page") game.openPage(atoi(b.c_str()), atoi(v.c_str()));
     else if (a == "set") {
       auto &S = game.set;
@@ -54,6 +55,9 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       else if (b == "manual") S.manual = x;
       else if (b == "place") S.place = x;
       else if (b == "bare") game.bare = x;
+      else if (b == "research") S.research = x;
+      else if (b == "rate") S.rate = x;
+      else if (b == "same") S.same = x;
     } else if (a == "eye") { // look from x y z towards x y z; alone: your own view again
       std::string r[4];
       for (auto &x : r) q >> x;
@@ -108,7 +112,10 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       for (auto &c : R.crossings) if (c.real && (!best || dist(c.c, d.car.pos) < dist(best->c, d.car.pos))) best = &c;
       if (best) {
         auto &t = R.trains[v.empty() ? 0 : (size_t)atoi(v.c_str()) % R.trains.size()];
-        t.v = R.top, t.s = t.prev = std::fmod(best->at[t.track] - best->walk - atof(b.c_str()) * R.top + 2 * R.tracks[(size_t)t.track].length, R.tracks[(size_t)t.track].length);
+        auto &k = R.tracks[(size_t)t.track];
+        // On a viaduct: this many seconds away from the place where it passes you.
+        double at = k.line == best->line ? best->at[k.side] - best->walk : k.near(d.car.pos);
+        t.v = R.line(t).top, t.s = t.prev = std::fmod(at - atof(b.c_str()) * t.v + 2 * k.length, k.length);
       }
     } else if (a == "fleet") { // these trains instead: numbers of Railway::liveries()
       auto &R = game.drive()->railway;

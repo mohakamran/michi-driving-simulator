@@ -13,7 +13,7 @@
 </div>
 
 Four Japanese worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.
-Trains with closing level crossings, police, flyovers, jobs and all kinds of weather. Free and open source.
+Shinkansen and local trains, level crossings that close, police, flyovers, jobs and all kinds of weather. Free and open source.
 
 | | |
 | --- | --- |
@@ -31,11 +31,13 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Four maps** | Driving school, town, countryside with a mountain road, and a big city with six-lane avenues, flyovers and slopes |
 | **20 vehicles** | 12 cars, 4 motorbikes and scooters, 4 bicycles, each with its own weight, tyre grip, dashboard and engine sound |
 | **Lessons** | 22 lessons in the order of a Japanese driving school, 15 challenges, a speaking instructor and questions as in the written test |
-| **Trains** | A railway loops round every map, with trains of many colours and lengths: bells ring, barriers close, everybody waits |
-| **Junctions** | Signals with arrows, and scramble crossings where all walkers go together |
+| **Trains** | Three railway loops of different shape, six tracks, joined by connecting tracks, on every map, with trains that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train, freight. On the ground, bells ring and solid barriers close; in the town and the city some lines run on bridges above the road |
+| **Junctions** | 113 junctions with signals, 50 of them with green arrows (← ↑ →) under the lamps, and scramble crossings where all walkers go together |
+| **Accidents** | Most crashes damage your vehicle. A train, or a crash at a speed nobody survives, ends in black, with what you can learn from it |
 | **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |
-| **On foot** | Stop, get out and walk. Then the rules for pedestrians apply |
+| **On foot** | Stop, get out and walk. Then the rules for pedestrians apply. Press the button at a crossing (E) and the signal lets you go sooner |
+| **Research** | Switch on “Collect data” and each drive or walk is saved as CSV (125 columns, up to 60 lines a second) and as a PDF report with advice: [how it works](https://michi-driving-sim.vercel.app/docs#research), [add your own columns](https://michi-driving-sim.vercel.app/developers#data) |
 | **Jobs** | Passengers, parcels and medicine for money; paint for your car |
 | **Weather** | Five times of day; clear, rain, fog and snow |
 | **Controls** | Keyboard, game controller, or steering wheel with pedals |
@@ -47,14 +49,40 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 
 | Download | Needs |
 | --- | --- |
-| [**MICHI-Setup.exe**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Setup.exe) (about 110 MB) | Windows 10 or 11, 64-bit |
-| [**MICHI-Mac.dmg**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Mac.dmg) (about 165 MB) | A Mac with Apple silicon (M1 or newer), macOS 13 or later |
+| [**MICHI-Setup.exe**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Setup.exe) (about 110 MB) | Any PC with Windows 10 or 11 (64-bit) and 8 GB of memory |
+| [**MICHI-Mac.dmg**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Mac.dmg) (about 175 MB) | Any Mac with macOS 11 Big Sur or newer and 8 GB of memory, Intel or Apple chip |
 
 Free, without an account, and without internet while you play. The [Download page](https://michi-driving-sim.vercel.app/downloads)
 shows how to install it step by step, also when Windows or macOS warns about a new program. Not yet tried on many Windows
 computers: please [report problems](https://github.com/mohakamran/michi-driving-simulator/issues).
 
-Code and how to build it: [michi-cpp](michi-cpp/README.md). How one change reaches every version: [docs/ONE-PRODUCT.md](docs/ONE-PRODUCT.md).
+## Get the code
+
+Everything is in this one repository: **the game** (`michi-cpp`, C++) and **the website** (`frontend`).
+
+| You want | Do this |
+| --- | --- |
+| To play | Use the downloads above. You do not need the code |
+| Everything: game and website | **Code → Download ZIP** at the top of this page, or `git clone https://github.com/mohakamran/michi-driving-simulator.git` |
+| Only the game | The three lines below. They leave out the website |
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/mohakamran/michi-driving-simulator.git
+cd michi-driving-simulator
+git sparse-checkout set michi-cpp
+```
+
+The maps, models and voices are too big for Git. One command fetches them together with the two libraries (Filament and
+Dear ImGui), and two more build and pack the game. On a Mac:
+
+```bash
+cd michi-cpp
+tools/setup.sh && ./build.sh && mac/package.sh
+open dist/MICHI.app
+```
+
+On Windows, with what to install first: [step by step](https://michi-driving-sim.vercel.app/install). How to change the game, with
+a first example: [for developers](https://michi-driving-sim.vercel.app/developers).
 
 ## Controls
 
@@ -62,24 +90,22 @@ Code and how to build it: [michi-cpp](michi-cpp/README.md). How one change reach
 | --- | --- |
 | W / S (↑ / ↓) | Accelerate / brake; when stopped, hold S to reverse |
 | A / D (← / →) | Steer |
-| Q / E | Signal left / right |
+| Q / E | Signal left / right; on foot, E presses the button at a crossing |
 | L / K / U | Headlights · high beam · horn or bell |
 | Z / X / G | Look left / right / behind |
 | C / O | Camera (11 views) · back camera |
 | Space · , / . | Parking brake · gear down / up |
 | F · J | Get out or in (at 0 km/h) · take a job |
 | T / Y | Time of day / weather in a free drive |
-| M · N · H · Esc | Map · mute · all keys · menu |
+| M · N · H · Esc | Big map · mute · all keys · menu |
 
 ## What is where
 
 | Folder | Holds |
 | --- | --- |
 | [`michi-cpp`](michi-cpp/README.md) | The game, its tests, and the workshop that builds the maps and models |
-| `frontend` | The website: guide, rules, downloads. There is no game in it |
+| `frontend` | The website: guide, rules, downloads. There is no game in it, and the game does not need it |
 | [`docs`](docs/ARCHITECTURE.md) | How the game is designed, and [how one change reaches every version](docs/ONE-PRODUCT.md) |
-
-Build it yourself: [step by step](https://michi-driving-sim.vercel.app/install) · [for developers](https://michi-driving-sim.vercel.app/developers)
 
 ## Notes
 

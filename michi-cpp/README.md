@@ -5,7 +5,8 @@ One code for Mac and Windows. How a change reaches both: `../docs/ONE-PRODUCT.md
 
 ## Play
 
-Open `dist/MICHI.app`. It needs macOS 13 or later and a Mac with Apple silicon.
+Get the finished game from the [download page](https://michi-driving-sim.vercel.app/downloads): for Windows 10 and 11, and for every Mac
+with macOS 11 or newer. Or build it yourself, as described below.
 
 | Key | Does |
 | --- | --- |
@@ -13,7 +14,8 @@ Open `dist/MICHI.app`. It needs macOS 13 or later and a Mac with Apple silicon.
 | Space | Parking brake |
 | Q / E | Turn signals |
 | Z / X / G | Look left, right, behind |
-| C | Change camera (11 views) |
+| C | Change camera (11 views; on foot: from behind or your own eyes) |
+| E on foot | Press the button at a crossing |
 | F | Get out or in (only at 0 km/h) |
 | O | Back camera with guide lines |
 | J | Take or give up a job |
@@ -37,23 +39,47 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - Kerbs you feel, bend markers on the S-curve, roadworks with cones and barriers you can knock over
 - 20 vehicles: 12 cars and 8 two-wheelers, right- or left-hand drive, automatic or manual
 - Clear, rain, fog and snow; five times of day; traffic and pedestrians from none to many
-- Trains on every map, always running round closed loops, in many colours and lengths, with level crossings that ring, close and open again
+- Three or more railway loops of different shape on every map, that never cross each other and are joined by connecting tracks, with trains that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train and freight; level crossings that ring, close and open again, with bars that stop a slow car and break when hit fast; viaducts in the town and the city
+- A big map of the whole area with you on it: M
+- A fatal accident (a train, or a crash at a speed nobody survives) turns the picture black, says what to learn from it, and starts again; other crashes damage the vehicle
+- Push buttons at crossings with signals: E at the kerb; other people press them too, and green comes sooner
+- Research data (Options › Research data): each drive or walk as CSV with 125 columns and as a PDF report. Files in `MICHI Data` in your home folder; columns in `src/sim/research.cpp`
 - Police in the town, countryside and city: they chase you after a serious accident; an arrest ends the game
-- Signals with arrows, and scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
+- 50 of the 113 junctions with signals have green arrows (← ↑ →) under the lamps; scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
 - Tyre grip, weight and steering of each vehicle; Japanese rules, points and fines for each class of vehicle
 - English and Japanese
 
 ## Build it yourself
 
-1. Install the Xcode Command Line Tools, CMake and Ninja.
-2. Unpack [Filament 1.82.0 for Mac](https://github.com/google/filament/releases/tag/v1.82.0) into `third_party/filament`
-   and [Dear ImGui 1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.92.5) into `third_party/imgui`.
-3. `tools/get-assets.sh` fetches the maps, models, skies and voices (about 140 MB).
-4. `./build.sh`, then `mac/package.sh`.
+**Mac.** Install the tools once, then three commands. `tools/setup.sh` fetches Filament 1.82.0, Dear ImGui 1.92.5 and the maps,
+models, skies and voices; it skips what is already there.
 
-On Windows: the Windows package of Filament, Visual Studio 2022 with clang, then the build commands in
-`../.github/workflows/game.yml`. You need no Windows computer to change the game: GitHub builds and plays
-the Windows game. `../release.sh` publishes both games in one command (see [One product](../docs/ONE-PRODUCT.md)).
+```bash
+xcode-select --install
+brew install cmake ninja
+tools/setup.sh && ./build.sh && mac/package.sh
+open dist/MICHI.app
+```
+
+This makes a game for Macs with an Apple chip. For one file that runs on Intel Macs too: `tools/filament-intel.sh` once, then
+`./build.sh both` and `mac/package.sh`.
+
+**Windows.** Install [Git](https://git-scm.com), [Python 3](https://www.python.org) and Visual Studio 2022 with “Desktop development with C++”
+and “C++ Clang tools for Windows” (CMake and Ninja come with it). Then, in Git Bash:
+
+```bash
+tools/setup.sh
+```
+
+and in the Command Prompt, in the same folder:
+
+```bat
+windows\build.bat
+dist\MICHI\MICHI.exe
+```
+
+You need no Windows computer to change the game: GitHub builds and plays the Windows game. `../release.sh` publishes both games in
+one command (see [One product](../docs/ONE-PRODUCT.md)).
 
 | Folder | Holds |
 | --- | --- |
@@ -63,6 +89,8 @@ the Windows game. `../release.sh` publishes both games in one command (see [One 
 | `tools/logo` | Makes the badge and name (`logo.html` in a browser) |
 | `assets` | Map, models, surfaces, skies, voices |
 | `workshop` | Builds the maps, models and lessons in TypeScript; it runs only while exporting (`npm install`, `npx vite`) |
+| `tools/setup.sh` | Fetches the libraries and the maps, models, skies and voices |
+| `tools/filament-intel.sh` | Builds the graphics engine for Intel Macs |
 | `tools/export.mjs` | Makes `assets/data` from the workshop |
 | `tools/shape-land.mjs` | Puts hills, slopes and bridges into the picture of the map |
 | `tools/site-data.mjs` | Writes the website's tables of vehicles, maps, lessons and rules |

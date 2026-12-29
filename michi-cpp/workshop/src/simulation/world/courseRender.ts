@@ -1,4 +1,4 @@
-import { onRailway, railHalf } from './railway';
+import { railHalf, railwayAt } from './railway';
 import * as THREE from 'three';
 import type { MapDef } from '../maps/types';
 import { CURB_HEIGHT, type RoadNetwork } from '../maps/RoadNetwork';
@@ -162,7 +162,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
   for (const rc of map.railCrossings ?? []) {
     const r = net.road(rc.roadId);
     const c = { x: r.fullStart.x + r.dir.x * rc.s, z: r.fullStart.z + r.dir.z * rc.s };
-    const real = onRailway(map, r, rc.s);
+    const real = railwayAt(map, r, rc.s);
     const across = { x: r.left.x, z: r.left.z };
     const along = r.dir;
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), std({ color: '#2b2c2e', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -173,7 +173,7 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
     root.add(panel);
     const railMat = std({ color: '#7d7f83', metalness: 0.8, roughness: 0.35 });
     const yaw = Math.atan2(across.x, across.z);
-    const half = real ? railHalf(map.railway!) : 0;
+    const half = real ? railHalf(real) : 0;
     const offs = (half ? [-half, half] : [0]).flatMap((m) => [m - 0.53, m + 0.53]);
     const at = (t: number, o: number, y: number) => new THREE.Vector3(c.x + across.x * t + along.x * o, y, c.z + across.z * t + along.z * o);
     // Rails across the road: flush with the crossing panel. The open track is drawn by buildRailway; the practice crossing
@@ -183,6 +183,20 @@ export function buildCourse(map: MapDef, net: RoadNetwork, props: Prop[], shadow
       rail.position.copy(at(0, o, 0.045)); // just above the panel, or the road hides it
       rail.rotation.y = yaw;
       root.add(rail);
+    }
+    // 模擬踏切: the practice track goes a little way past the pavements and ends at a buffer stop (車止め), as at real driving schools.
+    if (!real) for (const side of [-1, 1]) {
+      const from = r.halfWidth + r.def.sidewalkWidth + 0.2;
+      const box = (w: number, h: number, l: number, t: number, o: number, y: number, color: string) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), std({ color, roughness: 0.8 }));
+        m.position.copy(at(side * t, o, y));
+        m.rotation.y = yaw;
+        root.add(m);
+      };
+      box(3, 0.2, 3.4, from + 1.7, 0, 0.09, '#7b766d');
+      for (let k = 0; k < 4; k++) box(2, 0.05, 0.22, from + 0.5 + k * 0.7, 0, 0.19, '#5a4a3a');
+      for (const o of offs) box(0.08, 0.09, 2.9, from + 1.45, o, 0.235, '#8b8d91'), box(0.16, 0.9, 0.16, from + 2.9, o, 0.6, '#6d6458');
+      box(1.9, 0.32, 0.2, from + 2.75, 0, 0.92, '#c8372d');
     }
     // Where the pavements cross the line: a raised deck with the rails let into it.
     for (const side of [-1, 1]) {

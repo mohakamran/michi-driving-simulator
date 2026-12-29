@@ -121,7 +121,7 @@ export function ControlsPage() {
     ['C', t('Change camera (11 views): driver or rider, chase, far, bonnet, kerb side, back seat and more', '視点の切替（11種類）：運転席・ライダー、後方、遠景、ボンネット、歩道側、後部座席など')],
   ];
   const other: Row[] = [
-    ['M', t('Enlarge / shrink the map', '地図の拡大 / 縮小')],
+    ['M', t('Open the big map: where you are and everything around (E / Q zoom)', '大きな地図を開く：現在地とまわりのようす（E / Qで拡大・縮小）')],
     ['T · Y', t('Time of day / weather (free practice)', '時間帯 / 天気の切替（自由練習）')],
     ['J', t('Take or give up a job', '仕事を受ける・やめる')],
     ['F12', t('Take a picture (Pictures › MICHI)', '写真をとる（ピクチャ › MICHI）')],

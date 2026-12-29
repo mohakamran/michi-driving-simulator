@@ -135,13 +135,14 @@ export class LaneGraph {
           } else {
             const ctrl = lineIntersection(p0, inDir, p1, outDir) ?? scale(add(p0, p1), 0.5);
             pts = [];
+            // Turning right, drivers pass well inside the centre, so that two who face each other can turn at the same time.
+            const h = turn === 'right' ? 0.5 : 2 / 3;
+            const [c0, c1] = [p0, p1].map((p) => add(p, scale({ x: ctrl.x - p.x, z: ctrl.z - p.z }, h)));
             for (let i = 0; i <= 12; i++) {
               const t = i / 12;
               const u = 1 - t;
-              pts.push({
-                x: u * u * p0.x + 2 * u * t * ctrl.x + t * t * p1.x,
-                z: u * u * p0.z + 2 * u * t * ctrl.z + t * t * p1.z,
-              });
+              const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+              pts.push({ x: a * p0.x + b * c0.x + c * c1.x + d * p1.x, z: a * p0.z + b * c0.z + c * c1.z + d * p1.z });
             }
           }
           const c: PathElement = {
@@ -169,7 +170,7 @@ export class LaneGraph {
       for (const a of created) {
         for (const b of created) {
           if (a === b || a.fromLane === b.fromLane) continue;
-          if (a.toLane === b.toLane || polylinesIntersect(a, b)) a.conflicts.push(b.id);
+          if (a.toLane === b.toLane || polylinesIntersect(a, b) || (a.turn === 'right' && b.turn === 'right' && gap(a, b) < 3.4)) a.conflicts.push(b.id);
         }
       }
       // Priority: stop-controlled arms yield to everyone; right turns yield to
@@ -197,6 +198,9 @@ export class LaneGraph {
     return this.elements[id];
   }
 }
+
+/** The least distance between two paths. */
+const gap = (a: PathElement, b: PathElement): number => Math.min(...a.points.flatMap((p) => b.points.map((q) => Math.hypot(p.x - q.x, p.z - q.z))));
 
 function dirOf(l: PathElement): Vec2 {
   const a = l.points[0];

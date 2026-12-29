@@ -20,6 +20,7 @@ struct Sound {
   void init(const std::string &assets);
   void update(const Frame &f, float volume, bool engine, bool effects);
   void impact(float v);
+  void fatal(float v, bool train); // the crash that ends it: metal and glass, ringing ears, a heart that stops, an ambulance far away
   void kerb(float v); // wheels over a kerb
   void logo(); // the sound of MICHI: three plucked notes, a drum and a bell
   void click(int kind); // 0 move, 1 choose, 2 good, 3 bad, 4 instructor, 5 too fast, 6 money, 7 work on offer

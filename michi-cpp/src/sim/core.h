@@ -140,6 +140,13 @@ struct Signal {
   double timeToChange(int group, double t) const;
   bool pending(double t) const { return cycleStart >= 0 && t < cycleStart + 21; }
   bool request(double t);
+  /** 歩行者用押ボタン: whoever presses it gets green sooner. At a junction the cars' green that is in the way ends early, but
+      never before they have had a fair share of it. */
+  int wanted = 0; // who has pressed and is waiting: 1 << group
+  double offset0 = 0; // as the map gives it; offset itself moves when a green ends early
+  bool press(int group, double t);
+  void serve(double t); // called all the time while somebody waits
+  void reset() { cycleStart = -1, carGreenSince = -INF, requests = wanted = 0, offset = offset0; }
 };
 
 // ── The road map ───────────────────────────────────────────────────────────

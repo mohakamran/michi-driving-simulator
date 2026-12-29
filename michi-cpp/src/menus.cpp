@@ -282,14 +282,14 @@ void Game::menuOptions() {
   ui::page(50 + tab);
   backdrop(700, t("OPTIONS", "設定"), t("Everything is kept for next time", "設定は次回も使われます"));
   float x = 50, y = 200, w = 640, s = 54;
-  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}}, tab);
+  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}, {Ic::Gauge, t("Research data", "研究データ")}}, tab);
   auto on = L({"Off", "On"}, {"オフ", "オン"});
   if (tab == 0) {
     if (choice(x, y, w, t("Language", "言語"), {"English", "日本語"}, set.ja, Ic::Globe)) ui::ja = set.ja;
     if (choice(x, y += s, w, t("Picture quality", "画質"), L({"Fast", "Good", "Best"}, {"軽い", "標準", "最高"}), set.quality, Ic::Screen)) G.setQuality(set.quality);
     if (choice(x, y += s, w, t("Full screen", "全画面"), L({"Window", "Full screen"}, {"ウインドウ", "全画面"}), set.fullscreen, Ic::Expand) && onFullscreen) onFullscreen(set.fullscreen);
     choice(x, y += s, w, t("Starting camera", "最初のカメラ"), L({"Chase", "Driver’s eye", "Passenger", "Back seat", "Bonnet", "Bumper", "Kerb side", "Far chase", "Drone", "Cinematic", "Overhead"}, {"追跡", "運転席", "助手席", "後部座席", "ボンネット", "バンパー", "歩道側", "遠い追跡", "ドローン", "シネマ", "真上"}), set.camera, Ic::Camera);
-    choice(x, y += s, w, t("Map while driving", "運転中の地図"), on, set.map, Ic::Map);
+    choice(x, y += s, w, t("Small map while driving", "運転中の小さな地図"), on, set.map, Ic::Map);
     slider(x, y += s, w, t("Width of the driver’s view", "運転席の視野の広さ"), set.wide, 0, 1, I(set.wide * 100) + "%", Ic::Mirror);
     choice(x, y += s, w, t("Show pictures per second", "FPS を表示"), on, set.fps, Ic::Gauge);
   } else if (tab == 1) {
@@ -322,6 +322,21 @@ void Game::menuOptions() {
     y += s + 6;
     if (button(x + 8, y, 624, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
     y += 14;
+  } else if (tab == 4) {
+    if (choice(x, y, w, t("Collect data", "データを記録"), on, set.research, Ic::Gauge) && !set.research) rec.reset();
+    if (set.research) {
+      choice(x, y += s, w, t("Lines per second in the CSV", "CSV の1秒あたりの行数"), {"1", "5", "10", "20", "60"}, set.rate, Ic::Clock);
+      choice(x, y += s, w, t("Traffic and events", "交通と出来事"), {t("Different each time", "毎回ちがう"), t("Same for everybody", "全員同じ")}, set.same, Ic::Route);
+      y += s + 8;
+      if (button(x + 8, y, 624, 54, t("Open the data folder", "データのフォルダーを開く"), TEAL, Ic::Map)) {
+        std::error_code ec;
+        std::filesystem::create_directories(dataDir(), ec), openFolder(dataDir());
+      }
+    }
+    y += s + 14;
+    y += text(body, 17, x + 6, y, rgb(0xd5def8), !set.research ? t("For research and teaching. When this is on, every drive and walk is recorded: speed, lane position, distance to others, signals, accidents and about 100 more columns. At the end the game asks for a name and saves a CSV for analysis, a PDF report, or both. While it is off, nothing is recorded or asked.", "研究や教育のための機能です。オンにすると、運転と歩行のすべてを記録します（速度、車線内の位置、ほかの車との距離、信号、事故など約110項目）。終わったときに名前を聞き、分析用の CSV、PDF レポート、または両方を保存します。オフの間は、記録も質問もしません。")
+        : t("Recording starts with your next drive. When it ends, type a name and choose CSV, PDF or both. The files stay on this computer; nothing is sent anywhere. Tell the people who drive that they are being recorded.\n\nThe folder also holds columns.txt: it explains every column, and a # in front of a name leaves that column out.", "次の運転から記録します。終わったら名前を入力し、CSV・PDF・両方から選びます。ファイルはこのパソコンの中だけに保存され、どこにも送信されません。運転する人には、記録することを伝えてください。\n\nフォルダーの columns.txt に全項目の説明があります。項目名の前に # を付けると、その項目を記録しません。"), 0, w - 12);
+    y += 10 - s;
   } else {
     tellRow(x, y, w, t("Warnings in free driving", "警告（自由走行）"), false);
     tellRow(x, y += s, w, t("Warnings in lessons", "警告（教習）"), true);
@@ -348,7 +363,7 @@ void Game::menuControls() {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"W", "↑"}, {"加速", "Accelerate"}}, {{"S", "↓"}, {"ブレーキ", "Brake"}}, {{"S", "↓"}, {"止まってから押し続けると後退", "Hold after stopping: reverse"}}, {{"A", "D", "←", "→"}, {"ハンドル", "Steer"}}, {{"Space"}, {"駐車ブレーキ", "Parking brake"}}, {{",", "."}, {"ギアを下げる・上げる", "Gear down · up"}}, {{"Backspace"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"Q"}, {"左の合図", "Signal left"}}, {{"E"}, {"右の合図", "Signal right"}}, {{"L"}, {"ライト", "Headlights"}}, {{"K"}, {"ハイビーム", "High beam"}}, {{"U"}, {"ホーン・ベル", "Horn or bell"}}}},
       {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"C"}, {"カメラを変える（11種類）", "Change the camera (11 views)"}}, {{"O"}, {"バックカメラ オン・オフ", "Back camera on / off"}}, {{"Z"}, {"左を見る", "Look left"}}, {{"X"}, {"右を見る", "Look right"}}, {{"G"}, {"後ろを見る", "Look behind"}}, {{"Mouse"}, {"ドラッグで見回す", "Drag to look around"}}}},
-      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"地図・消音", "Map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
+      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"大きな地図・消音", "Big map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"E"}, {"歩行中：信号の押ボタン", "On foot: push button of a signal"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
   static const std::vector<Block> PAD = {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"RT"}, {"加速", "Accelerate"}}, {{"LT"}, {"ブレーキ", "Brake"}}, {{"L stick"}, {"ハンドル", "Steer"}}, {{"A"}, {"駐車ブレーキ", "Parking brake"}}, {{"B"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"LB"}, {"左の合図", "Signal left"}}, {{"RB"}, {"右の合図", "Signal right"}}, {{"↑", "↓"}, {"ライト", "Headlights"}}}},
@@ -458,11 +473,59 @@ void Game::menuPause() {
   backdrop(480, t("PAUSED", "一時停止"), d->set.lesson ? ui::t(d->set.lesson->title) : t("Free drive", "自由走行"));
   float x = 56, y = 150, w0 = 400, hw = (w0 - 14) / 2;
   if (card(x, y, w0, 122, Ic::Play, t("CONTINUE", "続ける"), t("Back to the road", "運転に戻る"), TEAL, BLUE, true) || pad.back) return go(Screen::Drive);
-  if (card(x, y += 136, w0, 84, Ic::Restart, t("RESTART", "やり直す"), t("From the beginning", "はじめから"), GOLD, 0xff7a2a)) return startDrive(lesson);
-  if (lesson < 0) { if (card(x, y += 98, w0, 84, Ic::Flag, t("FINISH", "運転を終える"), t("See your result", "結果を見る"), RED, PINK)) return go(Screen::Results); }
+  if (card(x, y += 136, w0, 84, Ic::Restart, t("RESTART", "やり直す"), t("From the beginning", "はじめから"), GOLD, 0xff7a2a)) return leave([this] { startDrive(lesson); });
+  if (card(x, y += 98, w0, 84, Ic::Map, t("MAP", "地図"), t("Where you are, and everything around", "現在地とまわりのようす"), BLUE, TEAL)) return atlasZoom = 1, atlasPan = {}, go(Screen::Atlas);
+  if (lesson < 0) { if (card(x, y += 98, w0, 84, Ic::Flag, t("FINISH", "運転を終える"), t("See your result", "結果を見る"), RED, PINK)) return leave([this] { go(Screen::Results); }); }
   if (card(x, y += 98, hw, 84, Ic::Gear, t("OPTIONS", "設定"), t("Picture, sound", "画質・音"), VIOLET, 0xd355ff)) return go(Screen::Options);
   if (card(x + hw + 14, y, hw, 84, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) return go(Screen::Controls);
-  if (card(x, y += 98, w0, 84, Ic::Home, t("MAIN MENU", "メニューへ"), t("Leave this drive", "運転をやめる"), 0x7a4a5e, 0xb0627a)) sound.hush(), makeDrive(-1, true), go(Screen::Main);
+  if (card(x, y += 98, w0, 84, Ic::Home, t("MAIN MENU", "メニューへ"), t("Leave this drive", "運転をやめる"), 0x7a4a5e, 0xb0627a)) leave([this] { sound.hush(), makeDrive(-1, true), go(Screen::Main); });
+}
+/** Research data: whose drive was it, and what to keep of it. */
+void Game::menuData() {
+  ui::page(12, true);
+  if (!rec) return after ? after() : go(Screen::Main);
+  const float w = W / S, h = H / S, bw = 760, bh = 560, x = w / 2 - bw / 2, y = h / 2 - bh / 2;
+  dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .72f));
+  gradient(x, y, bw, bh, 0x111b4d, 0x2a1a5c, 22, .98f);
+  badge(Ic::Gauge, x + 62, y + 58, 27, TEAL, BLUE);
+  text(heavy, 34, x + 104, y + 24, IM_COL32_WHITE, t("SAVE YOUR DATA?", "データを保存しますか？"));
+  char b[160];
+  const int sec = (int)rec->time;
+  snprintf(b, sizeof b, t("%s: %d min %d s, %.2f km driven, %d rules broken", "%s：%d分%d秒、走行 %.2f km、違反 %d 件"), ui::t(rec->info.place).c_str(), sec / 60, sec % 60, rec->metres(*d) / 1000, (int)d->penalties.size());
+  text(body, 18, x + 105, y + 68, rgb(0xcfd9f7), b);
+  // The name: letters come through type()
+  text(bold, 18, x + 40, y + 116, rgb(MUTED), t("Name or participant number", "名前または参加者番号"));
+  panel(x + 40, y + 144, bw - 80, 58, 12, .9f, 0x070c26);
+  dl()->AddRect({(x + 40) * S, (y + 144) * S}, {(x + bw - 40) * S, (y + 202) * S}, rgb(TEAL), 12 * S, 0, 2.5f * S);
+  const std::string shown = who + composing;
+  if (shown.empty()) text(body, 23, x + 66, y + 157, rgb(0x6f7da8), t("Type here", "ここに入力"));
+  if (whoNew && !who.empty()) dl()->AddRectFilled({(x + 56) * S, (y + 154) * S}, {(x + 64) * S + size(bold, 25, who).x, (y + 192) * S}, rgb(BLUE, .55f), 5 * S);
+  text(bold, 25, x + 60, y + 155, IM_COL32_WHITE, shown);
+  if (std::fmod(uiClock, 1.) < .55) { const float cx = x * S + 62 * S + size(bold, 25, shown).x; dl()->AddRectFilled({cx, (y + 157) * S}, {cx + 2.5f * S, (y + 190) * S}, rgb(GOLD)); }
+  auto save = [&](bool csv, bool pdf) {
+    saveFailed = false, whoNew = false;
+    if (csv) { if (savedCsv = rec->csv(*d, who).filename().empty() ? "" : "CSV"; savedCsv.empty()) saveFailed = true; }
+    if (pdf) { if (savedPdf = rec->pdf(*d, who, ja).filename().empty() ? "" : "PDF"; savedPdf.empty()) saveFailed = true; }
+    if (!saveFailed) sound.click(2);
+  };
+  const float third = (bw - 80 - 28) / 3, by = y + 228;
+  if (card(x + 40, by, third, 116, Ic::Check, t("BOTH", "両方"), t("CSV and PDF", "CSV と PDF"), TEAL, BLUE, true)) save(true, true);
+  if (card(x + 54 + third, by, third, 116, Ic::Gauge, "CSV", t("All data, for analysis", "分析用の全データ"), VIOLET, 0xd355ff)) save(true, false);
+  if (card(x + 68 + third * 2, by, third, 116, Ic::Book, "PDF", t("Report with advice", "アドバイス付き"), RED, PINK)) save(false, true);
+  const bool any = !savedCsv.empty() || !savedPdf.empty();
+  const float ty = y + 364;
+  if (saveFailed) text(bold, 18, x + 42, ty, rgb(0xff8a7e), t("The file could not be written. Is it open in another program, or is the disk full?", "ファイルを保存できませんでした。ほかのソフトで開いているか、ディスクがいっぱいの可能性があります。"), 0, bw - 84);
+  else if (any) icon(Ic::Check, x + 54, ty + 12, 24, rgb(GREEN)), text(bold, 18, x + 76, ty, rgb(GREEN), (ja ? "保存しました：" : "Saved: ") + savedCsv + (!savedCsv.empty() && !savedPdf.empty() ? " + " : "") + savedPdf + (ja ? "（「MICHI Data」フォルダー）" : " in the folder “MICHI Data”"));
+  else text(body, 17, x + 42, ty, rgb(MUTED), t("The files stay on this computer, in the folder “MICHI Data”.", "ファイルはこのパソコンの「MICHI Data」フォルダーに保存されます。"), 0, bw - 84);
+  const float ly = y + bh - 118;
+  if (any && button(x + 40, ly, 300, 54, t("Open the folder", "フォルダーを開く"), TEAL, Ic::Map)) openFolder(dataDir());
+  if (button(x + bw - 340, ly, 300, 54, any ? t("Continue", "続ける") : t("Don’t save", "保存しない"), any ? BLUE : 0x5a6791, any ? Ic::Play : Ic::Cross)) {
+    rec.reset();
+    auto f = std::move(after);
+    return f();
+  }
+  if (fromPause) text(body, 15.5f, x + 42, y + bh - 42, rgb(MUTED), t("Esc: back to the drive", "Esc：運転に戻る"));
+  if (pad.back) goBack();
 }
 void Game::menuQuiz() {
   ui::page(9);
@@ -471,7 +534,7 @@ void Game::menuQuiz() {
   gradient(x, y, 760, 520, 0x111b4d, 0x2a1a5c, 22, .97f);
   if (quizAt >= (int)quiz.size()) {
     d->course.applyQuiz(quizWrong, (int)quiz.size());
-    return go(Screen::Results);
+    return leave([this] { go(Screen::Results); });
   }
   auto &q = quiz[(size_t)quizAt];
   text(bold, 19, x + 40, y + 26, rgb(GOLD), t("Question ", "学科問題 ") + I(quizAt + 1) + " / " + I(quiz.size()));
@@ -496,7 +559,7 @@ void Game::menuResults() {
   gradient(0, 0, w, h, 0x0f1846, 0x2b1656, 0, .82f);
   bool lessonRun = q.set.lesson, caught = q.police.state == sim::Police::Arrested, ok = lessonRun ? q.course.status == 1 && !q.ended() : !q.ended() && q.penalties.empty();
   slant(x - 14, y + 4, 540, 88, 20, ok ? TEAL : RED, ok ? BLUE : PINK);
-  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, caught ? t("ARRESTED", "逮捕されました") : q.runOver ? t("TRAIN ACCIDENT", "踏切事故") : q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
+  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, caught ? t("ARRESTED", "逮捕されました") : q.death == sim::Drive::Death::Train ? t("TRAIN ACCIDENT", "踏切事故") : q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
   if (lessonRun) {
     if (ok && !saved) {
       saved = true;
@@ -531,7 +594,7 @@ void Game::menuResults() {
     if (w > 1330) stat(Ic::Heart, t("Earned", "かせいだお金"), yen(paidTotal), GOLD);
     stat(Ic::Warn, t("Collisions", "衝突"), I(q.collisions), q.collisions ? RED : GREEN);
   }
-  if (!lessonRun && (caught || q.runOver)) {
+  if (!lessonRun && (caught || q.death == sim::Drive::Death::Train)) {
     text(heavy, 34, x + 560, y + 18, rgb(0xff8a7e), "GAME OVER");
     std::string s = caught ? ui::t(q.police.reason) + (ui::ja ? "。" : ". ") + ui::t(q.police.how) : t("Never enter once the bell rings. Trapped inside? Drive on through the barrier: it gives way.", "警報が鳴ったら入らない。閉じ込められたら、遮断棒を車で押して外に出ましょう。");
     text(body, 18, x + 560, y + 62, rgb(0xffd7d2), s, 0, w - x - 620);

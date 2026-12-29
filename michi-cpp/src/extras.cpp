@@ -138,10 +138,12 @@ void Extras::update(const sim::Drive &d, const sim::Map &map, float3 eye, double
     for (int side : {1, -1})
       for (int k : {1, -1}) {
         sim::Vec2 go = c.dir * side, p = c.c - go * c.reach + leftOf(go) * (k * (c.half + .6));
-        float open = (1 - (float)c.arm[k < 0]) * 1.48f, y = (float)d.railway.y + .15f;
+        const auto &bar = c.bar[(side < 0 ? 2 : 0) + (k < 0)];
+        float open = (1 - (float)c.arm[k < 0]) * 1.48f - (bar.broken ? .16f : 0), swing = (float)(bar.swing * bar.way * k), y = (float)c.y + .15f;
+        if (bar.over) open = std::max(open, .3f); // it rests on the roof
         if (n >= arms.size()) break;
         G.show(arms[n], seen);
-        if (seen) G.setPose(arms[n], yawAt((float)p.x, y + .92f, (float)p.z, (float)sim::yawOf(go * -k)) * mat4f::translation(float3(0, 0, -.27f * k)) * mat4f::rotation(open, float3(0, 0, 1)) * mat4f::scaling(float3((float)c.half + .35f, 1, 1)));
+        if (seen) G.setPose(arms[n], yawAt((float)p.x, y + .92f, (float)p.z, (float)sim::yawOf(go * -k)) * mat4f::rotation(swing, float3(0, 1, 0)) * mat4f::translation(float3(0, 0, -.27f * k)) * mat4f::rotation(open, float3(0, 0, 1)) * mat4f::scaling(float3((float)c.half + .35f, 1, 1)));
         n++;
         if (k < 0) continue;
         for (float x : {-.32f, .32f}) {

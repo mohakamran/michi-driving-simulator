@@ -58,8 +58,8 @@ export const PAGES: Record<string, PageMeta> = {
     name: { en: 'Download', ja: 'ダウンロード' },
     title: { en: 'Free Download for Windows and Mac: Japan Driving Game | MICHI', ja: '無料ダウンロード（Windows・Mac）運転シミュレーター | MICHI' },
     description: {
-      en: 'Download MICHI, the free Japanese driving simulator game, for Windows 10 and 11 or a Mac with Apple silicon. System requirements and installation step by step.',
-      ja: '無料の運転シミュレーターゲームMICHIのダウンロード。Windows 10・11とAppleシリコン搭載Macに対応。動作環境とインストール方法を画像つきで説明します。',
+      en: 'Download MICHI, the free Japanese driving simulator game, for Windows 10 and 11 and for every Mac from macOS 11 on. Minimum requirements and installation step by step.',
+      ja: '無料の運転シミュレーターゲームMICHIのダウンロード。Windows 10・11とmacOS 11以降のMacに対応。動作環境とインストール方法を画像つきで説明します。',
     },
   },
   '/install': {
@@ -139,8 +139,15 @@ export const QUESTIONS: { q: Text; a: Text }[] = [
   {
     q: { en: 'Which computers does it run on?', ja: 'どのパソコンで動きますか？' },
     a: {
-      en: 'Windows 10 (1809 or later) and Windows 11, 64-bit, and Macs with Apple silicon (M1 or newer) on macOS 13 or later, with 8 GB of memory. There is no version for phones or tablets.',
-      ja: '64ビットのWindows 10（1809以降）・Windows 11と、macOS 13以降のAppleシリコン搭載Mac（M1以降）。メモリは8GB以上です。スマートフォンやタブレット版はありません。',
+      en: 'Windows 10 (1809 or later) and Windows 11, 64-bit, and any Mac with macOS 11 or later, with an Intel or an Apple chip. 8 GB of memory; built-in graphics are enough. There is no version for phones or tablets.',
+      ja: '64ビットのWindows 10（1809以降）・Windows 11と、macOS 11以降のMac（IntelでもAppleチップでも可）。メモリは8GB以上、グラフィックは内蔵で十分です。スマートフォンやタブレット版はありません。',
+    },
+  },
+  {
+    q: { en: 'Can I use MICHI for research?', ja: '研究に使えますか？' },
+    a: {
+      en: 'Yes. Switch on “Collect data” in the options and every drive or walk is recorded: more than 120 columns, up to 60 lines a second (speed, lane position, distance and time to the vehicle in front, signals, violations, accidents). At the end the game asks for a name and saves a CSV file, a PDF report, or both. The files stay on your computer, and developers can add columns of their own. The game has not been validated against real driving.',
+      ja: 'はい。設定で「データを記録」をオンにすると、運転や歩行が記録されます。120以上の列を毎秒最大60行（速度、車線内の位置、前の車との距離と時間、信号、違反、事故など）。終わると名前を聞き、CSVファイル・PDFレポート・その両方で保存します。ファイルはお使いのパソコンにだけ残り、開発者は列を追加できます。実際の運転との比較検証は行っていません。',
     },
   },
   {

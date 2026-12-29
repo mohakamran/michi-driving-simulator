@@ -164,6 +164,7 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
   const double half = a.length / 2;
   auto turnV = [&](const PathEl &c) { return c.bend ? std::max(p.turn, std::sqrt(1.8 * c.bend)) : p.turn; };
   double k = intensity, wf = weather == 1 ? 0.95 - 0.1 * k : weather == 3 ? 0.8 - 0.2 * k : weather == 2 ? 0.92 - 0.14 * k : 1;
+  // FIRST CHANGE: the speed a driver would like. p.speed is their character, about 1. Write `* 1.3` at the end, build and look.
   double v0 = el.limit * p.speed * wf;
   if (a.vmax) v0 = std::min(v0, a.vmax * (wf < 1 ? 0.9 : 1));
   if (!el.lane && el.turn) v0 = std::min(v0, turnV(el));
@@ -320,8 +321,8 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     double sc = el.side > 0 ? r.s : map->road(r.road)->length - r.s, d = sc - (r.width / 2 + 3) - a.s - half;
     if (d < -1) continue;
     bool shut = railway && r.ix < railway->crossings.size() && railway->crossings[r.ix].shut();
-    if (shut && d > -0.4 && (a.v < 1 || a.v * a.v / (2 * std::max(d, 0.1)) < 6)) a.railCleared = false, a.railTimer = 0;
-    if (a.railCleared) continue;
+    if (shut && d > -0.4 && (a.v < 1 || a.v * a.v / (2 * std::max(d, 0.1)) < 6)) a.railCleared = -1, a.railTimer = 0;
+    if (a.railCleared == (int)r.ix) continue;
     if (d < 2.5 && a.v < 0.3) {
       // Stop, look, listen; and go only when there is room for you on the other side
       double need = sc + r.width / 2 + a.length + 2;
@@ -335,7 +336,7 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
       if (shut || !room) a.railTimer = std::min(a.railTimer, 0.6);
       else a.railTimer += 1.0 / 120;
     }
-    if (a.railTimer > 1.5) a.railCleared = true, a.railTimer = 0;
+    if (a.railTimer > 1.5) a.railCleared = (int)r.ix, a.railTimer = 0;
     else line(std::max(d, 0.0));
   }
   for (int i = 0; i < ns; i++)
@@ -380,6 +381,13 @@ bool Traffic::blocked(const Agent &a, const PathEl &c, const Player *pl) {
     if (it != on.end())
       for (Agent *o : it->second)
         if (o != &a) return true;
+    // Two who may both go now: the one nearer to the junction first
+    const PathEl &from = map->lanes[(size_t)map->lanes[(size_t)id].fromLane];
+    if (auto w = on.find(from.id); w != on.end() && map->lanes[(size_t)a.el].lane)
+      for (Agent *o : w->second) {
+        const double mine = map->lanes[(size_t)a.el].length - a.s, his = from.length - o->s;
+        if (o->planned == id && his < 7 && o->v > 0.5 && (std::abs(his - mine) < 0.5 ? o->id < a.id : his < mine)) return true;
+      }
   }
   for (int id : c.yields) {
     const PathEl &src = map->lanes[(size_t)map->lanes[(size_t)id].fromLane];
@@ -434,7 +442,7 @@ void Traffic::integrate(Agent &a, double dt) {
     a.held = 0;
     if (el->lane) {
       a.planned = choose(*el, a);
-      a.stopCleared = a.railCleared = false;
+      a.stopCleared = false, a.railCleared = -1;
       a.stopTimer = a.railTimer = a.doors = 0;
       a.busServed = -1;
       a.yellow = 0;

@@ -31,6 +31,7 @@ struct Ped {
   Vec2 vel;
   double modeTime = 0, fall = 0, fallYaw = 0, blockedFor = 0;
   bool blocked = false, grave = false; // grave: does not get up; an ambulance comes later
+  bool pressed = false; // the button at the kerb, this time
   double talk = 0, faceYaw = 0, quiet = 0; // speaking to the player: time left, looking where; then silent for a while
   int line = 0; // 0 hello, 1 excuse me, 2 hey!, 3 thank you
   double mass() const { return kind == PedKind::Adult ? 70 : kind == PedKind::Teen ? 58 : kind == PedKind::Child ? 30 : 62; }

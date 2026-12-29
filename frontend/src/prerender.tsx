@@ -46,7 +46,7 @@ const game = (lang: Lang) => ({
   applicationCategory: 'GameApplication',
   genre: lang === 'ja' ? ['運転シミュレーター', 'ドライブゲーム', '教育'] : ['Driving simulator', 'Racing and driving', 'Educational'],
   gamePlatform: ['Windows', 'macOS'],
-  operatingSystem: 'Windows 10 (1809) or later, 64-bit; macOS 13 or later on Apple silicon',
+  operatingSystem: 'Windows 10 (1809) or later, 64-bit; macOS 11 or later, Intel or Apple chip',
   inLanguage: ['ja', 'en'],
   isAccessibleForFree: true,
   playMode: 'SinglePlayer',
@@ -162,7 +162,7 @@ write(
 > ${PAGES['/'].description.ja}
 
 - Type: free 3-D driving simulator game (無料の運転シミュレーターゲーム), single player, open source (MIT): ${REPO_URL}
-- Runs on: Windows 10 (1809 or later) and 11, 64-bit; macOS 13 or later on Apple silicon. Not on phones or tablets.
+- Runs on: Windows 10 (1809 or later) and 11, 64-bit; macOS 11 or later, Intel or Apple chip. Not on phones or tablets.
 - Languages: Japanese and English
 - Maps: ${MAPS.map((m) => `${m.name} (${m.nameJa})`).join('; ')}
 - Vehicles: ${VEHICLES.length} cars, motorbikes and bicycles

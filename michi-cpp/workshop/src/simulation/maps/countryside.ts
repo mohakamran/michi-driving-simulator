@@ -1,3 +1,4 @@
+import { withCrossings } from '../world/railway';
 import { flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 
@@ -27,11 +28,8 @@ const lane = (id: string, from: string, to: string, name: string): RoadDef => ({
   id, from, to, name, kind: 'residential', lanesPerDirection: 1, laneWidth: 2.6, shoulderWidth: 0.4, sidewalkWidth: 2.4, speedLimitKmh: 30, centreLine: 'none',
 });
 
-/** z of the single-track railway: south and north of the national road. */
-const RAIL_Z = 120;
-const RAIL_N = -100;
 
-export const COUNTRYSIDE_MAP: MapDef = {
+export const COUNTRYSIDE_MAP: MapDef = withCrossings({
   id: 'jp-country-01',
   style: 'country',
   name: 'Countryside (Midorisato)',
@@ -55,7 +53,17 @@ export const COUNTRYSIDE_MAP: MapDef = {
     { axis: 'x', at: -262, width: 9, from: -223, to: 359.5, name: 'Tanigawa Stream', nameJa: '谷川' },
   ],
   tunnels: [{ roadId: 'yama_2', s0: 170, s1: 290, nameJa: 'みどりトンネル' }],
-  railway: { lines: [RAIL_N, RAIL_Z], out: 95, radius: 70, rural: true, kmh: 60, trains: 2 },
+  // All on the ground: the main line round the valley (with the small Shinkansen that uses ordinary tracks, as in Akita), and
+  // two local lines inside it.
+  railways: [
+    { path: [[-460, -150], [590, -150], [590, 165], [-460, 165]], radius: 100, double: true, kmh: 72, trains: 2 },
+    { path: [[-400, -95], [-120, -95], [-80, -55], [-80, 100], [-340, 100], [-400, 40]], radius: 60, double: true, rural: true, kmh: 42, trains: 2 },
+    { path: [[235, -105], [505, -105], [540, -70], [540, 102], [260, 102], [200, 42], [200, -70]], radius: 42, double: true, rural: true, kmh: 45, trains: 2 },
+  ],
+  railLinks: [
+    { path: [[-145, -97], [-113.8, -97], [-78, -148], [-46.8, -148]], radius: 60, rural: true },
+    { path: [[252, -107], [224.8, -107], [188.9, -148], [161.7, -148]], radius: 60, rural: true },
+  ],
   villages: [
     { x: 0, z: 25, r: 78 },
     { x: 0, z: -200, r: 45 },
@@ -65,25 +73,25 @@ export const COUNTRYSIDE_MAP: MapDef = {
   intersections: [
     {
       id: 'B', position: { x: 0, z: 0 }, control: 'signal', signalGroupA: ['nat_ab', 'nat_bc'],
-      signalTiming: { greenA: 28, greenB: 14, yellow: 3, allRed: 2, offset: 0 }, crosswalks: true,
+      signalTiming: { greenA: 28, greenB: 14, yellow: 3, allRed: 2, offset: 0, rightArrow: 5, arrows: true }, crosswalks: true,
     },
-    signal('W', -300, 0, ['r_w1', 'r_w2'], 20, 14, 8),
-    signal('A', -160, 0, ['nat_w', 'nat_ab'], 26, 12, 14),
-    signal('C', 140, 0, ['nat_bc', 'nat_e'], 26, 12, 6),
-    signal('E', 300, 0, ['nat_e', 'nat_ee'], 24, 16, 20),
-    signal('EE', 430, 0, ['r_f2', 'r_f3'], 20, 14, 3),
+    signal('W', -300, 0, ['r_w1', 'r_w2'], 20, 14, 8, 5, { arrows: true }),
+    signal('A', -160, 0, ['nat_w', 'nat_ab'], 26, 12, 14, 5, { arrows: true }),
+    signal('C', 140, 0, ['nat_bc', 'nat_e'], 26, 12, 6, 5, { arrows: true }),
+    signal('E', 300, 0, ['nat_e', 'nat_ee'], 24, 16, 20, 5, { arrows: true }),
+    signal('EE', 430, 0, ['r_f2', 'r_f3'], 20, 14, 3, 5, { arrows: true }),
     flashing('NA', -160, -200, ['farm_a', 'r_m2']),
-    signal('NB', 0, -200, ['r_n2', 'r_n3'], 22, 12, 10),
+    signal('NB', 0, -200, ['r_n2', 'r_n3'], 22, 12, 10, 5, { arrows: true }),
     flashing('NC', 140, -200, ['farm_c2']),
-    signal('NE', 300, -200, ['r_n4', 'r_n5'], 20, 16, 17),
+    signal('NE', 300, -200, ['r_n4', 'r_n5'], 20, 16, 17, 5, { arrows: true }),
     signal('NEE', 430, -200, ['r_f1', 'r_f2'], 20, 12, 5),
     flashing('SA', -160, 200, ['farm_a2']),
-    signal('SB', 0, 200, ['r_s4', 'r_s2'], 22, 12, 1),
+    signal('SB', 0, 200, ['r_s4', 'r_s2'], 22, 12, 1, 5, { arrows: true }),
     flashing('SC', 140, 200, ['farm_c']),
     signal('SE', 300, 200, ['r_s3', 'r_s5'], 20, 14, 12),
     signal('NW', -300, -200, ['r_m1', 'r_w1'], 20, 14, 24),
-    signal('MA', -160, -330, ['yama_1', 'yama_2'], 22, 12, 7),
-    signal('ME', 300, -330, ['yama_2', 'yama_3'], 22, 12, 18),
+    signal('MA', -160, -330, ['yama_1', 'yama_2'], 22, 12, 7, 5, { arrows: true }),
+    signal('ME', 300, -330, ['yama_2', 'yama_3'], 22, 12, 18, 5, { arrows: true }),
     // Lonely bends: flashing yellow, take care.
     flashing('PW', -160, -440),
     flashing('PE', 300, -440),
@@ -132,15 +140,6 @@ export const COUNTRYSIDE_MAP: MapDef = {
     lane('vil_s', 'B', 'SB', 'Mura no Michi (village street)'),
     lane('farm_c', 'C', 'SC', 'Kajuen Lane (orchard road)'),
   ],
-  railCrossings: [
-    { id: 'rail_w', roadId: 'r_w2', s: RAIL_Z, width: 6 },
-    { id: 'rail_v', roadId: 'vil_s', s: RAIL_Z, width: 6 },
-    { id: 'rail_c', roadId: 'farm_c', s: RAIL_Z, width: 6 },
-    { id: 'rail_e', roadId: 'r_e2', s: RAIL_Z, width: 6 },
-    { id: 'rail_a', roadId: 'farm_a2', s: RAIL_Z, width: 6 },
-    { id: 'rail_f', roadId: 'r_f3', s: RAIL_Z, width: 6 },
-    ...['r_w1', 'farm_a', 'vil_n', 'farm_c2', 'r_e1', 'r_f2'].map((roadId, i) => ({ id: `north${i}`, roadId, s: RAIL_N + 200, width: 6 })),
-  ],
   midblockCrosswalks: [],
   reserved: [
     { id: 'michi_no_eki', min: { x: 20, z: 6.5 }, max: { x: 104, z: 62 } },
@@ -162,4 +161,4 @@ export const COUNTRYSIDE_MAP: MapDef = {
   ],
   spawn: { position: { x: -120, z: -1.625 }, yaw: Math.PI / 2 },
   dressingSeed: 20261225,
-};
+});

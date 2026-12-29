@@ -22,7 +22,7 @@ struct Agent {
   double stunned = 0, stopTimer = 0, held = 0; // held: how long it has stood behind somebody who is in its way
   bool stopCleared = false;
   int yellow = 0; // 0 none, 1 stop, 2 go
-  bool railCleared = false;
+  int railCleared = -1; // the level crossing that was looked at, and may be crossed
   double busServed = -1, doors = 0; // the stop a bus has served on this lane, and how long its doors have been open
   bool parked = false; // broken down at the kerb, hazard lights on
   int around = -1;     // the parked vehicle it is driving round

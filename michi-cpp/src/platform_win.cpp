@@ -1,6 +1,7 @@
 // Pictures (WIC), the instruments' canvas (GDI+) and the choice of graphics driver on Windows.
 #include "platform.h"
 #include <windows.h>
+#include <shellapi.h>
 #include <objidl.h>
 #include <algorithm>
 namespace Gdiplus { using std::max; using std::min; }
@@ -37,6 +38,7 @@ filament::Engine::Backend pickBackend() {
   if (create && list && destroy && create(&info, nullptr, &inst) == 0 && inst) list(inst, &n, nullptr), destroy(inst, nullptr);
   return n ? B::VULKAN : B::OPENGL;
 }
+void openFolder(const std::string &path) { ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 double memoryMB() {
   PROCESS_MEMORY_COUNTERS_EX c{};
   GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&c, sizeof c);

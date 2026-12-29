@@ -6,6 +6,7 @@
 #include "world.h"
 #include "extras.h"
 #include "special.h"
+#include "sim/research.h"
 #include "sim/wheel.h"
 
 /** The maps: the driving school and three places with public roads. */
@@ -22,12 +23,13 @@ struct Settings {
   int vehicle = 0, colour = 0, lhd = 0, manual = 0;
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
-  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, sprays = 0;
+  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, sprays = 0, research = 0, rate = 2, same = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
   void load(), save() const;
 };
 enum class Key { Up, Down, Left, Right, Hand, LookL, LookR, LookB, Horn, Shift, IndL, IndR, Lights, High, Camera, Reset, Reverse, GearUp, GearDown, Leave, Ignition, Map, Time, Weather, Pause, Enter, Mute, Help, Back, Prev, Next, Shot, BackCam, Job, Count };
 
+std::string dataDir(); // where research data is saved
 struct Game {
   Settings set;
   bool quit = false, bare = false; // bare: pictures without the display
@@ -53,11 +55,16 @@ struct Game {
   sim::Drive *drive() { return d.get(); }
   void setCamera(int c) { set.camera = c, snap = true; }
   void openPage(int p, int tab = 0);
+  /** Letters for the name on the page that saves research data; "\b" takes one away. */
+  bool typing() const { return screen == Screen::Data; }
+  void type(const std::string &letters);
+  std::string composing; // Japanese letters that are not finished yet
+  void askQuit(); // the window is being closed: first ask for the data, if there is any
   float fps = 60;
 
   void newTrains() { special.begin(*d); } // for the script
 private:
-  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel } screen = Screen::Main;
+  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas } screen = Screen::Main;
   std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
   size_t trailAt = 0;
   bool forwardClick = false;
@@ -81,6 +88,19 @@ private:
   struct Pay { int yen; sim::Say why; double at; } paid{0, {}, -99};
   int paidTotal = 0;
   int spray = 0;
+  // research data
+  std::unique_ptr<sim::Research> rec;
+  std::function<void()> after; // what comes once the data is saved or thrown away
+  std::string who, savedCsv, savedPdf;
+  bool whoNew = false, fromPause = false, saveFailed = false;
+  void leave(std::function<void()> then);
+  void record();
+  void menuData();
+  bool still() const { return screen == Screen::Paused || screen == Screen::Quiz || screen == Screen::Results || screen == Screen::Data || screen == Screen::Atlas; } // the drive stands still behind a page
+  struct Block { float3 lo, hi; };
+  std::vector<Block> blocks; // buildings, for the cameras outside
+  float room = 1;            // how far the camera may go back before it is inside a building
+  float3 clear(float3 from, float3 to, float dt);
   static int rankOf(int jobs);
   Me me;
   std::unique_ptr<sim::Drive> d;
@@ -142,12 +162,16 @@ private:
   void sounds();
   void updateWorld(float dt, float alpha);
   void actions(Key k);
-  static constexpr double AGAIN = 6; // seconds from the crash with a train to the new start
+  static constexpr double AGAIN = 10, BLACK = 1.5; // seconds from a fatal accident to the new start, and until everything is black
+  void drawDeath();
   void toast(const sim::Say &s, int tone);
   /** The instructor and the warnings about broken rules: 1 heard, 2 read, 3 both, 0 neither. Free driving and lessons are set apart. */
   int tells() const { return lesson >= 0 ? set.tellLesson : set.tellFree; }
   void drawHud();
   void drawMap(float cx, float cy, float r);
+  void menuAtlas(); // the whole map, with you on it
+  float atlasZoom = 1;
+  sim::Vec2 atlasPan;
   void tellRow(float x, float y, float w, const char *name, bool lessons);
   void menuMain(), menuLessons(), menuGarage(), menuSetup(), menuOptions(), menuControls(), menuCredits(), menuPause(), menuQuiz(), menuResults(), menuWheel(), drawLoading();
   void drawBack();

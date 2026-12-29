@@ -125,23 +125,33 @@ export interface CoursePieceDef {
 }
 
 /**
- * 環状線: a railway in a closed loop. It crosses the map from west to east at two z (add a railCrossing for each road it
- * meets there) and turns round outside the map, so it has no end. The land must be level under all of it.
+ * 環状線: every railway is a closed loop without an end, in any shape. A map can have as many as you like, but no two of
+ * them may meet or cross; `railLinks` join them. On the ground the land must be level under it, it meets roads at right angles on its straight
+ * stretches, and withCrossings() puts a level crossing at each of them. On a viaduct (`deck`) it passes over roads and slopes.
  */
 export interface RailwayDef {
-  /** z of the northern and of the southern stretch. */
-  lines: [number, number];
-  /** How far beyond the edge of the map the loop reaches, and the radius of its bends (m). */
-  out: number;
+  /** The corners of the loop as [x, z], clockwise on a map with north at the top. Corners may lie outside the map. */
+  path: [number, number][];
+  /** Radius of the bends (m), at least 40; smaller by itself where two corners are close together. */
   radius: number;
+  /** 高架: height of the rails on a viaduct (m above sea level, whatever the land does). None: on the ground. */
+  deck?: number;
   /** Two tracks side by side, the trains on them running opposite ways. */
   double?: boolean;
   /** No overhead wires and no fences: diesel railcars in the country. */
   rural?: boolean;
   kmh: number;
-  /** What may run here (see TRAINS in world/train.ts and `src/sim/train.cpp`), and how many trains at a time. */
+  /** How many trains at a time. */
   trains: number;
+  /** 連絡線: not a loop but a single track with two ends, each lying on the track of a loop. */
+  link?: boolean;
+  /** A link that comes down from its viaduct to the ground: it stays up for `after` metres and is down `before` metres from its end. */
+  ramp?: { after: number; before: number };
+  /** The way of a link as points, for the map in the game. */
+  line?: { x: number; z: number }[];
 }
+/** What a link needs: the way from track to track, and the height of its viaduct if it has one. */
+export type RailLinkDef = Pick<RailwayDef, 'path' | 'radius' | 'deck' | 'rural' | 'ramp' | 'line'>;
 
 /** Level crossing (踏切) across a road at arc length s from the road's `from` end. */
 export interface RailCrossingDef {
@@ -198,7 +208,9 @@ export interface MapDef {
   heavyShare?: number;
   /** Country maps: where houses stand (everything else is farmland). */
   villages?: { x: number; z: number; r: number }[];
-  railway?: RailwayDef;
+  railways?: RailwayDef[];
+  /** 連絡線: single tracks from loop to loop, so that all railways are one network. They meet no road on the ground. */
+  railLinks?: RailLinkDef[];
   /** Fenced campus area (school maps): blocks inside are not filled with houses. */
   campus?: { min: Vec2; max: Vec2 };
   coursePieces?: CoursePieceDef[];

@@ -1,3 +1,4 @@
+import { withCrossings } from '../world/railway';
 import { corner as cornerLights } from './junctions';
 import type { IntersectionDef, MapDef, RoadDef, RoadKind } from './types';
 
@@ -32,13 +33,14 @@ function road(id: string, name: string, from: string, to: string, kind: RoadKind
   };
 }
 
-/** 立体交差: at these junctions the street passes over Chūō-dōri instead of meeting it. */
-const OVER = new Set(['n21', 'n23']);
+/** 立体交差: at these junctions the street passes over the other one instead of meeting it: drive up and over. */
+const OVER = new Set(['n21', 'n23', 'n14', 'n34']);
 
 const roads: RoadDef[] = [];
 const intersections: IntersectionDef[] = [];
-/** The busiest crossing stops every car so that people can cross on all sides (歩車分離式); four others have ← ↑ → arrows. */
-const special = (id: string) => (id === 'n22' ? { rightArrow: 0, scramble: 22 } : ['n42', 'n24', 'n20', 'n62'].includes(id) ? { arrows: true } : {});
+/** The busiest crossing stops every car so that people can cross on all sides (歩車分離式); many others have ← ↑ → arrows. */
+const ARROWS = new Set(['n42', 'n24', 'n20', 'n62', 'n02', 'n04', 'n11', 'n31', 'n51', 'n12', 'n52', 'n33', 'n53', 'n54', 'n13', 'n25']);
+const special = (id: string) => (id === 'n22' ? { rightArrow: 0, scramble: 22 } : ARROWS.has(id) ? { arrows: true, rightArrow: 5 } : {});
 Z.forEach((z, zi) => {
   X.forEach((x, xi) => {
     if (xi + 1 < X.length) roads.push(road(`h${zi}${xi}`, Z_NAMES[zi], node(xi, zi), node(xi + 1, zi), kindOf(zi), zi === 2 ? 3 : zi % 2 ? 1 : 2));
@@ -74,11 +76,8 @@ for (const id of OVER) {
   intersections.splice(intersections.findIndex((i) => i.id === id), 1);
 }
 
-/** z of the railway: it crosses all seven avenues twice, between Minami-dōri and the canal and south of Kita-dōri. */
-const RAIL_Z = 230;
-const RAIL_N = -150;
 
-export const MEGA_CITY_MAP: MapDef = {
+export const MEGA_CITY_MAP: MapDef = withCrossings({
   id: 'jp-city-01',
   style: 'city',
   name: 'City centre (Minato Chuo)',
@@ -94,11 +93,16 @@ export const MEGA_CITY_MAP: MapDef = {
   bendRadius: 9,
   intersections,
   roads,
-  railway: { lines: [RAIL_N, RAIL_Z], out: 95, radius: 70, double: true, kmh: 62, trains: 3 },
-  railCrossings: X.flatMap((_, xi) => [
-    { id: `line${xi}`, roadId: `v${xi}4`, s: RAIL_Z - 200, width: 10 },
-    { id: `north${xi}`, roadId: `v${xi}0`, s: RAIL_N + 200, width: 10 },
-  ]),
+  // On the ground through the north; a ring on a viaduct round Mukōjima, and the Shinkansen on its viaduct in the south.
+  railways: [
+    { path: [[-385, -235], [625, -235], [625, -150], [-385, -150]], radius: 42, double: true, kmh: 46, trains: 3 },
+    { path: [[265, -50], [420, -50], [420, 150], [265, 150]], radius: 60, double: true, deck: 9, kmh: 60, trains: 2 },
+    { path: [[-280, 150], [180, 150], [180, 335], [-280, 335]], radius: 70, double: true, deck: 10.8, kmh: 85, trains: 2 },
+  ],
+  railLinks: [
+    { path: [[110, 148], [170, 148], [230, 152], [325, 152]], radius: 300, deck: 9.9 },
+    { path: [[360, -52], [627, -52], [627, -192]], radius: 60, deck: 9, ramp: { after: 145, before: 25 } },
+  ],
   midblockCrosswalks: [],
   reserved: [
     { id: 'station', min: { x: 14, z: 16 }, max: { x: 110, z: 74 } },
@@ -115,10 +119,10 @@ export const MEGA_CITY_MAP: MapDef = {
     { id: 'mukojima', name: 'Mukōjima district', nameJa: '向島', position: { x: 420, z: -98.375 }, roadId: 'h15' },
     { id: 'great_bridge', name: 'Minato Bridge', nameJa: 'みなと大橋', position: { x: 300, z: -8.125 }, roadId: 'h24' },
     { id: 'canal', name: 'Canal side', nameJa: '運河沿い', position: { x: 60, z: 298.375 }, roadId: 'h52' },
-    { id: 'line', name: 'Level crossings (south)', nameJa: '南の踏切', position: { x: 120, z: 214 }, roadId: 'v34' },
+    { id: 'line', name: 'Level crossings (north)', nameJa: '北の踏切', position: { x: 118.375, z: -128 }, roadId: 'v30' },
     { id: 'old_town', name: 'Honchō Street', nameJa: '本町通り', position: { x: -180, z: -98.375 }, roadId: 'h10' },
-    { id: 'south', name: 'Minami-dōri', nameJa: '南通り', position: { x: -60, z: 195.125 }, roadId: 'h41' },
+    { id: 'south', name: 'Minami-dōri', nameJa: '南通り', position: { x: 420, z: 195.125 }, roadId: 'h45' },
   ],
   spawn: { position: { x: -90, z: -8.125 }, yaw: Math.PI / 2 },
   dressingSeed: 20261224,
-};
+});

@@ -38,20 +38,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        id: kit
         with: { path: michi-cpp/third_party, key: filament-1.82.0-imgui-1.92.5-mac }
-      - name: Fetch Filament and Dear ImGui
-        if: steps.kit.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p third_party/filament third_party/imgui
-          curl -fsSL --retry 3 https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-mac.tgz | tar -xz -C third_party/filament
-          [ -d third_party/filament/include ] || mv third_party/filament/*/* third_party/filament/
-          curl -fsSL --retry 3 https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz | tar -xz -C third_party/imgui --strip-components=1
       - uses: actions/cache@v4
-        id: assets
         with: { path: michi-cpp/assets, key: "assets2-${{ hashFiles('michi-cpp/assets.version') }}", enableCrossOsArchive: true }
-      - if: steps.assets.outputs.cache-hit != 'true'
-        run: tools/get-assets.sh
+      - name: Fetch the libraries, maps and models
+        run: tools/setup.sh
       - run: which ninja || brew install ninja
       - run: ./build.sh && mac/package.sh
       - name: Play it
@@ -73,35 +64,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        id: kit
         with: { path: michi-cpp/third_party, key: filament-1.82.0-imgui-1.92.5-win }
-      - name: Fetch Filament and Dear ImGui
-        if: steps.kit.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p third_party/filament third_party/imgui
-          curl -fsSL --retry 3 -o f.tgz https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-windows.tgz
-          tar -tzf f.tgz | grep -vE '/include/' | head -80
-          tar -xzf f.tgz -C third_party/filament --wildcards '*include/*' '*bin/matc.exe' '*lib/x86_64/mt/*'
-          [ -d third_party/filament/include ] || { mv third_party/filament/*/* third_party/filament/; }
-          rm f.tgz
-          curl -fsSL --retry 3 https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.tar.gz | tar -xz -C third_party/imgui --strip-components=1
-          du -sh third_party/*
       - uses: actions/cache@v4
-        id: assets
-        with: { path: michi-cpp/assets, enableCrossOsArchive: true, key: "assets2-${{ hashFiles('michi-cpp/assets.version') }}" }
-      - name: Fetch the maps and models
-        if: steps.assets.outputs.cache-hit != 'true'
-        run: tools/get-assets.sh
+        with: { path: michi-cpp/assets, key: "assets2-${{ hashFiles('michi-cpp/assets.version') }}", enableCrossOsArchive: true }
+      - name: Fetch the libraries, maps and models
+        run: tools/setup.sh
       - name: Build
         shell: cmd
-        run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
-          cmake -G Ninja -S . -B build/win -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang-cl || exit /b 1
-          ninja -C build/win -k 0 || exit /b 1
-      - name: Put the game together
-        run: |
-          mkdir -p dist/MICHI && cp build/win/MICHI.exe dist/MICHI/ && cp -r assets dist/MICHI/
-          ls -la dist/MICHI
+        run: windows\build.bat
       - name: Play it
         timeout-minutes: 15
         run: windows/check.sh

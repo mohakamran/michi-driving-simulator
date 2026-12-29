@@ -1,3 +1,4 @@
+import { withCrossings } from '../world/railway';
 import { corner, flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 
@@ -70,10 +71,8 @@ const residential = (id: string, from: string, to: string, name = 'Hinode-chō S
   centreLine: 'white-dashed',
 });
 
-/** z of the railway where it crosses eight streets south of Main Road; it comes back behind the paddies. */
-const RAIL_Z = 80;
 
-export const JAPANESE_URBAN_MAP: MapDef = {
+export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
   id: 'jp-urban-01',
   name: 'Japanese Urban Neighbourhood (Sakuragaoka)',
   trafficScale: 1.5,
@@ -119,8 +118,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
         greenB: 14,
         yellow: 3,
         allRed: 2,
-        offset: 18,
-      },
+        offset: 18, rightArrow: 5, arrows: true },
       crosswalks: true,
     },
     {
@@ -128,7 +126,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       position: { x: 0, z: -110 },
       control: 'signal',
       signalGroupA: ['ring_nw2', 'ring_ne'],
-      signalTiming: { greenA: 20, greenB: 14, yellow: 3, allRed: 2, offset: 5 },
+      signalTiming: { greenA: 20, greenB: 14, yellow: 3, allRed: 2, offset: 5, rightArrow: 5, arrows: true },
       crosswalks: true,
     },
     {
@@ -141,8 +139,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
         greenB: 14,
         yellow: 3,
         allRed: 2,
-        offset: 12,
-      },
+        offset: 12, rightArrow: 5, arrows: true },
       crosswalks: true,
     },
     {
@@ -150,7 +147,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       position: { x: -150, z: 0 },
       control: 'signal',
       signalGroupA: ['main_ww2', 'main_w'],
-      signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 8 },
+      signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 8, rightArrow: 5, arrows: true },
       crosswalks: true,
     },
     {
@@ -158,7 +155,7 @@ export const JAPANESE_URBAN_MAP: MapDef = {
       position: { x: 150, z: 0 },
       control: 'signal',
       signalGroupA: ['main_e', 'main_ee'],
-      signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 3 },
+      signalTiming: { greenA: 18, greenB: 16, yellow: 3, allRed: 2, offset: 3, rightArrow: 5, arrows: true },
       crosswalks: true,
     },
     signal('NWm', -100, -110, ['ring_nw', 'ring_nw2'], 20, 12, 16),
@@ -167,12 +164,12 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     signal('SEm', 62, 110, ['ring_se3', 'ring_se2'], 20, 12, 2),
     signal('Nq', 120, -110, ['ring_ne2', 'ring_ne3'], 20, 12, 10),
     signal('Sq', 33, 110, ['ring_se', 'ring_se3'], 20, 12, 24),
-    signal('NW', -150, -110, ['link_nw2', 'ring_nw'], 18, 16, 6),
+    signal('NW', -150, -110, ['link_nw2', 'ring_nw'], 18, 16, 6, 5, { arrows: true }),
     signal('NE', 150, -110, ['ring_ne3', 'link_ne'], 18, 14, 19),
-    signal('SW', -150, 110, ['link_sw2', 'ring_sw'], 18, 16, 13),
+    signal('SW', -150, 110, ['link_sw2', 'ring_sw'], 18, 16, 13, 5, { arrows: true }),
     signal('SE', 150, 110, ['ring_se2', 'link_se'], 18, 14, 27),
     signal('TsN', -200, -110, ['link_nw', 'link_nw2'], 18, 12, 9),
-    signal('TsC', -200, 0, ['main_ww', 'main_ww2'], 22, 14, 4),
+    signal('TsC', -200, 0, ['main_ww', 'main_ww2'], 22, 14, 4, 5, { arrows: true }),
     signal('TsS', -200, 110, ['link_sw', 'link_sw2'], 18, 12, 22),
     // Outer districts.
     corner('ONW', -250, -190, ['out_n1', 'out_w1'], 4),
@@ -180,11 +177,11 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     signal('ONq', 120, -190, ['out_n2', 'out_n3'], 20, 12, 15),
     corner('ONE', 250, -190, ['out_n3', 'out_e1'], 22),
     signal('NWW', -250, -110, ['out_w1', 'out_w2'], 18, 14, 0),
-    signal('WW', -250, 0, ['out_w2', 'out_w3'], 18, 16, 12),
+    signal('WW', -250, 0, ['out_w2', 'out_w3'], 18, 16, 12, 5, { arrows: true }),
     signal('SWW', -250, 110, ['out_w3', 'out_w4'], 18, 14, 20),
     signal('NEE', 250, -110, ['out_e1', 'out_e2'], 18, 14, 7),
-    signal('EE', 250, 0, ['out_e2', 'out_e3'], 18, 16, 16),
-    signal('SEE', 250, 110, ['out_e3', 'out_e4'], 18, 14, 25),
+    signal('EE', 250, 0, ['out_e2', 'out_e3'], 18, 16, 16, 5, { arrows: true }),
+    signal('SEE', 250, 110, ['out_e3', 'out_e4'], 18, 14, 25, 5, { arrows: true }),
     corner('OSW', -250, 190, ['out_s1', 'out_w4'], 9),
     signal('OSw', -150, 190, ['out_s1', 'out_s2'], 20, 12, 18),
     signal('OSq', 33, 190, ['out_s2', 'out_s3'], 20, 12, 5),
@@ -246,8 +243,16 @@ export const JAPANESE_URBAN_MAP: MapDef = {
     residential('sak_n', 'ONq', 'Nq', 'Sakamichi Street (Zone 30)'),
     residential('sak_s', 'Sq', 'OSq', 'Mizuho Street (Zone 30)'),
   ],
-  railway: { lines: [RAIL_Z, 222], out: 95, radius: 70, double: true, kmh: 54, trains: 2 },
-  railCrossings: ['out_w3', 'tsu_s', 'ring_ws', 'nis_s', 'cen_s', 'hig_s', 'ring_es', 'out_e3'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z, width: 10 })),
+  // On the ground through the south; on viaducts in the west and, for the Shinkansen, from the hillside to the east bank.
+  railways: [
+    { path: [[-415, 80], [415, 80], [415, 222], [-415, 222]], radius: 70, double: true, kmh: 54, trains: 2 },
+    { path: [[-300, -228], [-175, -228], [-175, 32], [-300, 32]], radius: 60, double: true, deck: 10.8, kmh: 58, trains: 2 },
+    { path: [[30, -228], [305, -228], [305, 40], [225, 40], [225, -148], [30, -148]], radius: 41, double: true, deck: 10.8, kmh: 75, trains: 2 },
+  ],
+  railLinks: [
+    { path: [[-235, -230], [71, -230]], radius: 60, deck: 10.8 },
+    { path: [[-240, 34], [-417, 34], [-417, 150]], radius: 60, deck: 10.8, ramp: { after: 22, before: 25 } },
+  ],
   midblockCrosswalks: [
     { id: 'xw_main_w', roadId: 'main_w', s: 26, width: 4, pushButton: true },
     { id: 'xw_cen_s', roadId: 'cen_s', s: 54, width: 3.5, pushButton: true },
@@ -303,4 +308,4 @@ export const JAPANESE_URBAN_MAP: MapDef = {
   // Spawn on Main Road, eastbound (−Z side, left-hand traffic), heading east.
   spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },
   dressingSeed: 20261201,
-};
+});

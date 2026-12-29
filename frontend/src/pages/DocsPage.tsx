@@ -18,8 +18,8 @@ export function DocsPage() {
   const contents: Contents = [
     [t('Start', 'はじめに'), [['first', t('Your first drive', 'はじめての運転')], ['controls', t('Controls', '操作方法')], ['screen', t('Reading the screen', '画面の見かた')], ['wheel', t('Steering wheels', 'ハンコン')]]],
     [t('The game', 'ゲーム'), [['maps', t('Four maps', '4つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
-    [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['police', t('The police', '警察')], ['rules', t('Rules, points and fines', 'ルール・点数・反則金')]]],
-    [t('More', 'そのほか'), [['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
+    [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules, points and fines', 'ルール・点数・反則金')]]],
+    [t('More', 'そのほか'), [['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
   ];
   const keys: [string, [string, string][]][] = [
     [t('Drive', '運転'), [
@@ -48,8 +48,9 @@ export function DocsPage() {
       ['J', t('Take or give up a job', '仕事を受ける・やめる')],
       ['R', t('Back on the road', '車を道路に戻す')],
       ['T Y', t('Change the time, the weather', '時刻・天気を変える')],
-      ['M N', t('Map, mute', '地図・消音')],
+      ['M N', t('Big map, mute', '大きな地図・消音')],
       ['H', t('All keys', '操作一覧')],
+      ['E', t('On foot: press the button at a crossing', '徒歩のとき：横断歩道のボタンを押す')],
       ['F12', t('Take a picture', '写真をとる')],
       ['Esc', t('Menu', 'メニュー')],
     ]],
@@ -113,9 +114,11 @@ export function DocsPage() {
           <li>{t('Too much talking? Choose how you are warned: Off, Sound only, Notices only, or Sound and notices. You find it as “Voice and warnings” before a free drive, and under Options → Instructor, separately for free driving and for lessons. Cars, trains, horns and people have their own switches under Options → Sound. Rules and fines count either way.', '声が多いと感じたら、警告の受け取り方を選べます：なし・音声だけ・お知らせだけ・音声とお知らせ。自由走行の前の「教官の声と警告」か、設定 → 教官・ミラーで、自由走行と教習を別々に決められます。車・電車・クラクション・人の声は、設定 → 音で切り替えます。どの設定でも違反と反則金は記録されます。')}</li>
           <li>{t('Top middle: what the instructor says to you. A red box means: act now.', '上中央：教官の言葉。赤い枠は「すぐに行動」の合図です。')}</li>
           <li>{t('Top right: the next signal and how far away it is.', '右上：次の信号と、そこまでの距離。')}</li>
+          <li>{t('Press M to open the big map. It shows the whole area with you on it, the roads, railways, level crossings, signals, trains, other traffic and place names. E and Q zoom, the arrow keys move it, M closes it. The drive waits meanwhile.', 'Mキーで大きな地図が開きます。現在地、道路、線路、踏切、信号、電車、ほかの車、場所の名前がすべて見えます。EとQで拡大・縮小、矢印キーで移動、もう一度Mで閉じます。見ている間、運転は止まっています。')}</li>
           <li>{t('Bottom left: the map. The black and white line is the railway, a coloured bar is a train, a blinking red and blue dot is the police.', '左下：地図。白黒の線は線路、色のついた棒は電車、赤と青に光る点は警察です。')}</li>
           <li>{t('Bottom right: speed, gear and the speed limit. The limit flashes when you are too fast.', '右下：速度・ギア・制限速度。速すぎると標識が点滅します。')}</li>
         </List>
+        <Figure src="/img/game/map.jpg" alt={t('The big map of the driving school, opened with M', 'Mキーで開く大きな地図（教習所）')} />
       </Section>
 
       <Section id="wheel" title={t('Steering wheels', 'ハンコン')}>
@@ -185,7 +188,7 @@ export function DocsPage() {
 
       <Section id="foot" title={t('On foot', '歩行者になる')}>
         <Figure src="/img/film/walk.jpg" alt={t('Walking in the city', '街を歩く')} />
-        <p>{t('Stop completely, press ', '完全に止まって ')}<Keys k="F" />{t(' and walk. Now the rules for walkers apply: use the pavement and the crossings, and wait for the green man. Cars and riders stop for you, but look first. Park where parking is allowed, or you will be fined for leaving the car.', ' を押すと歩けます。ここからは歩行者のルールです。歩道と横断歩道を使い、青信号を待ちましょう。車は止まってくれますが、まず確認を。駐車できない場所で車を離れると、放置駐車の反則金です。')}</p>
+        <p>{t('Stop completely, press ', '完全に止まって ')}<Keys k="F" />{t(' and walk. Now the rules for walkers apply: use the pavement and the crossings, and wait for the green man. At a crossing with signals, stand at the kerb and press E: the yellow button lights up (おまち下さい) and green comes sooner, once the cars have had their turn. Other people press it as well. C changes between the view from behind and your own eyes. Cars and riders stop for you, but look first. Park where parking is allowed, or you will be fined for leaving the car.', ' を押すと歩けます。ここからは歩行者のルールです。歩道と横断歩道を使い、青信号を待ちましょう。信号のある横断歩道では、歩道の端でEキーを押します。黄色いボタンが光り（おまち下さい）、車の番が終わると早めに青になります。ほかの歩行者も押します。Cキーで、後ろからの視点と自分の目の視点が切り替わります。車は止まってくれますが、まず確認を。駐車できない場所で車を離れると、放置駐車の反則金です。')}</p>
       </Section>
 
       <Section id="weather" title={t('Time and weather', '時間帯と天気')}>
@@ -203,21 +206,22 @@ export function DocsPage() {
           ]}
         />
         <List>
-          <li>{t('Some large junctions have five lamps: three round ones, and arrows for the turns.', '大きな交差点には、矢印のついた5灯の信号があります。')}</li>
+          <li>{t('At 50 of the 113 junctions with signals, on every map, there are arrows (← ↑ →) under the three round lamps. While the round lamp is red, a lit arrow lets you go that way only.', '信号のある交差点113か所のうち50か所（すべてのマップ）では、丸い3灯の下に矢印（← ↑ →）があります。丸い灯が赤でも、光った矢印の方向にだけ進めます。')}</li>
           <li>{t('At one or two busy junctions all cars stop together, and people cross in every direction at once (歩車分離式). The green man there is not for you.', '人の多い1〜2か所の交差点は歩車分離式です。すべての車が止まり、歩行者が一斉に渡ります。その青は車のためのものではありません。')}</li>
           <li>{t('Roads that cross each other are never green for cars at the same time.', '交差する道路の車の信号が、同時に青になることはありません。')}</li>
         </List>
       </Section>
 
       <Section id="trains" title={t('Trains and level crossings', '電車と踏切')}>
-        <Figure src="/img/world/train.jpg" alt={t('A train at a closed level crossing', '遮断機が下りた踏切と電車')} />
-        <p>{t('A railway runs through all four maps in a closed loop, so the track never ends and the trains never stop coming, in both directions in the town and the city. They have their own colours and lengths, as in Japan: green, orange, sky-blue, yellow, red and purple commuter trains of 2 to 8 carriages, a white limited express, freight trains, and small railcars in the countryside. Every drive brings different ones. About 20 seconds before the train, the bell rings and the red lamps flash; then the barriers fall. Everybody waits. When the train has passed, the barriers open, unless another one is close behind.', '4つのマップすべてを線路がぐるりと一周しています。線路に終わりはなく、電車はいつも走り続け、町と都市では上りと下りの両方が来ます。日本と同じように色も長さもさまざまです。緑・オレンジ・水色・黄・赤・紫の通勤電車（2〜8両）、白い特急、貨物列車、田舎では小さな気動車。運転するたびに顔ぶれが変わります。電車が来る約20秒前に警報が鳴り、赤い灯が点滅し、遮断機が下ります。みんなが待ち、電車が通り過ぎると開きます。次の電車が近いときは閉まったままです。')}</p>
+        <Figure src="/img/world/train.jpg" alt={t('A Shinkansen at a closed level crossing', '遮断機が下りた踏切と新幹線')} />
+        <p>{t('Every map has three separate railways with six tracks. Each is a closed loop with a shape and a place of its own; they never cross each other, connecting tracks join them into one network, and the trains never stop coming. In the town and the city some lines run on bridges above the roads and some on the ground; in the countryside and at the driving school they run on the ground. You meet Shinkansen (white, green and red), JR local trains in the colours of their lines, a limited express, freight trains, small railcars and a steam train, and they change while you drive: a train that is far behind you is replaced by another kind. About 20 seconds before the train, the bell rings and the red lamps flash; then the barriers fall. Everybody waits. When the train has passed, the barriers open, unless another one is close behind.', 'どのマップにも、独立した3つの路線、合わせて6本の線路があります。それぞれ形も場所も違う環状線で、互いに交わらず、連絡線で一つにつながり、電車はいつも走り続けます。町と都市では道路の上の高架を走る路線と地上を走る路線があり、田舎と教習所では地上を走ります。新幹線（白・緑・赤）、路線の色をしたJRの普通電車、特急、貨物列車、小さな気動車、蒸気機関車。運転中にも、遠くの電車が別の種類に入れ替わります。電車が来る約20秒前に警報が鳴り、赤い灯が点滅し、遮断機が下ります。みんなが待ち、電車が通り過ぎると開きます。次の電車が近いときは閉まったままです。')}</p>
         <List>
           <li>{t('Stop before every level crossing, even when it is open. Look and listen, then go.', '開いていても、踏切の前では必ず一時停止。目と耳で確かめてから渡ります。')}</li>
           <li>{t('Go only when there is room for your car on the other side.', '向こう側に自分の車が入るすき間があるときだけ進みます。')}</li>
           <li>{t('Once the bell rings, do not enter.', '警報が鳴ったら、入ってはいけません。')}</li>
+          <li>{t('The barriers are solid. Slowly, they stop your car. Fast, they break, damage the car and cost you points, and the train is still coming.', '遮断棒は本物の障害物です。ゆっくりなら車は止まり、速いと棒が折れて車が傷つき、点数も引かれます。電車はそのまま来ます。')}</li>
           <li>{t('Trapped inside? Drive on through the barrier; it gives way.', '閉じ込められたら、遮断棒を車で押して出ます。')}</li>
-          <li>{t('The train brakes if you stand on the track, but it needs a long way to stop. If it hits you, the car is wrecked and the drive starts again by itself after a few seconds.', '線路上に車がいると電車はブレーキをかけますが、すぐには止まれません。ぶつかると車は大破し、数秒後に自動で最初から始まります。')}</li>
+          <li>{t('The train brakes if you stand on the track, but it needs a long way to stop. If it hits you, in the car or on foot, you do not survive: the screen goes black, tells you why, and the game starts again.', '線路上に車がいると電車はブレーキをかけますが、すぐには止まれません。ぶつかると、車でも徒歩でも助かりません。画面が真っ黒になり、原因が示され、最初からやり直しになります。')}</li>
         </List>
       </Section>
 
@@ -245,6 +249,10 @@ export function DocsPage() {
         />
       </Section>
 
+      <Section id="accidents" title={t('Accidents', '事故')}>
+        <p>{t('Most crashes only damage the vehicle: it dents, pulls to one side and costs you money. Some cannot be survived, as in real life: a train; a crash in a car that stops you from 70 km/h or more at once; from 45 km/h on a motorbike or a bicycle; or a vehicle that hits you on foot at 30 km/h or more. Then the screen goes black and shows what happened and how to avoid it. After that the drive starts again.', 'ほとんどの衝突では、車が壊れるだけです。へこみ、まっすぐ走らなくなり、お金もかかります。しかし現実と同じように、助からない事故もあります。電車との衝突、車で時速70キロ以上から一気に止まる衝突、バイクや自転車では時速45キロ以上、歩いているときに時速30キロ以上の車にはねられた場合です。画面は真っ黒になり、何が起き、どうすれば防げたかが示され、最初からやり直しになります。')}</p>
+      </Section>
+
       <Section id="police" title={t('The police', '警察')}>
         <Figure src="/img/world/police.jpg" alt={t('A patrol car with its red lights on', '赤色灯をつけたパトカー')} />
         <p>{t('In the town, the countryside and the city, the police come if you kill or badly hurt somebody. A patrol car follows you with its siren on, and other drivers make room for it. Pull over to the left and stop. When you are arrested, the game is over. Running away only makes it worse.', '町・田舎・大都市で人をはねると、警察が来ます。パトカーがサイレンを鳴らして追い、ほかの車は道をあけます。左に寄せて止まりましょう。逮捕されるとゲームオーバー。逃げると、さらに重くなります。')}</p>
@@ -260,6 +268,32 @@ export function DocsPage() {
         <p className="text-[0.95rem] text-muted">{t('Bicycles get no licence points. Cycling too fast on the pavement costs ¥3,000. “–” means: no fixed fine for it.', '自転車に違反点数はありません。歩道を速く走ると3,000円です。「–」は、定額の反則金がないことを表します。')}</p>
         <Tip>{t('New since 1 September 2026: roads without a centre line and without a sign have a limit of 30 km/h.', '2026年9月1日から：中央線も標識もない道路の最高速度は、時速30キロになりました。')}</Tip>
         <p>{t('Sources: ', '出典：')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/tetsuzuki/hansoku.html">{t('Tokyo police, fines', '警視庁・反則金一覧')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/gyosei/seido/tensu.html">{t('points', '点数一覧')}</Out>{t(', ', '、')}<Out to="https://www.npa.go.jp/bureau/traffic/bicycle/portal/system.html">{t('National Police Agency, bicycles', '警察庁・自転車')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/kotsu/doro/Residential_roads.html">{t('30 km/h roads', '生活道路の30キロ')}</Out>{t('.', '。')}</p>
+      </Section>
+
+      <Section id="research" title={t('Data for research', '研究用データ')}>
+        <Figure src="/img/game/data.jpg" alt={t('The game asks for a name and saves CSV, PDF or both', '名前を入れて、CSV・PDF・両方で保存する画面')} />
+        <p>{t('For a thesis, a study or a driving class, the game can record how somebody drives or walks. It is off until you switch it on, and while it is off nothing is recorded and nobody is asked.', '論文・研究・交通安全の授業のために、運転や歩行を記録できます。最初はオフで、オフの間は何も記録せず、何も聞きません。')}</p>
+        <ol className="list-decimal space-y-2 pl-6">
+          <li>{t('Options → Research data → Collect data: On. Choose how many lines a second you want: 1, 5, 10, 20 or 60, and whether everybody gets the same traffic.', '「設定」→「研究データ」→「データを記録」をオン。1秒あたりの行数（1・5・10・20・60）と、全員を同じ交通にするかどうかも選べます。')}</li>
+          <li>{t('Drive, take a lesson or walk. “Recording data” stands at the top left.', '運転・教習・歩行をします。左上に「データ記録中」と出ます。')}</li>
+          <li>{t('When you finish, start again or leave, the game asks for a name or participant number. Then choose CSV, PDF or both.', '終了・やり直し・メニューに戻るときに、名前か参加者番号を聞かれます。CSV・PDF・両方から選びます。')}</li>
+        </ol>
+        <Table
+          head={[t('File in the folder “MICHI Data”', '「MICHI Data」フォルダーのファイル'), t('What it holds', '内容')]}
+          rows={[
+            ['MICHI_…_name.csv', t('One line for each moment, in 125 columns: time, map, vehicle, weather; position, speed, speed limit, acceleration, pedals and steering; lane and distance to its centre; signal ahead; vehicle in front (distance, headway, time to collision); nearest vehicle and person; collisions, violations, points and fines; and on foot: speed, crossing, signal, button', '時点ごとに1行、125列。時刻・マップ・乗り物・天気、位置・速度・制限速度・加速度・ペダル・ハンドル、車線と中央からのずれ、前方の信号、前の車（距離・車間時間・衝突までの時間）、一番近い車と人、衝突・違反・点数・反則金、歩行中の速さ・横断・信号・ボタンなど')],
+            ['MICHI_…_name.pdf', t('A readable report: where, what and how long, a speed chart, the rules broken, and advice on driving better', '読みやすいレポート：場所・乗り物・時間、速度のグラフ、守れなかったルール、上達のためのアドバイス')],
+            ['sessions.csv', t('One line for each saved drive, with sums and averages: ready to compare people', '保存した運転ごとに1行の合計と平均。人どうしの比較に使えます')],
+            ['columns.txt', t('Explains every column. Put # in front of a name to leave that column out', 'すべての列の説明。名前の前に # を付けると、その列は出力されません')],
+          ]}
+        />
+        <List>
+          <li>{t('The folder is in your home folder on both systems. CSV opens in Excel, R, SPSS and Python.', 'フォルダーは、WindowsでもMacでもホームフォルダー（ユーザーフォルダー）にあります。CSVはExcel・R・SPSS・Pythonで開けます。')}</li>
+          <li>{t('The data stays on that computer. The game sends nothing over the internet.', 'データはそのパソコンの中だけに残ります。ゲームがインターネットへ送ることはありません。')}</li>
+          <li>{t('Ask your participants for consent, and use numbers instead of names where you can.', '参加者の同意を得てください。できるだけ、名前ではなく番号を使いましょう。')}</li>
+          <li>{t('MICHI has not been validated against real driving. Say so in your work.', 'MICHIは実際の運転との比較検証を行っていません。論文などに明記してください。')}</li>
+        </List>
+        <p>{t('You need a column that is missing? ', '必要な列がないときは、')}<Link to="/developers#data" className="font-semibold text-accent underline">{t('Developers add one with one line of code', '開発者なら1行のコードで追加できます')}</Link>{t('.', '。')}</p>
       </Section>
 
       <Section id="tips" title={t('Driving well', '上手に運転するコツ')}>

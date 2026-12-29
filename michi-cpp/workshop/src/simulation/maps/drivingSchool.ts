@@ -1,3 +1,4 @@
+import { withCrossings } from '../world/railway';
 import { corner, flashing, signal } from './junctions';
 import type { MapDef, RoadDef } from './types';
 import type { Vec2 } from '../../utils/math';
@@ -64,10 +65,8 @@ function crank(x: number, z0: number, z1: number, jog: number): Vec2[] {
   ];
 }
 
-/** z of the railway through the town; it comes back behind Kitamachi Street. */
-const RAIL_Z = -135;
 
-export const DRIVING_SCHOOL_MAP: MapDef = {
+export const DRIVING_SCHOOL_MAP: MapDef = withCrossings({
   id: 'jp-school-01',
   kind: 'school',
   name: 'Driving-school course (場内コース)',
@@ -96,9 +95,9 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     flashing('S0', 0, 90, ['xs', 'gate_s']),
     flashing('N1', -60, -90, ['yn']),
     // Signalised junctions on the outer loop (信号交差点), each with pedestrian crossings.
-    { id: 'S1', position: { x: -60, z: 90 }, control: 'signal', signalGroupA: ['o_s1', 'o_s2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 7 }, crosswalks: true },
+    { id: 'S1', position: { x: -60, z: 90 }, control: 'signal', signalGroupA: ['o_s1', 'o_s2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 7, rightArrow: 5, arrows: true }, crosswalks: true },
     { id: 'Wm', position: { x: -130, z: 0 }, control: 'signal', signalGroupA: ['o_w1', 'o_w2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 15 }, crosswalks: true },
-    { id: 'Em', position: { x: 130, z: 0 }, control: 'signal', signalGroupA: ['o_e1', 'o_e2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 3 }, crosswalks: true },
+    { id: 'Em', position: { x: 130, z: 0 }, control: 'signal', signalGroupA: ['o_e1', 'o_e2'], signalTiming: { greenA: 18, greenB: 12, yellow: 3, allRed: 2, offset: 3, rightArrow: 5, arrows: true }, crosswalks: true },
     // The sweeping corners of the loop: lights for the pedestrian crossing.
     corner('A', -130, -90, ['o_n1', 'o_w1'], 20),
     corner('B', 130, -90, ['o_n3', 'o_e1'], 5),
@@ -106,23 +105,23 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     corner('D', -130, 90, ['o_s1', 'o_w2'], 12),
     // The town round the school.
     corner('TNW', -250, -180, ['t_n1', 't_w1'], 8),
-    signal('TN', 0, -180, ['t_n1', 't_n2'], 20, 14, 4),
+    signal('TN', 0, -180, ['t_n1', 't_n2'], 20, 14, 4, 5, { arrows: true }),
     signal('TN2', 200, -180, ['t_n2', 't_n3'], 20, 14, 11),
     corner('TNE', 280, -180, ['t_n3', 't_f1'], 22),
-    signal('TW', -250, 0, ['t_w1', 't_w2'], 20, 14, 17),
-    signal('TE1', 200, -90, ['t_e1', 't_e2'], 18, 12, 2),
+    signal('TW', -250, 0, ['t_w1', 't_w2'], 20, 14, 17, 5, { arrows: true }),
+    signal('TE1', 200, -90, ['t_e1', 't_e2'], 18, 12, 2, 5, { arrows: true }),
     signal('TE2', 200, 0, ['gate_e', 't_m'], 20, 16, 9, 5, { arrows: true }),
     signal('TE3', 200, 90, ['t_e3', 't_e4'], 18, 12, 14),
     signal('TF1', 280, -90, ['t_f1', 't_f2'], 18, 12, 6),
-    signal('TF2', 280, 0, ['t_f2', 't_f3'], 18, 12, 19),
+    signal('TF2', 280, 0, ['t_f2', 't_f3'], 18, 12, 19, 5, { arrows: true }),
     signal('TF3', 280, 90, ['t_f3', 't_f4'], 18, 12, 25),
     signal('TSW', -250, 180, ['t_w2', 't_v1'], 18, 12, 15),
-    signal('TS', 0, 180, ['t_s1', 't_s2'], 20, 14, 1),
-    signal('TS2', 200, 180, ['t_s2', 't_s3'], 20, 14, 13),
+    signal('TS', 0, 180, ['t_s1', 't_s2'], 20, 14, 1, 5, { arrows: true }),
+    signal('TS2', 200, 180, ['t_s2', 't_s3'], 20, 14, 13, 5, { arrows: true }),
     signal('TSE', 280, 180, ['t_f4', 't_v4'], 18, 12, 28),
     // The new district in the south, on its slope.
     corner('TUW', -250, 270, ['t_u1', 't_v1'], 5),
-    signal('TU', 0, 270, ['t_u1', 't_u2'], 20, 12, 16),
+    signal('TU', 0, 270, ['t_u1', 't_u2'], 20, 12, 16, 5, { arrows: true }),
     signal('TU2', 200, 270, ['t_u2', 't_u3'], 20, 12, 7),
     corner('TUE', 280, 270, ['t_u3', 't_v4'], 21),
   ],
@@ -180,11 +179,17 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   ],
   midblockCrosswalks: [{ id: 'xw_cw', roadId: 'cw', s: 32, width: 4 }],
   // 踏切: one for practice on the course, without trains, and the real line through the north of the town.
-  railway: { lines: [-215, RAIL_Z], out: 75, radius: 39, double: true, kmh: 54, trains: 2 },
-  railCrossings: [
-    { id: 'rail1', roadId: 'yn', s: 45, width: 6 },
-    ...['t_w1', 'gate_n', 't_e1', 't_f1'].map((roadId, i) => ({ id: `line${i}`, roadId, s: RAIL_Z + 180, width: 10 })),
+  // The real lines, all on the ground: through the northern town, round the course, and a country line on the west bank.
+  railways: [
+    { path: [[-405, -232], [425, -232], [425, -146], [-405, -146]], radius: 41, double: true, kmh: 54, trains: 2 },
+    { path: [[-160, -118], [170, -118], [170, 118], [-160, 118]], radius: 55, double: true, kmh: 36, trains: 2 },
+    { path: [[-304, -105], [-222, -105], [-222, 150], [-304, 150]], radius: 41, double: true, rural: true, kmh: 36, trains: 1 },
   ],
+  railLinks: [
+    { path: [[25, -144], [45, -144], [77, -120], [97, -120]], radius: 60 },
+    { path: [[-263, -107], [-288.6, -107], [-324.1, -144], [-349.7, -144]], radius: 60, rural: true },
+  ],
+  railCrossings: [{ id: 'rail1', roadId: 'yn', s: 45, width: 6 }],
   coursePieces: [
     { id: 'scurve', kind: 'scurve', name: 'S-curve', nameJa: 'S字', points: sCurve(40, -4.0, -86.0, 7.5), width: 4.2, speedLimitKmh: 15 },
     // 大曲線: a long, wide double bend between the centre road and the north loop (smooth steering at speed).
@@ -229,7 +234,7 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
     { id: 'scurve_entry', name: 'S-curve entry', nameJa: 'S字入口', position: { x: 36, z: -1.75 }, roadId: 'ce' },
     { id: 'crank_entry', name: 'Crank entry', nameJa: 'クランク入口', position: { x: 88, z: -1.75 }, roadId: 'ce' },
     { id: 'rail', name: 'Level crossing', nameJa: '踏切', position: { x: -58.25, z: -30 }, roadId: 'yn' },
-    { id: 'line', name: 'Railway line (Kitamachi)', nameJa: '北町の踏切', position: { x: -1.75, z: -112 }, roadId: 'gate_n' },
+    { id: 'line', name: 'Railway line (Kitamachi)', nameJa: '北町の踏切', position: { x: -1.75, z: -134 }, roadId: 'gate_n' },
     { id: 'curve_entry', name: 'Wide curve entry', nameJa: '大曲線入口', position: { x: -24, z: -1.75 }, roadId: 'cw' },
     { id: 'slalom_entry', name: 'Four-bend S-curve entry', nameJa: '連続S字入口', position: { x: 63, z: -1.75 }, roadId: 'ce' },
     { id: 'narrow_entry', name: 'Narrow S-curve entry', nameJa: '狭いS字入口', position: { x: -84, z: -1.75 }, roadId: 'cww' },
@@ -242,4 +247,4 @@ export const DRIVING_SCHOOL_MAP: MapDef = {
   ],
   spawn: { position: { x: -110, z: -1.75 }, yaw: Math.PI / 2 },
   dressingSeed: 20261202,
-};
+});

@@ -4,7 +4,7 @@
 #   2. uploads new maps, models or voices, if there are any
 #   3. pushes your commits to main: GitHub builds, plays and publishes the Windows game, and the website updates itself
 #   4. uploads the Mac game, and puts it in place of the old one once it is complete
-# Commit your work first. Needs a Mac with Apple silicon and the GitHub CLI (gh), signed in.
+# The Mac game is one file for Apple and Intel Macs. Commit your work first. Needs a Mac with an Apple chip and the GitHub CLI (gh), signed in.
 set -eo pipefail
 cd "$(dirname "$0")"
 [ -d /Library/Developer/CommandLineTools ] && export DEVELOPER_DIR=/Library/Developer/CommandLineTools
@@ -21,8 +21,10 @@ if git log --format=%B origin/main..HEAD | grep -i "co-authored-by"; then stop "
 say "Building the Mac game and checking the rules"
 mkdir -p michi-cpp/build
 michi-cpp/tests/run.sh > michi-cpp/build/rules.log 2>&1 & rules=$!
-michi-cpp/build.sh | tail -1
+michi-cpp/tools/filament-intel.sh | tail -1 # only the first time
+michi-cpp/build.sh both | tail -1
 michi-cpp/mac/package.sh
+lipo michi-cpp/dist/MICHI.app/Contents/MacOS/MICHI -verify_arch arm64 x86_64 || stop "the Mac game is not for every Mac"
 wait $rules || { tail -40 michi-cpp/build/rules.log; stop "a rule check failed"; }
 grep passed michi-cpp/build/rules.log
 say "Playing it once"

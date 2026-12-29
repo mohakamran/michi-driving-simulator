@@ -65,7 +65,12 @@ struct Drive {
   Pedestrians people;
   Police police;
   Railway railway;
-  bool runOver = false; // a train has hit you
+  /** 死亡事故: a train always kills. Vehicles only do at a speed nobody survives: any other crash damages the vehicle. */
+  enum class Death { None, Train, Struck, Crash } death = Death::None; // Struck: by a vehicle, on foot
+  bool dead() const { return death != Death::None; }
+  /** Speed of an impact (m/s) that kills the driver: 70 km/h in a car, with belt and airbag; 45 km/h on two wheels. */
+  double deadly() const { return par.kind == Kind::Car ? 19.4 : 12.5; }
+  static constexpr double DEADLY_ON_FOOT = 8.3; // 30 km/h
   Course course;
   Coach coach;
   Routine routine;
@@ -97,6 +102,10 @@ struct Drive {
   int walkSignal = -1;    // the crossing you stand at: −1 no signal, 0 red, 1 flashing, 2 green
   double kerbAway = 99;   // metres to it
   bool onCrossing = false;
+  const Link *kerbLink = nullptr; // that crossing
+  Signal *button() const; // the push button you can reach, or null
+  bool buttonLit() const { auto *s = button(); return s && s->wanted >> kerbLink->group & 1; }
+  bool pressButton();
   // results
   Location loc;
   std::vector<Penalty> penalties;
@@ -104,13 +113,14 @@ struct Drive {
   double damage = 0;
   int collisions = 0;
   bool wrecked = false;
-  bool ended() const { return wrecked || runOver || police.state == Police::Arrested; }
+  bool ended() const { return wrecked || dead() || police.state == Police::Arrested; }
   double lastHit = -99, hitSpeed = 0;
   double leadGap = -1, guide = 0;
   std::function<void(const Note &)> note;
   std::function<void(const Say &, SayKind)> say;
   std::function<void(const Penalty &)> onPenalty;
   std::function<void(const std::string &)> onEvent;
+  std::function<void(const Event &)> watch; // everything that happens, for the research data
 
   void init(Map &m, const Setup &s);
   void step();
@@ -132,14 +142,14 @@ struct Drive {
   Vec2 front() const { return car.pos + fwd(car.yaw) * (par.bodyCentre + par.length / 2); }
   const ApproachDef *upcoming(double &d, Aspect &a) const;
 
+  void hit(const std::string &key, double v, const std::string &what); // a crash at v m/s
+  void walk(double dt);
 private:
   void emit(Event e);
   void advise(const Event &e, double gap);
   void assess(const Event &e);
   void collisionsStep();
-  void hit(const std::string &key, double v, const std::string &what);
   void monitors(double dt);
-  void walk(double dt);
   void kerbs(double dt, const Pose &was, double vxWas);
   void works();
   void conesStep(double dt);
@@ -150,13 +160,13 @@ private:
   Rng jobRng{1};
   void walkRules(double dt);
   bool onRoad = false;
-  double waited = 0;
   bool heldOver = false, prevHand = false;
   std::unordered_map<std::string, double> contacts;
   struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
     double at = 0, yaw = 0, v = 0; };
   std::vector<Ap> aps;
   void railStep(double dt);
+  void barStep(double dt);
   double stuckT = 0, blockT = 0, hornT = 0; bool cutTold = false, left = false; int horns = 0;
   std::unordered_map<int, double> beside;
   std::vector<Vec2> busStops;

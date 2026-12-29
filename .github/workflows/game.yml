@@ -1,13 +1,13 @@
-# The C++ game: every change goes to every system from the same code.
+# The C++ game. ./release.sh on a Mac builds and uploads the Mac game itself and pushes; this makes the Windows game.
 #   rules    the simulation's checks, in seconds; nothing is built when they fail
-#   mac      builds the Mac game, plays it, takes pictures, makes the disk image
-#   windows  the same on Windows, with the installer
-#   publish  only when both work, and only from main: puts both files, of the same change, into one release
+#   windows  builds the Windows game, plays it, takes pictures, makes the installer
+#   publish  only from main: puts the Windows installer into the release
+#   mac      only for pull requests and by hand: checks that the Mac game still builds and plays
 name: Game (C++)
 on:
   push:
     branches: [main, windows]
-    paths: ['michi-cpp/**', '.github/workflows/game.yml']
+    paths: ['michi-cpp/**', '!michi-cpp/**/*.md', '!michi-cpp/mac/**', '.github/workflows/game.yml']
   pull_request:
     paths: ['michi-cpp/**', '.github/workflows/game.yml']
   workflow_dispatch:
@@ -30,6 +30,7 @@ jobs:
 
   mac:
     needs: rules
+    if: github.event_name != 'push' # Mac computers on GitHub can be hard to get
     runs-on: macos-15
     timeout-minutes: 30
     defaults:
@@ -118,7 +119,7 @@ jobs:
         with: { name: MICHI-Windows, path: michi-cpp/dist/MICHI-Setup.exe }
 
   publish:
-    needs: [mac, windows]
+    needs: windows
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -128,10 +129,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: MICHI-*, merge-multiple: true }
-      - name: Put both games up, from the same change
-        run: |
-          gh release view game-preview >/dev/null 2>&1 || gh release create game-preview --prerelease --latest=false --title "MICHI: the 3-D game for Windows and Mac" --notes "."
-          printf 'The 3-D game for Windows and Mac (Apple silicon), built from %s. How to install: https://michi-driving-sim.vercel.app/downloads\n' "${GITHUB_SHA:0:7}" > n.md
-          gh release edit game-preview --title "MICHI: the 3-D game for Windows and Mac" --notes-file n.md
-          gh release upload game-preview MICHI-Setup.exe MICHI-Mac.dmg --clobber
+        with: { name: MICHI-Windows }
+      - name: Put the Windows game up
+        run: gh release upload game-preview "MICHI-Setup.exe#MICHI-Setup.exe (${GITHUB_SHA:0:7})" --clobber

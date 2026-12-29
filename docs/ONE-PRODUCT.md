@@ -5,20 +5,27 @@ holds no game. Phones, tablets and browsers are not supported.
 
 ## One change, every version
 
-A change is written once. `.github/workflows/game.yml` takes it to both systems:
+A change is written once. Commit it, then run one command on a Mac:
 
-1. **rules**: the simulation is checked. If a check fails, nothing is built.
-2. **mac** and **windows**: the same code is built on both. Each game is then played by a script, which must drive the car
-   and take the pictures. The pictures can be looked at on the run's page.
-3. **publish**: only from `main`, and only when both work, the two installers replace the old ones in one release. Mac and
-   Windows can therefore never offer different versions. The Download page always points at that release.
+```bash
+./release.sh
+```
+
+1. The Mac game is built on that Mac. The rules are checked on all maps, and a script plays the game once. If anything
+   fails, nothing is pushed or uploaded.
+2. New maps, models or voices are uploaded, and the commits are pushed to `main`. Vercel then updates the website.
+3. The Mac game is uploaded. It replaces the old one when the upload is complete, so the download link always works.
+4. Meanwhile GitHub (`.github/workflows/game.yml`) checks, builds, plays and publishes the Windows game.
+
+The two games go up separately, a few minutes apart. Each file on the release page names the commit it was built from.
+If the Windows part fails, the old Windows game stays up until that is fixed.
 
 | Changed | Also do |
 | --- | --- |
 | Code in `michi-cpp/src` | `tests/run.sh`, then the guide on the website if the player notices it |
 | A map, vehicle, lesson, rule or fine (`michi-cpp/workshop`) | `npm test` there, export (see `michi-cpp/README.md`), `node tools/site-data.mjs` |
-| Anything in `michi-cpp/assets` | `tools/put-assets.sh`, and commit `assets.version` with the change |
-| What the instructor says | `tools/record-voice.py`, then `tools/put-assets.sh` |
+| Anything in `michi-cpp/assets` | Nothing: `release.sh` uploads it |
+| What the instructor says | `tools/record-voice.py` |
 
 ## Next
 

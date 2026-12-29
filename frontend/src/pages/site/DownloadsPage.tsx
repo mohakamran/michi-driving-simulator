@@ -8,7 +8,7 @@ import { H2, SiteLayout, Table } from './SiteLayout';
 
 type Os = 'windows' | 'mac';
 
-/** The installers of the C++ game: built from one code on every update (.github/workflows/game.yml). */
+/** The installers of the C++ game: built from one code by release.sh and .github/workflows/game.yml. */
 const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/game-preview`;
 const APPS: Record<Os, { file: string; name: string; mb: number }> = {
   windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 110 },

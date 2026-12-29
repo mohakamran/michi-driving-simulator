@@ -52,7 +52,8 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 4. `./build.sh`, then `mac/package.sh`.
 
 On Windows: the Windows package of Filament, Visual Studio 2022 with clang, then the build commands in
-`../.github/workflows/game.yml`. You need no Windows computer to change the game: GitHub builds and plays both versions.
+`../.github/workflows/game.yml`. You need no Windows computer to change the game: GitHub builds and plays
+the Windows game. `../release.sh` publishes both games in one command (see [One product](../docs/ONE-PRODUCT.md)).
 
 | Folder | Holds |
 | --- | --- |

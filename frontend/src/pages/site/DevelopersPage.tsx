@@ -102,7 +102,9 @@ tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # your own script`}
       </Section>
 
       <Section id="publish" title={t('Publishing', '公開')}>
-        <p>{t('A push to main starts GitHub Actions: first the checks, then the Mac and the Windows game from the same commit. Each one is played once by a script. Only if both succeed do the new installers replace the old ones on the download page.', 'main にプッシュするとGitHub Actionsが動きます。まず検査、次に同じコミットからMac版とWindows版を作り、それぞれをスクリプトで動かします。両方が成功したときだけ、ダウンロードページのインストーラーが新しくなります。')}</p>
+        <p>{t('One command on a Mac publishes everything you have committed:', 'コミットした変更は、Macでコマンド1つで公開できます。')}</p>
+        <Code>{'./release.sh'}</Code>
+        <p>{t('It builds the Mac game, checks the rules on all maps, plays the game once and uploads it. It also pushes to main, where GitHub Actions builds, plays and publishes the Windows game. If a check fails, nothing is pushed.', 'Mac版を作り、全マップの検査と試し運転をしてからアップロードします。同時に main へプッシュし、Windows版はGitHub Actionsが作成・試し運転・公開します。検査に失敗したときは、何もプッシュされません。')}</p>
       </Section>
 
       <Section id="site" title={t('This website', 'このサイト')}>

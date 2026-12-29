@@ -27,9 +27,8 @@ void Params::load(const Json &j) {
 }
 double steerLimit(const Params &p, double v) {
   double base = p.maxSteer / (1 + std::abs(v) / p.steerSpeedRef);
-  if (p.kind == Kind::Car) return base;
-  double lean = p.kind == Kind::Bicycle ? 0.44 : 0.61;
-  double a = std::min(9.81 * std::tan(lean), 0.75 * 9.81 * p.mu);
+  double lean = p.kind == Kind::Bicycle ? 0.44 : 0.68; // a rider leans no further; a careful driver keeps some grip in hand
+  double a = p.kind == Kind::Car ? 0.9 * 9.81 * p.mu : std::min(9.81 * std::tan(lean), 0.7 * 9.81 * p.mu);
   return std::min(base, std::atan((p.cgToFront + p.cgToRear) * a / std::max(v * v, 1.0)));
 }
 const Input &Shaper::step(const Keys &k, double dt) {

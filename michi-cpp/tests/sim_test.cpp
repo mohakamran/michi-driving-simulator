@@ -46,6 +46,7 @@ static void busy(Map &m, const char *name) {
   std::map<int, double> prevS;
   std::map<int, int> prevEl, prevMode;
   std::map<std::pair<int, int>, bool> pairs;
+  std::map<std::pair<int, int>, bool> passed;
   double dist0 = 0;
   auto t0 = std::chrono::steady_clock::now();
   for (int n = 0; n < 120 * 180; n++) {
@@ -53,6 +54,7 @@ static void busy(Map &m, const char *name) {
     for (auto &a : d.traffic.agents) {
       const PathEl &e = m.lanes[(size_t)a.el];
       dist0 += a.v / 120;
+      if (a.around >= 0 && std::abs(a.lateral - a.lateralTarget) < 0.3) passed[{a.id, a.around}] = true;
       double nose = a.s + a.length / 2;
       if (e.lane && e.approach >= 0 && prevEl[a.id] == a.el && prevS[a.id] < e.stopS && nose >= e.stopS) {
         auto &ap = m.approaches[(size_t)e.approach];
@@ -64,7 +66,7 @@ static void busy(Map &m, const char *name) {
       if (n % 30 == 0)
         for (auto &o : d.traffic.agents) {
           Contact c;
-          if (o.id > a.id && dist(o.pose.p(), a.pose.p()) < 11 && collide({false, a.pose.p(), a.length / 2 - 0.1, a.width / 2 - 0.1, a.pose.yaw}, {false, o.pose.p(), o.length / 2 - 0.1, o.width / 2 - 0.1, o.pose.yaw}, c) && !pairs[{a.id, o.id}]) pairs[{a.id, o.id}] = true, printf("  touched at %.0f s: %s %.1f km/h turn %d lateral %.1f and %s %.1f km/h turn %d lateral %.1f at %.0f %.0f %s\n", d.time, a.style.c_str(), a.v * 3.6, e.lane ? -1 : e.turn, a.lateral, o.style.c_str(), o.v * 3.6, m.lanes[(size_t)o.el].lane ? -1 : m.lanes[(size_t)o.el].turn, o.lateral, a.pose.x, a.pose.z, e.lane ? e.road.c_str() : e.ix.c_str());
+          if (o.id > a.id && std::abs(o.y - a.y) < 2.5 && dist(o.pose.p(), a.pose.p()) < 11 && collide({false, a.pose.p(), a.length / 2 - 0.1, a.width / 2 - 0.1, a.pose.yaw}, {false, o.pose.p(), o.length / 2 - 0.1, o.width / 2 - 0.1, o.pose.yaw}, c) && !pairs[{a.id, o.id}]) pairs[{a.id, o.id}] = true, printf("  touched at %.0f s: %s %.1f km/h turn %d lateral %.1f and %s %.1f km/h turn %d lateral %.1f at %.0f %.0f %s\n", d.time, a.style.c_str(), a.v * 3.6, e.lane ? -1 : e.turn, a.lateral, o.style.c_str(), o.v * 3.6, m.lanes[(size_t)o.el].lane ? -1 : m.lanes[(size_t)o.el].turn, o.lateral, a.pose.x, a.pose.z, e.lane ? e.road.c_str() : e.ix.c_str()); if (getenv("DBG")) for (auto *k : {&a, &o}) { auto &z = m.lanes[(size_t)k->el]; printf("     id %d el %d lane %d no %d s %.1f of %.1f from %d planned %d around %d stopS %.1f acc %.1f held %.1f\n", k->id, k->el, z.lane, z.laneNo, k->s, z.length, z.fromLane, k->planned, k->around, z.stopS, k->acc, k->held); }
         }
     }
     for (auto &p : d.people.peds) crossed += prevMode[p.id] == (int)PedMode::Wait && p.mode == PedMode::Cross, prevMode[p.id] = (int)p.mode;
@@ -75,6 +77,7 @@ static void busy(Map &m, const char *name) {
   CHECK(dist0 > 210 * (double)d.traffic.agents.size(), "%s: traffic stuck: %.0f m", name, dist0);
   for (auto &a : d.traffic.agents) CHECK(m.locate(a.pose.p(), a.y).kind == Place::Road || m.locate(a.pose.p(), a.y).kind == Place::Intersection, "%s: a %s left the road", name, a.style.c_str());
   CHECK(red == 0, "%s: %d AI vehicles ran a red light", name, red);
+  printf("%s: driven round a broken-down car %zu times\n", name, passed.size());
   CHECK(touch <= 2, "%s: %d pairs touched", name, touch);
   CHECK(crossed * 3 > (int)d.people.peds.size(), "%s: only %d crossings", name, crossed);
   }

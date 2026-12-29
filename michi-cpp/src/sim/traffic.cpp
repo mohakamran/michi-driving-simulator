@@ -39,16 +39,18 @@ void Traffic::init(Map &m, int count, uint32_t seed, Vec2 avoid) {
     if (best >= 0) stops[best].push_back(bs);
   }
   std::vector<int> lanes;
-  double total = 0;
+  double total = 0, metres = 0;
+  auto weight = [&](const PathEl &l) { const Road *r = m.road(l.road); return l.length * (r ? r->busy : 1); };
   for (auto &l : m.lanes)
-    if (l.lane) lanes.push_back(l.id), total += l.length;
+    if (l.lane) lanes.push_back(l.id), total += weight(l), metres += l.length;
+  count = (int)std::lround(count * std::min(1.4, total / std::max(metres, 1.0))); // main roads are full, side streets as before
   static const std::vector<std::string> CARS = {"sedan", "sedan", "hatch", "hatch", "liftback", "wagon", "kei"}, MOTO = {"motorcycle", "motorcycle", "sport", "cruiser"},
                                         ROAD = {"hatch", "hatch", "kei", "kei", "kei", "kei_van", "sedan", "sedan", "taxi", "liftback", "minivan", "minivan", "suv", "suv", "wagon", "kei_truck", "sports"};
   for (int tries = 0; (int)agents.size() < count && tries < count * 50; tries++) {
     double r = rng.range(0, total);
     int id = lanes[0];
     for (int l : lanes)
-      if ((r -= m.lanes[(size_t)l].length) <= 0) { id = l; break; }
+      if ((r -= weight(m.lanes[(size_t)l])) <= 0) { id = l; break; }
     const PathEl &l = m.lanes[(size_t)id];
     if (l.length < 30) continue;
     double s = rng.range(8, l.length - 20);
@@ -89,11 +91,54 @@ void Traffic::init(Map &m, int count, uint32_t seed, Vec2 avoid) {
     a.planned = choose(l, a);
     agents.push_back(a);
   }
+  // 故障車: broken down at the kerb of a quiet road; you wait for oncoming traffic and go round
+  if (!stranded || !count) return;
+  int want = 3;
+  for (int tries = 0; tries < 400 && want; tries++) {
+    const PathEl &l = m.lanes[(size_t)rng.pick(lanes)];
+    const Road *r = m.road(l.road);
+    if (!r || r->lanes != 1 || r->over || r->yellow || r->busy > 1 || l.length < 96) continue;
+    double s = rng.range(46, l.length - 42);
+    Pose q = l.at(s);
+    bool ok = dist(q.p(), avoid) > 45 && std::abs(wrap(l.at(s - 30).yaw - l.at(s + 30).yaw)) < 0.05;
+    for (auto &c : m.crosswalks) ok &= dist(c.c, q.p()) > 32;
+    for (auto &c : rails) ok &= c.road != l.road || std::abs((l.side > 0 ? c.s : r->length - c.s) - s) > 45;
+    for (auto &[id, v] : stops) ok &= m.road(m.lanes[(size_t)id].road) != r;
+    for (auto &a : agents) ok &= m.lanes[(size_t)a.el].road != l.road || (a.el == l.id ? std::abs(a.s - s) > 24 && !a.parked : !a.parked && dist(a.pose.p(), q.p()) > 24);
+    if (!ok) continue;
+    Agent a;
+    a.id = (int)agents.size(), a.p = &PROFILES[1], a.parked = true, a.indicator = 3;
+    static const std::vector<std::string> WHAT = {"kei_van", "hatch", "kei_truck", "wagon"};
+    a.style = school ? "hatch" : rng.pick(WHAT);
+    a.color = rng.below(20), a.paint = ROAD_PAINT[a.color];
+    dims(a.style, a.length, a.width);
+    a.el = l.id, a.s = s, a.planned = choose(l, a);
+    a.lateral = a.lateralTarget = a.keepLeft = r->laneWidth / 2 + std::min(r->shoulder, 0.8) - a.width / 2 - 0.1;
+    Vec2 p = q.p() + leftOfYaw(q.yaw) * a.lateral;
+    a.pose = a.prev = {p.x, p.z, q.yaw}, a.y = a.prevY = m.laneHeight(l, p);
+    agents.push_back(a), want--;
+  }
+}
+bool Traffic::clearToPass(const Agent &a, double shift, const Player &pl) const {
+  Vec2 f = fwd(a.pose.yaw), left = leftOf(f);
+  auto bad = [&](Vec2 p, double yaw, double v) {
+    Vec2 r = p - a.pose.p();
+    double al = dot(r, f), side = dot(r, left) + a.lateral - shift;
+    if (std::abs(side) > 2.3) return false;
+    return std::cos(yaw - a.pose.yaw) < -0.3 ? al > -6 && al < 46 + v * 6.5 : al < 0 && al > -10 - v * 2;
+  };
+  for (auto &o : agents)
+    if (&o != &a && !o.parked && std::abs(o.y - a.y) < 2.5 && o.el != a.el && bad(o.pose.p(), o.pose.yaw, o.v)) return false;
+  return std::abs(pl.y - a.y) > 2.5 || !bad(pl.pos, pl.yaw, pl.speed);
 }
 int Traffic::choose(const PathEl &lane, const Agent &a) {
   bool slow = a.style == "bicycle" || a.style == "scooter";
   double sum = 0;
-  auto w = [&](int id) { int t = map->lanes[(size_t)id].turn; return t == 0 ? 0.5 : slow && t == 2 ? 0.03 : 0.25; };
+  auto w = [&](int id) {
+    const PathEl &e = map->lanes[(size_t)id];
+    const Road *r = e.next.empty() ? nullptr : map->road(map->lanes[(size_t)e.next[0]].road);
+    return (e.turn == 0 ? 0.5 : slow && e.turn == 2 ? 0.03 : 0.25) * (r ? r->busy : 1);
+  };
   for (int n : lane.next) sum += w(n);
   double r = rng.range(0, sum);
   for (int n : lane.next)
@@ -113,7 +158,7 @@ void Traffic::update(double dt, double t, const Player &pl, const std::function<
   for (auto &a : agents) integrate(a, dt);
 }
 double Traffic::decide(Agent &a, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Hazard> &hz) {
-  if (a.stunned > 0) return -9;
+  if (a.stunned > 0 || a.parked) return -9;
   const Profile &p = *a.p;
   const PathEl &el = map->lanes[(size_t)a.el];
   const double half = a.length / 2;
@@ -164,6 +209,16 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     for (Agent *o : it->second) {
       if (o == &a) continue;
       double al = seq[i].off + o->s;
+      if (o->parked && i == 0 && al > -(half + o->length / 2 + 2) && al < 80) {
+        double shift = o->lateral - (o->width + a.width) / 2 - 0.6, gap = al - half - o->length / 2;
+        if (a.around != o->id && shift < a.lateral && gap > 1 && gap < 22 && clearToPass(a, shift, pl)) a.around = o->id;
+        if (shift >= a.lateral + 0.1 && a.two) continue;
+        if (a.around != o->id) { if (al > 0) acc = std::min(acc, idm(v0, gap - 3, a.v, p.minGap)); continue; }
+        passing = true, a.lateralTarget = shift;
+        if (al > 0) a.indicator = 2;
+        acc = std::min(acc, idm(std::min(v0, 20 / 3.6), std::abs(a.lateral - shift) > 0.35 && al > 0 ? gap : 200, a.lateral - shift > 0.35 && al > 0 ? a.v : 0, 1));
+        continue;
+      }
       if (al <= 0 || al > 80) continue;
       if (o->style == "bicycle" && room(*seq[i].e, al)) {
         passing = true;
@@ -300,6 +355,13 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     bool arm = el.approach >= 0 && map->approaches[(size_t)el.approach].stop && !a.stopCleared;
     if (d < 30 && !arm && blocked(a, map->lanes[(size_t)a.planned], &pl)) line(std::max(d, 0.05));
   }
+  if (!passing) a.around = -1;
+  for (auto &o : agents) { // somebody comes round a parked vehicle on your side
+    if (o.around < 0 || &o == &a || std::abs(o.y - a.y) > 2.5 || std::cos(o.pose.yaw - a.pose.yaw) > -0.5) continue;
+    Vec2 r = o.pose.p() - a.pose.p(), f = fwd(a.pose.yaw);
+    double al = dot(r, f);
+    if (al > 0 && al < 45 && std::abs(dot(r, leftOf(f))) < (a.width + o.width) / 2 + 0.3) consider(al - half - o.length / 2 - 4, a.v + o.v);
+  }
   if (!passing && !a.two) a.lateralTarget = 0;
   if (siren && el.lane) { // 緊急自動車: keep left, stop, and stay out of the junction
     Vec2 r = a.pose.p() - sirenAt.p(), f = fwd(sirenAt.yaw);
@@ -350,6 +412,10 @@ void Traffic::integrate(Agent &a, double dt) {
     a.stunned = std::max(0.0, a.stunned - dt);
     a.v = 0;
     a.braking = true;
+    return;
+  }
+  if (a.parked) {
+    a.v = 0, a.braking = false, a.indicator = 3;
     return;
   }
   const PathEl *el = &map->lanes[(size_t)a.el];

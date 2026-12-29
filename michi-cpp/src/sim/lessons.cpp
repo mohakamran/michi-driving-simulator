@@ -59,7 +59,10 @@ std::vector<Question> questions(const Map &m, const std::vector<Lesson> &all, co
       add(o.id);
     }
     for (size_t i = out.size(); i > 1; i--) std::swap(out[i - 1], out[(size_t)rng.below((int)i)]);
-  } else add(l.id);
+  } else {
+    add(l.id);
+    for (size_t i = out.size(); i > 1; i--) std::swap(out[i - 1], out[(size_t)rng.below((int)i)]);
+  }
   if (out.size() > (size_t)l.quiz) out.resize((size_t)l.quiz);
   return out;
 }

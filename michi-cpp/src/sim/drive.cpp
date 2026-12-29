@@ -37,6 +37,7 @@ void Drive::init(Map &m, const Setup &s) {
   railway.init(m, s.seed * 15485863 + 3);
   traffic.railway = people.railway = &railway;
   traffic.weather = set.weather, traffic.intensity = set.intensity;
+  traffic.stranded = !l;
   traffic.init(m, (int)std::lround(CARS[set.traffic] * m.j["map"]["trafficScale"].num(1)), s.seed * 7919 + 13, car.pos);
   people.init(m, (int)std::lround(PEOPLE[set.people] * m.j["map"]["pedestrianScale"].num(1)), s.seed * 104729 + 7);
   aps.assign(m.approaches.size(), {});
@@ -591,6 +592,11 @@ void Drive::monitors(double dt) {
   if (loc.kind == Place::Road && loc.side && v > 1 && car.vx > 0) {
     double tr = dot(f, map->road(loc.road)->dir);
     wrong = std::abs(tr) > 0.5 && (tr > 0 ? 1 : -1) != loc.side;
+    if (wrong) // going round a vehicle that has broken down is allowed
+      for (auto &a : traffic.agents) {
+        double al = a.parked ? dot(a.pose.p() - car.pos, f) : 99;
+        if (al > -12 && al < 20 && std::abs(dot(a.pose.p() - car.pos, leftOf(f))) < 6) wrong = false;
+      }
   }
   if (wrong) {
     wrongT += dt;

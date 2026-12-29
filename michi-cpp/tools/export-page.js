@@ -244,7 +244,7 @@ if (WHAT === 'map') {
     course: e.course.pieces.map((c) => ({ def: c.def, length: c.line.length, cum: c.line.cum })),
     links: e.walkways.links, pedPaths: Object.fromEntries(Object.entries(e.walkways).filter(([k, v]) => Array.isArray(v) && k !== 'peds' && k !== 'links')),
     vehicles: VEHICLE_MODELS.map((v) => ({ ...v, kind: kindOf(v) })),
-    lessons: Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v !== 'function')), quiz: Object.fromEntries(L.LESSONS.filter((l) => l.quiz && l.stage !== '検定').map((l) => [l.id, Q.quizFor(l, L.LESSONS)])),
+    lessons: Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v !== 'function')), quiz: Object.fromEntries(L.LESSONS.filter((l) => l.quiz && l.stage !== '検定').map((l) => [l.id, Q.allFor(l.id)])),
   };
   if (PLACE) for (const k of ['rules', 'fines', 'advice', 'vehicles', 'lessons', 'quiz']) delete out[k];
   await post(`map${PLACE}.json`, JSON.stringify(out, (k, v) => (v instanceof Set ? [...v] : v instanceof Map ? Object.fromEntries(v) : v)));

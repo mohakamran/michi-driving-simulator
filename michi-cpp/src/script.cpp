@@ -107,6 +107,16 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       const sim::RailCrossing *best = nullptr;
       for (auto &c : R.crossings) if (c.real && (!best || dist(c.c, d.car.pos) < dist(best->c, d.car.pos))) best = &c;
       if (best) R.running = true, R.v = R.top, R.head = R.prevHead = best->c.x - R.dir * (atof(b.c_str()) * R.top + best->walk);
+    } else if (a == "stranded") { // drive up behind a broken-down vehicle, this far away
+      auto &d = *game.drive();
+      for (auto &o : d.traffic.agents)
+        if (o.parked) {
+          auto &l = d.map->lanes[(size_t)o.el];
+          sim::Pose p = l.at(o.s - atof(b.c_str()));
+          d.car.pos = p.p(), d.car.yaw = p.yaw, d.car.vx = d.car.vy = 0, d.car.height = d.prevHeight = d.map->groundHeight(p.p()), d.prev = p;
+          game.setCamera(game.set.camera);
+          break;
+        }
     } else if (a == "police") { // somebody has been hurt
       auto &d = *game.drive();
       d.police.call({"歩行者をはねた重大な人身事故", "You struck a pedestrian: a serious injury accident"});

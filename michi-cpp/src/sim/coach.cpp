@@ -44,6 +44,7 @@ static const Say EARLY[] = {
     {"駐車ブレーキがかかっています。", "The parking brake is on."},
     {"赤信号です。青になるまで待ちましょう。", "The signal is red. Wait for the green man."},
     {"踏切の警報が鳴っています。手前で止まって待ちましょう。", "The crossing bell is ringing. Stop before the barrier and wait."},
+    {"前に故障車が止まっています。対向車を先に行かせて、間をあけて通りましょう。", "A vehicle has broken down ahead. Let oncoming traffic pass, signal right, and go round it with plenty of room."},
 };
 Teaching teaching(const std::string &k, double limit) {
   if (k == "speeding_start") {
@@ -78,6 +79,10 @@ bool Coach::look(const Drive &d, Say &out) {
   // Would you still stop comfortably if you began to brake a second from now?
   auto late = [&](double dist) { double room = dist - v; return room < 1 || v * v / (2 * room) > 2.2; };
   if (v > 3 && d.car.vx > 0) {
+    for (auto &a : d.traffic.agents) {
+      Vec2 r = a.pose.p() - d.car.pos, f = fwd(d.car.yaw);
+      if (double al = a.parked ? dot(r, f) : 0; al > 14 && al < 55 && std::abs(dot(r, leftOf(f))) < 3.5 && std::cos(a.pose.yaw - d.car.yaw) > 0.7 && give(7, 60)) return true;
+    }
     double dist;
     Aspect as = Aspect::Green;
     if (auto *a = d.upcoming(dist, as); a && dist > 1) {

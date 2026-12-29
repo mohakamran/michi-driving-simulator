@@ -24,6 +24,8 @@ struct Agent {
   int yellow = 0; // 0 none, 1 stop, 2 go
   bool railCleared = false;
   double busServed = -1, doors = 0; // the stop a bus has served on this lane, and how long its doors have been open
+  bool parked = false; // broken down at the kerb, hazard lights on
+  int around = -1;     // the parked vehicle it is driving round
   double railTimer = 0, lateral = 0, lateralTarget = 0, keepLeft = 0, vmax = 0, lean = 0, wheel = 0;
 };
 struct Traffic {
@@ -34,10 +36,12 @@ struct Traffic {
   Rng rng{1};
   int weather = 0;
   double intensity = 0.5;
+  bool stranded = false; // some vehicles stand broken down at the kerb
   bool siren = false; // a patrol car is coming: everybody makes room
   Pose sirenAt;
   double sirenV = 0;
   const Railway *railway = nullptr;
+  bool clearToPass(const Agent &a, double shift, const Player &pl) const;
   void init(Map &m, int count, uint32_t seed, Vec2 avoid);
   void update(double dt, double t, const Player &pl, const std::function<bool(const std::string &)> &busy, const std::vector<Hazard> &hazards);
 

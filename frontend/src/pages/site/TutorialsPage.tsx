@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Code } from '../../components/Code';
 import { useT } from '../../i18n';
 import { ContentsLayout, Figure, Section, Step, Table, Tip, type Contents } from './SiteLayout';
 
@@ -32,16 +31,12 @@ export function TutorialsPage() {
     [
       t('Going further', 'もっと楽しむ'),
       [
-        ['errand', t('Go shopping on foot', '車を降りて買い物する')],
         ['wheel', t('Connect a steering wheel', 'ハンドルをつなぐ')],
-        ['report', t('Show your progress to a school', '教習所に進み具合を見せる')],
       ],
     ],
     [
-      t('Research and teaching', '研究と授業'),
+      t('Teaching', '授業'),
       [
-        ['study', t('Run an experiment', '実験を行う')],
-        ['analyse', t('Analyse the data', 'データを分析する')],
         ['class', t('Use MICHI in a class', '授業で使う')],
       ],
     ],
@@ -61,11 +56,11 @@ export function TutorialsPage() {
       <Section id="first-drive" title={t('Your first drive', 'はじめての運転')}>
         <p>{t('About 5 minutes. You will drive around the quiet school course with nobody scoring you.', '約5分。採点なしで、静かな教習コースを走ります。')}</p>
         <Step n={1} title={t('Open the menu', 'メニューを開く')}>
-          <p>{t('Press “Start driving”. Choose “Driving school”, then “Free practice”.', '「運転をはじめる」を押し、「教習所」→「自由練習」を選びます。')}</p>
+          <p>{t('Choose “Free drive”, then the map “Driving school”.', '「自由運転」を選び、マップは「教習所」にします。')}</p>
         </Step>
         <Step n={2} title={t('Take an easy car', '運転しやすい車を選ぶ')}>
           <p>{t('Sakura Hatch with the automatic gearbox (AT) is the easiest. Leave the conditions on Day and Clear.', 'オートマ（AT）の「サクラ ハッチ」が最も簡単です。条件は「昼・晴れ」のままにします。')}</p>
-          <Figure src="/img/guide/3-car.jpg" alt={t('Choosing a vehicle', '乗り物を選ぶ画面')} />
+          <Figure src="/img/game/garage.jpg" alt={t('Choosing a vehicle', '乗り物を選ぶ画面')} />
         </Step>
         <Step n={3} title={t('Move off and stop', '発進と停止')}>
           <p>
@@ -79,7 +74,7 @@ export function TutorialsPage() {
         </Step>
         <Step n={5} title={t('Finish', '終わる')}>
           <p>
-            <K>Esc</K> {t('opens the pause menu. “End drive” shows your results. Stuck somewhere?', 'で一時停止。「運転を終了」で結果が出ます。動けなくなったら')} <K>R</K> {t('puts the car back on the road.', 'で道路に戻ります。')}
+            <K>Esc</K> {t('opens the pause menu, where you can see your result. Stuck somewhere?', 'で一時停止。ここで結果を見られます。動けなくなったら')} <K>R</K> {t('puts the car back on the road.', 'で道路に戻ります。')}
           </p>
         </Step>
       </Section>
@@ -99,7 +94,7 @@ export function TutorialsPage() {
             [t('Release the brake and pull away', 'ブレーキを離して発進'), <K>W</K>, t('Gently: the pull-away is judged too', 'ゆっくり。発進のしかたも評価されます')],
           ]}
         />
-        <Figure src="/img/guide/5-startup.jpg" alt={t('The start-up checklist', '発進手順のチェックリスト')} caption={t('Do the steps in order: one done too early costs 5 points.', '順番どおりに。先に行うと1つにつき5点減点です。')} />
+        <Figure src="/img/game/startup.jpg" alt={t('The start-up checklist', '発進手順のチェックリスト')} caption={t('Do the steps in order: one done too early costs 5 points.', '順番どおりに。先に行うと1つにつき5点減点です。')} />
         <Tip>{t('You need 70 of 100 points and no habit: the same mistake three times means taking the lesson again, whatever the score.', '合格は100点中70点以上で、「くせ」がないこと。同じミスを3回すると、点数にかかわらずもう一度です。')}</Tip>
         <p>{guide('/docs#lessons', 'How lessons are judged', '教習の評価について')}</p>
       </Section>
@@ -149,7 +144,7 @@ export function TutorialsPage() {
       </Section>
 
       <Section id="park" title={t('Reverse into a parking bay', 'バックで駐車する')}>
-        <p>{t('Choose Driving school → Parking. The bays are free of traffic and you may try as often as you like.', '「教習所」→「駐車」を選びます。ほかの車はいないので、何度でも練習できます。')}</p>
+        <p>{t('Choose Lessons, then the challenge “Lv 2 · Reverse into a garage”. You may try as often as you like.', '「教習」から、チャレンジ「Lv 2」（車庫入れ）を選びます。何度でも練習できます。')}</p>
         <ol className="list-decimal space-y-2 pl-6">
           <li>{t('Drive past the bay and stop with your rear just beyond it.', '枠を通り過ぎ、車の後ろが枠を少し越えたところで止まります。')}</li>
           <li>{t('Look all round. Then hold S: after a moment the car backs up and the rear camera comes on.', '周囲を確認し、S を押し続けると少しして後退が始まり、バックモニターが映ります。')}</li>
@@ -162,7 +157,7 @@ export function TutorialsPage() {
 
       <Section id="manual" title={t('Drive a manual car', 'マニュアル車を運転する')}>
         <ol className="list-decimal space-y-2 pl-6">
-          <li>{t('In the Vehicle step choose Manual (MT).', '「乗り物」でマニュアル（MT）を選びます。')}</li>
+          <li>{t('When you choose your vehicle, set the gearbox to Manual.', '乗り物を選ぶ画面で、変速を「マニュアル（MT）」にします。')}</li>
           <li>{t('Press . to go from neutral into first, and W to pull away. The clutch works by itself, so the car never stalls.', '「.」でニュートラルから1速に入れ、W で発進。クラッチは自動なので、エンストしません。')}</li>
           <li>{t('Shift up with . at about 2,500 rpm: ▲ beside the gear shows the moment.', '約2,500回転で「.」を押してシフトアップ。ギアの横の▲が目安です。')}</li>
           <li>{t('Slowing down, shift down with , when ▼ appears. A shift that would over-rev the engine is refused.', '減速したら、▼が出たときに「,」でシフトダウン。回転が上がりすぎる操作は受け付けません。')}</li>
@@ -179,26 +174,15 @@ export function TutorialsPage() {
             [t('Fog', '霧'), t('You see only a short stretch', '先が少ししか見えません'), t('Low beam, and a speed at which you can stop within what you see.', 'ロービームで、見える範囲で止まれる速度に。')],
           ]}
         />
-        <p>{t('In free practice, T changes the time of day and Y the weather while you drive, so you can feel the difference on the same corner.', '自由練習では、走行中に T で時間帯、Y で天気を変えられます。同じカーブで違いを体験できます。')}</p>
-      </Section>
-
-      <Section id="errand" title={t('Go shopping on foot', '車を降りて買い物する')}>
-        <ol className="list-decimal space-y-2 pl-6">
-          <li>{t('Choose the town and an errand mission (“Lunch for the office” or “Before the typhoon”), or drive freely to a shop.', '市街地で買い出しミッションを選ぶか、自由走行で店に向かいます。')}</li>
-          <li>{t('Park in the shop’s car park, stop, and press F to get out.', '店の駐車場に止め、F で降ります。')}</li>
-          <li>{t('W and S walk, A and D turn, Space runs. Press F at the blue light at the door.', 'W・S で歩き、A・D で向きを変え、スペースで走ります。入口の青い光で F。')}</li>
-          <li>{t('Stand in front of an item and press F to take it. Pay at the counter with F.', '商品の前で F を押して取り、レジで F で支払います。')}</li>
-          <li>{t('Go back to the car, get in, and do the start-up steps again.', '車に戻って乗り、発進手順をもう一度行います。')}</li>
-        </ol>
-        <Figure src="/img/features/shop.jpg" alt={t('Inside a shop', '店の中')} />
+        <p>{t('In a free drive, T changes the time of day and Y the weather while you drive, so you can feel the difference on the same corner.', '自由運転では、走行中に T で時間帯、Y で天気を変えられます。同じカーブで違いを体験できます。')}</p>
       </Section>
 
       <Section id="wheel" title={t('Connect a steering wheel', 'ハンドルをつなぐ')}>
         <ol className="list-decimal space-y-2 pl-6">
           <li>{t('Install the maker’s driver, plug in the wheel, its pedals and its power supply, and set it to PC mode.', 'メーカーのドライバーを入れ、ハンドル・ペダル・電源をつなぎ、PCモードにします。')}</li>
           <li>{t('Set the rotation to 900° in the maker’s software.', 'メーカーのソフトで回転角を900°にします。')}</li>
-          <li>{t('Open MICHI and press any button on the wheel. A message says that it is recognised.', 'MICHI を開き、ハンドルのボタンを押すと、認識されたことが表示されます。')}</li>
-          <li>{t('Another model? Settings → Controls → “Set up wheel & pedals”, and follow the screen.', '別の機種は「設定」→「操作」→「ハンドルとペダルを設定」で、画面の案内に従います。')}</li>
+          <li>{t('Open MICHI. A message says that the wheel is recognised.', 'MICHI を開くと、認識されたことが表示されます。')}</li>
+          <li>{t('Another model? Options → Steering wheel, and follow the four steps.', '別の機種は「設定」→「ハンドル」で、4つの手順に従います。')}</li>
         </ol>
         <p>
           {t('Force feedback is not available. ', 'フォースフィードバックには対応していません。')}
@@ -206,76 +190,17 @@ export function TutorialsPage() {
         </p>
       </Section>
 
-      <Section id="report" title={t('Show your progress to a school', '教習所に進み具合を見せる')}>
-        <ol className="list-decimal space-y-2 pl-6">
-          <li>{t('Always drive in the same browser: the record is kept there.', 'いつも同じブラウザで運転します（記録はそこに残ります）。')}</li>
-          <li>{t('In the menu choose Driving school → Lessons. At the top is “Progress report”.', 'メニューで「教習所」→「教習」を選ぶと、上に「進度レポート」があります。')}</li>
-          <li>{t('Enter a name if you wish and press “Save PDF”.', '必要なら名前を入れ、PDFを保存します。')}</li>
-        </ol>
-        <p>{t('It lists the lessons passed and the tries they took, the faults that keep coming back, what to practise next, and leaves room for the instructor’s notes.', '合格した教習と回数、繰り返すミス、次の練習内容、教官の所見欄が入ります。')}</p>
-      </Section>
-
-      <Section id="study" title={t('Run an experiment', '実験を行う')}>
-        <p>{t('Example: do drivers keep a longer distance at night with bright street lamps? Each person drives twice.', '例：街路灯が明るい夜、運転者は車間距離を長くとるか。各参加者が2回運転します。')}</p>
-        <Step n={1} title={t('Fix the conditions', '条件を決める')}>
-          <p>{t('Town, free drive, the same car for everybody, night, clear, medium traffic. Only the street lighting differs: dim or bright. Write the settings down before you start.', '市街地・自由走行・全員同じ車・夜・晴れ・交通量ふつう。違うのは街路灯（暗め／明るめ）だけ。始める前に設定を書き留めます。')}</p>
-        </Step>
-        <Step n={2} title={t('Label the drive', '走行に名前を付ける')}>
-          <p>{t('On the Start step open “Research (optional)”. Enter a code such as P01, never a name, and the condition: “dim” or “bright”.', '「スタート」で「研究用（任意）」を開き、P01 などのコード（氏名は不可）と条件「dim」または「bright」を入力します。')}</p>
-        </Step>
-        <Step n={3} title={t('Let them practise', '練習してもらう')}>
-          <p>{t('Five minutes on the school course first. Otherwise you measure how people learn the keys.', '最初に教習コースで5分。そうしないと、操作への慣れを測ることになります。')}</p>
-        </Step>
-        <Step n={4} title={t('Drive, and swap the order', '走行し、順番を入れ替える')}>
-          <p>{t('Half of the people start with dim, half with bright, so that practice does not favour one condition. End each drive from the pause menu.', '練習効果が片方に偏らないよう、半分は暗め、半分は明るめから始めます。毎回、一時停止メニューから終了します。')}</p>
-        </Step>
-        <Step n={5} title={t('Save the data the same day', 'データはその日に保存')}>
-          <p>{t('On the results page download “All sessions CSV”, the telemetry of each drive and the codebook. The browser is not a safe archive: clearing its data deletes the log.', '結果ページで「全セッション CSV」、各走行のテレメトリ、コードブックを保存します。ブラウザのデータを消すと記録も消えます。')}</p>
-        </Step>
-        <Tip>{t('MICHI has not been validated against driving on real roads. Report it as a simulator study, and ask your ethics board before you test people.', 'MICHI は実際の道路での運転との妥当性が検証されていません。シミュレーター研究として報告し、実施前に倫理審査を受けてください。')}</Tip>
-        <p>
-          {t('Need an identical random seed, a time limit or your own thresholds? ', 'シード・制限時間・しきい値を指定したい場合は、')}
-          {guide('/developers#scenario', 'Write a scenario', 'シナリオを書く')}
-        </p>
-      </Section>
-
-      <Section id="analyse" title={t('Analyse the data', 'データを分析する')}>
-        <p>{t('Every file is an ordinary CSV with a header row. In Python with pandas, the mean time headway of each drive:', 'どのファイルも見出し付きの普通のCSVです。Python（pandas）で、走行ごとの平均車間時間を求める例：')}</p>
-        <Code>{`import glob
-import pandas as pd
-
-rows = []
-for file in glob.glob("data/*_telemetry.csv"):
-    d = pd.read_csv(file)
-    moving = d[d.speed_kmh > 10]                       # leave out waiting at signals
-    rows.append({"file": file,
-                 "headway_s": moving.lead_time_headway_s.mean(),
-                 "speed_kmh": moving.speed_kmh.mean()})
-print(pd.DataFrame(rows))`}</Code>
-        <p>{t('The same in R:', 'R の場合：')}</p>
-        <Code>{`files <- list.files("data", "_telemetry.csv$", full.names = TRUE)
-headway <- sapply(files, function(f) {
-  d <- read.csv(f)
-  mean(d$lead_time_headway_s[d$speed_kmh > 10], na.rm = TRUE)
-})
-print(headway)`}</Code>
-        <p>
-          {t('An empty cell means “does not apply”, for example no vehicle ahead; it is not zero. ', '空欄は「該当なし」（前に車がいないなど）で、ゼロではありません。')}
-          {guide('/reference#telemetry', 'All columns and units', 'すべての列と単位')}
-        </p>
-      </Section>
-
       <Section id="class" title={t('Use MICHI in a class', '授業で使う')}>
         <Table
           head={[t('Minutes', '時間（分）'), t('Activity', '活動')]}
           rows={[
-            ['0–10', t('Everybody opens the game, online or installed, and takes the first lesson.', '全員がゲームを開き（オンラインでもインストール版でも可）、最初の教習を受けます。')],
-            ['10–20', t('Rules manual (B): signs, right of way, level crossings.', 'ルール集（B）：標識・優先・踏切。')],
-            ['20–35', t('“Test my driving”, 5 minutes, in the town. Everybody saves the PDF.', '市街地で「運転技能チェック」5分。全員がPDFを保存します。')],
+            ['0–10', t('Everybody opens the game and takes the first lesson.', '全員がゲームを開き、最初の教習を受けます。')],
+            ['10–20', t('The rules in the guide: signals, right of way, level crossings.', 'ガイドのルール：信号・優先・踏切。')],
+            ['20–35', t('A free drive in the town. Everybody opens “See your result” at the end.', '街で自由運転。最後に全員が「結果を見る」を開きます。')],
             ['35–45', t('In pairs: which faults cost most points, and what would have happened on a real road?', '2人組で：減点が多かったのは何か。本当の道路なら何が起きたか。')],
           ]}
         />
-        <p>{t('On slow school networks, install the game or copy the offline zip to the computers beforehand.', '学校の回線が遅いときは、事前にゲームを入れるか、オフライン版の zip を配ってください。')} {guide('/downloads', 'Download', 'ダウンロード')}</p>
+        <p>{t('On slow school networks, install the game beforehand. It needs no internet afterwards.', '学校の回線が遅いときは、事前にゲームを入れておきます。そのあとはインターネット不要です。')} {guide('/downloads', 'Download', 'ダウンロード')}</p>
       </Section>
     </ContentsLayout>
   );

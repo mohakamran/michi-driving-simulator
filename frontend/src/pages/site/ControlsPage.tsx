@@ -61,7 +61,7 @@ function driving(t: T, v: Vehicle): Row[] {
       ['Q · E', t('Left / right indicator — turns itself off after the turn', '左 / 右ウインカー（曲がると自動で戻る）')],
       ['L', t('Headlights (and tail lights) — on at dusk, at night, in rain or fog', 'ライト（前照灯・尾灯）— 夕方・夜・雨・霧ではオン')],
       ['K', t('High beam — dip it for oncoming or leading cars', 'ハイビーム — 対向車・前車がいるときは下向きに')],
-      ['O · 0', t('Rear camera (バックモニター); shows itself while reversing', 'バックモニター（後退時は自動表示）')],
+      ['O', t('Back camera on or off (cars)', 'バックカメラ オン・オフ（車のみ）')],
       ['U ' + t('(hold)', '（長押し）'), t('Horn (two-tone). Japanese law allows it only to warn of danger or where a 警笛鳴らせ sign says so', 'クラクション（2音）。法律上、危険を避けるときと「警笛鳴らせ」の標識がある場所でのみ使用できます')],
     ];
   if (v === 'motorbike')
@@ -76,7 +76,6 @@ function driving(t: T, v: Vehicle): Row[] {
     ...common,
     ['Q · E', t('Hand signal left / right before turning or moving out', '曲がる前・進路を変える前の手信号（左 / 右）')],
     ['L', t('Front lamp and rear light — required after dark (無灯火 is a violation)', '前照灯・尾灯 — 夜間は必須（無灯火は違反）')],
-    ['J', t('Electric-assist bicycle: swap the battery (stop first, about 4 s)', '電動アシスト自転車：バッテリー交換（停止してから・約4秒）')],
     ['U ' + t('(hold)', '（長押し）'), t('Ring the bell (チリンチリン). Not to clear pedestrians out of your way on a pavement — slow down instead', 'ベルを鳴らす（チリンチリン）。歩道で歩行者をどかすために鳴らすのは違反 — 徐行しましょう')],
   ];
 }
@@ -101,7 +100,7 @@ function keyLabels(t: T, v: Vehicle): Record<string, string> {
     R: t('Reset', '復帰'),
     Space: v === 'car' ? t('Parking brake', 'サイドブレーキ') : t('Rear brake', '後輪ブレーキ'),
   };
-  if (v === 'bicycle') return { ...all, J: t('Battery', '電池交換') };
+  if (v === 'bicycle') return all;
   const gears = { ...all, K: t('High beam', 'ハイビーム'), ',': t('Gear −', 'シフト−'), '.': t('Gear +', 'シフト＋') };
   return v === 'car' ? { ...gears, F: t('Belt, get out', 'ベルト・降車'), I: t('Engine', 'エンジン'), Shift: t('P → D', 'P → D'), Enter: t('Start for me', '自動で発進準備') } : gears;
 }
@@ -119,19 +118,18 @@ export function ControlsPage() {
     ['G ' + t('(hold)', '（長押し）'), t('Look back over your left shoulder (巻き込み確認 before a left turn) — do it before every turn and lane change', '左肩越しに後方確認（左折前の巻き込み確認）— 右左折・進路変更の前に毎回')],
     ['G + X ' + t('(hold)', '（長押し）'), t('Look back over your right shoulder (before moving out to the right or pulling away)', '右肩越しに後方確認（右への進路変更・発進の前）')],
     [t('Mouse drag', 'マウスでドラッグ'), t('Look around freely in the driver’s / rider’s view', '運転席・ライダー視点で自由に見回す')],
-    ['C', t('Change camera: chase, far, driver / rider, bonnet, bumper, cinematic, overhead', '視点の切替：後方・遠景・運転席 / ライダー・ボンネット・バンパー・シネマ・真上')],
+    ['C', t('Change camera (11 views): driver or rider, chase, far, bonnet, kerb side, back seat and more', '視点の切替（11種類）：運転席・ライダー、後方、遠景、ボンネット、歩道側、後部座席など')],
   ];
   const other: Row[] = [
     ['M', t('Enlarge / shrink the map', '地図の拡大 / 縮小')],
     ['T · Y', t('Time of day / weather (free practice)', '時間帯 / 天気の切替（自由練習）')],
-    ['V', t('Your violations and fines', '違反と反則金の一覧')],
-    ['B', t('Rules manual: Japanese traffic rules, fines and points', '交通ルール手帳：日本の交通ルール・反則金・点数')],
+    ['J', t('Take or give up a job', '仕事を受ける・やめる')],
+    ['F12', t('Take a picture (Pictures › MICHI)', '写真をとる（ピクチャ › MICHI）')],
     ['R', t('Put the vehicle back on the nearest lane (after a crash or getting stuck)', '近くの車線に戻す（事故・立ち往生のとき）')],
     ['N', t('Sound on / off', '音のオン / オフ')],
     ['H', t('Show every key in the game', 'ゲーム内でキー一覧を表示')],
-    ['Esc · P', t('Pause (and the menu)', '一時停止（メニュー）')],
+    ['Esc', t('Pause (and the menu)', '一時停止（メニュー）')],
     ['← · →', t('Buttons at the top left of the menu: one page back / forward', 'メニュー左上のボタン：前の画面 / 次の画面')],
-    ['F2', t('Full screen', '全画面')],
   ];
   const lesson: Row[] = [
     ['F', t('Fasten the seatbelt', 'シートベルトを締める')],
@@ -141,10 +139,11 @@ export function ControlsPage() {
   ];
 
   const foot: Row[] = [
-    ['F', t('Stop completely (0 km/h), then get out or off. On foot the same key does what the button on screen says: go into a shop, take something, pay, leave, get back in', '完全に停止（0 km/h）してから降りる。徒歩中は画面のボタンに表示された操作（店に入る・取る・支払う・出る・車に乗る）')],
+    ['F', t('Stop completely (0 km/h), then get out or off. On foot, beside your vehicle: get back in', '完全に停止（0 km/h）してから降りる。乗り物のそばで押すと乗る')],
     ['W · S', t('Walk forward / back', '前へ・後ろへ歩く')],
     ['A · D', t('Turn left / right', '左・右を向く')],
-    ['Space', t('Run (outside the shop)', '走る（店の外）')],
+    ['Space', t('Run', '走る')],
+    ['U', t('Say hello', 'あいさつする')],
     ['C', t('See through your own eyes, or from behind', '自分の目線 / 後ろからの視点')],
   ];
 
@@ -162,7 +161,6 @@ export function ControlsPage() {
     bicycle: [
       [t('Where to ride', '走る場所'), t('On the left of the road. On a pavement only where a sign allows it, at walking pace, giving way to pedestrians', '車道の左側。歩道は標識で認められた所だけ、徐行して歩行者優先')],
       [t('Speed', '速度'), t('A city bike tops out near 20 km/h; the e-bike’s assist fades out near 24 km/h, as Japanese law requires', 'ママチャリの最高は約20 km/h。電動アシストは法律どおり約24 km/hでアシストが切れます')],
-      [t('Battery (e-bike)', 'バッテリー（電動）'), t('The display on the bars shows the charge. When it runs out, stop and press J', 'ハンドルの表示で残量を確認。切れたら止まって J')],
     ],
   };
 
@@ -171,10 +169,7 @@ export function ControlsPage() {
       image="/img/hero/seat.jpg"
       wide
       title={t('Controls', '操作方法')}
-      intro={t(
-        'Every key, touch control and wheel button in MICHI, for each kind of vehicle. In the game, press H at any time for the full list. The keys are the same on every keyboard layout (they follow the key position, so W A S D also works on AZERTY).',
-        'MICHIのすべてのキー・タッチ操作・ハンドルコントローラーのボタンを、乗り物ごとにまとめました。ゲーム中はいつでも H で一覧を表示できます。キーは位置で判定するため、どのキーボード配列でも同じ位置で操作できます。',
-      )}
+      intro={t('Every key and wheel button in MICHI, for each kind of vehicle. In the game, press H at any time for the full list.', 'MICHIのすべてのキーとハンドルコントローラーのボタンを、乗り物ごとにまとめました。ゲーム中はいつでも H で一覧を表示できます。')}
     >
       <div role="tablist" aria-label={t('Vehicle', '乗り物')} className="mt-10 flex flex-wrap gap-2">
         {tabs.map(([id, icon, label]) => (
@@ -214,26 +209,14 @@ export function ControlsPage() {
         <Table rows={look} />
       </Box>
 
-      <Box title={t('Getting out, shopping and getting back in', '車を降りる・買い物・乗り直す')}>
-        <p className="mt-2 text-base leading-7 text-body">{t('In free drives and missions only: with the instructor and in tests you stay in the car. When you get back in, the start-up checklist (seatbelt, brake, engine, gear, parking brake, checks) appears again.', '自由走行とミッションでのみ使えます。教官との教習やテスト中は車を降りられません。乗り直すと、発進手順（シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認）がもう一度表示されます。')}</p>
+      <Box title={t('Getting out and walking', '車を降りて歩く')}>
+        <p className="mt-2 text-base leading-7 text-body">{t('Stop completely first. On foot the rules for walkers apply: use the pavement and the crossings, and wait for the green man.', '先に完全に止まってください。歩いている間は歩行者のルールです。歩道と横断歩道を使い、青信号を待ちましょう。')}</p>
         <Table rows={foot} />
-      </Box>
-
-      <Box title={t('Touch screen (tablet)', 'タッチ操作（タブレット）')}>
-        <ul className="mt-2 list-disc space-y-2 pl-5 text-base leading-7 text-body">
-          <li>{t('Steering wheel (bottom left): put a finger on it and turn; it springs back to centre when you let go.', 'ハンドル（左下）：指で回します。離すと中央に戻ります。')}</li>
-          <li>{t('Pedals (bottom right): the tall one accelerates, the wide one brakes. Hold the brake at a standstill to go backwards.', 'ペダル（右下）：縦長がアクセル、横長がブレーキ。停止中にブレーキを長押しすると後退。')}</li>
-          <li>{t('Buttons (bottom centre): ◀ ▶ indicators, gear down / up, 📯 horn (hold; a bell on a bicycle), 🎥 camera, 💡 lights, 📷 rear camera; “more” opens the parking brake, look left / right and look back over either shoulder.', 'ボタン（下中央）：◀ ▶ ウインカー、シフトダウン / アップ、📯 クラクション（長押し・自転車はベル）、🎥 視点、💡 ライト、📷 バックモニター。「その他」でサイドブレーキ、左右確認、左右の肩越し後方確認。')}</li>
-          <li>{t('Hold the tablet sideways. Phones are not supported.', 'タブレットは横向きで。スマホには対応していません。')}</li>
-        </ul>
       </Box>
 
       <Box title={t('Steering wheel or game controller', 'ハンドルコントローラー・ゲームパッド')}>
         <p className="mt-2 text-base leading-7 text-body">
-          {t(
-            'Works with USB wheels and pedal sets such as Fanatec, Logitech G29 / G920 / G923 and Thrustmaster. Install the maker’s driver (Fanatec App, Logitech G HUB, …), set a console wheel to its PC mode, plug it in and press any button. A known wheel is ready at once and the game says so; if the driver is missing, a message tells you which one to install. For any other wheel, or to change a pedal or button, open Settings → Controls and follow “Set up wheel & pedals”: you turn the wheel, press each pedal and choose the buttons. Force feedback is not supported.',
-            'Fanatec、Logitech G29 / G920 / G923、Thrustmaster などのUSBハンドルとペダルに対応しています。メーカーのドライバー（Fanatec App、Logitech G HUB など）を入れ、家庭用ゲーム機対応のハンドルはPCモードにして接続し、どれかボタンを押してください。対応機種はすぐに使え、画面に表示されます。ドライバーがない場合は、必要なものを画面でお知らせします。その他の機種やボタンの変更は 設定 → 操作 の「ハンドルとペダルを設定」で、画面の案内どおりにハンドルを回し、ペダルを踏み、ボタンを選びます。フォースフィードバックには対応していません。',
-          )}
+          {t('Works with USB wheels and pedal sets such as Fanatec, Logitech, Thrustmaster, MOZA and HORI. Set a console wheel to its PC mode, plug it in and switch it on. A known wheel is recognised by name; for any other wheel, or to change a button, open Options → Steering wheel and follow the four steps. Controller: RT and LT accelerate and brake, the left stick steers, LB and RB signal, A is the parking brake, B reverse, X the camera, Y gets you out or in.', 'Fanatec、ロジクール、Thrustmaster、MOZA、HORI などのUSBハンドルとペダルに対応しています。家庭用ゲーム機対応のハンドルはPCモードにして接続し、電源を入れてください。対応機種は自動で認識します。ほかの機種やボタンの変更は「設定」→「ハンドル」の4ステップで。ゲームパッド：RT・LTでアクセルとブレーキ、左スティックでハンドル、LB・RBで合図、Aで駐車ブレーキ、Bで後退、Xで視点、Yで乗り降り。')}
         </p>
       </Box>
 

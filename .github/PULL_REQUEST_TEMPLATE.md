@@ -4,13 +4,13 @@
 
 ## How was it tested?
 
-- [ ] `npm test` passes (in `frontend/`)
-- [ ] `npm run build` passes
-- [ ] Tried it in the browser (which map / vehicle / mode?)
+- [ ] `michi-cpp/tests/run.sh` passes
+- [ ] Played it (which map / vehicle / lesson?)
+- [ ] For the website: `npm test` and `npm run build` pass in `frontend/`
 
 ## Checklist
 
-- [ ] Any added model, texture or sound may be shared freely and is credited in `credits.ts`
-- [ ] User-facing text has English and Japanese (`t('…', '…')`)
+- [ ] Any added model, texture or sound may be shared freely and is credited in `CREDITS.md` and `michi-cpp/assets/credits.txt`
+- [ ] User-facing text has English and Japanese
 - [ ] New or changed Japanese rules link an official source
 - [ ] Screenshots added for visible changes

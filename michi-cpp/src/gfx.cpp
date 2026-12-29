@@ -39,9 +39,6 @@ void Gfx::init(void *layer, uint32_t w, uint32_t h, const std::string &dir) {
   width = w;
   height = h;
   Engine::Config room;
-#ifdef __EMSCRIPTEN__
-  room.commandBufferSizeMB = 24, room.minCommandBufferSizeMB = 8; // everything is done at once, by one thread
-#endif
   room.driverHandleArenaSizeMB = 32; // a whole town has more parts than the usual size holds
   engine = Engine::Builder().backend(pickBackend()).config(&room).build();
   engine->setAutomaticInstancingEnabled(true);
@@ -211,14 +208,10 @@ void Gfx::preload(const std::vector<std::pair<std::string, bool>> &files) {
     const auto *in = need.data() + b;
     const std::string &dir = assets;
     std::atomic<size_t> turn{0};
-#ifdef __EMSCRIPTEN__ // one thread
-    for (size_t i; (i = turn++) < n;) out[i] = decodePixels(dir + "/" + in[i].first);
-#else
     std::vector<std::thread> team;
     for (size_t k = 0; k < std::min<size_t>(n, std::max(2u, std::thread::hardware_concurrency())); k++)
       team.emplace_back([&] { for (size_t i; (i = turn++) < n;) out[i] = decodePixels(dir + "/" + in[i].first); });
     for (auto &t : team) t.join();
-#endif
     for (size_t i = 0; i < n; i++) {
       if (!pics[i].px) { logLine("missing picture %s", need[b + i].first.c_str()); textures[need[b + i].first + (need[b + i].second ? "|s" : "|l")] = white; continue; }
       textures[need[b + i].first + (need[b + i].second ? "|s" : "|l")] = upload(*this, pics[i], need[b + i].second);
@@ -576,7 +569,6 @@ void Gfx::show(Entity e, bool on) {
 // ── Sky, sun and weather ───────────────────────────────────────────────────
 
 void Gfx::sky(const char *name, float iblK, float skyK, float rot) {
-  if (skyName != name && !filesReady({std::string("sky_") + name})) skyLate = true, name = ibl ? skyName.c_str() : "day"; // still on its way: the present one stays
   if (skyName != name) {
     IndirectLight *oi = ibl;
     Skybox *os = skybox;
@@ -748,11 +740,7 @@ bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, c
     fallMi->setParameter("env", float4(wet, snow > 0 ? 1 : 0, t, 0));
     fallMi->setParameter("centre", float4(eye, 0));
   }
-#ifdef __EMSCRIPTEN__ // a browser reports finished pictures late, so the engine would leave out every second one; the browser paces us itself
-  renderer->beginFrame(swap);
-#else
   if (!renderer->beginFrame(swap)) return false;
-#endif
   for (auto *m : mirrors)
     if (m && m->on) renderer->render(m->view), m->seen = true;
   renderer->render(view);

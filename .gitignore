@@ -1,11 +1,5 @@
 node_modules
 dist
 *.local
+*.tsbuildinfo
 .DS_Store
-desktop/out
-
-# Development screenshots (src/dev/contactSheet.ts)
-frontend/public/video/dev-*.jpg
-
-# Output of frontend/scripts/headless-drive.mjs
-frontend/headless-results/

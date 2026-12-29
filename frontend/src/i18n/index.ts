@@ -1,5 +1,4 @@
-import { useCallback } from 'react';
-import { create } from 'zustand';
+import { useCallback, useSyncExternalStore } from 'react';
 
 /**
  * Bilingual UI (日本語 / English). Strings live next to the code as
@@ -7,10 +6,6 @@ import { create } from 'zustand';
  * The choice is saved; the first visit follows the browser language.
  */
 export type Lang = 'ja' | 'en';
-export interface Bi {
-  en: string;
-  ja: string;
-}
 
 const KEY = 'michi.lang';
 const initial = ((): Lang => {
@@ -23,18 +18,22 @@ const initial = ((): Lang => {
   }
 })();
 
-export const useLangStore = create<{ lang: Lang; setLang: (l: Lang) => void }>((set) => ({
-  lang: initial,
-  setLang: (lang) => {
-    try {
-      localStorage.setItem(KEY, lang);
-    } catch {
-      /* ignore */
-    }
-    applyDocument(lang);
-    set({ lang });
-  },
-}));
+let lang = initial;
+const listeners = new Set<() => void>();
+export function setLang(l: Lang) {
+  try {
+    localStorage.setItem(KEY, l);
+  } catch {
+    /* private window */
+  }
+  lang = l;
+  applyDocument(l);
+  listeners.forEach((f) => f());
+}
+const subscribe = (f: () => void) => {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+};
 function applyDocument(lang: Lang) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
@@ -42,7 +41,7 @@ function applyDocument(lang: Lang) {
 }
 applyDocument(initial);
 
-export const useLang = (): Lang => useLangStore((s) => s.lang);
+export const useLang = (): Lang => useSyncExternalStore(subscribe, () => lang);
 
 export type T = (en: string, ja: string) => string;
 
@@ -51,8 +50,3 @@ export function useT(): T {
   const lang = useLang();
   return useCallback((en: string, ja: string) => (lang === 'ja' ? ja : en), [lang]);
 }
-
-/** Outside React (canvas text, engine messages). */
-export const getLang = (): Lang => useLangStore.getState().lang;
-export const tr: T = (en, ja) => (getLang() === 'ja' ? ja : en);
-export const pick = (b: Bi, lang: Lang = getLang()): string => (lang === 'ja' ? b.ja : b.en);

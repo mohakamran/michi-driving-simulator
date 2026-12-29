@@ -162,7 +162,6 @@ std::vector<std::pair<std::string, uint32_t>> Game::paints(int v) const {
 }
 void Game::showVehicle(bool inLesson) {
   const std::string &id = veh(set.vehicle)["id"].str();
-  if (!filesReady({"veh_" + id})) return void(again = [this, inLesson] { showVehicle(inLesson); });
   auto p = paints(set.vehicle);
   set.colour = std::max(0, std::min((int)p.size() - 1, set.colour));
   float3 c = lin(p[(size_t)set.colour].second);
@@ -171,7 +170,6 @@ void Game::showVehicle(bool inLesson) {
   shownColour = set.colour;
 }
 void Game::makeDrive(int l, bool background) {
-  if (!filesReady({"veh_" + veh(set.vehicle)["id"].str()})) return void(again = [this, l, background] { makeDrive(l, background); });
   lesson = l;
   auto n = std::make_unique<sim::Drive>();
   sim::Setup s;
@@ -639,12 +637,6 @@ void Game::sounds() {
   sound.voiceVolume = set.voice * std::min(1.f, set.volume * 1.25f);
   sound.update(f, set.volume, set.engine, set.effects);
 }
-std::vector<std::string> Game::packs() const {
-  int p = goingTo >= 0 ? goingTo : placeNow >= 0 ? placeNow : set.place;
-  std::vector<std::string> o{"base", "sky_day", std::string("world") + MAPS[p].file, "veh_compact-rhd"};
-  if (stage > 0) o.push_back("veh_" + veh(set.vehicle)["id"].str());
-  return o;
-}
 void Game::frame(float dt, float w, float h, float scale) {
   dt = std::min(dt, .1f);
   uiClock += dt;
@@ -654,16 +646,6 @@ void Game::frame(float dt, float w, float h, float scale) {
   io.DeltaTime = std::max(dt, .0005f);
   ImGui::NewFrame();
   ui::begin(w, h);
-  if (!filesReady(packs())) { // a browser is still fetching
-    drawLoading();
-    ImGui::Render();
-    G.uiDraw(ImGui::GetDrawData());
-    G.frame(uiClock, eye, {}, nullptr);
-    pad = {};
-    return;
-  }
-  if (again) std::exchange(again, nullptr)();
-  if (G.skyLate && !loading() && tick % 30 == 0) G.skyLate = false, env.clear(), applyEnv(d->set.time, d->set.weather);
   if (loading()) {
     drawLoading();
     ImGui::Render();

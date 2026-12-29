@@ -12,6 +12,6 @@ labels: bug
 1.
 2.
 
-**Browser and device** (e.g. Chrome 140 on Windows 11, iPad Safari):
+**Computer** (e.g. Windows 11 with an NVIDIA card, MacBook Air M2):
 
 **Screenshot** (if possible):

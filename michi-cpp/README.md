@@ -1,10 +1,7 @@
 # MICHI C++ — the 3-D game for the desktop
 
 The game, written in C++ with a modern graphics engine: four maps (driving school, town, countryside, big city).
-One code for Mac and Windows; the Windows version is new and has not been tried on a player's computer yet. The website keeps
-the browser version, for research; this game also runs in a browser as a trial. How a change reaches every system: `../docs/ONE-PRODUCT.md`.
-
-![Browser version on the left, C++ version on the right](docs/compare.jpg)
+One code for Mac and Windows. How a change reaches both: `../docs/ONE-PRODUCT.md`.
 
 ## Play
 
@@ -31,7 +28,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 
 ## What is in it
 
-- 30 lessons with an instructor beside you, start-up routine, scoring, quiz, and the licence tests
+- 22 lessons and 15 challenges with an instructor beside you, start-up routine, scoring, quiz, and the licence tests
 - The instructor tells you what you did wrong and how to do it right, warns you before a red light, a stop sign or people at a crossing, and keeps quiet in a test (Options › Instructor)
 - A beep and a flashing sign while you are over the speed limit
 - On foot, pedestrian rules apply instead of car rules: the walking signal is shown, and crossing on red goes on your record
@@ -40,7 +37,10 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - Kerbs you feel, bend markers on the S-curve, roadworks with cones and barriers you can knock over
 - 20 vehicles: 12 cars and 8 two-wheelers, right- or left-hand drive, automatic or manual
 - Clear, rain, fog and snow; five times of day; traffic and pedestrians from none to many
-- Signals, level crossing, S-curve, crank, slope, river, buildings; Japanese rules, points and fines
+- Trains on every map, with level crossings that ring, close and open again
+- Police in the town, countryside and city: they chase you after a serious accident; an arrest ends the game
+- Signals with arrows, and scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
+- Tyre grip, weight and steering of each vehicle; Japanese rules, points and fines for each class of vehicle
 - English and Japanese
 
 ## Build it yourself
@@ -58,11 +58,13 @@ On Windows: the Windows package of Filament, Visual Studio 2022 with clang, then
 | --- | --- |
 | `src/sim` | The simulation, 120 steps a second: vehicles, traffic, people, rules, lessons. No graphics. |
 | `src` | Picture, sound and menus, shared. `*_mac.mm` and `*_win.cpp` hold what each system needs of its own |
-| `web` | The trial in a browser: engine build, page, file packs, play test (see `../docs/ONE-PRODUCT.md`, step 6) |
 | `shaders/gen.py` | All materials |
 | `tools/logo` | Makes the badge and name (`logo.html` in a browser) |
 | `assets` | Map, models, surfaces, skies, voices |
-| `tools/export.mjs` | Makes `assets/data` from the browser version |
+| `workshop` | Builds the maps, models and lessons in TypeScript; it runs only while exporting (`npm install`, `npx vite`) |
+| `tools/export.mjs` | Makes `assets/data` from the workshop |
+| `tools/shape-land.mjs` | Puts hills, slopes and bridges into the picture of the map |
+| `tools/site-data.mjs` | Writes the website's tables of vehicles, maps, lessons and rules |
 | `tools/fix-packs.py` | Repairs the exported models and map: wheels, bends, river banks (run by the export) |
 | `tools/record-voice.py` | Records new sentences of the instructor |
 | `tests/run.sh` | Checks of the simulation |

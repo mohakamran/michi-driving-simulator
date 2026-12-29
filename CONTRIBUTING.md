@@ -1,7 +1,7 @@
 # Contributing to MICHI 道
 
 Thank you for wanting to help! MICHI is open source (MIT licence) and contributions are welcome:
-bug reports, new rules, maps, vehicles, translations, research features and fixes.
+bug reports, new rules, maps, vehicles, translations and fixes.
 
 ## How changes get in
 
@@ -18,48 +18,37 @@ Nobody pushes straight to `main`. Every change from a contributor goes through a
 Small, focused pull requests are reviewed fastest. For a large change (a new map, a new mode),
 please open an issue first so we can agree on the approach.
 
-## Running it locally
+## Building it
 
-You need Node.js 20.19 or newer (or 22.12 or newer). Step by step for Windows, Mac and Linux, with
-answers to common problems: <https://michi-driving-sim.vercel.app/install>.
-
-```bash
-cd frontend
-npm install
-npm run dev        # http://localhost:5173
-```
-
+The game is in `michi-cpp/`: [how to build it](michi-cpp/README.md), step by step at <https://michi-driving-sim.vercel.app/install>.
 Before opening a pull request:
 
 ```bash
-npm test           # unit and integration tests (Vitest)
-npm run build      # type-check, production build and the offline zip
+michi-cpp/tests/run.sh                            # rules, traffic, trains, lessons
+cd michi-cpp/workshop && npm install && npm test  # after changing a map
+cd frontend && npm install && npm test && npm run build   # after changing the website
 ```
 
-For the C++ game (`michi-cpp/`), run `michi-cpp/tests/run.sh`. GitHub then builds and plays the Mac and the Windows game
-from your change; you do not need both computers. See [One change, every version](docs/ONE-PRODUCT.md).
+GitHub then builds and plays the Mac and the Windows game from your change; you do not need both computers.
+See [One change, every version](docs/ONE-PRODUCT.md).
 
 ## Guidelines
 
-- **TypeScript, no new dependencies** unless discussed first — the simulator is self-contained.
-- **Free assets with credit.** You may add models, textures and sounds whose licence allows free
-  use and sharing (CC0, CC BY, …). Put the author, link and licence in
-  `CREDITS.md` and `src/simulation/vehicles/credits.ts`. Keep files small: `node scripts/optimize-models.mjs` in `frontend/` shrinks them.
-- **Japanese rules must have a source.** When you add or change a traffic rule, fine or point
-  value, link the National Police Agency or prefectural police page in the pull request.
-- **English and Japanese.** User-facing text uses `t('English', '日本語')`. If you cannot write
-  Japanese, leave a clear English string and say so in the pull request.
-- **Spoken lines.** The instructor's voice is recorded. After changing what is said, run
-  `scripts/record-voice.py` (see "Add a lesson" in the developer guide), or say in the pull request that
-  the new lines still need recording: until then the computer's own voice reads them.
-- **Tests.** New rules, scoring and physics changes need a test in `frontend/tests/`.
-- The developer guide (`/developers` on the site) explains the code layout and how to add
-  vehicles, maps, rules and research events.
+- **Free assets with credit.** You may add models, textures and sounds whose licence allows free use and sharing
+  (CC0, CC BY, …). Put the author and licence in `CREDITS.md` and `michi-cpp/assets/credits.txt`. Keep files small.
+- **Japanese rules must have a source.** When you add or change a traffic rule, fine or point value, link the National
+  Police Agency or prefectural police page in the pull request.
+- **English and Japanese.** Every text the player sees exists in both. If you cannot write Japanese, leave a clear
+  English text and say so in the pull request.
+- **Spoken lines.** The instructor's voice is recorded with `michi-cpp/tools/record-voice.py`. Say in the pull request
+  when new lines still need recording: until then the computer's own voice reads them.
+- **Tests.** New rules, scoring and physics need a check in `michi-cpp/tests/sim_test.cpp`.
+- **The website** follows the game: change its guide together with the feature, and run `node michi-cpp/tools/site-data.mjs`.
 
 ## Reporting bugs and ideas
 
 Use **Issues → New issue** and pick *Bug report* or *Feature request*. For a bug, say what you
-did, what you expected, what happened, and your browser and device. A screenshot helps.
+did, what you expected, what happened, and your computer. A screenshot helps.
 
 By contributing you agree that your contribution is licensed under the MIT licence of this
 project and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).

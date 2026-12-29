@@ -2,9 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import { Icon, type IconName } from '../components/Icon';
-import { COURSE } from '../features/simulation/lessonProgress';
-import { MAP_LIST } from '../simulation/maps/registry';
-import { kindOf, VEHICLE_MODELS } from '../simulation/vehicles/catalog';
+import { COURSE, MAPS, VEHICLES } from '../data';
 import { thisDevice } from '../utils/device';
 import { SiteFrame } from './site/SiteLayout';
 
@@ -114,7 +112,7 @@ const PLACES: Record<string, { img: string; line: Pair; body: Pair }> = {
 /** The four maps, one filling the screen at a time. */
 function Places() {
   const t = useT();
-  const list = [...MAP_LIST].sort((a, b) => Object.keys(PLACES).indexOf(a.id) - Object.keys(PLACES).indexOf(b.id));
+  const list = [...MAPS].sort((a, b) => Object.keys(PLACES).indexOf(a.id) - Object.keys(PLACES).indexOf(b.id));
   const [at, setAt] = useState(0);
   const [seen, setSeen] = useState([0]);
   const go = (i: number) => {
@@ -155,9 +153,9 @@ const groupOf = (k: string): Kind => (k === 'car' ? 'car' : k === 'bicycle' ? 'b
 function Showroom() {
   const t = useT();
   const [id, setId] = useState('sports-fr');
-  const m = VEHICLE_MODELS.find((v) => v.id === id)!;
-  const kind = groupOf(kindOf(m));
-  const list = VEHICLE_MODELS.filter((v) => groupOf(kindOf(v)) === kind);
+  const m = VEHICLES.find((v) => v.id === id)!;
+  const kind = groupOf(m.kind);
+  const list = VEHICLES.filter((v) => groupOf(v.kind) === kind);
   const i = list.indexOf(m);
   const step = (d: number) => setId(list[(i + d + list.length) % list.length].id);
   const kinds: [Kind, IconName, string][] = [
@@ -166,15 +164,15 @@ function Showroom() {
     ['bicycle', 'bicycle', t('Bicycles', '自転車')],
   ];
   const specs: [string, string | undefined][] = [
-    [t('Engine', 'エンジン'), m.specs.engine],
-    [t('Power', '最高出力'), m.specs.power],
-    [t('Weight', '車重'), m.specs.mass],
+    [t('Engine', 'エンジン'), m.engine],
+    [t('Power', '最高出力'), m.power],
+    [t('Weight', '車重'), m.mass],
   ];
   const arrow = 'flex h-12 w-12 items-center justify-center rounded-full border border-white/40 bg-night/50 text-white transition-colors hover:border-white hover:bg-night/80';
   return (
     <section className="bg-page pt-24 sm:pt-32">
       <div className={`${WRAP} flex flex-wrap items-end justify-between gap-6`}>
-        <h2 className={TITLE}>{t(`${VEHICLE_MODELS.length} ways to go`, `選べる${VEHICLE_MODELS.length}台`)}</h2>
+        <h2 className={TITLE}>{t(`${VEHICLES.length} ways to go`, `選べる${VEHICLES.length}台`)}</h2>
         <div role="tablist" aria-label={t('Kind of vehicle', '乗り物の種類')} className="flex gap-1 sm:gap-3">
           {kinds.map(([k, icon, label]) => (
             <button key={k} type="button" role="tab" aria-selected={k === kind} onClick={() => setId(k === 'car' ? 'sports-fr' : k === 'bicycle' ? 'ebike' : 'cruiser-1300')} className={`flex items-center gap-2 border-b-4 px-2 py-2.5 font-bold transition-colors sm:px-3 sm:text-lg ${k === kind ? 'border-sign-bright text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
@@ -309,7 +307,7 @@ function School() {
       <div className={`${WRAP} grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.15fr]`}>
         <div>
           <h2 className={TITLE}>{t('From first gear to full licence', 'はじめの一歩から、卒業まで')}</h2>
-          <p className="mt-6 max-w-xl text-lg leading-8 sm:text-xl">{t(`${COURSE.length} lessons in the order a Japanese driving school teaches them. Your instructor speaks to you, watches how you drive and tells you what to fix. Pass, and the next lesson opens.`, `日本の教習所と同じ順番の${COURSE.length}の教習。教官が声で教え、運転を見て、直すところを伝えます。合格すると、次の教習へ。`)}</p>
+          <p className="mt-6 max-w-xl text-lg leading-8 sm:text-xl">{t(`${COURSE.length} lessons in the order a Japanese driving school teaches them. Your instructor speaks to you, watches how you drive and tells you what to fix. Then come questions like those of the written test.`, `日本の教習所と同じ順番の${COURSE.length}の教習。教官が声で教え、運転を見て、直すところを伝えます。最後に学科試験のような問題も。`)}</p>
           <img src="/img/world/lesson.jpg" alt={t('The instructor in the passenger seat', '助手席の教官')} loading="lazy" className="mt-8 aspect-video w-full rounded-xl object-cover" />
           <div className="mt-6"><More to="/docs#lessons">{t('How lessons work', '教習のしくみ')}</More></div>
         </div>
@@ -341,6 +339,8 @@ function Life() {
   ];
   const small: [IconName, Pair, Pair][] = [
     ['flag', ['Real rules, real fines', '本当のルールと反則金'], ['The points and amounts the Japanese police publish, for cars, motorbikes and bicycles.', '警察が公表する点数と反則金を、車・バイク・自転車ごとに。']],
+    ['train', ['Trains and level crossings', '電車と踏切'], ['Bells ring, the barrier falls, and everyone waits for the train to pass. On all four maps.', '警報が鳴り、遮断機が下り、みんなが電車を待ちます。4つのマップすべてに。']],
+    ['shield', ['The police are watching', '警察が見ている'], ['Hit somebody in town and a patrol car comes after you. If you are arrested, the game is over.', '街で人をはねると、パトカーが追ってきます。逮捕されるとゲームオーバー。']],
     ['work', ['Work for your money', '仕事でかせぐ'], ['Pick up a job on the way, drive carefully and get paid. Careless driving costs you.', '走りながら仕事を受け、ていねいに運転して報酬を。乱暴な運転は高くつきます。']],
     ['sound', ['Engines you can tell apart', '車ごとに違うエンジン音'], ['A three-cylinder kei, a hybrid, a diesel, a V-twin: each has its own voice.', '軽の3気筒、ハイブリッド、ディーゼル、Vツイン。それぞれの声があります。']],
     ['gamepad', ['Play your way', '好きな操作で'], ['Keyboard, game controller, or a steering wheel with pedals.', 'キーボード、ゲームパッド、ペダル付きハンドルコントローラー。']],
@@ -384,10 +384,10 @@ function Finale() {
         <p className="mt-5 max-w-xl text-lg leading-8 text-white/90 sm:text-xl">{t('Free for Windows and Mac. No account, no adverts, no internet needed while you play.', 'Windows・Macで無料。アカウントも広告もなく、プレイ中のインターネットも不要です。')}</p>
         <div className="mt-9 flex flex-wrap justify-center gap-4">
           <GetGame />
-          <Link to="/drive" className="btn btn-line">{t('Play in the browser', 'ブラウザで遊ぶ')}</Link>
+          <Link to="/docs" className="btn btn-line">{t('How to play', '遊び方')}</Link>
         </div>
         <p className="mt-10 max-w-2xl leading-7 text-white/80">
-          {t('For teachers and traffic researchers: the same traffic for every participant, results as CSV and PDF, and open source code.', '教育・交通研究の方へ：全員に同じ交通条件、CSVとPDFの記録、オープンソース。')}{' '}
+          {t('Open source: read the C++ code, change it, and build your own version.', 'オープンソースです。C++のコードを読んで、変えて、自分の版を作れます。')}{' '}
           <Link to="/developers" className="font-bold text-white underline underline-offset-4">{t('Read more', '詳しく')}</Link>
         </p>
       </div>

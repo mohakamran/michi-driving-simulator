@@ -1,0 +1,994 @@
+{
+ "vehicles": [
+  {
+   "id": "compact-rhd",
+   "name": "Sakura Hatch",
+   "nameJa": "サクラ ハッチ",
+   "category": "Compact hatchback",
+   "categoryJa": "コンパクトハッチバック",
+   "description": "The everyday 5-number-size hatchback. Light, easy to place on narrow streets.",
+   "descriptionJa": "5ナンバーサイズの身近なハッチバック。軽くて狭い道でも扱いやすい。",
+   "kind": "car",
+   "engine": "1.3 L petrol",
+   "power": "66 kW",
+   "mass": "1,150 kg",
+   "size": "3.99 × 1.70 m",
+   "grip": 0.95
+  },
+  {
+   "id": "kei-wagon",
+   "name": "Mame Kei",
+   "nameJa": "まめ 軽",
+   "category": "Kei car (軽自動車)",
+   "categoryJa": "軽自動車",
+   "description": "Tall-roof kei wagon: 660 cc, yellow-plate class. Upright seating, modest power.",
+   "descriptionJa": "背の高い軽ワゴン。660cc・黄色ナンバー。座る位置が高く、パワーは控えめ。",
+   "kind": "car",
+   "engine": "0.66 L petrol",
+   "power": "38 kW",
+   "mass": "880 kg",
+   "size": "3.40 × 1.48 m",
+   "grip": 0.9
+  },
+  {
+   "id": "sedan-fr",
+   "name": "Kumo Sedan",
+   "nameJa": "雲 セダン",
+   "category": "Mid-size sedan",
+   "categoryJa": "ミドルセダン",
+   "description": "Comfortable rear-drive saloon — the classic taxi and business car shape.",
+   "descriptionJa": "乗り心地のよい後輪駆動セダン。タクシーや社用車でおなじみの形。",
+   "kind": "car",
+   "engine": "2.0 L petrol",
+   "power": "115 kW",
+   "mass": "1,420 kg",
+   "size": "4.69 × 1.80 m",
+   "grip": 0.98
+  },
+  {
+   "id": "minivan",
+   "name": "Kazoku Van",
+   "nameJa": "家族 バン",
+   "category": "Minivan",
+   "categoryJa": "ミニバン",
+   "description": "Boxy family minivan with sliding doors and a high driving position.",
+   "descriptionJa": "スライドドアの箱型ファミリーミニバン。運転席が高く見晴らしがよい。",
+   "kind": "car",
+   "engine": "2.0 L petrol",
+   "power": "110 kW",
+   "mass": "1,580 kg",
+   "size": "4.69 × 1.70 m",
+   "grip": 0.92
+  },
+  {
+   "id": "sports-fr",
+   "name": "Hayate Coupé",
+   "nameJa": "疾風 クーペ",
+   "category": "Sports coupé",
+   "categoryJa": "スポーツクーペ",
+   "description": "Low, light rear-drive coupé with sharp steering and strong brakes.",
+   "descriptionJa": "低くて軽い後輪駆動クーペ。鋭いハンドリングと強力なブレーキ。",
+   "kind": "car",
+   "engine": "2.0 L turbo",
+   "power": "152 kW",
+   "mass": "1,260 kg",
+   "size": "4.30 × 1.78 m",
+   "grip": 1.05
+  },
+  {
+   "id": "suv",
+   "name": "Yama SUV",
+   "nameJa": "山 SUV",
+   "category": "Compact SUV",
+   "categoryJa": "コンパクトSUV",
+   "description": "High-riding crossover with roof rails and rugged black cladding. Commanding view of the road.",
+   "descriptionJa": "ルーフレールと黒いクラッディングの背の高いクロスオーバー。見晴らし抜群。",
+   "kind": "car",
+   "engine": "2.0 L hybrid",
+   "power": "126 kW",
+   "mass": "1,480 kg",
+   "size": "4.60 × 1.86 m",
+   "grip": 0.94
+  },
+  {
+   "id": "wagon",
+   "name": "Tabi Tourer",
+   "nameJa": "旅 ツアラー",
+   "category": "Sports hatchback (large)",
+   "categoryJa": "大型5ドアハッチバック",
+   "description": "Large five-door hatchback for long trips: calm, planted and easy to drive.",
+   "descriptionJa": "長距離向きの大きな5ドアハッチバック。落ち着いた走りで運転しやすい。",
+   "kind": "car",
+   "engine": "1.8 L petrol",
+   "power": "103 kW",
+   "mass": "1,350 kg",
+   "size": "4.65 × 1.75 m",
+   "grip": 0.96
+  },
+  {
+   "id": "kei-truck",
+   "name": "Hatake Kei Truck",
+   "nameJa": "畑 軽トラ",
+   "category": "Kei truck (軽トラック)",
+   "categoryJa": "軽トラック",
+   "description": "The farmer’s friend: cab-over 660 cc pickup with drop-side bed. Sits right over the front wheels.",
+   "descriptionJa": "農家の相棒。660ccのキャブオーバー軽トラ。前輪の真上に座ります。",
+   "kind": "car",
+   "engine": "0.66 L petrol",
+   "power": "37 kW",
+   "mass": "760 kg",
+   "size": "3.40 × 1.48 m",
+   "grip": 0.87
+  },
+  {
+   "id": "kei-van",
+   "name": "Hakobu Kei Van",
+   "nameJa": "運ぶ 軽バン",
+   "category": "Kei van (軽バン)",
+   "categoryJa": "軽バン",
+   "description": "The delivery workhorse: tall, square 660 cc van with a flat floor. You sit over the front wheels.",
+   "descriptionJa": "配達の主役。背が高く四角い660ccのバン。前輪の上に座る見晴らしのよい運転席。",
+   "kind": "car",
+   "engine": "0.66 L petrol",
+   "power": "36 kW",
+   "mass": "920 kg",
+   "size": "3.40 × 1.48 m",
+   "grip": 0.9
+  },
+  {
+   "id": "hybrid",
+   "name": "Midori Hybrid",
+   "nameJa": "みどり ハイブリッド",
+   "category": "Hybrid liftback",
+   "categoryJa": "ハイブリッドカー",
+   "description": "Wedge-shaped petrol-electric hatch — quiet, frugal and everywhere in Japan, from family cars to ride-hailing.",
+   "descriptionJa": "くさび形のハイブリッド車。静かで燃費がよく、自家用車からタクシーまで日本中で見かける。",
+   "kind": "car",
+   "engine": "1.8 L hybrid",
+   "power": "90 kW",
+   "mass": "1,370 kg",
+   "size": "4.54 × 1.76 m",
+   "grip": 0.92
+  },
+  {
+   "id": "taxi",
+   "name": "Machi Taxi",
+   "nameJa": "街 タクシー",
+   "category": "Taxi (タクシー)",
+   "categoryJa": "タクシー",
+   "description": "A classic Japanese taxi with roof lamp (行灯) and side stripe. Smooth and easy, but not fast.",
+   "descriptionJa": "屋根の行灯とサイドストライプの、日本の定番タクシー。なめらかで扱いやすいが速くはない。",
+   "kind": "car",
+   "engine": "2.0 L LPG",
+   "power": "85 kW",
+   "mass": "1,450 kg",
+   "size": "4.69 × 1.80 m",
+   "grip": 0.94
+  },
+  {
+   "id": "kei-sport",
+   "name": "Kogarashi Kei Sport",
+   "nameJa": "木枯らし 軽スポーツ",
+   "category": "Kei sports (軽スポーツ)",
+   "categoryJa": "軽スポーツ",
+   "description": "A tiny two-seat 660 cc turbo coupé. Low, nimble and fun — within the kei-car rules.",
+   "descriptionJa": "2人乗り660ccターボの小さなクーペ。低くて軽快。軽自動車規格の中で楽しむ一台。",
+   "kind": "car",
+   "engine": "0.66 L turbo",
+   "power": "47 kW",
+   "mass": "850 kg",
+   "size": "3.40 × 1.48 m",
+   "grip": 1
+  },
+  {
+   "id": "bicycle",
+   "name": "Sakura City Bicycle",
+   "nameJa": "さくら ママチャリ",
+   "category": "Bicycle (自転車)",
+   "categoryJa": "自転車",
+   "description": "The everyday Japanese city bike: step-through frame, front basket and mudguards. Ride on the left of the road; on the pavement only slowly, pedestrians first.",
+   "descriptionJa": "日本の定番シティサイクル。またぎやすいフレームに前かご付き。車道の左側を走り、歩道では徐行・歩行者優先。",
+   "kind": "bicycle",
+   "engine": "Pedals",
+   "power": "~0.2 kW (rider)",
+   "mass": "20 kg",
+   "size": "1.80 × 0.58 m",
+   "grip": 0.8
+  },
+  {
+   "id": "scooter",
+   "name": "Hibari 50 Scooter",
+   "nameJa": "ひばり 50 原付",
+   "category": "50 cc scooter (原付)",
+   "categoryJa": "原付スクーター",
+   "description": "A 50 cc moped (原付一種): legal maximum 30 km/h on every road, keep left, and two-stage right turns where signed. Helmet required.",
+   "descriptionJa": "50ccの原付一種。法定最高速度はどの道路でも30 km/h。左側通行、標識のある交差点では二段階右折。ヘルメット着用義務。",
+   "kind": "scooter",
+   "engine": "0.05 L petrol (1 cyl)",
+   "power": "3 kW",
+   "mass": "80 kg",
+   "size": "1.72 × 0.66 m",
+   "grip": 0.88
+  },
+  {
+   "id": "motorcycle",
+   "name": "Hayate 250",
+   "nameJa": "疾風 250",
+   "category": "250 cc motorcycle (普通二輪)",
+   "categoryJa": "オートバイ（普通二輪）",
+   "description": "A light, upright 250 cc road bike. Same speed limits as cars; lean into the turns and keep your distance.",
+   "descriptionJa": "軽くて扱いやすい250ccのネイキッドバイク。制限速度は自動車と同じ。車間距離を保って。",
+   "kind": "motorcycle",
+   "engine": "0.25 L petrol (2 cyl)",
+   "power": "24 kW",
+   "mass": "165 kg",
+   "size": "2.02 × 0.78 m",
+   "grip": 0.98
+  },
+  {
+   "id": "ebike",
+   "name": "Sakura E-Assist",
+   "nameJa": "さくら 電動アシスト",
+   "category": "Electric-assist bicycle (電動アシスト自転車)",
+   "categoryJa": "電動アシスト自転車",
+   "description": "The Japanese family e-bike, with a child seat. The motor doubles your effort up to 10 km/h and fades out by 24 km/h (the legal limit). Watch the battery — when it runs out, swap it (stop and press J) or pedal the heavy bike yourself.",
+   "descriptionJa": "子ども乗せ付きの電動アシスト自転車。10 km/h までは力を最大2倍に、24 km/h で補助ゼロ（法律の基準）。バッテリーが切れたら、止まって J で交換するか、重い自転車を自力でこぎます。",
+   "kind": "bicycle",
+   "engine": "Pedals + 250 W motor",
+   "power": "~0.2 kW + assist",
+   "mass": "28 kg",
+   "size": "1.80 × 0.60 m",
+   "grip": 0.8
+  },
+  {
+   "id": "bicycle-classic",
+   "name": "Momo Step-through",
+   "nameJa": "もも シティサイクル",
+   "category": "Bicycle (自転車)",
+   "categoryJa": "自転車",
+   "description": "A light step-through city bike with swept-back bars, in classic pink and mint. Same rules as every bicycle: keep left on the road; on the pavement only slowly, pedestrians first.",
+   "descriptionJa": "またぎやすい軽いシティサイクル。車道の左側を走り、歩道では徐行・歩行者優先。",
+   "kind": "bicycle",
+   "engine": "Pedals",
+   "power": "~0.2 kW (rider)",
+   "mass": "17 kg",
+   "size": "1.62 × 0.58 m",
+   "grip": 0.8
+  },
+  {
+   "id": "ebike-share",
+   "name": "Share E-Bike",
+   "nameJa": "シェアサイクル 電動アシスト",
+   "category": "Electric-assist bicycle (電動アシスト自転車)",
+   "categoryJa": "電動アシスト自転車",
+   "description": "A city bike-share e-bike with a dock display and front rack. The motor doubles your effort up to 10 km/h and fades out by 24 km/h. Watch the battery — stop and press J to swap it.",
+   "descriptionJa": "シェアサイクルの電動アシスト自転車。10 km/h までは力を最大2倍、24 km/h で補助ゼロ。バッテリーは止まって J で交換。",
+   "kind": "bicycle",
+   "engine": "Pedals + 250 W motor",
+   "power": "~0.2 kW + assist",
+   "mass": "25 kg",
+   "size": "1.50 × 0.62 m",
+   "grip": 0.8
+  },
+  {
+   "id": "sport-1000",
+   "name": "Raiden 1000",
+   "nameJa": "雷電 1000",
+   "category": "1000 cc sports bike (大型二輪)",
+   "categoryJa": "スポーツバイク（大型二輪）",
+   "description": "A full-fairing 1000 cc sports bike: very fast, very strong brakes, a tucked riding position. Needs a large motorcycle licence (大型二輪). Same limits as cars — the speed is for the track, not the town.",
+   "descriptionJa": "フルカウルの1000ccスポーツバイク。加速もブレーキも強烈で、前傾姿勢。大型二輪免許が必要。制限速度は自動車と同じです。",
+   "kind": "motorcycle",
+   "engine": "1.0 L petrol (4 cyl)",
+   "power": "110 kW",
+   "mass": "200 kg",
+   "size": "2.08 × 0.74 m",
+   "grip": 1.05
+  },
+  {
+   "id": "cruiser-1300",
+   "name": "Tenryū 1300",
+   "nameJa": "天竜 1300",
+   "category": "1300 cc sports tourer (大型二輪)",
+   "categoryJa": "スポーツツアラー（大型二輪）",
+   "description": "A long, heavy 1300 cc sports tourer with a full fairing. Smooth and very powerful, but slow to turn and stop, so give yourself room.",
+   "descriptionJa": "長く重い1300ccのフルカウル・スポーツツアラー。滑らかで力強いが、曲がる・止まるには余裕が必要。",
+   "kind": "motorcycle",
+   "engine": "1.3 L petrol (4 cyl)",
+   "power": "55 kW",
+   "mass": "300 kg",
+   "size": "2.45 × 0.95 m",
+   "grip": 0.96
+  }
+ ],
+ "maps": [
+  {
+   "id": "jp-school-01",
+   "roads": 47,
+   "buildings": 685,
+   "signals": 28,
+   "crossings": 5
+  },
+  {
+   "id": "jp-urban-01",
+   "roads": 53,
+   "buildings": 537,
+   "signals": 33,
+   "crossings": 8
+  },
+  {
+   "id": "jp-country-01",
+   "roads": 37,
+   "buildings": 94,
+   "signals": 14,
+   "crossings": 6
+  },
+  {
+   "id": "jp-city-01",
+   "roads": 67,
+   "buildings": 438,
+   "signals": 40,
+   "crossings": 7
+  }
+ ],
+ "lessons": [
+  {
+   "id": "getting-started",
+   "title": "Getting in and moving off",
+   "titleJa": "乗車・発進の手順",
+   "stage": "第1段階",
+   "summary": "The first-day routine: look round the car, seatbelt, brake, engine, D, parking brake, signal, check and pull away. Then a short drive and a smooth stop.",
+   "summaryJa": "最初の教習：車の周りの確認、シートベルト、ブレーキ、エンジン始動、D、サイドブレーキ、合図と確認、発進。その後、短い走行と停止。"
+  },
+  {
+   "id": "speed",
+   "title": "Speed control and smooth stops",
+   "titleJa": "速度の調節となめらかな停止",
+   "stage": "第1段階",
+   "summary": "Hold a steady speed with the throttle, slow down early and stop exactly where you mean to.",
+   "summaryJa": "アクセルで速度を一定に保ち、早めに減速して、ねらった位置に止まる。"
+  },
+  {
+   "id": "loop",
+   "title": "Corners on the outer loop",
+   "titleJa": "外周のカーブ",
+   "stage": "第1段階",
+   "summary": "Slow in, steady round, speed up on the way out. Keep left, and look where you want to go.",
+   "summaryJa": "カーブの手前で減速し、一定の速度で曲がり、出口で加速。左側を保ち、進む先を見る。"
+  },
+  {
+   "id": "basics",
+   "title": "Signals and left turns",
+   "titleJa": "信号と左折",
+   "stage": "第1段階",
+   "summary": "Pull away, hold a steady speed, stop precisely, turn at the signalised crossroads and stop at 止まれ.",
+   "summaryJa": "発進、一定速度での走行、正確な停止、信号交差点での右左折、止まれでの一時停止。"
+  },
+  {
+   "id": "intersections",
+   "title": "Right turns at junctions",
+   "titleJa": "交差点の右折",
+   "stage": "第1段階",
+   "summary": "Signals, right turns across oncoming traffic, stop signs and the indicator rule (30 m before).",
+   "summaryJa": "信号、対向車がある右折、一時停止の標識、合図は曲がる30m手前から。"
+  },
+  {
+   "id": "hill",
+   "title": "Hill start",
+   "titleJa": "坂道発進",
+   "stage": "第1段階",
+   "summary": "Stop on the slope and pull away without rolling back (use the brake, then throttle; handbrake if needed).",
+   "summaryJa": "坂の途中で停止し、後退せずに発進（ブレーキからアクセルへ。必要ならサイドブレーキ）。"
+  },
+  {
+   "id": "rail",
+   "title": "Level crossing",
+   "titleJa": "踏切の通過",
+   "stage": "第1段階",
+   "summary": "Stop before the crossing, look and listen, cross without changing gear.",
+   "summaryJa": "踏切の手前で停止し、左右を見て音を聞き、変速せずに渡る。"
+  },
+  {
+   "id": "curve",
+   "title": "The wide curve",
+   "titleJa": "大曲線",
+   "stage": "第1段階",
+   "summary": "A long double bend: small, early steering and an even speed.",
+   "summaryJa": "長い二重カーブ。早めに少しずつハンドルを切り、速度を一定に。"
+  },
+  {
+   "id": "scurve",
+   "title": "S-curve",
+   "titleJa": "S字",
+   "stage": "第1段階",
+   "summary": "Narrow S-bend: slow speed, look far ahead, keep the wheels off the kerbs.",
+   "summaryJa": "狭いS字カーブ。速度を落とし、遠くを見て、縁石に乗り上げないように。"
+  },
+  {
+   "id": "crank",
+   "title": "Crank",
+   "titleJa": "クランク",
+   "stage": "第1段階",
+   "summary": "Two right-angle turns in a narrow lane: crawl, judge the inner wheel path.",
+   "summaryJa": "狭い道の直角カーブ2つ。ゆっくり進み、内輪差に注意。"
+  },
+  {
+   "id": "review-1",
+   "title": "Stage 1 review (みきわめ)",
+   "titleJa": "第1段階のみきわめ",
+   "stage": "第1段階",
+   "summary": "Everything so far in one drive, to check you are ready for the test: turns, a stop sign and the level crossing.",
+   "summaryJa": "これまでの内容を通して走り、検定を受けられるか確認します。右左折、一時停止、踏切。"
+  },
+  {
+   "id": "exam",
+   "title": "Provisional licence test (修了検定)",
+   "titleJa": "修了検定（仮免許）",
+   "stage": "検定",
+   "summary": "Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. 100 points, pass at 70.",
+   "summaryJa": "全コース：坂道発進、踏切、一時停止、S字、クランク、方向変換。100点から減点、70点以上で合格。"
+  },
+  {
+   "id": "road-1",
+   "title": "First drive on public roads",
+   "titleJa": "路上教習① 交通の流れに乗る",
+   "stage": "第2段階",
+   "summary": "Out of the school and into the town: keep up with the traffic, keep your distance, keep left.",
+   "summaryJa": "教習所を出て街へ。交通の流れに合わせ、車間距離をとり、左側を走る。"
+  },
+  {
+   "id": "road-2",
+   "title": "Changing lanes",
+   "titleJa": "路上教習② 進路変更",
+   "stage": "第2段階",
+   "summary": "Mirror, signal for 3 seconds, look over your shoulder, then move across smoothly.",
+   "summaryJa": "ミラー、合図を3秒、目視、それからなめらかに移る。"
+  },
+  {
+   "id": "road-3",
+   "title": "Right turns in traffic",
+   "titleJa": "路上教習③ 右折と歩行者",
+   "stage": "第2段階",
+   "summary": "Wait for oncoming cars, use the right-turn arrow, give way to everybody crossing.",
+   "summaryJa": "対向車を待ち、右折矢印を使い、横断する人を必ず先に通す。"
+  },
+  {
+   "id": "road-4",
+   "title": "School zone and stop signs",
+   "titleJa": "路上教習④ 通学路と一時停止",
+   "stage": "第2段階",
+   "summary": "Down to 20 km/h where children walk, full stops at every 止まれ.",
+   "summaryJa": "子どもの多い道では20キロ以下。「止まれ」では必ず完全に停止。"
+  },
+  {
+   "id": "parallel",
+   "title": "Parallel parking",
+   "titleJa": "縦列駐車",
+   "stage": "第2段階",
+   "summary": "Pull alongside, then reverse into the bay between the poles without touching them.",
+   "summaryJa": "駐車枠の横に並び、ポールに触れずにバックで入れる。"
+  },
+  {
+   "id": "garage",
+   "title": "Reverse into a garage",
+   "titleJa": "方向変換",
+   "stage": "第2段階",
+   "summary": "Drive past the garage, reverse in, then drive out the other way.",
+   "summaryJa": "車庫を通り過ぎ、バックで入れてから反対方向へ出る。"
+  },
+  {
+   "id": "emergency",
+   "title": "Emergency stop",
+   "titleJa": "急ブレーキ（急制動）",
+   "stage": "第2段階",
+   "summary": "Feel how far a car travels before it stops. At the shout, brake as hard as you can, once.",
+   "summaryJa": "車が止まるまでの距離を体で知る。合図で、一気に強くブレーキを踏む。"
+  },
+  {
+   "id": "road-night",
+   "title": "Driving at night",
+   "titleJa": "夜間教習",
+   "stage": "第2段階",
+   "summary": "Lights on, high beam on empty roads, dipped for others, and slower than by day.",
+   "summaryJa": "ライトをつけ、対向車がいなければハイビーム、いればロービーム。昼より遅めに。"
+  },
+  {
+   "id": "road-rain",
+   "title": "Driving in the rain",
+   "titleJa": "雨の日の運転",
+   "stage": "第2段階",
+   "summary": "Wet roads need up to one and a half times the distance to stop: slower, further apart, everything gently.",
+   "summaryJa": "濡れた道では停止距離が約1.5倍。速度を落とし、車間をあけ、操作はやさしく。"
+  },
+  {
+   "id": "graduation",
+   "title": "Graduation test (卒業検定)",
+   "titleJa": "卒業検定（路上）",
+   "stage": "検定",
+   "summary": "The final test, on public roads: signals, a school zone, stop signs, turns and pulling over where you are told. Pass at 70.",
+   "summaryJa": "最後の試験は路上です。信号、通学路、一時停止、右左折、指示された場所への停車。70点以上で合格。"
+  },
+  {
+   "id": "ch-crank",
+   "title": "Crank time attack",
+   "titleJa": "クランク タイムアタック",
+   "stage": "チャレンジ",
+   "summary": "Through the crank and out to the loop as quickly as you can — without touching a kerb.",
+   "summaryJa": "縁石に触れずに、できるだけ早くクランクを抜けて外周へ。"
+  },
+  {
+   "id": "ch-scurve",
+   "title": "S-curve: no mistakes",
+   "titleJa": "S字 ノーミス",
+   "stage": "チャレンジ",
+   "summary": "One deduction and it is over: the S-curve with a perfect score.",
+   "summaryJa": "減点1つで不合格。満点でS字を通過。"
+  },
+  {
+   "id": "ch-slalom",
+   "title": "Four-bend S-curve",
+   "titleJa": "連続S字",
+   "stage": "チャレンジ",
+   "summary": "Four bends in a row. Always look one bend ahead.",
+   "summaryJa": "4つのカーブを続けて。いつも次のカーブを見て。"
+  },
+  {
+   "id": "ch-narrow-s",
+   "title": "Narrow S-curve",
+   "titleJa": "狭いS字",
+   "stage": "チャレンジ",
+   "summary": "As narrow as the test course: walking pace, no kerbs.",
+   "summaryJa": "試験コースと同じ狭さ。歩く速さで縁石に触れずに。"
+  },
+  {
+   "id": "ch-s-tour",
+   "title": "S-curve tour",
+   "titleJa": "S字めぐり",
+   "stage": "チャレンジ",
+   "summary": "S-curve, outer loop and the four bends without a break.",
+   "summaryJa": "S字、外周、連続S字をノンストップで。"
+  },
+  {
+   "id": "ch-s-night-rain",
+   "title": "S-curve in the rain at night",
+   "titleJa": "雨の夜のS字",
+   "stage": "チャレンジ",
+   "summary": "Slippery bends by the light of your headlamps.",
+   "summaryJa": "ライトを頼りに、すべりやすいカーブを。"
+  },
+  {
+   "id": "ch-precision",
+   "title": "Precision stops",
+   "titleJa": "停止位置ピタリ",
+   "stage": "チャレンジ",
+   "summary": "Stop with the front of the car within 1 m of each line. Pass at 90.",
+   "summaryJa": "停止線から1m以内にピタリと止める。90点以上で合格。"
+  },
+  {
+   "id": "ch-night",
+   "title": "Night drive",
+   "titleJa": "夜間教習",
+   "stage": "チャレンジ",
+   "summary": "The basic course after dark: headlights, slower speeds and a careful eye at each junction.",
+   "summaryJa": "夜の基本コース。ライトを点け、速度を控えめに、交差点では慎重に。"
+  },
+  {
+   "id": "ch-rain-hill",
+   "title": "Hill start in the rain",
+   "titleJa": "雨の坂道発進",
+   "stage": "チャレンジ",
+   "summary": "A wet slope and less grip: stop, then pull away without rolling back.",
+   "summaryJa": "濡れた坂道でグリップが低下。停止して、後退せずに発進。"
+  },
+  {
+   "id": "pk-1-nose-in",
+   "title": "Lv 1 · Nose in",
+   "titleJa": "Lv1 前進で車庫入れ",
+   "stage": "チャレンジ",
+   "summary": "Drive forwards into garage 2 and stop straight, fully inside the lines. Touching a pole costs points.",
+   "summaryJa": "前進で車庫2に入り、線の内側にまっすぐ止める。ポールに触れると減点。"
+  },
+  {
+   "id": "pk-2-reverse-garage",
+   "title": "Lv 2 · Reverse into a garage",
+   "titleJa": "Lv2 バックで車庫入れ",
+   "stage": "チャレンジ",
+   "summary": "The classic 方向変換: drive past garage 2, then reverse in so the car ends up facing out.",
+   "summaryJa": "定番の方向変換。車庫2を通り過ぎてから、バックで入れて前向きに止める。"
+  },
+  {
+   "id": "pk-3-parallel",
+   "title": "Lv 3 · Parallel park",
+   "titleJa": "Lv3 縦列駐車",
+   "stage": "チャレンジ",
+   "summary": "Pull up past bay 1, then reverse in between the poles. Pass at 80.",
+   "summaryJa": "縦列駐車枠1を通り過ぎてから、ポールの間にバックで入れる。80点以上で合格。"
+  },
+  {
+   "id": "pk-4-flawless-garage",
+   "title": "Lv 4 · Flawless garage",
+   "titleJa": "Lv4 ノーミス車庫入れ",
+   "stage": "チャレンジ",
+   "summary": "Reverse into the far garage (3) with no deductions at all: one pole touch or extra shuffle ends the run.",
+   "summaryJa": "一番奥の車庫3にバックで入れる。ポール接触や切り返し過多が1回でもあれば失敗。"
+  },
+  {
+   "id": "pk-5-night-rain-parallel",
+   "title": "Lv 5 · Parallel park, night rain",
+   "titleJa": "Lv5 雨の夜の縦列駐車",
+   "stage": "チャレンジ",
+   "summary": "Parallel park into bay 2 at night in the rain, with no deductions. Use the mirrors.",
+   "summaryJa": "雨の夜、縦列駐車枠2にノーミスで入れる。ミラーをよく見て。"
+  },
+  {
+   "id": "pk-6-double",
+   "title": "Lv 6 · Parallel, then garage",
+   "titleJa": "Lv6 縦列から車庫入れ",
+   "stage": "チャレンジ",
+   "summary": "Parallel park in bay 1, pull out, loop round and reverse into garage 1 — both against the clock. Pass at 90.",
+   "summaryJa": "縦列駐車枠1に入れたら出て、回り込んで車庫1にバックで入れる。タイム勝負。90点以上で合格。"
+  }
+ ],
+ "rules": [
+  {
+   "code": "cycle_sidewalk",
+   "name": "Cycling too fast on the pavement (bicycle)",
+   "nameJa": "歩道徐行等義務違反（自転車）",
+   "points": 0,
+   "fines": [
+    3000,
+    3000,
+    3000,
+    3000
+   ]
+  },
+  {
+   "code": "signal_disregard",
+   "name": "Ran a red light",
+   "nameJa": "信号無視（赤色等）",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    6000
+   ]
+  },
+  {
+   "code": "stop_sign",
+   "name": "Failed to stop at 止まれ",
+   "nameJa": "指定場所一時不停止等",
+   "points": 2,
+   "fines": [
+    7000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "pedestrian_obstruction",
+   "name": "Did not yield to pedestrian at crossing",
+   "nameJa": "横断歩行者等妨害等",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    6000
+   ]
+  },
+  {
+   "code": "lane_division",
+   "name": "Drove on the wrong side of the road",
+   "nameJa": "通行区分違反",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    6000
+   ]
+  },
+  {
+   "code": "sidewalk_driving",
+   "name": "Drove on the sidewalk",
+   "nameJa": "通行区分違反（歩道通行）",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    -1
+   ]
+  },
+  {
+   "code": "following_distance",
+   "name": "Following too closely",
+   "nameJa": "車間距離不保持",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    -1
+   ]
+  },
+  {
+   "code": "signal_failure",
+   "name": "Turned / changed lane without indicating",
+   "nameJa": "合図不履行",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    -1
+   ]
+  },
+  {
+   "code": "safe_driving",
+   "name": "Unsafe driving (collision)",
+   "nameJa": "安全運転義務違反",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    -1
+   ]
+  },
+  {
+   "code": "dimming",
+   "name": "Did not dip the high beam for an oncoming car",
+   "nameJa": "減光等義務違反",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    -1
+   ]
+  },
+  {
+   "code": "emergency_obstruction",
+   "name": "Did not make way for an emergency vehicle",
+   "nameJa": "緊急車妨害等違反",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    -1
+   ]
+  },
+  {
+   "code": "injury_accident",
+   "name": "Injury accident with a pedestrian — criminal case",
+   "nameJa": "人身事故（安全運転義務違反＋付加点数）",
+   "points": 5,
+   "fines": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "code": "no_lights",
+   "name": "Driving in the dark without headlights",
+   "nameJa": "無灯火",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "railroad_stop",
+   "name": "Did not stop before the level crossing",
+   "nameJa": "踏切不停止等",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    6000
+   ]
+  },
+  {
+   "code": "speeding_lt15",
+   "name": "Speeding (< 15 km/h over)",
+   "nameJa": "速度超過（15km/h未満）",
+   "points": 1,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    -1
+   ]
+  },
+  {
+   "code": "speeding_15_19",
+   "name": "Speeding (15–19 km/h over)",
+   "nameJa": "速度超過（15〜20km/h未満）",
+   "points": 1,
+   "fines": [
+    12000,
+    9000,
+    7000,
+    -1
+   ]
+  },
+  {
+   "code": "speeding_20_24",
+   "name": "Speeding (20–24 km/h over)",
+   "nameJa": "速度超過（20〜25km/h未満）",
+   "points": 2,
+   "fines": [
+    15000,
+    12000,
+    10000,
+    -1
+   ]
+  },
+  {
+   "code": "speeding_25_29",
+   "name": "Speeding (25–29 km/h over)",
+   "nameJa": "速度超過（25〜30km/h未満）",
+   "points": 3,
+   "fines": [
+    18000,
+    15000,
+    12000,
+    -1
+   ]
+  },
+  {
+   "code": "speeding_30_plus",
+   "name": "Speeding (30–49 km/h over): criminal case",
+   "nameJa": "速度超過（30〜50km/h未満）",
+   "points": 6,
+   "fines": [
+    null,
+    null,
+    null,
+    -1
+   ]
+  },
+  {
+   "code": "speeding_50_plus",
+   "name": "Speeding (50+ km/h over): criminal case",
+   "nameJa": "速度超過（50km/h以上）",
+   "points": 12,
+   "fines": [
+    null,
+    null,
+    null,
+    -1
+   ]
+  },
+  {
+   "code": "railroad_closed",
+   "name": "Entered a closing level crossing",
+   "nameJa": "遮断踏切立入り",
+   "points": 2,
+   "fines": [
+    12000,
+    9000,
+    7000,
+    7000
+   ]
+  },
+  {
+   "code": "junction_blocking",
+   "name": "Stopped in a junction, on a crossing or on the track",
+   "nameJa": "交差点等進入禁止違反",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "sudden_braking",
+   "name": "Braked hard without need, with a vehicle behind",
+   "nameJa": "急ブレーキ禁止違反",
+   "points": 2,
+   "fines": [
+    7000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "side_clearance",
+   "name": "Passed too close to a person or bicycle",
+   "nameJa": "歩行者等側方安全通過義務違反",
+   "points": 2,
+   "fines": [
+    7000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "overtaking",
+   "name": "Overtook where it is prohibited",
+   "nameJa": "追越し違反",
+   "points": 2,
+   "fines": [
+    9000,
+    7000,
+    6000,
+    6000
+   ]
+  },
+  {
+   "code": "turn_method",
+   "name": "Turned from the wrong lane",
+   "nameJa": "交差点右左折方法違反",
+   "points": 1,
+   "fines": [
+    4000,
+    4000,
+    3000,
+    3000
+   ]
+  },
+  {
+   "code": "priority_road",
+   "name": "Pulled out in front of traffic with priority",
+   "nameJa": "優先道路通行車妨害等",
+   "points": 2,
+   "fines": [
+    7000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "right_turn_priority",
+   "name": "Turned right in front of oncoming traffic",
+   "nameJa": "交差点優先車妨害",
+   "points": 1,
+   "fines": [
+    6000,
+    6000,
+    5000,
+    5000
+   ]
+  },
+  {
+   "code": "horn_misuse",
+   "name": "Used the horn without need",
+   "nameJa": "警音器使用制限違反",
+   "points": 0,
+   "fines": [
+    3000,
+    3000,
+    3000,
+    3000
+   ]
+  },
+  {
+   "code": "parking_left",
+   "name": "Left the vehicle where stopping is prohibited",
+   "nameJa": "放置駐車違反（駐停車禁止場所等）",
+   "points": 3,
+   "fines": [
+    18000,
+    10000,
+    10000,
+    -1
+   ]
+  }
+ ]
+}

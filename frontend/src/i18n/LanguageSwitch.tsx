@@ -1,9 +1,8 @@
-import { useLangStore, type Lang } from './index';
+import { setLang, useLang, type Lang } from './index';
 
 /** 日本語 / EN segmented switch, in the colour of the text around it. */
 export function LanguageSwitch({ className = '' }: { className?: string }) {
-  const lang = useLangStore((s) => s.lang);
-  const setLang = useLangStore((s) => s.setLang);
+  const lang = useLang();
   const opts: [Lang, string][] = [
     ['ja', '日本語'],
     ['en', 'EN'],

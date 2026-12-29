@@ -25,7 +25,6 @@ export function FeaturesPage() {
       [
         ['trailer', t('Trailer', '予告編')],
         ['desktop', t('The game for Windows and Mac', 'Windows・Mac版')],
-        ['skilltest', t('Test my driving', '運転技能チェック')],
         ['vehicles', t('Car, motorbike or bicycle', '車・バイク・自転車')],
         ['realvehicles', t('Real Japanese vehicles', '実在の日本の乗り物')],
         ['riderview', t("Rider's view and mirrors", 'ライダー視点とミラー')],
@@ -41,6 +40,7 @@ export function FeaturesPage() {
         ['traffic', t('Mixed AI traffic', '混在するAI交通')],
         ['pedestrians', t('Every kind of pedestrian', 'さまざまな歩行者')],
         ['signals', t('Japanese signals', '日本の信号')],
+        ['trains', t('Trains and level crossings', '電車と踏切')],
         ['police', t('Fines and police', '反則金と警察')],
         ['safety', t('Following distance and damage', '車間距離と損傷')],
       ],
@@ -52,16 +52,13 @@ export function FeaturesPage() {
         ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
         ['weather', t('Time and weather', '時間帯と天気')],
         ['situations', t('Road situations', '道路の状況')],
-        ['errands', t('Get out and shop', '車を降りて買い物')],
       ],
     ],
     [
-      t('Learn, teach, research', '学ぶ・教える・研究する'),
+      t('Learn and change it', '学ぶ・変える'),
       [
         ['school', t('Driving school', '教習所')],
-        ['learner', t('Learner report', '進度レポート')],
-        ['research', t('Research data', '研究データ')],
-        ['devices', t('PC, tablet and wheels', 'PC・タブレット・ハンコン')],
+        ['devices', t('PC, Mac and wheels', 'Windows・Mac・ハンコン')],
         ['carla', t('MICHI vs CARLA', 'MICHI と CARLA の比較')],
         ['developers', t('Change the code', 'コードを変更する')],
       ],
@@ -72,10 +69,7 @@ export function FeaturesPage() {
       image="/img/maps/mega-city.jpg"
       contents={contents}
       title={t('Features', '機能')}
-      intro={t(
-        'MICHI is a 3-D Japanese driving game that runs in your browser or on Windows and Mac. Here is everything it can do — new features are added here with screenshots.',
-        'MICHI は、ブラウザ・Windows・Macで動く日本の3Dドライブゲームです。できることをすべて紹介します（新機能もスクリーンショット付きで追加していきます）。',
-      )}
+      intro={t('MICHI is a 3-D Japanese driving game for Windows and Mac. Here is everything it can do.', 'MICHI は、Windows・Macで動く日本の3Dドライブゲームです。できることをすべて紹介します。')}
     >
       <Section id="trailer" title={t('Trailer', '予告編')}>
         <p>
@@ -89,58 +83,15 @@ export function FeaturesPage() {
         </video>
       </Section>
 
-      <Feature id="desktop" title={t('The game for Windows and Mac', 'Windows・Mac版のゲーム')} img="/img/game/town.jpg" caption={t('The desktop game: sunlight, mirrors and shadows from its own graphics engine.', 'デスクトップ版：専用のグラフィックエンジンによる日差し・ミラー・影。')}>
+      <Feature id="desktop" title={t('The game for Windows and Mac', 'Windows・Mac版のゲーム')} img="/img/game/town.jpg" caption={t('The game draws sunlight, mirrors and shadows with its own graphics engine.', '専用のグラフィックエンジンによる日差し・ミラー・影。')}>
         <p>
-          {t(
-            'The desktop game is written in C++ with a modern graphics engine. It has the four maps, 20 vehicles and lessons, and adds: jobs that earn yen and a paint shop, a back camera with guide lines, kerbs you feel, barriers and cones you can knock over, people who answer when you say hello, pedestrian rules when you walk, music, and a menu with Back and Forward on every page.',
-            'デスクトップ版は最新のグラフィックエンジンを使い C++ で書かれています。4つのマップ、20種類の乗り物、教習に加えて、お金をかせぐ仕事と塗装、ガイド線つきバックカメラ、感触のある縁石、倒れるバリケードとコーン、あいさつに答える人々、歩くときの歩行者ルール、音楽、どのページにも「戻る」「進む」があるメニューを備えています。',
-          )}
-        </p>
-        <p>
-          {t('Recording data for research is only in the browser version.', '研究用データの記録はブラウザ版だけの機能です。')}{' '}
-          <Link to="/downloads" className="font-semibold text-accent underline">
-            {t('Download the game', 'ゲームをダウンロード')}
-          </Link>
+          {t('The game is written in C++ with a modern graphics engine. It has four maps, 20 vehicles and lessons with an instructor; trains with closing level crossings; police; jobs that earn yen and a paint shop; a back camera with guide lines; kerbs you feel; barriers and cones you can knock over; people who answer when you say hello; pedestrian rules when you walk; music; and a menu with Back and Forward on every page.', '最新のグラフィックエンジンを使い C++ で書かれています。4つのマップ、20種類の乗り物、教官との教習、遮断機が下りる踏切と電車、警察、お金をかせぐ仕事と塗装、ガイド線つきバックカメラ、感触のある縁石、倒れるバリケードとコーン、あいさつに答える人々、歩くときの歩行者ルール、音楽、どのページにも「戻る」「進む」があるメニューを備えています。')}
         </p>
       </Feature>
 
-      <Feature id="skilltest" title={t('Test my driving: a score out of 100 and a grade', '運転技能チェック：100点満点のスコアと評価')} img="/img/features/test-result.jpg" caption={t('A test result: score, grade, what it means, and every lost point.', 'テスト結果：点数・評価・判定と、減点の一覧。')}>
+      <Feature id="vehicles" title={t('Choose a car, a motorbike or a bicycle', '車・バイク・自転車から選べる')} img="/img/game/garage.jpg" caption={t('The garage: cars, motorbikes and bicycles, each with a colour of your choice.', 'ガレージ：車・バイク・自転車。色も選べます。')}>
         <p>
-          {t(
-            'Want to know whether you could drive in Japan? In the menu choose the driving school or the town, then “Test my driving” and 2 or 5 minutes, then any car, motorbike or bicycle. Drive normally: a countdown and your live score are shown at the top. Every mistake the game detects costs points from 100 — official violations by severity (5, 10 or 20), collisions (a pedestrian costs 35), near misses, no indicator, no shoulder check, following too closely, harsh braking and skids. Standing still is not a way to score: too little distance for the time also costs points.',
-            '日本で運転できるか知りたいですか？メニューで教習所か街を選び、「運転技能チェック」と2分または5分を選んで、好きな車・バイク・自転車で走ります。上部に残り時間と現在のスコアが表示されます。シミュレーターが検出したミスごとに100点から減点：違反は重さにより5・10・20点、衝突（歩行者は35点）、歩行者への接近、合図なし、巻き込み確認なし、車間距離不足、急ブレーキ、スリップなど。止まっているだけでは高得点になりません（走行距離が短すぎると減点）。',
-          )}
-        </p>
-        <p>
-          {t(
-            'At the end you get your score, a grade (A+ 95–100, A 90, B 80, C 70, D 60, E 40, F below 40), the verdict — ready (80+), almost (60–79) or not ready yet — for that vehicle in Japanese traffic, and the list of where you lost points. Your best score for each place, vehicle type and length is kept in the browser. It is a practice tool, not an official licence test.',
-            '終了するとスコア、評価（A+ 95〜100・A 90・B 80・C 70・D 60・E 40・F 40未満）、その乗り物で日本の交通を走れるかの判定（80点以上：合格レベル、60〜79：あと少し、60未満：まだ不合格）と減点の内訳が表示されます。場所・乗り物・時間ごとの最高点はブラウザに保存されます。練習用で、公式の運転免許試験ではありません。',
-          )}
-        </p>
-        <p>
-          {t(
-            'Every test is different: a random start and a random goal sized to the time — reach a building or a roadside point, or (in a car) drive there and park in a marked bay: parallel parking or reversing into a garage at the driving school, a hospital, university or warehouse car park in town. A 5-minute test is a longer trip with stops on the way. Missing the goal costs points, and parking is judged on shunts, centring, angle and time.',
-            'テストは毎回違います。出発地も目的地もランダムで、時間に合わせた距離になります：建物や路肩まで走る、または（車なら）到着して枠内に駐車――教習所では縦列駐車や方向変換、街では病院・大学・倉庫市場の駐車場。5分テストは経由地のある長いルートです。目的地に着けないと減点、駐車は切り返し・中心・角度・時間で評価されます。',
-          )}
-        </p>
-        <p>
-          {t(
-            'The result also scores seven skills (rules, speed, signalling and checks, vehicle control, hazards, reaching the goal, parking), lists what you did well and gives tips to improve for each mistake. Download it all as a 3-page PDF report with your route on a map.',
-            '結果では7つのスキル（交通ルール・速度・合図と確認・車両操作・危険予測・目的地への到着・駐車）も採点し、良かった点とミスごとの上達アドバイスを表示します。ルート地図付きの3ページの PDF レポートとしてダウンロードできます。',
-          )}
-        </p>
-      </Feature>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Figure src="/img/features/test-menu.jpg" alt={t('Choosing the test', 'テストの選択')} caption={t('In the menu: “Test my driving”, 2 or 5 minutes.', 'メニュー：「運転技能チェック」2分または5分。')} />
-        <Figure src="/img/features/test-drive.jpg" alt={t('During the test', 'テスト中')} caption={t('During the test: time left, live score and mistakes at the top.', 'テスト中：上部に残り時間・スコア・ミスの数。')} />
-      </div>
-
-      <Feature id="vehicles" title={t('Choose a car, a motorbike or a bicycle', '車・バイク・自転車から選べる')} img="/img/features/vehicle-picker.jpg" caption={t('The vehicle step of the menu: three tabs — Cars, Motorbikes, Bicycles.', 'メニューの「乗り物」画面：自動車・バイク・自転車の3つのタブ。')}>
-        <p>
-          {t(
-            'Pick from right-hand-drive cars (kei cars to SUVs, automatic or manual), a 50 cc 原付 scooter, a 250 cc motorcycle, a 1000 cc sports bike, a 1300 cc cruiser, a ママチャリ city bicycle or an electric-assist bicycle. Each has its own physics: a bicycle is pedalled at cycling pace, the e-bike gets a boost from its motor, the scooter buzzes up to its legal 30 km/h, the 250 pulls like a car and the 1000 like a race bike.',
-            '右ハンドルの車（軽自動車からSUVまで、AT/MT）、50cc原付スクーター、250ccバイク、1000ccスポーツバイク、1300ccクルーザー、ママチャリ、電動アシスト自転車から選べます。自転車はペダルをこぐ速さ、電動アシストはモーターの補助、原付は法定の30 km/hまで、250ccは車並み、1000ccはレーサー並みの加速など、それぞれ物理特性が違います。',
-          )}
+          {t('Pick from cars (kei cars to SUVs, right- or left-hand drive, automatic or manual), a 50 cc 原付 scooter, a 250 cc motorcycle, a 1000 cc sports bike, a 1300 cc cruiser, a ママチャリ city bicycle or an electric-assist bicycle. Each has its own weight, power and tyre grip.', '車（軽自動車からSUVまで、右・左ハンドル、AT/MT）、50ccの原付、250ccバイク、1000ccスポーツ、1300ccクルーザー、ママチャリ、電動アシスト自転車から選べます。重さ・力・タイヤのグリップは、それぞれ違います。')}
         </p>
         <p>
           {t(
@@ -149,8 +100,7 @@ export function FeaturesPage() {
           )}
         </p>
       </Feature>
-      <Figure src="/img/features/bicycle-ride.jpg" alt={t('Riding the city bicycle', '自転車で走行')} caption={t('Riding the bicycle on the left of the road. The rules reminder appears at the start of each ride.', '車道の左側を自転車で走行。走り始めにルールの案内が出ます。')} />
-      <Figure src="/img/features/motorbikes.jpg" alt={t('Motorbikes', 'バイク')} caption={t('The Motorbikes tab: 50 cc scooter (原付) and 250 cc motorcycle, with a turntable preview.', 'バイクのタブ：50cc原付と250ccバイク。ターンテーブルでプレビュー。')} />
+      <Figure src="/img/features/bicycle-ride.jpg" alt={t('Riding the city bicycle', '自転車で走行')} caption={t('Riding the bicycle on the left of the road.', '車道の左側を自転車で走行。')} />
 
       <Feature id="realvehicles" title={t('Real Japanese vehicles, for you and the traffic', '実在の日本の乗り物（自分もAIも）')}>
         <p>
@@ -160,10 +110,7 @@ export function FeaturesPage() {
           )}
         </p>
         <p>
-          {t(
-            'Inside, the navigation screen stands on top of the dash or sits flush in it, the side windows have frames and tinted glass, and your arms are shaped like real arms — jacket sleeves in a car, a riding jacket and gloves on a motorbike, bare forearms on a bicycle.',
-            '車内では、ナビ画面がダッシュボードの上に立つか、はめ込まれています。側面の窓には枠と色付きガラスがあり、腕も本物らしい形に（車ではジャケット、バイクではライディングジャケットとグローブ、自転車では半袖の腕）。',
-          )}
+          {t('Inside, every car has its own dashboard, and your arms reach to the wheel: jacket sleeves in a car, a riding jacket and gloves on a motorbike, bare forearms on a bicycle.', '車内には車種ごとのメーターがあり、腕がハンドルまで伸びます。車では上着の袖、バイクではライディングジャケットとグローブ、自転車では素手です。')}
         </p>
         <VehicleGallery />
         <ModelMakers />
@@ -171,43 +118,20 @@ export function FeaturesPage() {
 
       <Feature id="riderview" title={t("Rider's view with real hands and live mirrors", 'ライダー視点：手とリアルタイムのミラー')} img="/img/features/motorbike-rider-view.jpg" caption={t('Rider’s view on the 1000 cc sports bike: gloved hands on the grips, the dash, and the bar mirrors showing the car behind.', '1000ccスポーツバイクのライダー視点：グリップを握るグローブの手、メーター、後続車が映るミラー。')}>
         <p>
-          {t(
-            'Every motorbike and bicycle has a first-person view: your hands on the grips (gloves on motorbikes), the handlebar, the speedometer or the e-bike assist display, and on motorbikes two bar-end mirrors that show the traffic behind you live. The ママチャリ view sits upright like the real bike. Two-wheelers steer by leaning, so at speed the bars turn less and the bike no longer slides out of a turn.',
-            'すべてのバイクと自転車に一人称視点があります：グリップを握る手（バイクはグローブ）、ハンドル、スピードメーターまたは電動アシストの表示。バイクは左右のミラーに後ろの交通がリアルタイムで映ります。ママチャリは実車のように上体を起こした視点。二輪車は車体を傾けて曲がるため、速度が上がるとハンドルの切れ角が小さくなり、カーブで滑らなくなりました。',
-          )}
-        </p>
-        <p>
-          {t(
-            'Damage messages name what you ride: “Your bicycle is too damaged to ride”, 「バイクが大破しました」. The mouse pointer hides while you are moving and comes back when you stop or pause.',
-            '損傷のメッセージは乗り物に合わせて表示されます（「自転車が大破しました」「バイクが大破しました」など）。走行中はマウスポインターが消え、停止・一時停止すると表示されます。',
-          )}
+          {t('Every motorbike and bicycle has a first-person view: your hands on the grips (gloves on motorbikes), the handlebar, the speedometer, and on motorbikes mirrors that show the traffic behind you live and turn with the bars. Two-wheelers steer by leaning, so at speed the bars turn less.', 'すべてのバイクと自転車にライダー視点があります。グリップを握る手（バイクはグローブ）、ハンドル、メーター。バイクのミラーには後方がリアルタイムに映り、ハンドルと一緒に動きます。二輪車は傾いて曲がるため、速度が高いほどハンドルの切れ角は小さくなります。')}
         </p>
       </Feature>
-      <Figure src="/img/features/bicycle-rider-view.jpg" alt={t('E-bike rider view', '電動アシスト自転車の視点')} caption={t('On the e-bike: hands on the grips and the assist display with battery level.', '電動アシスト自転車：グリップを握る手とバッテリー残量つきのアシスト表示。')} />
+      <Figure src="/img/features/bicycle-rider-view.jpg" alt={t('E-bike rider view', '電動アシスト自転車の視点')} caption={t('On the e-bike: hands on the grips.', '電動アシスト自転車：グリップを握る手。')} />
 
-      <Feature id="ebike" title={t('Electric-assist bicycle (電動アシスト自転車) with a real battery', 'バッテリー付きの電動アシスト自転車')} img="/img/features/ebike-picker.jpg" caption={t('The Sakura E-Assist in the Bicycles tab: battery pack on the frame, hub motor and a child seat on the carrier.', '自転車タブの「さくら 電動アシスト」：フレームのバッテリー、ハブモーター、荷台の子ども乗せ。')}>
+      <Feature id="ebike" title={t('Electric-assist bicycles (電動アシスト自転車)', '電動アシスト自転車')} img="/img/showroom/ebike.jpg" caption={t('The Sakura E-Assist, with its battery on the frame.', 'Sakura E-Assist。バッテリーはフレームに付いています。')}>
         <p>
-          {t(
-            'Japan has two kinds of everyday bicycle: the ordinary ママチャリ and the electric-assist bicycle used by parents, students and commuters. MICHI has both. The e-bike follows the Japanese legal assist limit: the motor adds up to twice your pedalling force below 10 km/h, less and less above that, and nothing from 24 km/h. It pulls away from a light much faster than the ordinary bicycle, but its top speed is still about 25 km/h.',
-            '日本の普段使いの自転車には、普通のママチャリと、親・学生・通勤者が使う電動アシスト自転車の2種類があります。MICHI には両方あります。電動アシストは日本の法律の基準どおり、10 km/h 未満では力を最大2倍に、それ以上では徐々に弱く、24 km/h でゼロになります。信号からの発進は普通の自転車よりずっと速いですが、最高速度は約25 km/hのままです。',
-          )}
-        </p>
-        <p>
-          {t(
-            'The battery drains with how much the motor helps (hill starts and hard pedalling use more). The HUD shows the charge; at 20 % you get a warning. When it is empty the assist stops and a dialog offers: Recharge (swap in a charged battery), Pedal on without assist (the bike is heavy), or End ride. At any time you can stop and press J — or tap the battery gauge on a phone — to swap the battery in about 4 seconds. Battery warnings, empty battery and swaps are recorded in the research data.',
-            'バッテリーはモーターの補助量に応じて減ります（坂の発進や強くこぐと多く消費）。HUD に残量が表示され、20%で警告。空になるとアシストが止まり、「充電（バッテリー交換）」「アシストなしで続ける（重い自転車）」「終了」を選べます。いつでも止まって J キー（スマホではバッテリー表示をタップ）で約4秒で交換できます。警告・バッテリー切れ・交換は研究データに記録されます。',
-          )}
+          {t('Japan has two kinds of everyday bicycle: the ordinary ママチャリ and the electric-assist bicycle used by parents, students and commuters. MICHI has both, and a shared e-bike. An e-bike pulls away from a light faster than an ordinary bicycle, but its top speed is still about 25 km/h.', '日本の普段使いの自転車には、普通のママチャリと、子育て世代・学生・通勤の人が使う電動アシスト自転車があります。MICHIには両方と、シェアサイクルの電動自転車があります。電動アシストは信号からの発進が速いですが、最高速度は約25 km/hです。')}
         </p>
       </Feature>
-      <Figure src="/img/features/ebike-ride.jpg" alt={t('Riding the e-bike', '電動アシスト自転車で走行')} caption={t('Riding the e-bike: the battery gauge under the speed turns amber at 20 % and shows “assist” while the motor is helping.', '電動アシスト自転車で走行：速度の下のバッテリー表示は20%で黄色になり、補助中は「アシスト」と表示。')} />
-      <Figure src="/img/features/ebike-battery-empty.jpg" alt={t('Battery empty', 'バッテリー切れ')} caption={t('Battery empty: recharge, pedal on without assist, or end the ride.', 'バッテリー切れ：充電・アシストなしで続ける・終了。')} />
 
-      <Feature id="bigbikes" title={t('Big motorbikes: 1000 cc sports bike and 1300 cc cruiser', '大型バイク：1000ccスポーツと1300ccクルーザー')} img="/img/features/heavy-bikes.jpg" caption={t('The Motorbikes tab: Hibari 50 scooter, Hayate 250, Raiden 1000 sports bike and Tenryū 1300 cruiser.', 'バイクのタブ：ひばり50原付、疾風250、雷電1000スポーツ、天竜1300クルーザー。')}>
+      <Feature id="bigbikes" title={t('Big motorbikes: 1000 cc sports bike and 1300 cc cruiser', '大型バイク：1000ccスポーツと1300ccクルーザー')} img="/img/showroom/cruiser-1300.jpg" caption={t('The Tenryū 1300 cruiser.', 'Tenryū 1300 クルーザー。')}>
         <p>
-          {t(
-            'Besides the 原付 scooter and the 250, there are two 大型二輪 bikes (large motorcycle licence). The Raiden 1000 is a full-fairing sports bike: 110 kW, 0–50 km/h in about 1.5 s, strong brakes and a tucked riding position. The Tenryū 1300 is a long, low V-twin cruiser with wide bars and feet-forward pegs: relaxed and torquey, but heavy (370 kg with rider) and slow to turn and stop. Both follow the same speed limits and rules as cars, with motorcycle fines.',
-            '原付と250ccに加えて、大型二輪（大型自動二輪免許）が2台あります。雷電1000はフルカウルのスポーツバイク：110 kW、0–50 km/h 約1.5秒、強力なブレーキ、前傾姿勢。天竜1300は長く低いVツインのクルーザー：幅広ハンドルと前方ステップ、トルクフルでゆったりだが重く（ライダー込み370 kg）、曲がる・止まるには余裕が必要。どちらも自動車と同じ制限速度・ルールで、反則金は二輪の額です。',
-          )}
+          {t('Besides the 原付 scooter and the 250, there are 大型二輪 bikes (large motorcycle licence): the full-fairing Raiden 1000 sports bike and the long, low Tenryū 1300 V-twin cruiser. They pull away gently, turn tightly at walking pace and lean at speed, so slow down before the bend. Both follow the same speed limits and rules as cars, with motorcycle fines.', '原付と250ccのほかに、大型二輪があります。フルカウルのスポーツ Raiden 1000 と、長く低いVツインのクルーザー Tenryū 1300 です。発進は穏やかで、低速では小回りがきき、速度があると車体が傾きます。カーブの手前で減速しましょう。制限速度やルールは車と同じで、反則金は二輪車の額です。')}
         </p>
         <p>
           {t(
@@ -345,16 +269,7 @@ export function FeaturesPage() {
           </table>
         </div>
         <p>
-          {t(
-            'People on their phones walk a little slower, start later when the signal turns green and misjudge gaps. When someone near you crosses on red, starts on the flashing signal, runs out or crosses while distracted, it is recorded with their age group, gender and your distance and speed — useful for studying how drivers respond to different pedestrians.',
-            'スマホを見ている人は少し遅く歩き、青信号での歩き出しが遅れ、車間の判断も甘くなります。近くの歩行者が赤で渡る・点滅で渡り始める・飛び出す・スマホを見ながら渡ると、年齢層・性別・あなたとの距離と速度とともに記録されます。歩行者の違いに対するドライバーの反応の研究に使えます。',
-          )}
-        </p>
-        <p>
-          {t(
-            'Pavements are wide (3 to 5 m in town, 2.5 m at the school) and kept clear: street lights and utility poles stand at the kerb edge, and street trees, shop boards and planters stand behind the pavement, so walkers and cyclists pass each other easily. On Main Road east some people cross by the footbridge (歩道橋): they walk round the stairs on the pavement, or climb the steps, cross the deck above the traffic and come down the other side. Bicycle parking (駐輪場) is a row of realistic 3-D city bikes and bike-share e-bikes in mixed colours, and the longer racks end in a motorbike bay with a scooter and a motorcycle. Every car park (the konbini, coin parking, the driving school’s student car park, the warehouse store, university and hospital) also has motorbikes, scooters and bicycles parked in some bays and in the narrow strips at the row ends.',
-            '歩道は広く（街は3〜5 m、教習所は2.5 m）、通行の邪魔になるものは置きません。街灯と電柱は車道側の端に、街路樹・店の看板・プランターは歩道の外側にあるので、歩行者と自転車が楽にすれ違えます。大通り東には歩道橋があり、階段の横を歩道で通り過ぎる人もいれば、階段を上って車の上を渡り、反対側へ下りる人もいます。駐輪場には、色とりどりのリアルな3Dシティサイクルとシェアサイクルの電動自転車が並び、長い駐輪場の端にはスクーターとバイクの駐車スペースがあります。コンビニ・コインパーキング・教習所の生徒用駐車場・倉庫店・大学・病院の駐車場にも、区画や列の端にバイク・スクーター・自転車が停まっています。',
-          )}
+          {t('People on their phones walk a little slower, start later when the signal turns green and misjudge gaps.', 'スマホを見ている人は少し遅く歩き、青になっても出足が遅れ、車間の判断を誤ります。')}
         </p>
         <p className="text-[0.95rem] text-muted">
           {t('These are plausible simulation settings drawn from published tendencies, not measured data.', 'これらは研究で知られた傾向をもとにしたシミュレーション上の設定値であり、実測データではありません。')}
@@ -363,10 +278,7 @@ export function FeaturesPage() {
 
       <Feature id="signals" title={t('Japanese traffic signals: hoods, arrows and push buttons', '日本の信号機：フード・矢印・押しボタン')} img="/img/features/signal-arrow.jpg" caption={t('A main junction: three lamps with hoods, and the green right-turn arrow lit while the main signal is red.', '主要交差点：フード付きの3灯と、赤信号の間に点灯する右折の青矢印。')}>
         <p>
-          {t(
-            'Vehicle signals have a hood (visor) over every lamp. At the main junctions of the town and at the school crossroads an arrow unit sits under the lamps: after the yellow, the main light turns red and a green right-turn arrow (右折矢印) lets the waiting right-turners go for 5–6 seconds. Turning right on the arrow is legal; going straight on red is not. Green times follow Japanese practice (yellow 3 s, all-red 2 s, longer green on the main road).',
-            '車両用信号の各灯にはフードがあります。街の主要交差点と教習所の交差点には矢印灯があり、黄色のあと赤になってから右折の青矢印が5〜6秒点灯し、待っていた右折車が進めます。矢印での右折は合法、赤での直進は違反です。時間は日本の一般的な設定（黄3秒・全赤2秒、主道路は青が長い）。',
-          )}
+          {t('Vehicle signals have a hood (visor) over every lamp. At some large junctions an arrow unit sits under the lamps: the main light turns red and green arrows show who may still go. Turning on the arrow is legal; going straight on red is not. At one or two busy junctions all cars stop together and people cross in every direction at once (歩車分離式).', '車両用信号には、灯ごとにフード（ひさし）が付いています。大きな交差点の一部には矢印灯があり、赤になったあと、青矢印の方向にだけ進めます。赤信号での直進は違反です。人の多い1〜2か所の交差点は歩車分離式で、車がすべて止まり、歩行者が一斉に渡ります。')}
         </p>
         <p>
           {t(
@@ -385,69 +297,41 @@ export function FeaturesPage() {
           )}
         </p>
         <p>
-          {t(
-            'In town: left-hand traffic with a light at every junction, push-button crossings, 止まれ, Zone 30 and school zones, a level crossing, curve mirrors, two rivers with bridges, a shrine, a convenience store, a school and a clinic you can drive to with the map.',
-            '街には：左側通行、信号、押しボタン式横断歩道、止まれ、ゾーン30・スクールゾーン、踏切、カーブミラー、橋のかかる川、神社、コンビニ、学校、医院など。地図で目的地を選んで走れます。',
-          )}
+          {t('In town: left-hand traffic, push-button crossings, 止まれ, Zone 30 and school zones, a railway with level crossings, a flyover, two rivers with bridges, a shrine, a convenience store, a school and a clinic. Some main roads are very busy.', '街：左側通行、押しボタン信号、止まれ、ゾーン30とスクールゾーン、線路と踏切、立体交差、橋のかかる2本の川、神社、コンビニ、学校、診療所。交通量のとても多い大通りもあります。')}
         </p>
       </Feature>
 
-      <Feature id="sites" title={t('Hospital, university and warehouse store — with AI parking', '病院・大学・倉庫市場とAIの駐車')} img="/img/features/hospital-parking.jpg" caption={t('Sakuragaoka General Hospital and its car park, with AI cars parked in the bays.', '桜ヶ丘総合病院と駐車場。AIの車が区画に駐車しています。')}>
+      <Feature id="sites" title={t('Hospital, university and warehouse store', '病院・大学・倉庫市場')} img="/img/features/hospital-parking.jpg" caption={t('Sakuragaoka General Hospital and its car park.', '桜ヶ丘総合病院と駐車場。')}>
         <p>
-          {t(
-            'The town has three big destinations, each with a marked car park: KURA WAREHOUSE (a fictional warehouse store), Sakuragaoka University (main hall, library and lecture halls on a lawn) and Sakuragaoka General Hospital (with a bus stop). AI drivers slow down, indicate, turn in, park nose-in, wait a while, then reverse out, indicate and rejoin the traffic — one car at a time per car park, giving way to you.',
-            '街には駐車場つきの大きな目的地が3つあります：KURA WAREHOUSE 倉庫市場（架空の店）、桜ヶ丘大学（本館・図書館・講義棟と芝生）、桜ヶ丘総合病院（バス停あり）。AIの車は減速・合図して駐車場に入り、前向きに駐車し、しばらくしてバックで出て合図し、車の流れに戻ります（駐車場ごとに1台ずつ、プレイヤーに道を譲ります）。',
-          )}
+          {t('The town has three big destinations, each with a marked car park: KURA WAREHOUSE (a fictional warehouse store), Sakuragaoka University and Sakuragaoka General Hospital.', '街には駐車場のある3つの大きな施設があります。KURA WAREHOUSE（架空の倉庫市場）、桜ヶ丘大学、桜ヶ丘総合病院です。')}
         </p>
       </Feature>
 
       <Feature id="school" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/features/school-campus.jpg" alt={t('Driving-school course', '教習所コース')} caption={t('The driving school from above: the canal with bridges, sakura trees and flower beds, the curves and the open practice area.', '上から見た教習所：橋のかかる水路、桜並木と花壇、カーブ、広い練習エリア。')}>
         <p>
-          {t(
-            'S-curve, crank, hill start, level crossing and parking on a driving-school course, with an instructor in the seat beside you, plus timed missions with rewards and four extra S-curve challenges. The full course has 22 lessons from starting the engine to the final test. Each opens when you pass the one before, and you pass on how you drive: keep repeating a mistake and you take the lesson again. The school stands in its own small town, with lecture hall, dormitory, workshop, canteen, streets on all sides and the Nogawa river. The course has a canal with bridges, a long curve, a sakura avenue, about 270 trees and flower beds, and mixed AI traffic (training cars, motorbikes, scooters and cyclists) whatever you ride. The roof sign is only on school cars, not on bikes.',
-            '教習所コースで S字・クランク・坂道発進・踏切・駐車。隣に座る教官が指導します。報酬つきのタイムミッションと、S字の追加チャレンジ4つもあります。教習は発進から卒業検定まで全22課。合格すると次の課が開き、同じミスをくり返すともう一度受けることになります。教習所のまわりには小さな町と野川が広がり、講義棟・寮・整備工場・食堂もあります。コースには橋のかかる水路、長いカーブ、桜並木、約270本の木と花壇が加わり、何に乗っても教習車・バイク・原付・自転車が混在して走ります。屋根の表示板は教習車だけに付きます。',
-          )}
+          {t('S-curve, crank, hill start, a level crossing with real trains, and parking on a driving-school course, with an instructor in the seat beside you, plus 15 challenges. The full course has 22 lessons from starting the engine to the final test. You pass on how you drive: keep repeating a mistake and you take the lesson again. The school stands in its own small town with streets on all sides and a river.', 'S字・クランク・坂道発進・電車が通る踏切・駐車を、隣に座る教官と練習できます。15のチャレンジもあります。教習は、エンジンのかけ方から卒業検定まで22課。同じミスを繰り返すと、もう一度受けます。教習所のまわりには小さな街と川があります。')}
         </p>
       </Feature>
 
       <Feature id="situations" title={t('Never the same drive twice', '同じ走行は二度とない')} img="/img/features/roadworks.jpg" alt={t('Roadworks with cones ahead', '前方の道路工事とコーン')} caption={t('Roadworks ahead: slow down, check behind you, signal and pass.', 'この先、道路工事。減速、後方確認、合図をして通過。')}>
         <p>
-          {t(
-            'Roadworks, broken-down cars, fallen cargo, puddles, ice and sand, a child after a ball, sudden braking ahead, cats, tanuki and deer, and ambulances that need to get past. They turn up in new places in every free drive and mission. A short message says what to do, and afterwards how you handled it. Other drivers react too: they go round the cones and pull over for the siren. You choose none, some or many.',
-            '道路工事、故障車、落下物、水たまり・凍結・砂、ボールを追う子ども、前の車の急ブレーキ、猫・タヌキ・シカ、道をゆずるべき救急車。自由走行とミッションのたびに、ちがう場所で現れます。どうすればよいか、うまく対応できたかを短いメッセージで伝えます。他の車もコーンをよけ、サイレンが聞こえれば道をゆずります。多さは「なし・少し・多め」から選べます。',
-          )}
-        </p>
-        <p>
-          {t(
-            'The surprise mission goes further: a new job, route, time of day, weather, traffic and special rule every time you press Start.',
-            '「おまかせミッション」では、仕事・ルート・時間帯・天気・交通量・特別ルールが毎回変わります。',
-          )}
+          {t('Roadworks with cones and barriers, broken-down vehicles with their hazard lights on, trains, heavy traffic on the main roads, and people who step out while looking at a phone. They turn up in new places on every free drive, and the instructor tells you what to do.', 'コーンやバリケードのある工事、ハザードをつけた故障車、電車、大通りの渋滞、スマホを見ながら出てくる人。自由走行のたびに場所が変わり、教官がどうすればよいかを伝えます。')}
         </p>
       </Feature>
 
-      <Feature id="errands" title={t('Get out, shop, drive on', '車を降りて買い物')} img="/img/features/shop.jpg" alt={t('Inside the shop', '店の中')} caption={t('Take what is on your list, pay at the counter, then drive it to the right place in time.', 'リストの商品を取り、レジで支払い、時間内に届けましょう。')}>
-        <p>
-          {t(
-            'Park at a shop, get out, walk in, take things off the shelf, pay and get back in, by car, motorbike or bicycle. When you get back into a car you go through the start-up steps again: seatbelt, brake, engine, gear, parking brake, checks. Three timed errands (two in the town, one in the countryside) turn it into a challenge. With the instructor and in tests you stay in the car.',
-            '店に止めて車を降り、中に入り、棚から商品を取り、支払って乗り直せます（車・バイク・自転車）。車に乗り直すと、シートベルト・ブレーキ・エンジン・ギア・サイドブレーキ・安全確認の発進手順をもう一度行います。制限時間つきの買い出しミッションは3つ（街に2つ、田舎に1つ）。教官との教習やテスト中は降りられません。',
-          )}
-        </p>
-      </Feature>
 
-      <Feature id="learner" title={t('Progress report for driving schools', '教習所に見せる進度レポート')}>
-        <p>
-          {t(
-            'One PDF about how a new driver is learning: lessons passed and tries needed, faults per 10 minutes from the first drive to the latest, faults that keep coming back and whether they are getting fewer, advice, and lines for the instructor’s notes. The record stays in the browser.',
-            '新しいドライバーの上達がわかる1つのPDF：合格した教習と回数、最初から最近までの10分あたりのミス、繰り返すミスとその増減、アドバイス、教官の所見欄。記録はブラウザの中だけに保存されます。',
-          )}
-        </p>
-      </Feature>
 
       <Feature id="police" title={t('Fines and police', '反則金と警察')}>
         <p>
+          {t('Ordinary violations give fines and points, as in Japan. The amounts are those the Japanese police publish. In the town, the countryside and the city, the police chase you if you kill or badly hurt somebody. When you are arrested, the game is over. There are no police on the driving-school map.', '通常の違反は日本と同じく反則金と点数。金額は警察の公表どおり。町・田舎・大都市では、人をはねて死なせたり大けがをさせたりすると、パトカーが追ってきます。逮捕されるとゲームオーバー。教習所のマップに警察はいません。')}
+        </p>
+      </Feature>
+
+      <Feature id="trains" title={t('Trains and level crossings', '電車と踏切')} img="/img/world/train.jpg" caption={t('The bell rings, the barrier falls, and everybody waits.', '警報が鳴り、遮断機が下り、みんなが待ちます。')}>
+        <p>
           {t(
-            'Ordinary violations give fines and points, as in Japan. The amounts are those the Japanese police publish. The police come only after you strike a pedestrian at 40 km/h or more (likely fatal). Riding a bicycle or motorbike across a zebra crossing while the pedestrian light is red is a violation. If you bump into a pedestrian, they call out 「すみません！」 in their own voice.',
-            '通常の違反は日本と同じく反則金と点数。金額は警察の公表どおり。警察が来るのは、時速40 km以上で歩行者をはねたとき（致命的な事故）だけです。歩行者信号が赤のときに自転車・バイクで横断歩道を渡るのは違反。歩行者にぶつかると、その歩行者が「すみません！」と声を上げます。',
+            'A railway runs through all four maps, the driving school included. Before each train the bell rings, red lamps flash and the barriers close; when it has passed they open again. Drive in front of a train and the game is over.',
+            '教習所をふくむ4つのマップすべてに線路があります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。通り過ぎると開きます。電車の前に出るとゲームオーバーです。',
           )}
         </p>
       </Feature>
@@ -460,10 +344,7 @@ export function FeaturesPage() {
           )}
         </p>
         <p className="mt-2">
-          {t(
-            'Both door mirrors are in view from the driver’s seat in every car; on a narrow screen they also appear as panels at the screen edges. Each door mirror can be adjusted in the pause menu (Esc): left / right and up / down sliders, like a car’s electric mirror switch, saved for next time. Hold U for the horn: a two-tone horn on a car, a lighter one on a motorbike, and a ringing bell (チリンチリン) on a bicycle. Each use is logged in the research data.',
-            'どの車でも運転席から左右のドアミラーが見えます。画面が狭いときは画面の端にもミラーを表示。各ドアミラーは一時停止メニュー（Esc）の左右・上下スライダーで調整でき（実車の電動ミラースイッチと同じ）、設定は保存されます。U 長押しでクラクション：車は2音のホーン、バイクは軽めのホーン、自転車はベル（チリンチリン）。使用はすべて研究データに記録されます。',
-          )}
+          {t('Both door mirrors can be adjusted in Options and in the pause menu (Esc), and the setting is kept. Hold U for the horn: a two-tone horn on a car, a lighter one on a motorbike, and a ringing bell (チリンチリン) on a bicycle.', '左右のドアミラーは「設定」と一時停止メニュー（Esc）で調整でき、保存されます。Uを押している間、車は2音のクラクション、バイクは軽い音のホーン、自転車はベル（チリンチリン）が鳴ります。')}
         </p>
       </Feature>
 
@@ -485,39 +366,23 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="devices" title={t('PC, tablet and steering wheels', 'PC・タブレット・ハンコン')}>
+      <Feature id="devices" title={t('PC, Mac and steering wheels', 'Windows・Mac・ハンコン')}>
         <p>
           {t(
-            'For a computer or a tablet; phones are not supported. A tablet shows a wheel and pedals on the screen; on a motorbike or bicycle the wheel and pedals are replaced by lean buttons, a throttle or pedal button and a brake lever. Keyboard, touch, game pads and USB steering wheels with pedals (Fanatec, Logitech G29, Thrustmaster and others) are supported: plug in and drive, a message helps if a driver is missing, and a guided set-up covers any other wheel. If it is slow, ',
-            'PCまたはタブレット用です（スマホは非対応）。タブレットでは画面にハンドルとペダルが表示され、バイク・自転車ではハンドルとペダルの代わりに傾けボタン・スロットル（こぐ）・ブレーキが表示されます。キーボード・タッチ・ゲームパッド・USBハンドル＆ペダル（Fanatec・Logitech G29・Thrustmaster など）に対応。つなぐだけで使え、ドライバーがないときは画面でお知らせし、その他の機種もガイド付きで設定できます。重い場合は',
-          )}
-          <Link to="/install" className="text-accent underline">
-            {t('install it on your computer', '自分のPCにインストール')}
+            'The game runs on Windows 10 and 11 and on Macs with Apple silicon. Play with the keyboard, a game controller or a USB steering wheel with pedals (Fanatec, Logitech, Thrustmaster, MOZA, HORI and others). Known wheels are recognised, and a guided set-up covers the rest.',
+            'Windows 10・11と、Appleシリコン搭載のMacで動きます。キーボード、ゲームパッド、ペダル付きUSBハンコン（Fanatec、ロジクール、Thrustmaster、MOZA、HORIなど）で遊べます。対応機種は自動で認識し、ほかの機種は案内に沿って設定できます。',
+          )}{' '}
+          <Link to="/downloads" className="text-accent underline">
+            {t('Download the game', 'ゲームをダウンロード')}
           </Link>
-          {t('.', 'できます。')}
         </p>
       </Feature>
 
-      <Feature id="research" title={t('Research data', '研究データ')} img="/img/guide/9-results.jpg" alt={t('Results', '結果')}>
-        <p>
-          {t(
-            'Every drive records telemetry (speed, pedals, steering, position) and events (violations, near misses, collisions, pedestrian behaviour, vehicle type). Download it as CSV/JSON from the results screen. See the ',
-            '走行ごとにテレメトリ（速度・ペダル・ハンドル・位置）とイベント（違反、ヒヤリハット、衝突、歩行者の行動、乗り物の種類）を記録し、結果画面から CSV/JSON でダウンロードできます。詳しくは',
-          )}
-          <Link to="/docs#research" className="text-accent underline">
-            {t('guide', 'ガイド')}
-          </Link>
-          {t('.', 'へ。')}
-        </p>
-      </Feature>
       <section id="carla" className="mt-14 border-t border-line pt-10">
         <h2 className="text-2xl font-bold tracking-tight text-ink">{t('MICHI compared with CARLA', 'MICHI と CARLA の比較')}</h2>
         <div className="mt-4 space-y-4 text-base leading-7 text-body">
           <p>
-            {t(
-              'CARLA is the best-known open-source driving simulator. It is built for autonomous-driving research: training and testing self-driving software with realistic sensors. MICHI is built for a different question — how people drive, ride and walk in Japanese traffic — so it can be seen as a Japanese, human-centred alternative. They are good at different things:',
-              'CARLA は最もよく知られたオープンソースの運転シミュレーターで、自動運転の研究（リアルなセンサーで自動運転ソフトを学習・評価）のために作られています。MICHI は「日本の交通の中で人がどう運転し、乗り、歩くか」という別の問いのために作られており、日本向け・人間中心の代替と考えられます。得意分野が違います：',
-            )}
+            {t('CARLA is the best-known open-source driving simulator. It is built for autonomous-driving research: training and testing self-driving software with realistic sensors. MICHI is a game about something else: how people drive, ride and walk in Japanese traffic.', 'CARLA は最もよく知られたオープンソースの運転シミュレーターで、自動運転の研究（リアルなセンサーで自動運転ソフトを学習・評価）のために作られています。MICHI のテーマは別で、「日本の交通の中で人がどう運転し、乗り、歩くか」を体験するゲームです。')}
           </p>
         </div>
         <div className="mt-4 overflow-x-auto">
@@ -532,19 +397,17 @@ export function FeaturesPage() {
             <tbody className="text-body">
               {(
                 [
-                  [t('Main purpose', '主な目的'), t('Human driver, rider and pedestrian behaviour; driver education', '人間の運転者・ライダー・歩行者の行動研究、運転教育'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
-                  [t('Runs on', '動作環境'), t('Any browser on PC, Mac or tablet, or as a Windows / Mac game that works offline', 'PC・Mac・タブレットのブラウザ、またはオフラインで動くWindows・Mac用ゲーム'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
-                  [t('Engine', 'エンジン'), t('TypeScript + three.js (light, starts in seconds)', 'TypeScript + three.js（軽量、数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
+                  [t('Main purpose', '主な目的'), t('Learning to drive, ride and walk by Japanese rules', '日本のルールで運転・歩行を学ぶ'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
+                  [t('Runs on', '動作環境'), t('A Windows or Mac computer, without internet', 'Windows・Macのパソコン（オフライン可）'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Engine', 'エンジン'), t('C++ with Google Filament (starts in seconds)', 'C++ と Google Filament（数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
                   [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
                   [t('Player vehicles', '操作できる乗り物'), t('RHD cars (kei to SUV, AT/MT), 原付, 250 cc, 1000 cc sports, 1300 cc cruiser, city bicycle, electric-assist bicycle', '右ハンドル車（軽〜SUV、AT/MT）、原付、250cc、1000ccスポーツ、1300ccクルーザー、ママチャリ、電動アシスト自転車'), t('Many cars, plus motorbikes and bicycles as vehicle blueprints, in right-hand traffic', '多数の車、バイク・自転車もブループリントとして用意（右側通行）')],
-                  [t('Electric-assist bicycle', '電動アシスト自転車'), t('Yes — legal assist curve, battery drain, warnings, swap or pedal on', 'あり：法定の補助曲線、バッテリー消費、警告、交換またはアシストなし走行'), t('No built-in assist or battery model', '補助やバッテリーのモデルはなし')],
                   [t('Cyclist behaviour', '自転車の行動'), t('AI cyclists ride in the lane, on the 路側帯 strip or slowly on the pavement, yield to walkers, avoid right turns', 'AI自転車が車線・路側帯・歩道（徐行）を走り、歩行者に譲り、右折を避ける'), t('Cyclists are driven like other vehicles in the lanes', '自転車は他の車両と同じく車線を走行')],
-                  [t('Pedestrians', '歩行者'), t('Children, teens, adults, elderly; men and women; each with patience, red-light risk, gap choice, reaction time, phone use, children who dash out — all logged', '子ども・10代・大人・高齢者、男女。それぞれ我慢強さ・赤信号リスク・車間の選び方・反応時間・スマホ・子どもの飛び出しを持ち、すべて記録'), t('Many walker models, including children; behaviour comes from a generic AI controller and a global crossing factor — personal traits must be scripted', '子どもを含む多様な歩行者モデル。行動は汎用AIコントローラーと全体の横断係数で決まり、個人の特性はスクリプトで作る必要あり')],
+                  [t('Pedestrians', '歩行者'), t('Children, teens, adults, elderly; men and women; each with patience, red-light risk, gap choice, reaction time, phone use, children who dash out', '子ども・10代・大人・高齢者、男女。それぞれ我慢強さ・赤信号リスク・車間の選び方・反応時間・スマホ・子どもの飛び出しを持ち、すべて記録'), t('Many walker models, including children; behaviour comes from a generic AI controller and a global crossing factor — personal traits must be scripted', '子どもを含む多様な歩行者モデル。行動は汎用AIコントローラーと全体の横断係数で決まり、個人の特性はスクリプトで作る必要あり')],
                   [t('Driver training', '運転教育'), t('Driving-school course with an instructor, pre-drive checks, lessons and scoring; coaching prompts in English and Japanese', '教官付きの教習所コース、運転前点検、課題と採点。日英の指導メッセージ'), t('Not a training product', '教育用ではない')],
-                  [t('Research data', '研究データ'), t('Driver telemetry, behaviour events, pedestrian decisions, summary, PDF report and codebook, exported as CSV/JSON — no programming needed', '運転テレメトリ、行動イベント、歩行者の判断、サマリー、PDFレポート、コードブックを CSV/JSON で出力（プログラム不要）'), t('Anything you record through the Python API', 'Python API で記録したもの')],
                   [t('Sensors for AI', 'AI用センサー'), t('Not the goal: driver view, mirrors, rear camera only', '目的外：運転席視点・ミラー・バックカメラのみ'), t('Cameras (RGB, depth, segmentation), LiDAR, radar, GNSS, IMU and more', 'カメラ（RGB・深度・セグメンテーション）、LiDAR、レーダー、GNSS、IMU など')],
-                  [t('Programming interface', 'プログラミング'), t('Edit the TypeScript source; scripting from the browser console or tests', 'TypeScript のソースを編集。ブラウザのコンソールやテストからスクリプト操作'), t('Python and C++ client API, ROS / ROS 2 bridge, ScenarioRunner with OpenSCENARIO', 'Python・C++ クライアントAPI、ROS／ROS 2 ブリッジ、OpenSCENARIO 対応の ScenarioRunner')],
+                  [t('Programming interface', 'プログラミング'), t('Edit the C++ source', 'C++ のソースを編集'), t('Python and C++ client API, ROS / ROS 2 bridge, ScenarioRunner with OpenSCENARIO', 'Python・C++ クライアントAPI、ROS／ROS 2 ブリッジ、OpenSCENARIO 対応の ScenarioRunner')],
                   [t('Languages', '言語'), t('English and Japanese everywhere', 'すべて英語と日本語'), t('English', '英語')],
                 ] as [string, string, string][]
               ).map(([area, m, c]) => (
@@ -563,10 +426,9 @@ export function FeaturesPage() {
           <div className="rounded-lg border border-accent/30 bg-sign-soft p-4 text-accent">
             <div className="font-semibold">{t('Choose MICHI when…', 'MICHI が向いているのは…')}</div>
             <ul className="mt-2 list-disc space-y-1 pl-5">
-              <li>{t('you study people: drivers, riders, cyclists or pedestrians in Japan', '日本の運転者・ライダー・自転車・歩行者など「人」を研究する')}</li>
-              <li>{t('participants must run it on ordinary PCs or tablets', '参加者が普通のPC・タブレットで使う')}</li>
+              <li>{t('you want to learn to drive in Japan', '日本での運転を学びたい')}</li>
+              <li>{t('you want to play on an ordinary computer', '普通のパソコンで遊びたい')}</li>
               <li>{t('you need Japanese rules, fines and road culture out of the box', '日本のルール・反則金・道路文化がすぐに必要')}</li>
-              <li>{t('you want ready-made CSV data without writing code', 'コードを書かずに CSV データがほしい')}</li>
             </ul>
           </div>
           <div className="rounded-lg border border-line bg-panel p-4 text-ink">
@@ -587,12 +449,9 @@ export function FeaturesPage() {
         </p>
       </section>
 
-      <Feature id="developers" title={t('Change it for your own research', '自分の研究に合わせて変更する')}>
+      <Feature id="developers" title={t('Change the game yourself', '自分でゲームを変える')}>
         <p>
-          {t(
-            'Like CARLA, MICHI can be changed to fit your study — but you only need TypeScript, not Unreal Engine or C++. Add vehicles, build your own town, change how pedestrians or AI riders behave, add rules and fines, record new events, or fix the conditions of an experiment with one scenario file.',
-            'CARLA と同じく、MICHI も研究に合わせて変更できます。必要なのは TypeScript だけで、Unreal Engine や C++ は不要です。車両の追加、街の作成、歩行者やAIライダーの行動の変更、ルール・反則金の追加、新しいイベントの記録、1つのシナリオで実験条件を固定することができます。',
-          )}
+          {t('MICHI is open source. Add vehicles, build your own town, change how pedestrians or other drivers behave, or add rules and fines.', 'MICHI はオープンソースです。車両の追加、街の作成、歩行者やほかの車の行動の変更、ルール・反則金の追加ができます。')}
         </p>
         <p>
           <Link to="/developers" className="inline-block rounded-md bg-sign px-6 py-3 font-semibold text-white hover:bg-sign-bright">

@@ -84,7 +84,7 @@ void Game::menuMain() {
   if (card(x + hw + 14, y, hw, 88, Ic::Gear, t("OPTIONS", "設定"), t("Picture and sound", "画質・音・教官"), VIOLET, 0xd355ff)) go(Screen::Options);
   y += 102;
   if (card(x, y, hw, 88, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) go(Screen::Controls);
-  if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), WEB ? t("Back to the website", "サイトに戻る") : t("Back to the desktop", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
+  if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), t("Back to the desktop", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
   // The vehicle you will drive, and the day
   float w = W / S, h = H / S, pw = 430, px = w - pw - 40, py = h - 158;
   panel(px, py, pw, 118, 18, .74f);
@@ -559,7 +559,7 @@ void Game::menuResults() {
     for (auto &s : sum) item(s.first, s.second.first > 1 ? "× " + I(s.second.first) : "", "−" + I(s.second.second));
   } else
     for (auto &p : q.penalties) item(ui::t(p.name), ui::t(p.advice.en.empty() ? p.detail : p.advice), (p.points || p.fine ? I(p.points) + t(" pt", "点") : std::string()) + (p.fine > 0 ? " · " + yen(p.fine) : p.fine < 0 ? t(" · criminal", "・刑事") : ""));
-  if (!any) text(bold, 24, x, ly + 10, rgb(GREEN), t("No mistakes. Very well driven!", "減点なし。すばらしい運転です！"));
+  if (!any && !q.ended()) text(bold, 24, x, ly + 10, rgb(GREEN), t("No mistakes. Very well driven!", "減点なし。すばらしい運転です！"));
   float by = h - 88;
   if (button(x, by, 260, 56, t("Drive again", "もう一度"), TEAL, Ic::Restart)) return startDrive(lesson);
   bool nextOk = lessonRun && ok && lesson + 1 < (int)lessons.size();

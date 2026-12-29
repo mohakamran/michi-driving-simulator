@@ -14,20 +14,13 @@ static std::unordered_map<int, float> anim;
 static bool mouseMoved = false;
 bool pointer = false, hovering = false;
 
-#ifdef __EMSCRIPTEN__
-ImFont *webFont(int face);
-bool webCondensed();
-static float narrow(const ImFont *f) { return f == body || webCondensed() ? 1 : .85f; }
-#elif defined(_WIN32)
+#if defined(_WIN32)
 // Windows has no narrow bold face of its own, so Segoe's letters are drawn a little narrower.
 static float narrow(const ImFont *f) { return f == heavy ? .84f : f == bold ? .86f : .98f; }
 #else
 static float narrow(const ImFont *) { return 1; }
 #endif
 void fonts() {
-#ifdef __EMSCRIPTEN__
-  body = webFont(0), bold = webFont(1), heavy = webFont(2);
-#else
   auto &a = *ImGui::GetIO().Fonts;
   auto make = [&](const char *file, int no, std::initializer_list<const char *> jp) -> ImFont * {
     ImFontConfig c;
@@ -50,7 +43,6 @@ void fonts() {
   body = make(av2, 5, {"/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"});
   bold = make(av, 2, {"/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"});
   heavy = make(av, 9, {"/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc"});
-#endif
 #endif
 }
 void begin(float w, float h) {

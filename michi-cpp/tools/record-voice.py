@@ -1,6 +1,11 @@
-"""Records the instructor's new sentences with Kokoro (Apache 2.0), the voice model that the web version uses.
+"""Records the instructor's new sentences with Kokoro (Apache 2.0), an open voice model that runs on this computer.
 
-Set it up once as frontend/scripts/record-voice.py explains, then, in michi-cpp/:
+Set it up once (about 520 MB, git-ignored), in frontend/:
+  mkdir -p voice-model.local && cd voice-model.local
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+  uv venv -p 3.12 venv && uv pip install -p venv kokoro-onnx soundfile 'misaki[ja]'
+Then, in michi-cpp/:
   tests/run.sh && ../frontend/voice-model.local/venv/bin/python tools/record-voice.py [--kana]
 Only sentences without a recording are made. --kana shows how the Japanese is read.
 """
@@ -11,8 +16,19 @@ HERE = Path(__file__).resolve().parent.parent
 MODEL = HERE.parent / "frontend/voice-model.local"
 OUT = HERE / "assets/voice"
 VOICE = {"en": ("am_michael", 0.96), "ja": ("jm_kumo", 1.0)}
-web = (HERE.parent / "frontend/scripts/record-voice.py").read_text()
-exec(web[web.index("READ = [") : web.index("def lines")])  # readings, sounds and reading()
+# Words the dictionary reads wrongly here, and letters.
+READ = [("内輪差", "ないりんさ"), ("止まれる", "とまれる"), ("脱輪", "だつりん"), ("路外", "ろがい"), ("無灯火", "むとうか"), ("日本では", "にほんでは"),
+        ("次の角", "次のかど"), ("角を", "かどを"), ("角の", "かどの"), ("では、かど", "では、かど"), ("Enter", "エンター"),
+        ("S", "エス"), ("A", "エー"), ("B", "ビー"), ("C", "シー"), ("D", "ディー"), ("P", "ピー"), ("L", "エル"), ("K", "ケー"), ("X", "エックス"), ("Z", "ゼット")]
+
+# The dictionary writes a few sounds with characters this model does not know, and would leave them out.
+SOUNDS = {"g": "ɡ", "ᶄ": "kʲ", "ᶃ": "ɡʲ", "ᶀ": "bʲ", "ᶈ": "pʲ", "ᶆ": "mʲ", "ᶉ": "ɾʲ", "ᶁ": "dʲ", "ƫ": "tʲ", "K": "kw", "G": "ɡw"}
+
+
+def reading(t):
+    for a, b in READ:
+        t = t.replace(a, b)
+    return re.sub(r"(?<=[ぁ-んァ-ヶー一-龥]) (?=[ぁ-んァ-ヶー一-龥])", "", t)
 
 
 def speakable(s, ja):  # as in src/audio.mm

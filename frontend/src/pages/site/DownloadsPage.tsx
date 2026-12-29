@@ -6,20 +6,6 @@ import { Icon } from '../../components/Icon';
 import { thisDevice } from '../../utils/device';
 import { H2, SiteLayout, Table } from './SiteLayout';
 
-const LIVE = 'https://michi-driving-sim.vercel.app';
-/** The zip is rebuilt by `npm run build` (scripts/pack-offline.mjs) on every deploy. */
-const offline = typeof location !== 'undefined' && location.protocol === 'file:';
-const ZIP_URL = offline ? `${LIVE}/downloads/michi-offline.zip` : '/downloads/michi-offline.zip';
-const VERSION_URL = offline ? null : '/downloads/version.json';
-
-interface BuildInfo {
-  version: string;
-  built: string;
-  commit: string;
-  bytes: number;
-  files: number;
-}
-
 type Os = 'windows' | 'mac';
 
 /** The installers of the C++ game: built from one code on every update (.github/workflows/game.yml). */
@@ -133,10 +119,9 @@ function GetLink({ os, missing, appSize, setOs }: GetProps) {
   );
 }
 
-/** Download the installers or the ready-to-play offline copy, with a step-by-step guide for non-technical players. */
+/** Download the installers, with a step-by-step guide for non-technical players. */
 export function DownloadsPage() {
   const t = useT();
-  const [info, setInfo] = useState<BuildInfo | null>(null);
   /** Sizes of the published installers by file name; null until known. */
   const [apps, setApps] = useState<Record<string, number> | null>(null);
   const [device] = useState(thisDevice);
@@ -144,19 +129,11 @@ export function DownloadsPage() {
   const os0: Os = device === 'mac' ? 'mac' : 'windows';
   const [os, setOs] = useState<Os>(os0);
   useEffect(() => {
-    if (!VERSION_URL) return;
-    fetch(VERSION_URL)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j && setInfo(j as BuildInfo))
-      .catch(() => undefined);
-  }, []);
-  useEffect(() => {
     fetch(RELEASE_API)
       .then((r) => (r.ok ? r.json() : r.status === 404 ? { assets: [] } : null))
       .then((j: { assets: { name: string; size: number }[] } | null) => j && setApps(Object.fromEntries(j.assets.map((a) => [a.name, a.size]))))
       .catch(() => undefined);
   }, []);
-  const size = info ? `${(info.bytes / 1048576).toFixed(1)} MB` : t('about 42 MB', '約42 MB');
   const known = device === 'windows' || device === 'mac';
   const other: Os = os0 === 'mac' ? 'windows' : 'mac';
   const win = os === 'windows';
@@ -169,8 +146,8 @@ export function DownloadsPage() {
       wide
       title={t('Download the game', 'ゲームをダウンロード')}
       intro={t(
-        'The new MICHI for Windows and Mac: a free 3-D driving game with its own graphics engine. Download, install, play. No browser, no account, and no internet while you play.',
-        '新しくなった Windows・Mac版の MICHI。専用のグラフィックエンジンで動く無料の3Dドライブゲームです。ダウンロードしてインストールするだけ。ブラウザもアカウントも、プレイ中のインターネットも不要です。',
+        'The new MICHI for Windows and Mac: a free 3-D driving game with its own graphics engine. Download, install, play. No account, and no internet while you play.',
+        '新しくなった Windows・Mac版の MICHI。専用のグラフィックエンジンで動く無料の3Dドライブゲームです。ダウンロードしてインストールするだけ。アカウントも、プレイ中のインターネットも不要です。',
       )}
     >
       {/* One big button for this visitor's own system; the other system stays one click away. */}
@@ -187,17 +164,10 @@ export function DownloadsPage() {
         ) : (
           <>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-8">
-              {device === 'phone'
-                ? t('MICHI is a game for computers and tablets, not for phones. Open this page on your Windows or Mac computer to download it.', 'MICHIはパソコンとタブレット用のゲームで、スマホでは遊べません。WindowsかMacのパソコンでこのページを開いてダウンロードしてください。')
-                : device === 'tablet'
-                  ? t('On a tablet there is nothing to download: play in the browser.', 'タブレットではダウンロード不要。ブラウザでそのまま遊べます。')
+              {device === 'phone' || device === 'tablet'
+                ? t('MICHI is a game for Windows and Mac computers. Open this page on your Windows or Mac computer to download it.', 'MICHIはWindows・Macパソコン用のゲームです。WindowsかMacのパソコンでこのページを開いてダウンロードしてください。')
                   : t('Which computer do you play on?', 'どのパソコンで遊びますか？')}
             </p>
-            {device === 'tablet' && (
-              <Link to="/drive" className="mt-6 inline-block rounded-xl bg-sign px-10 py-5 text-xl font-bold text-white hover:bg-sign-bright">
-                {t('Play now', '今すぐ遊ぶ')}
-              </Link>
-            )}
             {device === 'other' ? (
               <div className="flex flex-wrap justify-center gap-x-4">
                 <GetButton os="windows" {...{ missing, appSize, setOs }} />
@@ -213,22 +183,8 @@ export function DownloadsPage() {
         )}
       </section>
       <p className="mt-5 text-base leading-7">
-        {t('Free. Windows and Mac get every new feature together: both are made from the same code each time the game changes. The Mac game needs Apple silicon (M1 or newer); on an Intel Mac, play in the browser.', '無料です。Windows版とMac版は同じコードから作られ、新機能は同時に入ります。Mac版はAppleシリコン（M1以降）が必要です。Intel搭載Macではブラウザで遊べます。')}
+        {t('Free. Windows and Mac get every new feature together: both are made from the same code each time the game changes. The Mac game needs Apple silicon (M1 or newer).', '無料です。Windows版とMac版は同じコードから作られ、新機能は同時に入ります。Mac版はAppleシリコン（M1以降）が必要です。')}
       </p>
-      {device !== 'phone' && (
-        <p className="mt-4 text-sm text-body">
-          {t('Nothing to install? You can also', 'インストールせずに')}{' '}
-          <Link to="/drive" className="font-semibold text-accent underline">
-            {t('play online right now', '今すぐオンラインで遊ぶ')}
-          </Link>{' '}
-          {t('or use the', 'か、')}{' '}
-          <a href="#steps" className="font-semibold text-accent underline">
-            {t('no-install zip', 'インストール不要のzip')}
-          </a>
-          {t(' (also for Linux and Chromebook).', '（Linux・Chromebookも可）を使えます。')}
-        </p>
-      )}
-
       <H2 id="new">{t('What is in the game', 'ゲームの内容')}</H2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         {(
@@ -248,6 +204,8 @@ export function DownloadsPage() {
       <ul className="mt-5 list-disc space-y-1 pl-5 text-base leading-7 text-body">
         <li>{t('Lessons with an instructor who tells you what went wrong and how to do it right', '間違いと正しいやり方を教えてくれる教官つきの教習')}</li>
         <li>{t('Jobs that pay: passengers, parcels and medicine. Fines come out of your money', 'お金がかせげる仕事：乗客・荷物・薬。反則金はそこから引かれます')}</li>
+        <li>{t('Trains with closing level crossings on every map, flyovers, slopes, roadworks and broken-down cars', 'すべてのマップに電車と踏切。立体交差、坂道、工事、故障車も')}</li>
+        <li>{t('Police in the town, the countryside and the city: hurt somebody and they come for you', '町・田舎・大都市には警察が。人をはねると追われます')}</li>
         <li>{t('Get out and walk; then the rules for pedestrians apply', '車を降りて歩けます。歩行者のルールが適用されます')}</li>
         <li>{t('Steering wheels from Logitech, Fanatec, Thrustmaster, MOZA and HORI, set up in four steps', 'ロジクール・Fanatec・Thrustmaster・MOZA・HORI のハンコンに対応。4ステップで設定')}</li>
       </ul>
@@ -256,17 +214,6 @@ export function DownloadsPage() {
           {t('Watch the one-minute trailer', '1分間の予告編を見る')}
         </Link>
       </p>
-
-      <H2 id="which">{t('Which one is for me?', 'どれを選べばいい？')}</H2>
-      <Table
-        head={[t('You want to…', 'したいこと'), t('Take', '選ぶもの'), t('Internet', 'インターネット'), t('Updates', '更新')]}
-        rows={[
-          [t('Try it now', '今すぐ試す'), <Link to="/drive" className="font-semibold text-accent underline">{t('Play in the browser', 'ブラウザで遊ぶ')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
-          [t('Have the best picture and sound', '一番きれいな画面と音で遊ぶ'), t('The game for Windows or Mac', 'Windows・Mac用のゲーム'), t('Only to download', 'ダウンロード時のみ'), t('Download again here', 'ここから再ダウンロード')],
-          [t('Record data for research', '研究用にデータを記録する'), <Link to="/drive" className="font-semibold text-accent underline">{t('The browser version', 'ブラウザ版')}</Link>, t('Needed', '必要'), t('Always the newest', '常に最新')],
-          [t('Use a school or laboratory computer without installing', '学校や研究室のPCで、インストールせずに使う'), <a href="#steps" className="font-semibold text-accent underline">{t('The zip version', 'zip版')}</a>, t('Only to download', 'ダウンロード時のみ'), t('Download again', '再ダウンロード')],
-        ]}
-      />
 
       <H2 id="specs">{t('System requirements', '動作環境')}</H2>
       <Table
@@ -364,109 +311,12 @@ export function DownloadsPage() {
         <li>{t('Remove on Mac: drag MICHI from Applications to the Trash.', 'Macでの削除：「アプリケーション」のMICHIをゴミ箱へドラッグ。')}</li>
       </ul>
 
-      <H2 id="steps">{t('Without installing: the zip version', 'インストールしない場合：zip版')}</H2>
-      <p className="mt-3 text-base leading-7 text-body">
-        {t('For Linux, Chromebook or a computer where you may not install programs. This is the browser version: it opens in your web browser and also works without the internet.', 'Linux・Chromebookや、プログラムをインストールできないPC向け。ブラウザで開き、インターネットなしでも動きます。')}{' '}
-        <a href={ZIP_URL} download className="font-semibold text-accent underline">
-          ⬇ michi-offline.zip ({size})
-        </a>
-      </p>
-      <OsTabs os={os} setOs={setOs} />
-      <p className="mt-2 text-[0.95rem] text-muted">{t('Linux and Chromebook work the same way: unzip, then open “Play MICHI.html” in Chrome.', 'Linux・Chromebookも同じです：展開して「Play MICHI.html」をChromeで開きます。')}</p>
-
-      <ol className="mt-6">
-        <Step
-          n={1}
-          title={t('Download the file', 'ファイルをダウンロード')}
-          art={
-            <Mock title={t('Your browser', 'ブラウザ')}>
-              <div className="flex items-center gap-2 rounded-lg border border-line px-2 py-2">
-                <span className="text-lg">🗜</span>
-                <div className="min-w-0">
-                  <div className="truncate font-semibold">michi-offline.zip</div>
-                  <div className="text-[10px] text-muted">{size} · {t('Done', '完了')}</div>
-                </div>
-                <span className="ml-auto text-accent ">✔</span>
-              </div>
-            </Mock>
-          }
-        >
-          <p>{t('Click “michi-offline.zip” above. Your browser saves “michi-offline.zip” — usually in your Downloads folder.', '上の「michi-offline.zip」を押します。ブラウザが「michi-offline.zip」を保存します（ふつうは「ダウンロード」フォルダー）。')}</p>
-          <p className="text-[0.95rem] text-muted">{t('A .zip file is a folder packed into one file, so it downloads quickly.', '.zip は、フォルダーを1つのファイルにまとめたものです。')}</p>
-        </Step>
-        <Step
-          n={2}
-          title={win ? t('Unzip it (Extract All)', '展開する（すべて展開）') : t('Unzip it (double-click)', '展開する（ダブルクリック）')}
-          art={
-            win ? (
-              <Mock title={t('Downloads', 'ダウンロード')}>
-                <FileRow icon="🗜" name="michi-offline.zip" hl />
-                <div className="mt-2 ml-10 w-40 rounded-md border border-line bg-raised py-1 shadow-lg">
-                  <div className="px-3 py-0.5 text-body">{t('Open', '開く')}</div>
-                  <div className="bg-sign-soft px-3 py-0.5 font-semibold text-accent">{t('Extract All…', 'すべて展開…')}</div>
-                  <div className="px-3 py-0.5 text-body">{t('Share', '共有')}</div>
-                </div>
-              </Mock>
-            ) : (
-              <Mock title={t('Downloads', 'ダウンロード')}>
-                <FileRow icon="🗜" name="michi-offline.zip" note={t('double-click', 'ダブルクリック')} />
-                <div className="my-1 text-center text-body">↓</div>
-                <FileRow icon="📁" name="MICHI-Driving-Simulator" hl />
-              </Mock>
-            )
-          }
-        >
-          {win ? (
-            <>
-              <p>{t('Open your Downloads folder. Right-click “michi-offline.zip” and choose “Extract All…”, then click “Extract”.', '「ダウンロード」フォルダーを開き、「michi-offline.zip」を右クリックして「すべて展開…」を選び、「展開」を押します。')}</p>
-              <p className="text-[0.95rem] text-muted">{t('Important: do not run the game from inside the zip — extract it first, or it cannot find its files.', '大切：zipの中から直接開かず、必ず先に展開してください。')}</p>
-            </>
-          ) : (
-            <p>{t('Open your Downloads folder in Finder and double-click “michi-offline.zip”. A folder called “MICHI-Driving-Simulator” appears next to it.', 'Finderで「ダウンロード」フォルダーを開き、「michi-offline.zip」をダブルクリック。「MICHI-Driving-Simulator」フォルダーができます。')}</p>
-          )}
-        </Step>
-        <Step
-          n={3}
-          title={t('Double-click “Play MICHI”', '「Play MICHI」をダブルクリック')}
-          art={
-            <Mock title="MICHI-Driving-Simulator">
-              <FileRow icon="📁" name="assets" />
-              <FileRow icon="📁" name="img" />
-              <FileRow icon="📄" name="HOW TO PLAY.txt" />
-              <FileRow icon="🌐" name="Play MICHI.html" hl note={t('double-click', 'ダブルクリック')} />
-            </Mock>
-          }
-        >
-          <p>{t('Open the “MICHI-Driving-Simulator” folder and double-click “Play MICHI” (it may show as “Play MICHI.html”). It opens in your web browser — that is how it is meant to work.', '「MICHI-Driving-Simulator」フォルダーを開き、「Play MICHI」（「Play MICHI.html」と表示される場合も）をダブルクリック。ブラウザで開きます。これで正常です。')}</p>
-          <p className="text-[0.95rem] text-muted">
-            {win
-              ? t('If it opens in Notepad or Word instead: right-click it → “Open with” → Google Chrome or Microsoft Edge.', 'メモ帳などで開いた場合：右クリック →「プログラムから開く」→ Google Chrome または Microsoft Edge。')
-              : t('If it opens in another app: right-click (or Control-click) it → “Open With” → Safari or Google Chrome.', '別のアプリで開いた場合：右クリック（Control+クリック）→「このアプリケーションで開く」→ Safari か Google Chrome。')}
-          </p>
-        </Step>
-        <Step
-          n={4}
-          title={t('Press “Start driving” and enjoy', '「運転をはじめる」を押して楽しむ')}
-          art={
-            <Mock title="MICHI 道">
-              <img src="/img/town-cockpit.jpg" alt="" className="aspect-video w-full rounded object-cover" />
-            </Mock>
-          }
-        >
-          <p>{t('Choose where to drive, what to drive and the weather, then press “Start driving”. Arrow keys or W A S D to drive, C to change the camera, Esc to pause.', '場所・乗り物・天気を選んで「運転をはじめる」。矢印キーまたは W A S D で運転、C でカメラ切替、Esc で一時停止。')}</p>
-          <p className="text-[0.95rem] text-muted">{t('Tip: make a shortcut — right-click “Play MICHI” → “Create shortcut” (Windows) or drag it to the Dock (Mac) — so you can start it in one click next time.', 'ヒント：「Play MICHI」を右クリック →「ショートカットの作成」（Windows）、または Dock にドラッグ（Mac）すると、次回から1クリックで起動できます。')}</p>
-        </Step>
-      </ol>
-
       <H2 id="help">{t('Something not working?', 'うまくいかないとき')}</H2>
       <div className="mt-4 text-base leading-7">
         {(
           [
             [t('The Windows game does not start, or the picture is broken', 'Windows版が起動しない・表示がおかしい'), t('Install the newest driver for your graphics card (from NVIDIA, AMD or Intel) and restart the computer. If it still fails, tell us on the Contact page which computer you have.', 'グラフィックカードの最新ドライバー（NVIDIA・AMD・Intel）を入れて再起動してください。直らないときは、お使いのパソコンの機種をお問い合わせページからお知らせください。')],
-            [t('Zip version: the screen stays black or white', 'zip版：画面が真っ黒・真っ白のまま'), t('Update your browser. In Chrome/Edge settings, turn on “Use graphics acceleration when available” and restart the browser. MICHI needs WebGL 3-D graphics.', 'ブラウザを最新にし、Chrome/Edgeの設定で「グラフィック アクセラレーションが使用可能な場合は使用する」をオンにして再起動します。MICHIはWebGL（3D表示）が必要です。')],
-            [t('Zip version: nothing happens / pictures are missing', 'zip版：何も起きない・画像が出ない'), t('You probably opened it from inside the zip. Extract the zip first (step 2) and open “Play MICHI” from the extracted folder. Keep the “assets” and “img” folders next to it.', 'zipの中から開いている可能性があります。先に展開（手順2）し、展開したフォルダーの「Play MICHI」を開いてください。「assets」「img」フォルダーは同じ場所に置いたままにします。')],
             [t('It is slow or jerky', '動きが重い・カクカクする'), t('Open Options and lower the picture quality, use the chase camera, and choose less traffic and fewer pedestrians. Close other programs and plug in your laptop charger.', 'オプションで画質を下げ、追従カメラにし、交通量と歩行者を減らします。他のソフトを閉じ、ノートPCは電源につなぎます。')],
-            [t('Zip version: my browser warns about the download', 'zip版：ブラウザがダウンロードに警告を出す'), t('The zip only contains a web page, pictures and the game’s script — no program is installed. Choose “Keep” to finish the download.', 'zipにはWebページ・画像・ゲームのスクリプトだけが入っており、プログラムはインストールされません。「保存」を選んで続けてください。')],
           ] as [string, string][]
         ).map(([q, a]) => (
           <details key={q} className="border-t border-line py-4">

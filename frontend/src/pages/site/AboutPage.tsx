@@ -9,7 +9,7 @@ export function AboutPage() {
   const skills: [string, string][] = [
     [t('AI engineering', 'AI エンジニアリング'), 'LLM APIs (OpenAI, Claude, Gemini, Ollama), LangChain, RAG, FAISS, Pinecone, FastAPI, Streamlit'],
     [t('Full stack', 'フルスタック'), 'React, Next.js, TypeScript, Node.js, Laravel / PHP, Tailwind CSS, REST APIs'],
-    [t('3-D & simulation', '3D・シミュレーション'), 'three.js, React Three Fiber, CARLA (Unreal Engine), Python'],
+    [t('3-D & simulation', '3D・シミュレーション'), 'C++, Filament, three.js, CARLA (Unreal Engine), Python'],
     [t('Data & deploy', 'データ・デプロイ'), 'PostgreSQL, MySQL, MongoDB, Redis, Docker, GitHub Actions, Vercel, Linux / Nginx'],
   ];
   return (
@@ -71,14 +71,8 @@ export function AboutPage() {
       <div className="mt-3 space-y-3 text-base leading-7 text-body">
         <p>
           {t(
-            'Research simulators such as CARLA are powerful but heavy: they need a gaming PC and a long setup, and their roads do not look or behave like Japanese ones. MICHI runs in any browser and is built around Japan — left-hand traffic, right-hand-drive cars, 止まれ signs, school zones, the demerit-point system — so learners can practise, and researchers can run studies, with nothing to install.',
-            'CARLA のような研究用シミュレーターは高機能ですが、高性能PCと長いセットアップが必要で、道路も日本のものとは違います。MICHI はブラウザだけで動き、左側通行・右ハンドル・止まれ・スクールゾーン・違反点数制度など日本に合わせて作りました。インストール不要で、練習にも研究にも使えます。',
-          )}
-        </p>
-        <p>
-          {t(
-            'Every drive records what the driver did and what happened around them — including pedestrians of different ages and genders, cyclists and motorbikes — so it can support research on how drivers and pedestrians behave toward each other.',
-            '走行ごとに運転操作と周囲の出来事（年齢・性別の異なる歩行者、自転車、バイクなど）を記録し、ドライバーと歩行者の相互の行動を研究するためのデータとして使えます。',
+            'Research simulators such as CARLA are powerful but heavy: they need a gaming PC and a long setup, and their roads do not look or behave like Japanese ones. MICHI installs in a minute on an ordinary Windows or Mac computer and is built around Japan — left-hand traffic, right-hand-drive cars, 止まれ signs, school zones, the demerit-point system — so learners can practise the rules before they meet them on the road.',
+            'CARLA のような研究用シミュレーターは高機能ですが、高性能PCと長いセットアップが必要で、道路も日本のものとは違います。MICHI はふつうのWindows・Macにすぐ入れられ、左側通行・右ハンドル・止まれ・スクールゾーン・違反点数制度など日本に合わせて作りました。実際の道路に出る前に、ルールを練習できます。',
           )}
         </p>
       </div>

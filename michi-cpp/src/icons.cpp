@@ -38,6 +38,8 @@ void icon(Ic id, float cx, float cy, float size, ImU32 c) {
   case Ic::Flag: line({{5, 3}, {5, 21.4f}}), box(5, 4, 20, 14, 0), bar(5, 4, 10, 9, 0), bar(15, 4, 20, 9, 0), bar(10, 9, 15, 14, 0); break;
   case Ic::Home: fill({{12, 2.8f}, {22.4f, 11.8f}, {19.4f, 11.8f}, {19.4f, 20.6f}, {14.4f, 20.6f}, {14.4f, 14.4f}, {9.6f, 14.4f}, {9.6f, 20.6f}, {4.6f, 20.6f}, {4.6f, 11.8f}, {1.6f, 11.8f}}); break;
   case Ic::Sun: disc(12, 12, 4.8f); for (int i = 0; i < 8; i++) { float a = i * .7854f, s = std::sin(a), o = std::cos(a); line({{12 + s * 7.6f, 12 + o * 7.6f}, {12 + s * 10.2f, 12 + o * 10.2f}}); } break;
+  case Ic::Cloud: cloud(2); break;
+  case Ic::Storm: cloud(-1), fill({{13.4f, 13.6f}, {8.6f, 18.6f}, {11.6f, 18.6f}}), fill({{11, 22.4f}, {15.4f, 17}, {11.8f, 17}}); break;
   case Ic::Rain: cloud(-1), line({{8, 16}, {6.6f, 20.4f}}), line({{12.6f, 16}, {11.2f, 21.4f}}), line({{17, 16}, {15.6f, 20.4f}}); break;
   case Ic::Fog: cloud(-2.5f), line({{4, 15.4f}, {20, 15.4f}}), line({{6.6f, 19}, {17.6f, 19}}), line({{9, 22.4f}, {15, 22.4f}}); break;
   case Ic::Snow: for (int i = 0; i < 3; i++) { float a = i * 1.0472f, s = std::sin(a), o = std::cos(a); line({{12 - s * 9.6f, 12 - o * 9.6f}, {12 + s * 9.6f, 12 + o * 9.6f}}, false, .9f); for (int d : {-1, 1}) { float x = 12 + d * s * 6, y = 12 + d * o * 6, u = a + (d < 0 ? 3.1416f : 0); for (float t : {-.8f, .8f}) line({{x, y}, {x + std::sin(u + t) * 3.4f, y + std::cos(u + t) * 3.4f}}, false, .8f); } } break;
@@ -57,6 +59,9 @@ void icon(Ic id, float cx, float cy, float size, ImU32 c) {
   case Ic::Engine: fill({{5, 9}, {8, 9}, {9.4f, 7.4f}, {15, 7.4f}, {17, 9.6f}, {17, 12}, {19, 12}, {19, 10}, {22, 10}, {22, 18}, {19, 18}, {19, 16}, {17, 16}, {15.4f, 19}, {8.4f, 19}, {5, 16}}), line({{9, 4.4f}, {15, 4.4f}}), line({{12, 4.4f}, {12, 7.6f}}), line({{2.4f, 9.6f}, {2.4f, 16}}), line({{2.4f, 12.8f}, {5, 12.8f}}); break;
   case Ic::Mirror: l->AddRect(P(3, 5), P(19, 15.6f), c, 4.4f * k, 0, sw), line({{15, 15.6f}, {17.4f, 19}, {21.4f, 19}}), line({{7, 12}, {10.6f, 8.4f}}, false, .8f); break;
   case Ic::Map: line({{3, 6}, {9, 3.6f}, {15, 6}, {21, 3.6f}, {21, 18}, {15, 20.4f}, {9, 18}, {3, 20.4f}}, true), line({{9, 4}, {9, 18}}, false, .8f), line({{15, 6}, {15, 20}}, false, .8f); break;
+  case Ic::Fuel: box(4, 3, 14, 21, 2), line({{14, 9}, {17.4f, 11}, {17.4f, 17.6f}, {20.4f, 17.6f}, {20.4f, 8.4f}, {17, 5}}), line({{7, 7.4f}, {11, 7.4f}}); break;
+  case Ic::Shop: line({{3, 9}, {4.6f, 3.6f}, {19.4f, 3.6f}, {21, 9}}, true), box(4.4f, 9, 19.6f, 20.6f, 1), line({{10, 20.6f}, {10, 13.6f}, {14, 13.6f}, {14, 20.6f}}); break;
+  case Ic::Phone: box(6, 2.4f, 18, 21.6f, 2), line({{9.4f, 6.6f}, {14.6f, 6.6f}}), disc(12, 12, 1.5f), disc(12, 16.6f, 1.5f); break;
   case Ic::Gauge: arc(12, 14, 9.4f, 2.7f, 6.72f, 1.2f), line({{12, 14}, {16.6f, 8.6f}}, false, 1.2f), disc(12, 14, 2.2f); break;
   case Ic::Bell: l->PathArcTo(P(12, 9.6f), 5.8f * k, 3.1416f, 6.2832f, 20), l->PathLineTo(P(17.8f, 13.4f)), l->PathLineTo(P(20, 17.6f)), l->PathLineTo(P(4, 17.6f)), l->PathLineTo(P(6.2f, 13.4f)), l->PathFillConvex(c), disc(12, 20, 2), line({{12, 2.4f}, {12, 5}}); break;
   case Ic::Light: headlamp(); for (int i = 0; i < 4; i++) line({{9.4f, 6 + i * 3.6f}, {3, 8 + i * 3.6f}}, false, .85f); break;

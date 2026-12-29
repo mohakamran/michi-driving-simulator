@@ -5,7 +5,8 @@
 struct Sound {
   struct Near { int id = -1; const char *engine = "small"; float rpm = 800, load = 0, run = 0, gain = 0, pan = 0; };
   struct Frame {
-    bool active = false, engineOn = false, inCar = false, rain = false;
+    bool active = false, engineOn = false, inCar = false;
+    float rain = 0, wind = 0;
     std::string vehicle;
     float kmh = 0, throttle = 0, rpm = 800, brake = 0, grip = 0, traffic = 0, crowd = 0, steps = 0;
     int blink = -1; // -1 off, else lamp state
@@ -20,6 +21,7 @@ struct Sound {
   void init(const std::string &assets);
   void update(const Frame &f, float volume, bool engine, bool effects);
   void impact(float v);
+  void thunder(float k);
   void fatal(float v, bool train); // the crash that ends it: metal and glass, ringing ears, a heart that stops, an ambulance far away
   void kerb(float v); // wheels over a kerb
   void logo(); // the sound of MICHI: three plucked notes, a drum and a bell

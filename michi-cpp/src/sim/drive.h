@@ -6,6 +6,9 @@
 #include "police.h"
 #include "traffic.h"
 namespace sim {
+/** Weather: 0 clear, 1 rain, 2 fog, 3 snow, 4 cloudy, 5 storm. */
+inline bool rainy(int w) { return w == 1 || w == 5; }
+inline bool fair(int w) { return w == 0 || w == 4; }
 struct Setup {
   std::string vehicle = "compact-rhd";
   bool manual = false;
@@ -14,6 +17,7 @@ struct Setup {
   double intensity = 0.5, darkness = 0.5;
   const Lesson *lesson = nullptr;
   uint32_t seed = 1;
+  int change = 0; // while you play: 1 the weather changes, 2 the hours pass, 3 both
   double limitAt = 0;
   int coach = 2; // the instructor's advice: 0 off, 1 in lessons, 2 always
 };
@@ -91,7 +95,23 @@ struct Drive {
   Job job;
   bool jobs = false; // work is offered (free driving, not in the menu)
   int earned = 0, jobsDone = 0;
-  std::function<void(int yen, const Say &why)> onPay;
+  // 燃料: the tank empties as you drive (free driving only) and is filled on foot at a petrol pump
+  bool useFuel = false; // set before init(); lessons and bicycles never need any
+  double fuel = 1, tank = 40; // litres; before init(): how full it is, 0 to 1
+  static constexpr double METRES_PER_LITRE = 500; // of a 40-litre tank: a full one lasts 20 km, whatever its size
+  static constexpr double LOW = 0.15, VERY_LOW = 0.05; // of the tank
+  double toFill = 0, filled = 0; // litres still to come, and put in so far
+  bool needsFuel() const { return useFuel && !set.lesson && par.kind != Kind::Bicycle; }
+  bool lowFuel() const { return needsFuel() && fuel < tank * LOW; }
+  bool dry = false; // stopped with an empty tank: the drive is over
+  const Service *service() const; // what you can use where you stand
+  /** Why this pump cannot fill your vehicle now, or nothing. */
+  bool canFill(const Service &pump, Say &why) const;
+  void fill(double litres) { toFill = std::min(litres, tank - fuel), filled = 0; }
+  double fresh = 0; // seconds: a drink or a bite keeps you awake, and careful driving pays more
+  void eat(double minutes) { fresh = std::min(900.0, fresh + minutes * 60); }
+  void callJob() { if (job.stage == Job::None) job.offered = 0; } // over the phone
+  std::function<void(int yen, const Say &why, bool work)> onPay; // work: for a job
   std::function<void()> onOffer; // a job has come in
   bool jobKey(); // take the job on offer, or give up the one you have
   bool greet(); // on foot: say hello to somebody close by
@@ -113,7 +133,7 @@ struct Drive {
   double damage = 0;
   int collisions = 0;
   bool wrecked = false;
-  bool ended() const { return wrecked || dead() || police.state == Police::Arrested; }
+  bool ended() const { return wrecked || dry || dead() || police.state == Police::Arrested; }
   double lastHit = -99, hitSpeed = 0;
   double leadGap = -1, guide = 0;
   std::function<void(const Note &)> note;
@@ -137,13 +157,14 @@ struct Drive {
   bool getIn(); // when standing by the vehicle
   double toVehicle() const { return dist(walker.pos, car.pos); }
   void reset();
-  bool engineOn() const { return !walking && (!hasRoutine || routine.engine); }
+  bool engineOn() const { return !walking && (!hasRoutine || routine.engine) && !(needsFuel() && fuel <= 0); }
   Shape box() const;
   Vec2 front() const { return car.pos + fwd(car.yaw) * (par.bodyCentre + par.length / 2); }
   const ApproachDef *upcoming(double &d, Aspect &a) const;
 
   void hit(const std::string &key, double v, const std::string &what); // a crash at v m/s
   void walk(double dt);
+  void skyStep(double dt);
 private:
   void emit(Event e);
   void advise(const Event &e, double gap);
@@ -165,6 +186,10 @@ private:
   struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
     double at = 0, yaw = 0, v = 0; };
   std::vector<Ap> aps;
+  Rng skyRng{1};
+  double skyAt = 0, hourAt = 0, gripWas = 1, gripT = 99;
+  void fuelStep(double dt);
+  int fuelTold = 0; double dryT = 0, fuelOdo = 0;
   void railStep(double dt);
   void barStep(double dt);
   double stuckT = 0, blockT = 0, hornT = 0; bool cutTold = false, left = false; int horns = 0;

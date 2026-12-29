@@ -43,7 +43,7 @@ using utils::Entity;
 struct ImDrawData;
 
 enum class TimeOfDay { Morning, Day, Afternoon, Dusk, Night };
-enum class Weather { Clear, Rain, Fog, Snow };
+enum class Weather { Clear, Rain, Fog, Snow, Cloudy, Storm };
 
 struct Geo {
   VertexBuffer *vb = nullptr;
@@ -99,6 +99,7 @@ struct Mirror {
 struct Env {
   TimeOfDay time = TimeOfDay::Day;
   Weather weather = Weather::Clear;
+  bool raining() const { return weather == Weather::Rain || weather == Weather::Storm; }
   float intensity = 0.5f, darkness = 0.5f, lamps = 0.5f;
   bool daylight() const { return time <= TimeOfDay::Afternoon; }
   float night() const { return time == TimeOfDay::Night ? 1.f : time == TimeOfDay::Dusk ? 0.3f + 0.5f * darkness : 0.f; }
@@ -117,6 +118,12 @@ struct Gfx {
   Env env;
   float3 sunDir{0, -1, 0};
   float wet = 0, snow = 0;
+  float wetTo = 0, snowTo = 0, fall = 0, fallTo = 0, mist = 0, mistTo = 0, clearFrom = 0, clearTo = 0; // now, and where it is going
+  bool flakes = false;
+  float sunLux = 0, nextFlash = 6, flash = 0, envAge = 0;
+  bool dry = false;
+  void shelter(bool on) { if (on != dry) dry = on, showEnv(); } // under the roof of a store or a petrol station no rain falls
+  void showEnv(); // hands these to the materials
   int quality = 1; // 0 low, 1 medium, 2 high
 
   std::unordered_map<std::string, Material *> materials;
@@ -127,7 +134,10 @@ struct Gfx {
   void init(void *layer, uint32_t w, uint32_t h, const std::string &assets);
   void resize(uint32_t w, uint32_t h);
   void setQuality(int q);
-  void setEnv(const Env &e);
+  /** soft: rain, snow, mist and wet roads come and go little by little (the weather changes while you play). */
+  void setEnv(const Env &e, bool soft = false);
+  /** Every frame: the slow part of a change, and lightning. True when a flash begins. */
+  bool drift(float dt);
   void roof(float k); // 0 open sky … 1 deep in a tunnel
   /** Draw mirrors, world and menu. `shot`: also store the picture. */
   bool frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, const std::string *shot);

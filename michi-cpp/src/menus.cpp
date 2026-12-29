@@ -58,8 +58,8 @@ void Game::drawLoading() {
   gradient(w / 2 - 220, h / 2 + 60, 440 * (k + 1) / 5.f, 10, GOLD, RED, 5);
   text(bold, 20, w / 2, h / 2 + 84, IM_COL32_WHITE, going ? (ja ? ui::t(MAPS[goingTo].name) + "へ向かっています…" : "On the way to " + ui::t(MAPS[goingTo].name) + "…") : std::string(ja ? jp[k] : en[k]), .5f);
 }
-static Ic weatherIcon(int w) { return w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : w == 3 ? Ic::Snow : Ic::Sun; }
-static const char *weatherName(int w) { const char *en[] = {"Clear", "Rain", "Fog", "Snow"}, *jp[] = {"晴れ", "雨", "霧", "雪"}; return ja ? jp[w & 3] : en[w & 3]; }
+static Ic weatherIcon(int w) { return w == 4 ? Ic::Cloud : w == 5 ? Ic::Storm : w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : w == 3 ? Ic::Snow : Ic::Sun; }
+static const char *weatherName(int w) { const char *en[] = {"Sunny", "Rain", "Fog", "Snow", "Cloudy", "Storm"}, *jp[] = {"晴れ", "雨", "霧", "雪", "くもり", "嵐"}; return ja ? jp[w % 6] : en[w % 6]; }
 static const char *timeName(int w) { const char *en[] = {"Morning", "Midday", "Afternoon", "Dusk", "Night"}, *jp[] = {"朝", "昼", "午後", "夕暮れ", "夜"}; return ja ? jp[w % 5] : en[w % 5]; }
 Ic Game::kindIcon(int v) const {
   const std::string &k = veh(v)["kind"].str();
@@ -147,7 +147,7 @@ void Game::menuSetup() {
   ui::page(2);
   float cw = 640;
   backdrop(cw + 60, ui::t(MAPS[placeNow].name), t("Choose your vehicle and the day", "車と天気を選んで出発"));
-  float x = 50, y = 136, w = cw - 10, s = 53;
+  float x = 50, y = 136, w = cw - 10, s = 48;
   bool envCh = false;
   auto veh0 = [&](int i) { return vname(i); };
   std::vector<std::string> names;
@@ -157,7 +157,8 @@ void Game::menuSetup() {
   if (choice(x, y += s, w, t("Steering wheel", "ハンドル"), L({"Right-hand drive", "Left-hand drive"}, {"右ハンドル", "左ハンドル"}), set.lhd, Ic::Wheel)) makeDrive(-1, true);
   choice(x, y += s, w, t("Gearbox", "変速"), L({"Automatic", "Manual"}, {"オートマ（AT）", "マニュアル（MT）"}), set.manual, Ic::Shift);
   envCh |= choice(x, y += s, w, t("Time of day", "時刻"), L({"Morning", "Midday", "Afternoon", "Dusk", "Night"}, {"朝", "昼", "午後", "夕暮れ", "夜"}), set.time, Ic::Clock);
-  envCh |= choice(x, y += s, w, t("Weather", "天気"), L({"Clear", "Rain", "Fog", "Snow"}, {"晴れ", "雨", "霧", "雪"}), set.weather, weatherIcon(set.weather));
+  envCh |= choice(x, y += s, w, t("Weather", "天気"), L({"Sunny", "Rain", "Fog", "Snow", "Cloudy", "Storm"}, {"晴れ", "雨", "霧", "雪", "くもり", "嵐"}), set.weather, weatherIcon(set.weather));
+  choice(x, y += s, w, t("While you play", "プレイ中の変化"), L({"Nothing changes", "Weather changes", "Day turns to night", "Weather and time change"}, {"変わらない", "天気が変わる", "時間が進む", "天気も時間も変わる"}), set.change, Ic::Cloud);
   envCh |= slider(x, y += s, w, t("Strength of the weather", "天気の強さ"), set.intensity, 0, 1, I(set.intensity * 100) + "%", Ic::Drop);
   if (choice(x, y += s, w, t("Traffic", "交通量"), L({"None", "Light", "Normal", "Busy"}, {"なし", "少ない", "ふつう", "多い"}), set.traffic, Ic::Traffic)) makeDrive(-1, true);
   if (choice(x, y += s, w, t("Pedestrians", "歩行者"), L({"None", "Few", "Normal", "Many"}, {"なし", "少ない", "ふつう", "多い"}), set.people, Ic::Walker)) makeDrive(-1, true);
@@ -363,7 +364,7 @@ void Game::menuControls() {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"W", "↑"}, {"加速", "Accelerate"}}, {{"S", "↓"}, {"ブレーキ", "Brake"}}, {{"S", "↓"}, {"止まってから押し続けると後退", "Hold after stopping: reverse"}}, {{"A", "D", "←", "→"}, {"ハンドル", "Steer"}}, {{"Space"}, {"駐車ブレーキ", "Parking brake"}}, {{",", "."}, {"ギアを下げる・上げる", "Gear down · up"}}, {{"Backspace"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"Q"}, {"左の合図", "Signal left"}}, {{"E"}, {"右の合図", "Signal right"}}, {{"L"}, {"ライト", "Headlights"}}, {{"K"}, {"ハイビーム", "High beam"}}, {{"U"}, {"ホーン・ベル", "Horn or bell"}}}},
       {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"C"}, {"カメラを変える（11種類）", "Change the camera (11 views)"}}, {{"O"}, {"バックカメラ オン・オフ", "Back camera on / off"}}, {{"Z"}, {"左を見る", "Look left"}}, {{"X"}, {"右を見る", "Look right"}}, {{"G"}, {"後ろを見る", "Look behind"}}, {{"Mouse"}, {"ドラッグで見回す", "Drag to look around"}}}},
-      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"大きな地図・消音", "Big map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"E"}, {"歩行中：信号の押ボタン", "On foot: push button of a signal"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
+      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"大きな地図・消音", "Big map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"E"}, {"歩行中：給油・買い物・押ボタン", "On foot: pump, shop, phone, button"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
   static const std::vector<Block> PAD = {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"RT"}, {"加速", "Accelerate"}}, {{"LT"}, {"ブレーキ", "Brake"}}, {{"L stick"}, {"ハンドル", "Steer"}}, {{"A"}, {"駐車ブレーキ", "Parking brake"}}, {{"B"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"LB"}, {"左の合図", "Signal left"}}, {{"RB"}, {"右の合図", "Signal right"}}, {{"↑", "↓"}, {"ライト", "Headlights"}}}},
@@ -527,6 +528,86 @@ void Game::menuData() {
   if (fromPause) text(body, 15.5f, x + 42, y + bh - 42, rgb(MUTED), t("Esc: back to the drive", "Esc：運転に戻る"));
   if (pad.back) goBack();
 }
+/** Where money is spent. The drive stands still behind it; the pump runs when you are back outside. */
+void Game::menuShop() {
+  ui::page(16, true);
+  sim::Drive &q = *d;
+  if (!shop) return go(Screen::Drive);
+  const sim::Service &v = *shop;
+  const float w = W / S, h = H / S, bw = 860, bh = 590, x = w / 2 - bw / 2, y = h / 2 - bh / 2;
+  dl()->AddRectFilled({0, 0}, {W, H}, rgb(0x070c26, .62f));
+  gradient(x, y, bw, bh, 0x111b4d, 0x2a1a5c, 22, .98f);
+  static const std::pair<Ic, Say> HEAD[4] = {{Ic::Fuel, {"給油所", "Petrol station"}}, {Ic::Shop, {"コンビニ", "Convenience store"}}, {Ic::Drop, {"自動販売機", "Vending machine"}}, {Ic::Phone, {"公衆電話", "Public phone"}}};
+  badge(HEAD[v.kind].first, x + 58, y + 54, 28, v.kind == 0 ? RED : TEAL, v.kind == 0 ? GOLD : BLUE);
+  text(heavy, 32, x + 102, y + 20, IM_COL32_WHITE, v.name.en.empty() ? ui::t(HEAD[v.kind].second) : ui::t(v.name));
+  text(body, 17, x + 103, y + 62, rgb(MUTED), v.kind == 0 ? t("Regular ", "レギュラー ") + yen(v.price) + t(" a litre", "／L") : ui::t(HEAD[v.kind].second));
+  text(body, 15, x + bw - 40, y + 24, rgb(MUTED), t("Your money", "所持金"), 1), text(heavy, 30, x + bw - 40, y + 42, rgb(GOLD), yen(set.money), 1);
+  auto pay = [&](int price) { set.money -= price, sound.click(6), set.save(); };
+  auto poor = [&] { sound.click(3), toast({"お金が足りません。運転や仕事でかせぎましょう", "Not enough money. Drive well or take a job to earn some"}, 2); };
+  const float cw = (bw - 80 - 20) / 2;
+  if (v.kind == sim::Service::Fuel) {
+    Say why;
+    const bool can = q.canFill(v, why);
+    const float full = (float)std::clamp(q.fuel / q.tank, 0., 1.);
+    text(bold, 18, x + 40, y + 112, IM_COL32_WHITE, t("In your tank", "いまの残量")), text(bold, 18, x + bw - 40, y + 112, IM_COL32_WHITE, I(q.fuel) + " / " + I(q.tank) + " L", 1);
+    dl()->AddRectFilled({(x + 40) * S, (y + 142) * S}, {(x + bw - 40) * S, (y + 160) * S}, rgb(WHITE, .16f), 9 * S);
+    if (full > .01f) dl()->AddRectFilled({(x + 40) * S, (y + 142) * S}, {(x + 40 + (bw - 80) * full) * S, (y + 160) * S}, rgb(full < .15f ? RED : full < .35f ? GOLD : GREEN), 9 * S);
+    if (!can) text(bold, 21, x + 40, y + 200, rgb(GOLD), ui::t(why), 0, bw - 80);
+    else {
+      text(body, 19, x + 40, y + 180, rgb(0xcfd9f7), t("How much do you want to pay?", "いくら分入れますか？"));
+      const double room = q.tank - q.fuel;
+      const int all = std::max(1, (int)std::ceil(room * v.price));
+      const int sum[4] = {1000, 2000, 3000, all};
+      static const uint32_t C[4][2] = {{TEAL, BLUE}, {BLUE, VIOLET}, {VIOLET, PINK}, {RED, GOLD}};
+      for (int i = 0; i < 4; i++) {
+        const int cost = std::min(sum[i], all);
+        char b[64];
+        snprintf(b, sizeof b, "%.1f L", std::min(room, (double)cost / v.price));
+        const std::string sub = set.money < cost ? t("Not enough money", "お金が足りません") : cost < sum[i] ? std::string(b) + t(", then it is full", "で満タン") : b;
+        if (card(x + 40 + (i % 2) * (cw + 20), y + 218 + (i / 2) * 116.f, cw, 102, Ic::Fuel, i == 3 ? t("FULL TANK  ", "満タン  ") + yen(all) : yen(sum[i]), sub, set.money < cost ? 0x3b4468 : C[i][0], set.money < cost ? 0x3b4468 : C[i][1], i == 3)) {
+          if (set.money < cost) { poor(); break; }
+          pay(cost), q.fill(i == 3 || cost == all ? room : (double)cost / v.price);
+          if (q.watch) q.watch(sim::Event("refuel").num("yen", cost));
+          return go(Screen::Drive);
+        }
+      }
+    }
+  } else if (v.kind == sim::Service::Phone) {
+    text(body, 19, x + 40, y + 116, rgb(0xcfd9f7), t("Who do you want to call?", "どこに電話しますか？"));
+    const bool road = q.needsFuel() && q.fuel < q.tank * .9;
+    if (card(x + 40, y + 158, bw - 80, 100, Ic::Route, t("ASK FOR A JOB", "仕事をたのむ"), t("¥10: a new delivery or passenger comes in at once", "10円：すぐに新しい依頼が来ます"), TEAL, BLUE, true)) {
+      if (set.money < 10) poor();
+      else if (q.job.stage != sim::Job::None) toast({"もう仕事があります", "You already have a job"}, 0);
+      else { pay(10), q.callJob(); return go(Screen::Drive); }
+    }
+    if (card(x + 40, y + 274, bw - 80, 100, Ic::Fuel, t("ROAD SERVICE", "ロードサービス"), road ? t("¥3,000: they bring petrol to your vehicle, a quarter of a tank", "3,000円：車まで燃料を届けます（タンクの4分の1）") : t("You have enough petrol", "燃料は足りています"), road ? RED : 0x3b4468, road ? GOLD : 0x3b4468)) {
+      if (!road) toast({"燃料は足りています", "You have enough petrol"}, 0);
+      else if (set.money < 3000) poor();
+      else { pay(3000), q.fuel = std::min(q.tank, q.fuel + q.tank / 4), toast({"燃料を届けました。お気をつけて！", "Your petrol has been delivered. Drive safely!"}, 1); return go(Screen::Drive); }
+    }
+  } else {
+    struct Item { Say name; int price; double minutes; uint32_t a, b; };
+    static const std::vector<Item> STORE = {
+      {{"おにぎり（鮭）", "Onigiri rice ball"}, 160, 3, 0x1f7a4d, 0x39d97a}, {{"からあげ弁当", "Fried chicken bento"}, 598, 8, 0xb3441c, 0xffa53c}, {{"たまごサンド", "Egg sandwich"}, 298, 4, 0xc79a1a, 0xffd95c}, {{"メロンパン", "Melon bread"}, 168, 3, 0x7fa020, 0xd5e85c},
+      {{"ホットコーヒー", "Hot coffee"}, 140, 3, 0x5a3a26, 0xa8704a}, {{"緑茶", "Green tea"}, 158, 2, 0x2f8f4a, 0x8fd66a}, {{"肉まん", "Steamed pork bun"}, 180, 4, 0x9a6a4a, 0xf0c8a0}, {{"抹茶アイス", "Matcha ice cream"}, 220, 3, 0x3d8a5a, 0xa8e0b0}};
+    static const std::vector<Item> MACHINE = {{{"お茶", "Green tea"}, 160, 2, 0x2f8f4a, 0x8fd66a}, {{"缶コーヒー", "Canned coffee"}, 140, 3, 0x5a3a26, 0xa8704a}, {{"天然水", "Water"}, 120, 1, 0x2a6bd6, 0x6fd0ff}, {{"サイダー", "Soda"}, 170, 2, 0x1f8fae, 0x7ff0e0}};
+    auto &items = v.kind == sim::Service::Konbini ? STORE : MACHINE;
+    text(body, 17, x + 40, y + 108, rgb(0xcfd9f7), t("A drink or a snack keeps you fresh. While you are fresh, each kilometre without a mistake pays ¥750 instead of ¥500.", "飲み物や軽食で元気が出ます。元気な間は、無違反1kmごとの報酬が500円から750円になります。"), 0, bw - 80);
+    const float ch = items.size() > 4 ? 78 : 100;
+    for (size_t i = 0; i < items.size(); i++) {
+      auto &it = items[i];
+      const bool can = set.money >= it.price;
+      if (!card(x + 40 + (i % 2) * (cw + 20), y + 164 + (float)(i / 2) * (ch + 10), cw, ch, std::string("HotGreCanWatSod").find(it.name.en.substr(0, 3)) != std::string::npos ? Ic::Drop : Ic::Heart, ui::t(it.name), yen(it.price) + (can ? "  ·  +" + I(it.minutes) + t(" min fresh", "分元気") : t("  ·  not enough money", "  ·  お金が足りません")), can ? it.a : 0x3b4468, can ? it.b : 0x3b4468)) continue;
+      if (!can) { poor(); continue; }
+      pay(it.price), q.eat(it.minutes);
+      if (q.watch) q.watch(sim::Event("purchase").num("yen", it.price));
+      toast({it.name.ja + "を買いました。ごちそうさま！", it.name.en + ": enjoy! You feel fresh"}, 1);
+      if (v.kind == sim::Service::Vending) return go(Screen::Drive);
+    }
+  }
+  if (button(x + bw - 260, y + bh - 66, 220, 48, t("Leave", "終わる"), BLUE, Ic::Walker) || pad.back) return go(Screen::Drive);
+  if (q.fresh > 0) text(bold, 17, x + 42, y + bh - 52, rgb(0xffc9dc), t("You are fresh for ", "あと") + I(std::ceil(q.fresh / 60)) + t(" more minutes", "分元気です"));
+}
 void Game::menuQuiz() {
   ui::page(9);
   float w = W / S, h = H / S, x = w / 2 - 380, y = h / 2 - 260;
@@ -559,7 +640,7 @@ void Game::menuResults() {
   gradient(0, 0, w, h, 0x0f1846, 0x2b1656, 0, .82f);
   bool lessonRun = q.set.lesson, caught = q.police.state == sim::Police::Arrested, ok = lessonRun ? q.course.status == 1 && !q.ended() : !q.ended() && q.penalties.empty();
   slant(x - 14, y + 4, 540, 88, 20, ok ? TEAL : RED, ok ? BLUE : PINK);
-  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, caught ? t("ARRESTED", "逮捕されました") : q.death == sim::Drive::Death::Train ? t("TRAIN ACCIDENT", "踏切事故") : q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
+  text(heavy, 58, x + 22, y + (ja ? 16 : 6), IM_COL32_WHITE, caught ? t("ARRESTED", "逮捕されました") : q.death == sim::Drive::Death::Train ? t("TRAIN ACCIDENT", "踏切事故") : q.dry ? t("OUT OF FUEL", "燃料切れ") : q.wrecked ? t("CRASHED", "事故") : lessonRun ? (ok ? t("PASSED", "合格") : t("NOT PASSED", "不合格")) : ok ? t("SAFE DRIVE", "無事故・無違反") : t("DRIVE RECORD", "運転の記録"));
   if (lessonRun) {
     if (ok && !saved) {
       saved = true;

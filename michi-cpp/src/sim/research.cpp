@@ -5,7 +5,7 @@
 namespace sim {
 namespace fs = std::filesystem;
 static constexpr double NONE = std::numeric_limits<double>::quiet_NaN(), DEG = 180 / PI;
-static const char *TIME[] = {"morning", "midday", "afternoon", "dusk", "night"}, *WEATHER[] = {"clear", "rain", "fog", "snow"}, *LEVEL[] = {"none", "few", "normal", "many"};
+static const char *TIME[] = {"morning", "midday", "afternoon", "dusk", "night"}, *WEATHER[] = {"clear", "rain", "fog", "snow", "cloudy", "storm"}, *LEVEL[] = {"none", "few", "normal", "many"};
 static std::string fixed(double v, int digits) {
   if (!std::isfinite(v)) return "";
   char b[48];
@@ -52,8 +52,8 @@ std::vector<Column> Research::table() {
   num("traffic_seed", "", 0, [](N n) { return n.d.set.seed; }, "Drives with the same number, map and settings start with the same traffic and events");
   num("on_foot", "0/1", 0, [](N n) { return n.foot; }, "1 while the player walks, 0 while driving or riding");
   txt("time_of_day", [](N n) { return std::string(TIME[n.d.set.time % 5]); }, "morning, midday, afternoon, dusk or night");
-  txt("weather", [](N n) { return std::string(WEATHER[n.d.set.weather & 3]); }, "clear, rain, fog or snow");
-  num("weather_strength", "0-1", 2, [](N n) { return n.d.set.weather ? n.d.set.intensity : 0; }, "How strong the rain, fog or snow is");
+  txt("weather", [](N n) { return std::string(WEATHER[n.d.set.weather % 6]); }, "clear, cloudy, rain, storm, fog or snow");
+  num("weather_strength", "0-1", 2, [](N n) { return fair(n.d.set.weather) ? 0 : n.d.set.intensity; }, "How strong the rain, fog or snow is");
   num("road_grip", "0-1", 2, [](N n) { return n.d.friction(); }, "Grip of the road: 1 dry, lower when wet or snowy");
   num("lights_needed", "0/1", 0, [](N n) { return n.d.dark(); }, "1 when the law asks for headlights");
   // Place
@@ -167,6 +167,7 @@ std::vector<Column> Research::table() {
       {"walked_on_red", "walk_on_red", "On foot: crossings started on red"},
       {"walked_on_flashing", "walk_on_flash", "On foot: crossings started while green was flashing"},
   };
+  num("fuel_percent", "%", 1, [](N n) { return n.d.needsFuel() ? 100 * n.d.fuel / n.d.tank : NONE; }, "How full the tank is; empty in lessons and on a bicycle");
   num("collisions", "count", 0, [](N n) { return n.d.collisions; }, "Collisions so far");
   num("vehicle_damage", "0-100", 1, [](N n) { return n.d.damage; }, "Damage to the vehicle");
   for (auto &x : COUNT) num(x.name, "count", 0, [e = x.event](N n) { return n.r.n(e); }, x.about);
@@ -366,7 +367,7 @@ void Research::sessionLine(const Drive &d, const std::string &who) {
     if (c.name == "time_s") break;
     v.push_back({c.name, quoted(c.txt(n))});
   }
-  v.push_back({"time_of_day", TIME[d.set.time % 5]}), v.push_back({"weather", WEATHER[d.set.weather & 3]});
+  v.push_back({"time_of_day", TIME[d.set.time % 5]}), v.push_back({"weather", WEATHER[d.set.weather % 6]});
   add("traffic_seed", d.set.seed, 0), add("duration_s", time, 1), add("driving_s", drove, 1), add("moving_s", moving, 1), add("stopped_s", stopped, 1), add("on_foot_s", footTime, 1);
   add("distance_m", metres(d), 1), add("distance_on_foot_m", footDist, 1);
   const double mean = drove > 0 ? speedSum / drove : NONE;
@@ -411,10 +412,11 @@ fs::path Research::pdf(const Drive &d, const std::string &who, bool ja) {
   p.text(L, 62, 11, (who.empty() ? t({"名前なし", "No name"}) : who) + "   ·   " + date, 0xcfd9f7);
   y = 112;
   // What was driven
-  static const Say TIMES[] = {{"朝", "Morning"}, {"昼", "Midday"}, {"午後", "Afternoon"}, {"夕暮れ", "Dusk"}, {"夜", "Night"}}, SKY[] = {{"晴れ", "clear"}, {"雨", "rain"}, {"霧", "fog"}, {"雪", "snow"}}, MANY[] = {{"なし", "none"}, {"少ない", "few"}, {"普通", "normal"}, {"多い", "many"}};
+  static const Say TIMES[] = {{"朝", "Morning"}, {"昼", "Midday"}, {"午後", "Afternoon"}, {"夕暮れ", "Dusk"}, {"夜", "Night"}}, SKY[] = {{"晴れ", "clear"}, {"雨", "rain"}, {"霧", "fog"}, {"雪", "snow"}, {"くもり", "cloudy"}, {"嵐", "storm"}}, MANY[] = {{"なし", "none"}, {"少ない", "few"}, {"普通", "normal"}, {"多い", "many"}};
   Say result{"運転終了", "Finished"};
   if (d.dead()) result = {"死亡事故", "Fatal accident"};
   else if (d.police.state == Police::Arrested) result = {"逮捕", "Arrested"};
+  else if (d.dry) result = {"燃料切れ", "Out of fuel"};
   else if (d.wrecked) result = {"車が大破", "Vehicle wrecked"};
   else if (d.set.lesson) {
     Say pts{I(d.course.score) + " 点", I(d.course.score) + " points"};
@@ -422,7 +424,7 @@ fs::path Research::pdf(const Drive &d, const std::string &who, bool ja) {
   }
   const std::pair<Say, std::string> facts[] = {
       {{"場所", "Map"}, t(info.place)}, {{"内容", "Drive"}, d.set.lesson ? t(info.lesson) : t({"自由走行", "Free drive"})}, {{"乗り物", "Vehicle"}, t(info.car)},
-      {{"時刻・天気", "Time, weather"}, t(TIMES[d.set.time % 5]) + (ja ? "・" : ", ") + t(SKY[d.set.weather & 3])},
+      {{"時刻・天気", "Time, weather"}, t(TIMES[d.set.time % 5]) + (ja ? "・" : ", ") + t(SKY[d.set.weather % 6])},
       {{"車・歩行者", "Traffic, people"}, t(MANY[d.set.traffic & 3]) + (ja ? "・" : ", ") + t(MANY[d.set.people & 3])}, {{"結果", "Result"}, t(result)}};
   for (int i = 0; i < 6; i++) {
     double x = L + (i % 2) * ROOM / 2, yy = y + (i / 2) * 19;

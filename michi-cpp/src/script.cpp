@@ -38,6 +38,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     else if (a == "shot") game.shot = b, run(dt);
     else if (a == "cam") game.setCamera(atoi(b.c_str())), run(.6);
     else if (a == "lesson") game.startDrive(atoi(b.c_str()));
+    else if (a == "fuel") game.setFuel(atof(b.c_str()) / 100); // per cent
     else if (a == "type") game.type(b);
     else if (a == "page") game.openPage(atoi(b.c_str()), atoi(v.c_str()));
     else if (a == "set") {
@@ -48,6 +49,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       else if (b == "lhd") S.lhd = x;
       else if (b == "time") S.time = x;
       else if (b == "weather") S.weather = x;
+      else if (b == "change") S.change = x;
       else if (b == "traffic") S.traffic = x;
       else if (b == "people") S.people = x;
       else if (b == "quality") S.quality = x, G.setQuality(x);

@@ -17,7 +17,7 @@ export function DocsPage() {
   const yen = (v: number | null) => (v === null ? t('criminal case', '刑事処分') : v < 0 ? '–' : v ? `¥${v.toLocaleString('en')}` : '–');
   const contents: Contents = [
     [t('Start', 'はじめに'), [['first', t('Your first drive', 'はじめての運転')], ['controls', t('Controls', '操作方法')], ['screen', t('Reading the screen', '画面の見かた')], ['wheel', t('Steering wheels', 'ハンコン')]]],
-    [t('The game', 'ゲーム'), [['maps', t('Four maps', '4つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
+    [t('The game', 'ゲーム'), [['maps', t('Four maps', '4つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['petrol', t('Petrol and shops', '給油とお店')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
     [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules, points and fines', 'ルール・点数・反則金')]]],
     [t('More', 'そのほか'), [['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
   ];
@@ -50,7 +50,7 @@ export function DocsPage() {
       ['T Y', t('Change the time, the weather', '時刻・天気を変える')],
       ['M N', t('Big map, mute', '大きな地図・消音')],
       ['H', t('All keys', '操作一覧')],
-      ['E', t('On foot: press the button at a crossing', '徒歩のとき：横断歩道のボタンを押す')],
+      ['E', t('On foot: petrol pump, shop, vending machine, phone, crossing button', '徒歩のとき：給油機・レジ・自販機・電話・押しボタン')],
       ['F12', t('Take a picture', '写真をとる')],
       ['Esc', t('Menu', 'メニュー')],
     ]],
@@ -183,7 +183,21 @@ export function DocsPage() {
       </Section>
 
       <Section id="jobs" title={t('Jobs and money', '仕事とお金')}>
-        <p>{t('In a free drive, somebody offers you work now and then: take a passenger, a parcel or medicine across the map. Press ', '自由運転では、ときどき仕事の依頼が来ます。乗客・荷物・薬を届けましょう。受けるときは ')}<Keys k="J" />{t(' to accept, then follow the marker. Gentle, lawful driving earns a tip. Fines are taken from your money.', ' を押し、目印へ向かいます。ていねいで違反のない運転にはチップが出ます。反則金は所持金から引かれます。')}</p>
+        <p>{t('In a free drive, somebody offers you work now and then: take a passenger, a parcel or medicine across the map. Press ', '自由運転では、ときどき仕事の依頼が来ます。乗客・荷物・薬を届けましょう。受けるときは ')}<Keys k="J" />{t(' to accept, then follow the marker. Gentle, lawful driving earns a tip. You also get ¥500 for every kilometre without a mistake. Fines are taken from your money.', ' を押し、目印へ向かいます。ていねいで違反のない運転にはチップが出ます。また、違反なしで1km走るごとに500円もらえます。反則金は所持金から引かれます。')}</p>
+      </Section>
+
+      <Section id="petrol" title={t('Petrol and shops', '給油とお店')}>
+        <p>{t('In a free drive, cars and motorbikes need petrol. The gauge is at the top left, and a full tank lasts about 20 km. Lessons and bicycles need none.', '自由運転では、車とバイクに燃料が必要です。残量は左上に表示され、満タンで約20km走れます。教習と自転車には必要ありません。')}</p>
+        <List>
+          <li>{t('When fuel is running low, the game tells you and shows the way to the nearest petrol station. Every map has at least two; the big map (M) shows them in red.', '残りが少なくなるとお知らせが出て、いちばん近い給油所への目印が表示されます。どのマップにも2か所以上あり、大きな地図（M）に赤で表示されます。')}</li>
+          <li>{t('Stop right beside a pump and press F to get out. Walk to the pump, press E and choose: ¥1,000, ¥2,000, ¥3,000 or a full tank. Prices differ from station to station. When it is finished, get back in with F.', '給油機のすぐ横に止まり、Fで降ります。給油機の前でEを押し、1,000円・2,000円・3,000円・満タンから選びます。値段は給油所ごとに違います。終わったらFで車に戻りましょう。')}</li>
+          <li>{t('If the tank runs dry on the road, the drive is over. Your next drive starts with at least a quarter of a tank.', '道路で燃料がなくなると、ゲーム終了です。次の運転は、少なくとも4分の1入った状態で始まります。')}</li>
+          <li>{t('Convenience stores (konbini) are open: walk in, go to the till and press E. Vending machines work the same way. A snack or a drink keeps you fresh for a few minutes, and each clean kilometre then pays ¥750.', 'コンビニには歩いて入れます。レジの前でEを押すと買い物ができます。自動販売機も同じです。飲み物や軽食で数分間元気になり、その間は無違反1kmごとに750円もらえます。')}</li>
+          <li>{t('From a phone booth you can ask for a job (¥10) or call the road service, which brings petrol to your vehicle (¥3,000).', '公衆電話では、仕事をたのんだり（10円）、ロードサービスに燃料を届けてもらったり（3,000円）できます。')}</li>
+          <li>{t('No money, no shopping: drive well or take a job first.', 'お金がないと買えません。まずは安全運転や仕事でかせぎましょう。')}</li>
+        </List>
+        <Figure src="/img/game/petrol.jpg" alt={t('Paying at a petrol pump', '給油機の前で支払う')} />
+        <Figure src="/img/game/konbini.jpg" alt={t('A convenience store with an open door', '入口の開いたコンビニ')} />
       </Section>
 
       <Section id="foot" title={t('On foot', '歩行者になる')}>
@@ -192,7 +206,9 @@ export function DocsPage() {
       </Section>
 
       <Section id="weather" title={t('Time and weather', '時間帯と天気')}>
-        <p>{t('Five times of day, and clear, rain, fog or snow. In rain keep twice the distance; in snow brake early and gently. Lights are compulsory from sunset, in fog and in heavy rain; dip the high beam when somebody comes towards you.', '時間帯は5種類、天気は晴れ・雨・霧・雪。雨の日は車間を2倍に、雪の日は早めにやさしくブレーキを。日没後・霧・強い雨ではライトが必要です。対向車が来たらハイビームを下げましょう。')}</p>
+        <p>{t('Morning, midday, afternoon, dusk and night; sunny, cloudy, rain, storm, fog and snow, on every map. Choose them before a free drive or with T and Y, or let them change while you play (Free drive → While you play): clouds come up, it starts to rain, and the day turns to night. The game tells you when to switch your lights on. In rain keep twice the distance; in snow brake early and gently. Lights are compulsory from sunset, in fog and in heavy rain; dip the high beam when somebody comes towards you.', '時間帯は朝・昼・午後・夕暮れ・夜、天気は晴れ・くもり・雨・嵐・霧・雪。すべてのマップで使えます。自由運転の前やT・Yキーで選ぶほか、「プレイ中の変化」で自動的に変えることもできます。雲が出て雨が降りだし、やがて夜になります。ライトが必要なときはお知らせします。雨の日は車間を2倍に、雪の日は早めにやさしくブレーキを。日没後・霧・強い雨ではライトが必要です。対向車が来たらハイビームを下げましょう。')}</p>
+        <p>{t('A storm brings heavy rain, lightning, thunder and gusts that push your vehicle to the side. The road gets slippery little by little and needs a while to dry.', '嵐では、強い雨と雷に加えて、突風で車が横に流されます。路面は少しずつすべりやすくなり、乾くまで時間がかかります。')}</p>
+        <Figure src="/img/game/storm.jpg" alt={t('A storm in town', '街の嵐')} />
       </Section>
 
       <Section id="signals" title={t('Signals', '信号')}>
@@ -281,7 +297,7 @@ export function DocsPage() {
         <Table
           head={[t('File in the folder “MICHI Data”', '「MICHI Data」フォルダーのファイル'), t('What it holds', '内容')]}
           rows={[
-            ['MICHI_…_name.csv', t('One line for each moment, in 125 columns: time, map, vehicle, weather; position, speed, speed limit, acceleration, pedals and steering; lane and distance to its centre; signal ahead; vehicle in front (distance, headway, time to collision); nearest vehicle and person; collisions, violations, points and fines; and on foot: speed, crossing, signal, button', '時点ごとに1行、125列。時刻・マップ・乗り物・天気、位置・速度・制限速度・加速度・ペダル・ハンドル、車線と中央からのずれ、前方の信号、前の車（距離・車間時間・衝突までの時間）、一番近い車と人、衝突・違反・点数・反則金、歩行中の速さ・横断・信号・ボタンなど')],
+            ['MICHI_…_name.csv', t('One line for each moment, in 126 columns: time, map, vehicle, weather; position, speed, speed limit, acceleration, pedals and steering; lane and distance to its centre; signal ahead; vehicle in front (distance, headway, time to collision); nearest vehicle and person; collisions, violations, points and fines; and on foot: speed, crossing, signal, button', '時点ごとに1行、126列。時刻・マップ・乗り物・天気、位置・速度・制限速度・加速度・ペダル・ハンドル、車線と中央からのずれ、前方の信号、前の車（距離・車間時間・衝突までの時間）、一番近い車と人、衝突・違反・点数・反則金、歩行中の速さ・横断・信号・ボタンなど')],
             ['MICHI_…_name.pdf', t('A readable report: where, what and how long, a speed chart, the rules broken, and advice on driving better', '読みやすいレポート：場所・乗り物・時間、速度のグラフ、守れなかったルール、上達のためのアドバイス')],
             ['sessions.csv', t('One line for each saved drive, with sums and averages: ready to compare people', '保存した運転ごとに1行の合計と平均。人どうしの比較に使えます')],
             ['columns.txt', t('Explains every column. Put # in front of a name to leave that column out', 'すべての列の説明。名前の前に # を付けると、その列は出力されません')],

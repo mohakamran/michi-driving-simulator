@@ -15,7 +15,7 @@ with macOS 11 or newer. Or build it yourself, as described below.
 | Q / E | Turn signals |
 | Z / X / G | Look left, right, behind |
 | C | Change camera (11 views; on foot: from behind or your own eyes) |
-| E on foot | Press the button at a crossing |
+| E on foot | Use what is in front of you: petrol pump, shop till, vending machine, phone booth, button at a crossing |
 | F | Get out or in (only at 0 km/h) |
 | O | Back camera with guide lines |
 | J | Take or give up a job |
@@ -38,12 +38,15 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - Jobs in free driving (passengers, parcels, medicine): earn yen, rise in rank, buy paint; fines are taken from your money
 - Kerbs you feel, bend markers on the S-curve, roadworks with cones and barriers you can knock over
 - 20 vehicles: 12 cars and 8 two-wheelers, right- or left-hand drive, automatic or manual
-- Clear, rain, fog and snow; five times of day; traffic and pedestrians from none to many
+- Petrol for cars and motorbikes in free driving: a gauge, a warning at 15 %, two or more stations on every map; get out, choose how much to pay, and the tank fills. A full tank lasts 20 km; an empty one ends the drive
+- Convenience stores you walk into, vending machines and phone booths on every map; a snack keeps you fresh, and careful driving then pays more
+- ¥500 for each kilometre without a mistake
+- Sunny, cloudy, rain, storm (wind, lightning), fog and snow; five times of day; both can change by themselves (Free drive › While you play); traffic and pedestrians from none to many
 - Three or more railway loops of different shape on every map, that never cross each other and are joined by connecting tracks, with trains that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train and freight; level crossings that ring, close and open again, with bars that stop a slow car and break when hit fast; viaducts in the town and the city
 - A big map of the whole area with you on it: M
 - A fatal accident (a train, or a crash at a speed nobody survives) turns the picture black, says what to learn from it, and starts again; other crashes damage the vehicle
 - Push buttons at crossings with signals: E at the kerb; other people press them too, and green comes sooner
-- Research data (Options › Research data): each drive or walk as CSV with 125 columns and as a PDF report. Files in `MICHI Data` in your home folder; columns in `src/sim/research.cpp`
+- Research data (Options › Research data): each drive or walk as CSV with 126 columns and as a PDF report. Files in `MICHI Data` in your home folder; columns in `src/sim/research.cpp`
 - Police in the town, countryside and city: they chase you after a serious accident; an arrest ends the game
 - 50 of the 113 junctions with signals have green arrows (← ↑ →) under the lamps; scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
 - Tyre grip, weight and steering of each vehicle; Japanese rules, points and fines for each class of vehicle

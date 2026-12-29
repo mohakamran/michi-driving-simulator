@@ -237,7 +237,7 @@ if (WHAT === 'map') {
     intersections: net.intersections.map((i) => ({ id: i.def.id, def: i.def, halfX: i.halfX, halfZ: i.halfZ, coreX: i.coreX, coreZ: i.coreZ, arms: [...i.arms], roads: i.roads.map((r) => r.def.id) })),
     approaches: net.controlApproaches, crosswalks: net.crosswalks, rivers: net.rivers, blocks: net.blocks,
     lanes: e.laneGraph.elements.map((l) => ({ ...l, approach: l.approach?.id })),
-    obstacles: e.layout.obstacles.all, bays: e.layout.parkingBays, buildings: e.layout.buildings.map((b) => ({ ...b })),
+    obstacles: e.layout.obstacles.all, bays: e.layout.parkingBays, services: e.layout.services, entrances: e.layout.entrances, buildings: e.layout.buildings.map((b) => ({ ...b })),
     props: e.layout.props.filter((p) => !/tree|hedge/.test(p.kind)),
     rules: RU.RULES, fines: RU.FINES_BY_CLASS, advice: RU.RULE_ADVICE,
     groundAreas: e.layout.groundAreas,

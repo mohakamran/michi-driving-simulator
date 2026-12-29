@@ -293,6 +293,15 @@ void Map::load(const std::string &text) {
   for (auto &r : j["rivers"].a) water.push_back({r["minX"].num(), r["maxX"].num(), r["minZ"].num(), r["maxZ"].num()});
   for (auto &t : m["tunnels"].a)
     if (auto *r = road(t["roadId"].str())) tunnels.push_back({r->fullStart + r->dir * ((t["s0"].num() + t["s1"].num()) / 2), r->dir, (t["s1"].num() - t["s0"].num()) / 2, r->halfWidth + r->sidewalk + 1});
+  for (auto &b : j["buildings"].a) if (b["type"].str() == "konbini") stores.push_back({b["minX"].num(), b["maxX"].num(), b["minZ"].num(), b["maxZ"].num()});
+  for (auto &q : j["entrances"].a) entrances.push_back({v2(q["c"]), v2(q["along"]), v2(q["out"]), q["half"].num(), q["deep"].num()});
+  for (auto &q : j["services"].a) {
+    Service v;
+    const std::string &k = q["kind"].str();
+    v.kind = k == "fuel" ? Service::Fuel : k == "konbini" ? Service::Konbini : k == "vending" ? Service::Vending : Service::Phone;
+    v.p = v2(q["pos"]), v.name = {q["nameJa"].str(), q["name"].str()}, v.price = q["price"].i(170);
+    services.push_back(v);
+  }
   for (auto &o : j["obstacles"].a) {
     const Json &s = o["shape"];
     Shape q;
@@ -452,6 +461,18 @@ double Map::hillHeight(const CoursePiece &c, double s) {
   if (s < c.down1) return c.rise * (1 - ease((s - c.down0) / (c.down1 - c.down0)));
   return 0;
 }
+double Map::entrance(Vec2 p) const {
+  for (auto &m : entrances)
+    if (Vec2 r = p - m.c; std::abs(r.x) + std::abs(r.z) < 60 && std::abs(dot(r, m.along)) < m.half)
+      if (double d = dot(r, m.out); d > -0.5 && d < m.deep + 0.5) return d;
+  return NAN;
+}
+const Service *Map::service(Vec2 p, int kind, double within) const {
+  const Service *best = nullptr;
+  for (auto &v : services)
+    if (double d = dist(v.p, p); v.kind == kind && d < within) within = d, best = &v;
+  return best;
+}
 double Map::groundHeight(Vec2 p, double y) const {
   CourseHit h;
   double e;
@@ -463,7 +484,10 @@ double Map::groundHeight(Vec2 p, double y) const {
 double Map::wheelHeight(Vec2 p, bool &soft, double y) const {
   soft = false;
   auto l = locate(p, y);
-  if (l.kind == Place::Road || l.kind == Place::Intersection) return 0;
+  if (l.kind == Place::Road || l.kind == Place::Intersection) {
+    const double d = l.kind == Place::Road && !entrances.empty() ? entrance(p) : NAN;
+    return std::isnan(d) ? 0 : CURB * clampd((d + 0.5) / 0.5, 0, 1);
+  }
   CourseHit h;
   if (courseAt(p, h)) {
     double in = clampd(std::min(h.s, h.piece->line.length - h.s) / 3, 0, 1);

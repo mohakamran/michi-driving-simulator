@@ -37,9 +37,11 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |
 | **On foot** | Stop, get out and walk. Then the rules for pedestrians apply. Press the button at a crossing (E) and the signal lets you go sooner |
-| **Research** | Switch on “Collect data” and each drive or walk is saved as CSV (125 columns, up to 60 lines a second) and as a PDF report with advice: [how it works](https://michi-driving-sim.vercel.app/docs#research), [add your own columns](https://michi-driving-sim.vercel.app/developers#data) |
-| **Jobs** | Passengers, parcels and medicine for money; paint for your car |
-| **Weather** | Five times of day; clear, rain, fog and snow |
+| **Research** | Switch on “Collect data” and each drive or walk is saved as CSV (126 columns, up to 60 lines a second) and as a PDF report with advice: [how it works](https://michi-driving-sim.vercel.app/docs#research), [add your own columns](https://michi-driving-sim.vercel.app/developers#data) |
+| **Money** | ¥500 for each kilometre without a mistake, and jobs with passengers, parcels and medicine; fines are taken from it |
+| **Petrol** | Cars and motorbikes need it. Stop beside a pump, get out, choose how much to pay. An empty tank ends the drive |
+| **Shops** | Walk into a convenience store (konbini), use vending machines and phone booths, on every map |
+| **Weather** | Sunny, cloudy, rain, storm with lightning, fog and snow, from morning to night; both change while you play, if you like |
 | **Controls** | Keyboard, game controller, or steering wheel with pedals |
 | **Languages** | English and Japanese |
 
@@ -90,7 +92,7 @@ a first example: [for developers](https://michi-driving-sim.vercel.app/developer
 | --- | --- |
 | W / S (↑ / ↓) | Accelerate / brake; when stopped, hold S to reverse |
 | A / D (← / →) | Steer |
-| Q / E | Signal left / right; on foot, E presses the button at a crossing |
+| Q / E | Signal left / right; on foot, E uses a petrol pump, shop till, vending machine, phone or crossing button |
 | L / K / U | Headlights · high beam · horn or bell |
 | Z / X / G | Look left / right / behind |
 | C / O | Camera (11 views) · back camera |

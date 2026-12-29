@@ -1,3 +1,4 @@
+import { FUEL_BRANDS } from './services';
 import * as THREE from 'three';
 import { SeededRandom } from '../../utils/rng';
 
@@ -592,6 +593,105 @@ export const konbiniFrontTexture = (brandName?: string) => {
     return finish(c);
   });
 };
+
+/** Rows of goods on a shelf; `cold`: bottles behind the glass doors of a fridge. */
+export const shelfTexture = (seed: number, cold = false) =>
+  cached(`shelf_${seed}_${cold}`, () => {
+    const [c, g] = canvas(1024, 256);
+    const rng = new SeededRandom(seed * 13 + 5);
+    g.fillStyle = cold ? '#eaf3f8' : '#f1ede4';
+    g.fillRect(0, 0, 1024, 256);
+    const rows = 4;
+    for (let r = 0; r < rows; r++) {
+      const y = 8 + r * 62;
+      for (let x = 6; x < 1010; ) {
+        const w = cold ? 17 : rng.range(20, 44);
+        const n = rng.int(2, 5);
+        const hue = rng.range(0, 360);
+        const h = cold ? 46 : rng.range(28, 46);
+        for (let k = 0; k < n && x < 1010; k++, x += w + 2) {
+          g.fillStyle = `hsl(${hue},${rng.range(55, 75)}%,${rng.range(42, 60)}%)`;
+          g.fillRect(x, y + 48 - h, w, h);
+          g.fillStyle = 'rgba(255,255,255,0.75)';
+          g.fillRect(x + 3, y + 48 - h * 0.62, w - 6, h * 0.26);
+          if (cold) (g.fillStyle = '#ffffff'), g.fillRect(x + 5, y - 1, 7, 6);
+        }
+      }
+      g.fillStyle = '#9aa1a6';
+      g.fillRect(0, y + 48, 1024, 7);
+      for (let x = 12; x < 1010; x += 52) (g.fillStyle = '#ffffff'), g.fillRect(x, y + 48, 26, 7);
+    }
+    if (cold) for (let x = 0; x <= 1024; x += 128) (g.fillStyle = '#5d666d'), g.fillRect(x - 4, 0, 8, 256);
+    return finish(c);
+  });
+
+/** Price board of a petrol station: regular, high-octane and diesel in yen a litre. */
+export const fuelSignTexture = (brand: number) =>
+  cached(`fuel_sign_${brand}`, () => {
+    const b = FUEL_BRANDS[brand];
+    const [c, g] = canvas(256, 512);
+    g.fillStyle = b.colour;
+    g.fillRect(0, 0, 256, 512);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold 44px ${JP_FONT}`;
+    g.fillText(b.ja, 128, 54, 236);
+    g.font = 'bold 26px "Avenir Next", Arial, sans-serif';
+    g.fillText(b.name, 128, 102, 236);
+    for (const [i, [n, extra, col]] of ([['レギュラー', 0, '#ff5a4a'], ['ハイオク', 11, '#ffd23c'], ['軽油', -20, '#58e08a']] as [string, number, string][]).entries()) {
+      const y = 142 + i * 102;
+      g.fillStyle = '#12161c';
+      g.fillRect(12, y, 232, 92);
+      g.fillStyle = '#ffffff';
+      g.font = `bold 24px ${JP_FONT}`;
+      g.textAlign = 'left';
+      g.fillText(n, 22, y + 20);
+      g.textAlign = 'right';
+      g.fillStyle = col;
+      g.font = 'bold 60px "Avenir Next", Arial, sans-serif';
+      g.fillText(String(b.price + extra), 232, y + 60);
+    }
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.font = `bold 30px ${JP_FONT}`;
+    g.fillText('セルフ  24h', 128, 480);
+    return finish(c);
+  });
+
+/** Face of a petrol pump: screen, buttons and the three fuels. */
+export const pumpTexture = (brand: number) =>
+  cached(`pump_${brand}`, () => {
+    const b = FUEL_BRANDS[brand];
+    const [c, g] = canvas(256, 460);
+    g.fillStyle = '#f4f4f1';
+    g.fillRect(0, 0, 256, 460);
+    g.fillStyle = b.colour;
+    g.fillRect(0, 0, 256, 70);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold 32px ${JP_FONT}`;
+    g.fillText(b.ja, 128, 36, 236);
+    g.fillStyle = '#0c1a2c';
+    g.fillRect(24, 88, 208, 108);
+    g.fillStyle = '#6fe3ff';
+    g.font = 'bold 30px "Avenir Next", Arial, sans-serif';
+    g.fillText(`${b.price} 円/L`, 128, 124);
+    g.font = `20px ${JP_FONT}`;
+    g.fillText('いらっしゃいませ', 128, 166);
+    for (const [i, [n, col]] of ([['レギュラー', '#d8322a'], ['ハイオク', '#e8c21a'], ['軽油', '#2f8f4a']] as [string, string][]).entries()) {
+      g.fillStyle = col;
+      g.fillRect(16 + i * 77, 224, 70, 100);
+      g.fillStyle = i === 1 ? '#222222' : '#ffffff';
+      g.font = `bold 15px ${JP_FONT}`;
+      g.fillText(n, 51 + i * 77, 274, 66);
+    }
+    g.fillStyle = '#c0332b';
+    g.font = `bold 22px ${JP_FONT}`;
+    g.fillText('火気厳禁', 128, 420);
+    return finish(c);
+  });
 
 /** 公衆電話 header band for the phone booth (white on green). */
 export const phoneBoothSignTexture = () =>

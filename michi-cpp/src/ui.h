@@ -10,7 +10,7 @@ extern bool ja;
 inline const std::string &t(const sim::Say &s) { return ja ? s.ja : s.en; }
 inline const char *t(const char *en, const char *jp) { return ja ? jp : en; }
 
-enum class Ic { None, Wheel, Play, Book, Car, Moto, Bike, Gear, Keys, Exit, Restart, Flag, Home, Sun, Rain, Fog, Snow, Clock, Person, Walker, Traffic, Paint, Shift, Drop, Globe, Screen, Expand, Camera, Volume, Teacher, Engine, Mirror, Map, Gauge, Bell, Light, High, Park, Belt, Warn, Licence, Yen, Check, Cross, Trophy, Route, Heart };
+enum class Ic { None, Wheel, Play, Book, Car, Moto, Bike, Gear, Keys, Exit, Restart, Flag, Home, Sun, Rain, Fog, Snow, Clock, Person, Walker, Traffic, Paint, Shift, Drop, Globe, Screen, Expand, Camera, Volume, Teacher, Engine, Mirror, Map, Gauge, Bell, Light, High, Park, Belt, Warn, Licence, Yen, Check, Cross, Trophy, Route, Heart, Fuel, Shop, Phone, Cloud, Storm };
 /** A round arrow button for the mouse: d -1 back, 1 forward. */
 bool arrowButton(float x, float y, int d, bool on);
 constexpr ImU32 rgb(uint32_t c, float a = 1) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, (int)(a * 255)); }

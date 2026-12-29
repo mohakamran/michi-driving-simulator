@@ -21,9 +21,10 @@ extern const Spray SPRAY[SPRAYS];
 struct Settings {
   int place = 0; // which map free driving uses
   int vehicle = 0, colour = 0, lhd = 0, manual = 0;
+  int change = 3; // the weather and the hours go on while you play
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
-  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, sprays = 0, research = 0, rate = 2, same = 0;
+  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
   void load(), save() const;
 };
@@ -63,8 +64,9 @@ struct Game {
   float fps = 60;
 
   void newTrains() { special.begin(*d); } // for the script
+  void setFuel(double part) { d->fuel = d->tank * part; }
 private:
-  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas } screen = Screen::Main;
+  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas, Shop } screen = Screen::Main;
   std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
   size_t trailAt = 0;
   bool forwardClick = false;
@@ -96,7 +98,7 @@ private:
   void leave(std::function<void()> then);
   void record();
   void menuData();
-  bool still() const { return screen == Screen::Paused || screen == Screen::Quiz || screen == Screen::Results || screen == Screen::Data || screen == Screen::Atlas; } // the drive stands still behind a page
+  bool still() const { return screen == Screen::Paused || screen == Screen::Quiz || screen == Screen::Results || screen == Screen::Data || screen == Screen::Atlas || screen == Screen::Shop; } // the drive stands still behind a page
   struct Block { float3 lo, hi; };
   std::vector<Block> blocks; // buildings, for the cameras outside
   float room = 1;            // how far the camera may go back before it is inside a building
@@ -155,7 +157,9 @@ private:
   void travel(int p, std::function<void()> then); // to another map, behind a loading screen
   static int placeOf(const std::string &id);
   void menuMaps();
-  void applyEnv(int time, int weather);
+  void applyEnv(int time, int weather, bool soft = false);
+  double veilAt = -9; // the light dips for a moment when the sky changes
+  std::vector<double> thunderAt;
   void showVehicle(bool inLesson);
   void makeDrive(int lesson, bool background);
   void camera(float dt, float aspect, float alpha);
@@ -169,6 +173,9 @@ private:
   int tells() const { return lesson >= 0 ? set.tellLesson : set.tellFree; }
   void drawHud();
   void drawMap(float cx, float cy, float r);
+  void menuShop(); // petrol pump, convenience store, vending machine or phone booth
+  const sim::Service *shop = nullptr;
+  void keepFuel(); // the tank stays as it is until the next drive
   void menuAtlas(); // the whole map, with you on it
   float atlasZoom = 1;
   sim::Vec2 atlasPan;

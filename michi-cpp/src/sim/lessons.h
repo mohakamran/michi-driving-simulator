@@ -2,9 +2,6 @@
 #pragma once
 #include "vehicle.h"
 namespace sim {
-struct Say {
-  std::string ja, en;
-};
 struct Event { // something that happened on the road
   std::string type;
   std::unordered_map<std::string, double> n;

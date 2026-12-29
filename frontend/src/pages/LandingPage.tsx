@@ -344,7 +344,7 @@ function Life() {
     ['flag', ['Real rules, real fines', '本当のルールと反則金'], ['The points and amounts the Japanese police publish, for cars, motorbikes and bicycles.', '警察が公表する点数と反則金を、車・バイク・自転車ごとに。']],
     ['train', ['Trains and level crossings', '電車と踏切'], ['Shinkansen, JR locals, freight and a steam train, changing as you drive. Bells ring, the barrier falls, and everyone waits.', '新幹線、JRの普通電車、貨物列車、蒸気機関車。警報が鳴り、遮断機が下り、みんなが待ちます。']],
     ['shield', ['The police are watching', '警察が見ている'], ['Hit somebody in town and a patrol car comes after you. If you are arrested, the game is over.', '街で人をはねると、パトカーが追ってきます。逮捕されるとゲームオーバー。']],
-    ['work', ['Work for your money', '仕事でかせぐ'], ['Pick up a job on the way, drive carefully and get paid. Careless driving costs you.', '走りながら仕事を受け、ていねいに運転して報酬を。乱暴な運転は高くつきます。']],
+    ['work', ['Money, petrol and konbini', 'お金・給油・コンビニ'], ['Drive carefully or take a job to earn yen. Fill up at a petrol station, and walk into a konbini for a snack.', '安全運転や仕事でかせぎ、給油所で給油。コンビニに歩いて入って買い物もできます。']],
     ['sound', ['Engines you can tell apart', '車ごとに違うエンジン音'], ['A three-cylinder kei, a hybrid, a diesel, a V-twin: each has its own voice.', '軽の3気筒、ハイブリッド、ディーゼル、Vツイン。それぞれの声があります。']],
     ['gamepad', ['Play your way', '好きな操作で'], ['Keyboard, game controller, or a steering wheel with pedals.', 'キーボード、ゲームパッド、ペダル付きハンドルコントローラー。']],
   ];

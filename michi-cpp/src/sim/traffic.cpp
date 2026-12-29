@@ -163,7 +163,7 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
   const PathEl &el = map->lanes[(size_t)a.el];
   const double half = a.length / 2;
   auto turnV = [&](const PathEl &c) { return c.bend ? std::max(p.turn, std::sqrt(1.8 * c.bend)) : p.turn; };
-  double k = intensity, wf = weather == 1 ? 0.95 - 0.1 * k : weather == 3 ? 0.8 - 0.2 * k : weather == 2 ? 0.92 - 0.14 * k : 1;
+  double k = intensity, wf = weather == 5 ? 0.78 : weather == 1 ? 0.95 - 0.1 * k : weather == 3 ? 0.8 - 0.2 * k : weather == 2 ? 0.92 - 0.14 * k : 1;
   // FIRST CHANGE: the speed a driver would like. p.speed is their character, about 1. Write `* 1.3` at the end, build and look.
   double v0 = el.limit * p.speed * wf;
   if (a.vmax) v0 = std::min(v0, a.vmax * (wf < 1 ? 0.9 : 1));
@@ -185,13 +185,13 @@ double Traffic::decide(Agent &a, double t, const Player &pl, const std::function
     seq[ns++] = {&map->lanes[(size_t)el.next[0]], el.length - a.s};
     if (el.turn && !el.bend) a.indicator = el.turn;
   }
-  double T = p.headway * (weather == 0 ? 1 : weather == 3 ? 1.6 : 1.25);
+  double T = p.headway * (weather == 0 || weather == 4 ? 1 : weather == 3 ? 1.6 : weather == 5 ? 1.45 : 1.25);
   auto idm = [&](double vd, double gap, double dv, double keep = -1) {
     double st = p.minGap + std::max(0.0, (keep >= 0 ? keep - p.minGap : a.v * T) + a.v * dv / (2 * std::sqrt(p.accel * p.decel)));
     double g = std::max(gap, 0.1);
     return p.accel * (1 - std::pow(a.v / vd, 4) - (st / g) * (st / g));
   };
-  double keep = std::max(p.minGap + a.v * 2 * p.following, a.v > 5.5 ? guideGap(a.v * 3.6) * p.following : 0) * (weather == 0 ? 1 : weather == 3 ? 2 : 1.4);
+  double keep = std::max(p.minGap + a.v * 2 * p.following, a.v > 5.5 ? guideGap(a.v * 3.6) * p.following : 0) * (weather == 0 || weather == 4 ? 1 : weather == 3 ? 2 : 1.4);
   auto consider = [&](double gap, double dv) { acc = std::min(acc, idm(v0, gap, dv)); };
   auto line = [&](double d) { consider(d + p.minGap - 0.5, a.v); };
 

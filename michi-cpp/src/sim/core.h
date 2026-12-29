@@ -241,6 +241,16 @@ struct GroundArea {
   double x0, x1, z0, z1;
 };
 
+struct Say {
+  std::string ja, en;
+};
+/** Where money can be spent: a petrol pump, the till of a convenience store, a vending machine, a phone booth. */
+struct Service {
+  enum Kind { Fuel, Konbini, Vending, Phone } kind = Fuel;
+  Vec2 p;
+  Say name;
+  int price = 0; // yen for a litre
+};
 struct Map {
   Json j; // what all maps share (vehicles, lessons, rules…) stays in it when another map is loaded
   std::vector<Road> roads;
@@ -280,6 +290,16 @@ struct Map {
   double laneHeight(const PathEl &l, Vec2 p) const { return land(p) + (l.over < 0 ? 0 : overHeight(roads[(size_t)l.over], dot(p - roads[(size_t)l.over].fullStart, roads[(size_t)l.over].dir))); }
   Location locate(Vec2 p, double y = BELOW) const;
   Location locateAny(Vec2 p, double y = BELOW) const; // course and car parks included
+  /** Entrances over the pavement to petrol stations and stores, with ramps at the kerb. */
+  struct Mouth { Vec2 c, along, out; double half, deep; };
+  std::vector<Mouth> entrances;
+  /** Metres past the kerb line of an entrance (on the ramp: below 0), or NaN when p is not in one. */
+  double entrance(Vec2 p) const;
+  std::vector<Service> services;
+  std::vector<std::array<double, 4>> stores; // x0, x1, z0, z1 of the shops you can walk into
+  bool inStore(Vec2 p) const { for (auto &s : stores) if (p.x > s[0] && p.x < s[1] && p.z > s[2] && p.z < s[3]) return true; return false; }
+  /** The closest place of this kind, or null. */
+  const Service *service(Vec2 p, int kind, double within = INF) const;
   double groundHeight(Vec2 p, double y = BELOW) const;
   /** What a wheel stands on, hills left out: the road 0, pavement and grass 0.15, the kerb stones of the practice course higher. */
   double wheelHeight(Vec2 p, bool &soft, double y = BELOW) const;

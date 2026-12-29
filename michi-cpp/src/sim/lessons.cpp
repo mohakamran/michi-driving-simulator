@@ -28,7 +28,7 @@ std::vector<Lesson> loadLessons(const Map &m) {
       q.hasEnv = true;
       const std::string &t = l["environment"]["timeOfDay"].str(), &w = l["environment"]["weather"].str();
       q.time = t == "dusk" ? 3 : t == "night" ? 4 : 1;
-      q.weather = w == "rain" ? 1 : w == "fog" ? 2 : w == "snow" ? 3 : 0;
+      q.weather = w == "rain" ? 1 : w == "fog" ? 2 : w == "snow" ? 3 : w == "cloudy" ? 4 : w == "storm" ? 5 : 0;
     }
     for (auto &s : l["steps"].a) {
       Step p;

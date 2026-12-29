@@ -603,7 +603,7 @@ void Others::update(const sim::Drive &d, float alpha, float dt, float3 eye, bool
         if (c.turning[k]) G.setPose(c.turning[k], mat4f::translation(c.axle[k]) * mat4f::rotation((float)std::fmod(a.wheel / c.radius, 6.2831853), float3(1, 0, 0)));
     if (a.style == "bicycle") c.rider.set(a.v > 0.4 ? std::fmod((float)a.wheel / 5.2f, 1.f) * 16 : 16, a.v > 0.4);
     else if (a.two) c.rider.set(a.v > 0.4 ? 0 : 1);
-    int st = (a.braking ? 2 : night > 0.2f ? 1 : 0) | ((a.indicator & 1) && blinkOn ? 4 : 0) | ((a.indicator & 2) && blinkOn ? 8 : 0) | (night > 0.2f || G.env.weather == Weather::Rain || G.env.weather == Weather::Fog ? 16 : 0);
+    int st = (a.braking ? 2 : night > 0.2f ? 1 : 0) | ((a.indicator & 1) && blinkOn ? 4 : 0) | ((a.indicator & 2) && blinkOn ? 8 : 0) | (night > 0.2f || G.env.raining() || G.env.weather == Weather::Fog ? 16 : 0);
     if (st == c.state) continue;
     c.state = st;
     for (size_t k = 0; k < c.parts.size(); k++) {

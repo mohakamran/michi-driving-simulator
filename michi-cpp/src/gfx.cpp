@@ -20,8 +20,10 @@ using utils::EntityManager;
 
 double nowSeconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 std::string readFile(const std::string &path) {
-  std::ifstream f(path, std::ios::binary);
-  std::string s((std::istreambuf_iterator<char>(f)), {});
+  std::ifstream f(path, std::ios::binary | std::ios::ate); // the size first, then all in one go
+  if (!f) return {};
+  std::string s((size_t)f.tellg(), '\0');
+  f.seekg(0), f.read(s.data(), (std::streamsize)s.size());
   return s;
 }
 void logLine(const char *fmt, ...) {
@@ -592,7 +594,7 @@ void Gfx::sky(const char *name, float iblK, float skyK, float rot) {
   ibl->setRotation(mat3f::rotation(rot, float3(0, 1, 0)));
 }
 
-void Gfx::setEnv(const Env &e) {
+void Gfx::setEnv(const Env &e, bool soft) {
   env = e;
   float k = e.intensity;
   bool clear = e.weather == Weather::Clear, dusk = e.time == TimeOfDay::Dusk, night = e.time == TimeOfDay::Night;
@@ -614,7 +616,9 @@ void Gfx::setEnv(const Env &e) {
   } else {
     bool cloud = e.weather != Weather::Clear;
     sky(cloud ? "overcast" : "day", cloud ? 6800 - 2200 * k : 21000, 1, 0);
-    lux = cloud ? (e.weather == Weather::Snow ? 2200.f : 900.f) : 98000;
+    if (e.weather == Weather::Cloudy) sky("overcast", 8800 - 1600 * k, 1, 0);
+    if (e.weather == Weather::Storm) sky("overcast", 4300 - 900 * k, .62f, 0);
+    lux = cloud ? (e.weather == Weather::Snow ? 2200.f : e.weather == Weather::Cloudy ? 7000.f - 5000 * k : e.weather == Weather::Storm ? 250.f : 900.f) : 98000;
     if (e.time == TimeOfDay::Morning) col = float3(1, 0.86f, 0.68f), lux *= 0.8f;
     if (e.time == TimeOfDay::Afternoon) col = float3(1, 0.80f, 0.56f), lux *= 0.8f;
   }
@@ -627,47 +631,80 @@ void Gfx::setEnv(const Env &e) {
   sunDir = dir;
   lm.setDirection(li, dir);
   lm.setColor(li, LinearColor{col.x, col.y, col.z});
-  lm.setIntensity(li, lux);
+  lm.setIntensity(li, lux), sunLux = lux, flash = 0;
   // Exposure: daylight sunny-16; later the eye opens up.
   if (night) ev = 4.2f; // the eye gets used to the dark
-  else if (dusk) ev = clear ? 11.85f : 9.9f;
-  else ev = clear ? 14.45f : 13.1f - 0.2f * k;
+  else if (dusk) ev = clear ? 11.85f : e.weather == Weather::Storm ? 11.2f : 10.8f;
+  else ev = clear ? 14.45f : e.weather == Weather::Cloudy ? 13.35f : e.weather == Weather::Storm ? 13.75f : 13.1f - 0.2f * k;
   float ap = 8.f, sp = 1.f / 125.f; // EV100 = log2(ap² / sp) − log2(iso / 100)
   float iso = 100.f * std::pow(2.f, std::log2(ap * ap / sp) - ev);
   cam->setExposure(ap, sp, iso);
-  wet = e.weather == Weather::Rain ? 0.55f + 0.45f * k : 0;
-  snow = e.weather == Weather::Snow ? 0.55f + 0.45f * k : 0;
-
+  const bool storm = e.weather == Weather::Storm;
+  wetTo = storm ? 1 : e.weather == Weather::Rain ? 0.55f + 0.45f * k : 0;
+  snowTo = e.weather == Weather::Snow ? 0.55f + 0.45f * k : 0;
+  mistTo = e.weather == Weather::Fog ? 0.012f + 0.045f * k : storm ? 0.009f + 0.004f * k : e.weather == Weather::Rain ? 0.0035f + 0.004f * k : e.weather == Weather::Snow ? 0.005f + 0.006f * k : night ? 0.0006f : 0.0024f;
+  clearTo = clear ? 1 : e.weather == Weather::Cloudy ? .8f : 0;
+  fallTo = e.raining() || e.weather == Weather::Snow ? 1 : 0;
+  view->setColorGrading(night ? gradingNight : grading);
+  if (fallTo > 0 && !fallMi) makeFall();
+  if (!soft) wet = wetTo, snow = snowTo, mist = mistTo, clearFrom = clearTo, fall = fallTo;
+  if (fallTo > 0) flakes = e.weather == Weather::Snow;
+  nextFlash = 5, envAge = 0;
+  showEnv();
+}
+void Gfx::showEnv() {
   FogOptions f;
   f.enabled = true;
-  f.distance = e.weather == Weather::Clear ? 110.f : 0.f;
+  f.distance = 110.f * clearFrom;
   f.height = 0;
-  f.heightFalloff = e.weather == Weather::Fog ? 0.02f : 0.0012f;
-  f.density = e.weather == Weather::Fog ? 0.012f + 0.045f * k : e.weather == Weather::Rain ? 0.0035f + 0.004f * k : e.weather == Weather::Snow ? 0.005f + 0.006f * k : night ? 0.0006f : 0.0024f;
-  f.maximumOpacity = e.weather == Weather::Clear ? 0.75f : 0.97f;
+  f.heightFalloff = env.weather == Weather::Fog ? 0.02f : 0.0012f;
+  f.density = mist;
+  f.maximumOpacity = 0.97f - 0.22f * clearFrom;
   f.fogColorFromIbl = true;
-  f.cutOffDistance = e.weather == Weather::Clear || e.weather == Weather::Rain ? 1500.f : INFINITY;
+  f.cutOffDistance = env.weather == Weather::Fog || env.weather == Weather::Snow ? INFINITY : 1500.f;
   f.color = {1, 1, 1};
   view->setFogOptions(f);
-  view->setColorGrading(night ? gradingNight : grading);
   for (auto *m : envInstances) {
     const char *n = m->getMaterial()->getName();
     if (!strcmp(n, "ground") || !strcmp(n, "water") || !strcmp(n, "grass")) m->setParameter("env", float4(wet, snow, 0, 0));
     else m->setParameter("env", float4(wet, snow, 0, 0.05f));
   }
-  if (e.weather == Weather::Rain || e.weather == Weather::Snow) {
-    if (!fallMi) makeFall();
-    show(fallE, true);
-    float b = night ? 0.05f : dusk ? 0.5f : 1.0f;
-    fallMi->setParameter("tint", e.weather == Weather::Snow ? float4(float3(b), 0.9f) : float4(float3(b), 0.22f + 0.2f * k));
-  } else if (fallMi) show(fallE, false);
+  if (!fallMi) return;
+  show(fallE, fall > .01f && roofed < .05f && !dry);
+  const float b = env.time == TimeOfDay::Night ? 0.05f : env.time == TimeOfDay::Dusk ? 0.5f : 1.0f, k = env.weather == Weather::Storm ? 1.6f : env.intensity;
+  fallMi->setParameter("tint", flakes ? float4(float3(b), 0.9f * fall) : float4(float3(b), (0.22f + 0.2f * k) * fall));
+}
+bool Gfx::drift(float dt) {
+  auto to = [dt](float &v, float goal, float a, float down) { // seconds for the whole way up, and down
+    const float s = dt / (goal > v ? a : down);
+    v = std::abs(goal - v) <= s ? goal : v + (goal > v ? s : -s);
+  };
+  if (wet != wetTo || snow != snowTo || mist != mistTo || clearFrom != clearTo || fall != fallTo) {
+    envAge += dt;
+    to(wet, wetTo, 25, 60), to(snow, snowTo, 45, 60), to(fall, fallTo, 12, 8), to(clearFrom, clearTo, 10, 10); // a road stays wet for a while
+    const float m = std::abs(mistTo - mist), step = std::max(.0002f, m) * dt / 5;
+    mist = m < 1e-4f ? mistTo : mist + (mistTo > mist ? step : -step);
+    if (envAge > .1f) envAge = 0, showEnv();
+    if (wet == wetTo && snow == snowTo && mist == mistTo && clearFrom == clearTo && fall == fallTo) showEnv();
+  }
+  bool began = false;
+  auto &lm = engine->getLightManager();
+  if (env.weather == Weather::Storm && (nextFlash -= dt) < 0) began = true, flash = .42f, nextFlash = 6 + 11 * (float)rand() / (float)RAND_MAX;
+  if (flash > 0) { // two strokes, the second one weaker
+    flash = std::max(0.f, flash - dt);
+    const float t = .42f - flash, a = flash <= 0 ? 0 : t < .09f ? 1 : t < .17f ? .15f : t < .26f ? .7f : .7f * flash / .16f;
+    const float day = env.daylight() ? 26000.f : env.time == TimeOfDay::Dusk ? 3500.f : 26.f;
+    lm.setIntensity(lm.getInstance(sun), sunLux + day * a);
+    if (ibl) ibl->setIntensity(iblBase * (1 - 0.60f * roofed) * (1 + 1.3f * a));
+  }
+  return began;
 }
 
 void Gfx::roof(float k) {
   if (std::abs(k - roofed) < 0.005f || !ibl) return;
   roofed = k;
   ibl->setIntensity(iblBase * (1 - 0.60f * k));
-  if (fallMi && (env.weather == Weather::Rain || env.weather == Weather::Snow)) show(fallE, k < 0.05f);
+  if (fallMi && fall > .01f) show(fallE, k < 0.05f && !dry);
 }
 void Gfx::makeFall() {
   std::mt19937 r(5);
@@ -736,8 +773,8 @@ bool Gfx::frame(double time, float3 eye, const std::vector<Mirror *> &mirrors, c
     bool own = !strcmp(n, "ground") || !strcmp(n, "opaque") || !strcmp(n, "paint");
     if (!own) m->setParameter("env", float4(wet, snow, t, 0));
   }
-  if (fallMi && (wet > 0 || snow > 0)) {
-    fallMi->setParameter("env", float4(wet, snow > 0 ? 1 : 0, t, 0));
+  if (fallMi && fall > 0) {
+    fallMi->setParameter("env", float4(1, flakes ? 1 : 0, t, 0));
     fallMi->setParameter("centre", float4(eye, 0));
   }
   if (!renderer->beginFrame(swap)) return false;

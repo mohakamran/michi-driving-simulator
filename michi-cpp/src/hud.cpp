@@ -125,6 +125,15 @@ void Game::menuAtlas() {
     panel(lx, ly, tw, 23, 8, .82f), text(bold, 14, lx + 8, ly + 2, IM_COL32_WHITE, n);
   }
   if (q.police.out && q.police.active()) l->AddCircleFilled(P(q.police.pose.p()), 7 * S, rgb(std::fmod(uiClock, .5) < .25 ? 0xff2a3c : 0x2a6bff));
+  for (auto &v : map.services) { // petrol, shops and phones; vending machines when you look closer
+    if ((v.kind == sim::Service::Vending || v.kind == sim::Service::Phone) && atlasZoom < 1.4f) continue;
+    static const std::pair<uint32_t, Ic> SIGN[4] = {{0xe0341f, Ic::Fuel}, {0x12968a, Ic::Shop}, {0x3a6fe0, Ic::Drop}, {0x2f8f4a, Ic::Phone}};
+    if (v.kind == sim::Service::Fuel) { bool twin = false; for (auto &o : map.services) twin |= &o < &v && o.kind == v.kind && dist(o.p, v.p) < 15; if (twin) continue; }
+    ImVec2 p = P(v.p);
+    const float r = v.kind < 2 ? 12 : 8;
+    l->AddRectFilled({p.x - r * S, p.y - r * S}, {p.x + r * S, p.y + r * S}, IM_COL32_WHITE, 5 * S), l->AddRectFilled({p.x - (r - 1.6f) * S, p.y - (r - 1.6f) * S}, {p.x + (r - 1.6f) * S, p.y + (r - 1.6f) * S}, rgb(SIGN[v.kind].first), 4 * S);
+    icon(SIGN[v.kind].second, p.x / S, p.y / S, r * 1.45f, IM_COL32_WHITE);
+  }
   sim::Vec2 aim;
   const bool work = !q.set.lesson && q.job.stage >= sim::Job::Fetch;
   if (work) aim = q.job.target();
@@ -152,6 +161,8 @@ void Game::menuAtlas() {
   sign(t("Railway on a bridge", "高架の線路"), bar(0x2f6fe0, 0xffffff));
   sign(t("Level crossing (red: closed)", "踏切（赤：閉まっている）"), dot(0xffd23c, 8));
   sign(t("Signal, as it is now", "信号（今の色）"), dot(0x10b45a, 5));
+  auto mark = [&](uint32_t col, Ic i) { return [=](float x, float y) { dl()->AddRectFilled({(x - 10) * S, (y - 10) * S}, {(x + 10) * S, (y + 10) * S}, rgb(col), 4 * S), icon(i, x, y, 15, IM_COL32_WHITE); }; };
+  sign(t("Petrol station", "給油所"), mark(0xe0341f, Ic::Fuel)), sign(t("Convenience store", "コンビニ"), mark(0x12968a, Ic::Shop));
   sign(t("Other vehicles", "ほかの車"), dot(BLUE, 5)), sign(t("People", "歩行者"), dot(0xff8a3c, 4));
   by += 8, text(bold, 17, bx + 4, by, rgb(0xffd4de), t("Trains running now", "いま走っている電車")), by += 29;
   static const Say KIND[] = {{"普通・特急電車", "Passenger train"}, {"新幹線", "Shinkansen"}, {"貨物列車", "Cargo train"}, {"気動車", "Country railcar"}, {"蒸気機関車", "Steam train"}};
@@ -161,7 +172,7 @@ void Game::menuAtlas() {
   if (atlasZoom > 1) hint("↑ ↓ ← →", t("Move", "動かす"));
   hint("M", t("Close", "閉じる"));
 }
-static Ic weatherLamp(int w) { return w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : Ic::Snow; }
+static Ic weatherLamp(int w) { return w == 1 ? Ic::Rain : w == 2 ? Ic::Fog : w == 3 ? Ic::Snow : w == 4 ? Ic::Cloud : Ic::Storm; }
 /** Key caps with what they do, on a dark strip. */
 static void keyStrip(const std::vector<std::pair<const char *, const char *>> &k, float x, float y, float align) {
   float tw = 24;
@@ -225,6 +236,8 @@ void Game::drawMap(float cx, float cy, float r) {
       }
     for (auto &c : T.crossings) if (c.real && c.closed && dist(c.c, me) < 140) dotIn(P(c.c), 5 * S, rgb(std::fmod(uiClock, .8) < .4 ? 0xff2a1e : 0x7a1410));
   }
+  for (auto &v : map.services)
+    if (v.kind <= sim::Service::Konbini && dist(v.p, me) < 150) dotIn(P(v.p), 6.5f * S, IM_COL32_WHITE), dotIn(P(v.p), 5 * S, rgb(v.kind == sim::Service::Fuel ? 0xe0341f : 0x12968a));
   if (q.police.out && q.police.active()) dotIn(P(q.police.pose.p()), 6 * S, rgb(std::fmod(uiClock, .5) < .25 ? 0xff2a3c : 0x2a6bff));
   for (auto &a : q.traffic.agents) dotIn(P({a.pose.x, a.pose.z}), (a.two ? 2.2f : 3.2f) * S, rgb(BLUE));
   for (auto &p : q.people.peds) dotIn(P({p.pose.x, p.pose.z}), 1.7f * S, rgb(0xff8a3c));
@@ -375,7 +388,7 @@ void Game::drawHud() {
     lamp(Ic::Light, GREEN, q.lights == 1), lamp(Ic::High, 0x4aa8ff, q.lights == 2);
     lamp(Ic::Park, 0xff5a4c, q.last.handbrake || (q.hasRoutine && q.routine.parking));
     lamp(Ic::Belt, 0xff5a4c, q.hasRoutine && !q.routine.belt);
-    lamp(weatherLamp(set.weather), 0xb9d6ff, set.weather > 0 && !q.set.lesson);
+    lamp(weatherLamp(q.set.weather), 0xb9d6ff, q.set.weather > 0 && !q.set.lesson);
     lamp(Ic::Warn, GOLD, over);
   }
   if (set.map) drawMap(136, h - 136, 104);
@@ -483,11 +496,49 @@ void Game::drawHud() {
       float k = (float)std::min({1.0, age * 5, (4.5 - age) * 2}), y = 238 - 30 * (float)std::min(1.0, age);
       text(heavy, 44, w / 2, y, rgb(GOLD, k), "+" + yen(paid.yen), .5f, 0, true), text(bold, 21, w / 2, y + 50, rgb(WHITE, k), ui::t(paid.why), .5f, 0, true);
     }
+    if (q.needsFuel()) { // the tank
+      const float full = (float)std::clamp(q.fuel / q.tank, 0., 1.);
+      const bool low = q.lowFuel(), blink = low && std::fmod(uiClock, 1.) < .5;
+      const uint32_t c = low ? RED : full < .35f ? GOLD : GREEN;
+      panel(20, 140, 292, 30, 11, .74f, blink ? 0x5a1218 : 0x0b1230);
+      icon(Ic::Fuel, 40, 155, 19, rgb(low ? 0xff8a7e : WHITE));
+      l->AddRectFilled({60 * S, 151 * S}, {216 * S, 159 * S}, rgb(WHITE, .18f), 4 * S);
+      if (full > .02f) l->AddRectFilled({60 * S, 151 * S}, {(60 + 156 * full) * S, 159 * S}, rgb(c), 4 * S);
+      text(bold, 15, 300, 146, low ? rgb(0xffb3aa) : IM_COL32_WHITE, I(q.fuel) + " / " + I(q.tank) + " L", 1);
+    }
+    if (q.fresh > 0) icon(Ic::Heart, 326, 116, 20, rgb(PINK)), text(bold, 14, 340, 107, rgb(0xffc9dc), I(std::ceil(q.fresh / 60)) + t(" min", "分"), 0, 0, true);
+    if (q.toFill > 0) { // at the pump
+      const float bw = 420, x = w / 2 - bw / 2, y = h - 250;
+      panel(x, y, bw, 96, 16, .9f);
+      badge(Ic::Fuel, x + 48, y + 48, 26, RED, GOLD);
+      char b[64];
+      snprintf(b, sizeof b, "%.1f L", q.filled);
+      text(bold, 17, x + 90, y + 14, rgb(MUTED), t("Filling up", "給油中")), text(heavy, 30, x + bw - 24, y + 8, IM_COL32_WHITE, b, 1);
+      const float k = (float)(q.filled / std::max(.01, q.filled + q.toFill));
+      l->AddRectFilled({(x + 90) * S, (y + 60) * S}, {(x + bw - 24) * S, (y + 72) * S}, rgb(WHITE, .18f), 6 * S), l->AddRectFilled({(x + 90) * S, (y + 60) * S}, {(x + 90 + (bw - 114) * k) * S, (y + 72) * S}, rgb(GREEN), 6 * S);
+    } else {
+      std::string say;
+      const char *key = "E";
+      if (auto *v = q.service()) {
+        static const Say DO[4] = {{"給油する", "Fill up here"}, {"レジで買い物をする", "Buy something"}, {"自動販売機で買う", "Use the vending machine"}, {"電話をかける", "Use the phone"}};
+        say = ui::t(DO[v->kind]);
+      } else if (!q.walking && q.needsFuel() && q.car.speed() < 3 && q.fuel < q.tank * .95 && map.service(q.car.pos, sim::Service::Fuel, 7)) key = "F", say = t("Stop beside the pump and get out to fill up", "給油機の横に止まり、降りて給油します");
+      else if (q.walking && !map.inStore(q.walker.pos)) {
+        for (auto &z : map.stores) if (dist({std::clamp(q.walker.pos.x, z[0], z[1]), std::clamp(q.walker.pos.z, z[2], z[3])}, q.walker.pos) < 5) key = "", say = t("The door is open: walk in to the till", "入口は開いています。中のレジまで歩きましょう");
+      }
+      if (!say.empty()) {
+        const float tw = size(bold, 19, say).x / S, bw = tw + (*key ? 82 : 40), x = w / 2 - bw / 2, y = h - 210;
+        panel(x, y, bw, 46, 14, .88f);
+        float kx = x + 18;
+        if (*key) kx += keycap(kx, y + 11, key, 17) + 12;
+        text(bold, 19, kx, y + 10, IM_COL32_WHITE, say);
+      }
+    }
     auto &j = q.job;
     if (j.stage != sim::Job::None && !q.walking) {
       static const Ic WI[5] = {Ic::Park, Ic::Person, Ic::Heart, Ic::Drop, Ic::Heart};
       bool offer = j.stage == sim::Job::Offer;
-      float y = 144, bh = offer ? 104 : 92;
+      float y = q.needsFuel() ? 178 : 144, bh = offer ? 104 : 92;
       panel(20, y, 292, bh, 14, .84f, offer ? 0x2a2360 : 0x0c3a42);
       gradient(20, y, 6, bh, TEAL, BLUE, 3);
       icon(WI[j.kind], 48, y + 24, 24, rgb(offer ? GOLD : TEAL));
@@ -574,19 +625,22 @@ void Game::drawHud() {
   sim::Vec2 tg;
   bool work = !q.set.lesson && !q.walking && q.job.stage >= sim::Job::Fetch;
   if (work) tg = q.job.target();
-  if (work || (q.set.lesson && q.course.status == 0 && !(q.hasRoutine && !q.routine.complete()) && q.course.target(tg))) {
+  const sim::Service *pump = !work && !q.walking && q.lowFuel() ? map.service(q.car.pos, sim::Service::Fuel) : nullptr;
+  if (pump) tg = pump->p;
+  if (work || pump || (q.set.lesson && q.course.status == 0 && !(q.hasRoutine && !q.routine.complete()) && q.course.target(tg))) {
     double dd = dist(tg, q.car.pos);
     mat4 m = G.cam->getProjectionMatrix() * G.cam->getViewMatrix();
     double4 p = m * double4(tg.x, map.groundHeight(tg) + 2.6, tg.z, 1);
     if (p.w > .5 && dd > 7) {
       float x = (float)(p.x / p.w * .5 + .5) * w, y = (float)(.5 - p.y / p.w * .5) * h;
       if (x > 20 && x < w - 20 && y > 120 && y < h - 40) {
-        l->AddTriangleFilled({x * S, y * S}, {(x - 9) * S, (y - 13) * S}, {(x + 9) * S, (y - 13) * S}, rgb(work ? TEAL : RED));
+        l->AddTriangleFilled({x * S, y * S}, {(x - 9) * S, (y - 13) * S}, {(x + 9) * S, (y - 13) * S}, rgb(pump ? GOLD : work ? TEAL : RED));
         text(bold, 18, x, y - 38, IM_COL32_WHITE, I(dd) + " m", .5f, 0, true);
       }
     }
   }
 
+  if (const double a = uiClock - veilAt; a >= 0 && a < 1.8) l->AddRectFilled({0, 0}, {W, H}, rgb(0x05070f, .42f * (float)std::min(1., a < .8 ? a / .8 : (1.8 - a) / 1.)));
   // Violations and messages
   float y = !q.walking && q.upcoming(sd, as) && sd < 90 ? 160 : 72;
   for (size_t i = slips.size(); i-- > 0;) {
@@ -631,7 +685,7 @@ void Game::drawHud() {
     bool ok = q.course.status == 1 && !q.ended();
     float k = (float)std::min(1.0, (uiClock - endAt) * 3);
     slant(w / 2 - 330 * k, h / 2 - 60, 660 * k, 110, 26, ok ? TEAL : RED, ok ? BLUE : PINK, .94f);
-    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
+    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.dry ? t("OUT OF FUEL", "燃料切れ") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
     text(heavy, 60, w / 2 + 10, h / 2 - (ja ? 40 : 46), rgb(WHITE, k), s, .5f);
   }
   if (help) menuControls();

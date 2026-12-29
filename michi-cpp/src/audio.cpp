@@ -33,6 +33,13 @@ void Sound::impact(float v) {
   mix.burst(mix.now, .35f + k * .3f, .3f + k * .7f, 500 + k * 900, 0);
   mix.tone(mix.now, 90, 45, .25f, .25f + k * .4f);
 }
+void Sound::thunder(float k) {
+  if (k <= 0) return;
+  std::lock_guard<std::mutex> g(mix.m);
+  const double t = mix.now;
+  mix.burst(t, .5f, .5f * k, 700, 0), mix.tone(t, 60, 30, 1.6f, .5f * k, 0, 2);
+  for (int i = 0; i < 7; i++) mix.burst(t + .15 + i * .38 + .1 * (rand() % 3), .9f, .75f * k * std::exp(-.33f * (float)i), 150 + 30 * (float)(rand() % 4), 0);
+}
 void Sound::fatal(float v, bool train) {
   std::lock_guard<std::mutex> g(mix.m);
   const double t = mix.now;

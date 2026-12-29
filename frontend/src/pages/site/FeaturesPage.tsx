@@ -50,6 +50,7 @@ export function FeaturesPage() {
       [
         ['town', t('Four Japanese maps', '日本の4つのマップ')],
         ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
+        ['petrol', t('Petrol and konbini', '給油とコンビニ')],
         ['weather', t('Time and weather', '時間帯と天気')],
         ['situations', t('Road situations', '道路の状況')],
       ],
@@ -355,11 +356,20 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
-      <Feature id="weather" title={t('Time of day and weather', '時間帯と天気')}>
+      <Feature id="petrol" title={t('Petrol, konbini and money', '給油・コンビニ・お金')} img="/img/game/konbini.jpg" alt={t('A convenience store with an open door', '入口の開いたコンビニ')}>
         <p>
           {t(
-            'Morning, day, afternoon, dusk and night; clear, rain, fog and snow. Visibility, tyre grip and safe following distances change with them; headlights, high beam and street lights work.',
-            '朝・昼・午後・夕方・夜、晴れ・雨・霧・雪。視界・タイヤのグリップ・安全な車間距離が変わり、ヘッドライト・ハイビーム・街灯も機能します。',
+            'Careful driving and jobs earn yen. Cars and motorbikes need petrol: stop beside a pump, get out and choose how much to pay. Walk into a convenience store, use vending machines, or call for help from a phone booth. All of it is on every map, the driving school included.',
+            '安全運転と仕事でお金がたまります。車とバイクは給油が必要です。給油機の横に止まり、降りて金額を選びましょう。コンビニに歩いて入ったり、自動販売機を使ったり、公衆電話で助けを呼んだりもできます。教習所を含むすべてのマップにあります。',
+          )}
+        </p>
+      </Feature>
+
+      <Feature id="weather" title={t('Time of day and weather', '時間帯と天気')} img="/img/game/storm.jpg" alt={t('A storm in town', '街の嵐')}>
+        <p>
+          {t(
+            'Morning, day, afternoon, dusk and night; sunny, cloudy, rain, storm with lightning, fog and snow. Choose them, or let them change while you play. Visibility, tyre grip and safe following distances change with them; headlights, high beam and street lights work.',
+            '朝・昼・午後・夕方・夜、晴れ・くもり・雨・雷をともなう嵐・霧・雪。自分で選ぶことも、プレイ中に自動で変えることもできます。視界・タイヤのグリップ・安全な車間距離が変わり、ヘッドライト・ハイビーム・街灯も機能します。',
           )}
         </p>
       </Feature>

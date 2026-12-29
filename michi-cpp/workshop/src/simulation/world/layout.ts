@@ -1,3 +1,6 @@
+import { KONBINI_BRANDS } from './textures';
+import { landHeight } from '../maps/land';
+import { FUEL_BRANDS, FUEL_SITE, SHOP_SITE, facingYaw, konbiniPlan, konbiniTill, turned, type Mouth, type Service } from './services';
 import { groundRailways, openFor, railHeight, railPath, railCuts, railFence, railHalf, railPieces, railPiers, railRects, railwayAt, toRail, viaducts } from './railway';
 import { roadsUnder } from './flyover';
 import { footbridgeSolids } from './footbridge';
@@ -84,6 +87,9 @@ export type PropKind =
   | 'traffic_cone'
   | 'farmhouse_shed'
   | 'phone_booth'
+  /** 給油所: canopy with its row of pumps (along = local X), and the sign with the prices. */
+  | 'fuel_canopy'
+  | 'fuel_sign'
   | 'hedge'
   | 'planter'
   | 'a_sign'
@@ -140,6 +146,10 @@ export interface WorldLayout {
    * `gate` is where the car park meets the road (the lot entrance).
    */
   parkingBays: ParkingBay[];
+  /** Where money can be spent. */
+  services: Service[];
+  /** Entrances over the pavement. */
+  entrances: Mouth[];
 }
 
 export interface ParkingBay {
@@ -210,7 +220,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   /** Closer than `m` metres to the outer tracks of one of these lines? */
   const nearRail = (rails: typeof ground, p: Vec2, m: number) => rails.some((v) => toRail([v], p) < railHalf(v) + m);
   reserved.push(...railRects(ground, 4));
-  const onGround = reserved.length; // fields go on under a viaduct
+  let onGround = reserved.length; // fields go on under a viaduct
   reserved.push(...railRects(high, 3.6));
   const inRiver = (p: Vec2) => rivers.some((v) => pointInRect(p, v, 0.3)) && network.locate(p).kind === 'offroad';
   let nextBuildingId = 1;
@@ -218,13 +228,14 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const dress = new SeededRandom(seed * 31 + 7);
   const style = map.kind === 'school' ? 'school' : (map.style ?? 'town');
   const inVillage = (x: number, z: number) => (map.villages ?? []).some((v) => Math.hypot(x - v.x, z - v.z) < v.r);
-  let konbiniBudget = style === 'country' ? 1 : 2;
   // Landmarks in town: one general hospital, two bank branches (with ATM corners), a few office
   // towers on the main roads, and public phone booths (公衆電話) along the shopping streets.
   let hospitalBudget = style === 'town' ? 1 : 0;
   let bankBudget = style === 'country' ? 0 : style === 'school' ? 1 : 2;
-  let phoneBudget = map.kind === 'school' ? 0 : style === 'country' ? 2 : 9;
-  const konbiniBrands = ['AOZORA STATION', 'MINORI 24'];
+  let phoneBudget = map.kind === 'school' ? 4 : style === 'country' ? 4 : 14;
+  const services: Service[] = [];
+  /** Mouths of petrol stations and stores: road, from, to and side (1 left of the road's direction). */
+  const mouths: { road: string; s0: number; s1: number; side: number }[] = [];
   const nameCount = new Map<string, number>();
 
   const addObstacle = (tag: ObstacleTag, shape: Shape) => obstacles.insert(tag, shape);
@@ -259,8 +270,14 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       return false;
     });
   const COURSE_MARKERS = new Set<Prop['kind']>(['traffic_cone']);
+  const entrances: Mouth[] = [];
   const addProp = (p: Prop): Prop => {
     if (inRiver(p.pos)) return p; // would stand in the water
+    for (const e of entrances) { // the way into a station or a store stays free
+      const d = { x: p.pos.x - e.c.x, z: p.pos.z - e.c.z };
+      const out = d.x * e.out.x + d.z * e.out.z;
+      if (out > -1 && out < e.deep + 1.2 && Math.abs(d.x * e.along.x + d.z * e.along.z) < e.half + (p.length ?? 0) / 2) return p;
+    }
     if (p.kind !== 'rail_gate') {
       const line = p.length ? Array.from({ length: Math.ceil(p.length) + 1 }, (_, i) => (i / Math.ceil(p.length!) - 0.5) * p.length!) : [];
       if (line.some((o) => nearRail(ground, { x: p.pos.x + Math.sin(p.yaw) * o, z: p.pos.z + Math.cos(p.yaw) * o }, 1.6))) return p; // across the railway
@@ -427,6 +444,15 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   const addBuilding = (b: Omit<Building, 'id'>): Building => {
     const bb: Building = { ...b, id: nextBuildingId++ };
     buildings.push(bb);
+    if (b.type === 'konbini') { // you can walk in: its walls and shelves are in the way, not the whole of it
+      const side = b.facing === '+x' || b.facing === '-x';
+      const [w, d] = side ? [b.maxZ - b.minZ, b.maxX - b.minX] : [b.maxX - b.minX, b.maxZ - b.minZ];
+      const c = { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
+      const yaw = facingYaw(b.facing);
+      for (const q of konbiniPlan(w, d)) addBox('building', turned(q, yaw, c), side ? q.hx : q.hz, side ? q.hz : q.hx, 0);
+      services.push({ kind: 'konbini', pos: turned(konbiniTill(w), yaw, c), yaw, name: b.signText, nameJa: KONBINI_BRANDS[b.signText ?? '']?.ja });
+      return bb;
+    }
     addBox(
       'building',
       { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 },
@@ -480,6 +506,22 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     buildTownSites();
   }
 
+  placeServices();
+  // The old store of the town has its car park on the road too.
+  for (const b of buildings) if (b.type === 'konbini') for (const g of groundAreas) {
+    if (g.kind !== 'asphalt_lot' || !rectsOverlap(g, b, 3)) continue;
+    for (const r of network.roads) for (const side of [1, -1]) {
+      const c = { x: (g.minX + g.maxX) / 2, z: (g.minZ + g.maxZ) / 2 };
+      const s = (c.x - r.fullStart.x) * r.dir.x + (c.z - r.fullStart.z) * r.dir.z;
+      const t = ((c.x - r.fullStart.x) * r.left.x + (c.z - r.fullStart.z) * r.left.z) * side;
+      const [half, deep] = Math.abs(r.dir.x) > 0.5 ? [(g.maxX - g.minX) / 2, (g.maxZ - g.minZ) / 2] : [(g.maxZ - g.minZ) / 2, (g.maxX - g.minX) / 2];
+      if (Math.abs(t - deep - r.halfWidth - r.def.sidewalkWidth) > 0.8) continue;
+      const [from, to] = [Math.max(s - half, trimStart(r) + 9), Math.min(s + half, r.fullLength - trimEnd(r) - 9)];
+      if (to - from < 9) continue;
+      if (!mouths.some((m) => m.road === r.def.id && Math.abs((m.s0 + m.s1) / 2 - s) < half)) openMouth(r, (from + to) / 2, (to - from) / 2, side);
+    }
+  }
+
   // ── Road-side furniture ────────────────────────────────────────────────
   for (const r of network.roads) {
     const s0 = trimStart(r);
@@ -491,20 +533,25 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const c = q.fullStart, k = (Math.abs(r.dir.x) > 0.5 ? c.x - r.fullStart.x : c.z - r.fullStart.z) * (Math.abs(r.dir.x) > 0.5 ? r.dir.x : r.dir.z);
       xw.push([k - q.halfWidth - 3, k + q.halfWidth + 3]);
     }
+    for (const m of mouths) if (m.road === r.def.id) xw.push([m.s0 - 1, m.s1 + 1]);
     const curb = r.halfWidth;
     const sw = r.def.sidewalkWidth;
 
     // Speed-limit signs for both directions (left kerb, facing oncoming driver). Lanes without a centre
     // line have none: the legal limit of 30 km/h applies there.
+    const beside = (s: number, side: number, step: number) => { // past an entrance, not in it
+      for (const m of mouths) if (m.road === r.def.id && m.side === side && s > m.s0 - 1 && s < m.s1 + 1) return step > 0 ? m.s1 + 1.5 : m.s0 - 1.5;
+      return s;
+    };
     if (r.def.centreLine !== 'none' && r.length > 40) addProp({
       kind: 'speed_sign',
-      pos: roadPoint(r, s0 + 18, curb + 0.5),
+      pos: roadPoint(r, beside(s0 + 18, 1, 1), curb + 0.5),
       yaw: yawFromDir(scale(r.dir, -1)),
       value: r.def.speedLimitKmh,
     });
     if (r.def.centreLine !== 'none' && r.length > 40) addProp({
       kind: 'speed_sign',
-      pos: roadPoint(r, s1 - 18, -(curb + 0.5)),
+      pos: roadPoint(r, beside(s1 - 18, -1, -1), -(curb + 0.5)),
       yaw: yawFromDir(r.dir),
       value: r.def.speedLimitKmh,
     });
@@ -770,7 +817,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       if (railHeight(w, at) < 4) addBox('wall', at, Math.hypot(d.x, d.z) / n / 2 + 0.03, 0.1, yawFromDir(d));
     }
   }
-  return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles, parkingBays };
+  for (const p of props) if (p.kind === 'vending_machine' || p.kind === 'phone_booth') services.push({ kind: p.kind === 'phone_booth' ? 'phone' : 'vending', pos: p.pos, yaw: p.yaw });
+  return { buildings, props, groundAreas, lotMarkings, cableRuns, obstacles, parkingBays, services, entrances };
 
   // ────────────────────────────────────────────────────────────────────────
   /** The part of a block that lies outside the driving school's fence (null: none). */
@@ -822,8 +870,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
           }
         }
         let spec = pickBuilding(e.kind);
-        if (konbiniBudget > 0 && e.kind !== 'residential' && dress.chance(0.12)) spec = { type: 'konbini', width: 16, depth: 12, setback: 4.5, floors: 1 };
-        else if (hospitalBudget > 0 && e.kind === 'arterial' && dress.chance(0.18)) spec = { type: 'office', width: 30, depth: 20, setback: 6, floors: 6, special: 'hospital' };
+        if (hospitalBudget > 0 && e.kind === 'arterial' && dress.chance(0.18)) spec = { type: 'office', width: 30, depth: 20, setback: 6, floors: 6, special: 'hospital' };
         else if (bankBudget > 0 && e.kind !== 'residential' && dress.chance(0.1)) spec = { type: 'office', width: 15, depth: 13, setback: 3, floors: 3, special: 'bank' };
         const width = spec.width;
         const depth = spec.depth;
@@ -859,6 +906,107 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       }
     }
     if (style === 'country' || outskirts) farmland(inner);
+  }
+
+  function openMouth(r: RoadGeometry, s: number, half: number, side: number): void {
+    mouths.push({ road: r.def.id, s0: s - half, s1: s + half, side });
+    entrances.push({ c: roadPoint(r, s, side * r.halfWidth), along: r.dir, out: scale(r.left, side), half: half - 2, deep: r.def.sidewalkWidth });
+  }
+  /** Petrol stations (ガソリンスタンド) and convenience stores: on level ground beside a straight road, well apart from each other. */
+  function placeServices(): void {
+    const style0 = map.kind === 'school' ? 'school' : (map.style ?? 'town');
+    const [stations, stores] = { school: [2, 2], town: [3, 4], country: [3, 2], city: [4, 6] }[style0] ?? [2, 2];
+    const taken: { p: Vec2; kind: string }[] = buildings.filter((b) => b.type === 'konbini').map((b) => ({ p: { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 }, kind: 'konbini' }));
+    const spawn = map.spawn.position;
+    const options = (along: number, deep: number) => {
+      const out: { r: RoadGeometry; s: number; side: 1 | -1; rect: Rect; c: Vec2 }[] = [];
+      for (const r of network.roads) {
+        if (r.def.over || r.def.sidewalkWidth < 1) continue;
+        const [a, b] = [trimStart(r) + 9 + along / 2, r.fullLength - trimEnd(r) - 9 - along / 2];
+        const no = crosswalkRanges(r);
+        for (const side of [1, -1] as const) for (let s = a; s <= b; s += 4) {
+          if (no.some(([x, y]) => x < s + along / 2 && y > s - along / 2)) continue;
+          if ([-1, -0.5, 0, 0.5, 1].some((k) => nearRail(ground, roadPoint(r, s + k * (along / 2 + 12), 0), 9))) continue; // nobody turns in at a level crossing
+          const e = r.halfWidth + r.def.sidewalkWidth;
+          const [p, q] = [roadPoint(r, s - along / 2, side * e), roadPoint(r, s + along / 2, side * (e + deep))];
+          const rect: Rect = { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minZ: Math.min(p.z, q.z), maxZ: Math.max(p.z, q.z) };
+          if (rect.minX < map.bounds.min.x + 2 || rect.maxX > map.bounds.max.x - 2 || rect.minZ < map.bounds.min.z + 2 || rect.maxZ > map.bounds.max.z - 2) continue;
+          if (reserved.some((o) => rectsOverlap(rect, o, 1)) || buildings.some((o) => rectsOverlap(rect, o, 2)) || groundAreas.some((o) => rectsOverlap(rect, o, 1))) continue;
+          let good = true;
+          const h = landHeight(map, p.x, p.z);
+          for (let i = 0; i <= 7 && good; i++) for (let j = 0; j <= 6 && good; j++) {
+            const t = { x: rect.minX + ((rect.maxX - rect.minX) * i) / 7, z: rect.minZ + ((rect.maxZ - rect.minZ) * j) / 6 };
+            const u = { x: t.x + (rect.minX + rect.maxX) * 0.0005, z: t.z };
+            good = Math.abs(landHeight(map, t.x, t.z) - h) < 0.02 && !onCampus(t, 3) && !blocked(t, 1.2) && (i === 0 || i === 7 || j === 0 || j === 6 || network.locate(u).kind === 'offroad');
+          }
+          if (good) out.push({ r, s, side, rect, c: { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 } });
+        }
+      }
+      return out;
+    };
+    const next = (kind: string, along: number, deep: number) => {
+      let best: ReturnType<typeof options>[number] | undefined;
+      let most = -1;
+      for (const o of options(along, deep)) {
+        const same = taken.filter((t) => t.kind === kind).map((t) => Math.hypot(t.p.x - o.c.x, t.p.z - o.c.z));
+        const any = taken.map((t) => Math.hypot(t.p.x - o.c.x, t.p.z - o.c.z));
+        const start = Math.hypot(spawn.x - o.c.x, spawn.z - o.c.z);
+        if (Math.min(...any, 999) < 45 || Math.min(...same, 999) < 110) continue;
+        // The first one is easy to find from the start; the others fill the gaps. Busy roads first.
+        const v = (same.length ? Math.min(...same, 260) : 400 - Math.abs(start - 110)) + (o.r.def.kind === 'residential' ? 0 : 50);
+        if (v > most) [most, best] = [v, o];
+      }
+      if (!best) return undefined;
+      taken.push({ p: best.c, kind });
+      reserved.splice(onGround++, 0, best.rect);
+      openMouth(best.r, best.s, along / 2, best.side);
+      groundAreas.push({ kind: 'asphalt_lot', ...best.rect });
+      const { r, s, side } = best;
+      const e = r.halfWidth + r.def.sidewalkWidth;
+      const out = scale(r.left, side);
+      const at = (u: number, v: number) => roadPoint(r, s + u, side * (e + v));
+      const facing: Facing = Math.abs(out.x) > 0.5 ? (out.x > 0 ? '-x' : '+x') : out.z > 0 ? '-z' : '+z';
+      const box = (u0: number, u1: number, v0: number, v1: number): Rect => {
+        const [p, q] = [at(u0, v0), at(u1, v1)];
+        return { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minZ: Math.min(p.z, q.z), maxZ: Math.max(p.z, q.z) };
+      };
+      return { at, out, facing, box, yaw: yawFromDir(scale(out, -1)) }; // yaw: towards the road
+    };
+    for (let i = 0; i < stations; i++) {
+      const g = next('fuel', FUEL_SITE.along, FUEL_SITE.deep);
+      if (!g) break;
+      const brand = (i + style0.length) % FUEL_BRANDS.length;
+      const b = FUEL_BRANDS[brand];
+      addProp({ kind: 'fuel_canopy', pos: g.at(0, FUEL_SITE.row), yaw: g.yaw, variant: brand });
+      const along = yawFromDir({ x: g.out.z, z: -g.out.x });
+      for (const u of FUEL_SITE.pumps) {
+        addBox('pole', g.at(u, FUEL_SITE.row), 1.9, 0.5, along);
+        services.push({ kind: 'fuel', pos: g.at(u, FUEL_SITE.row), yaw: g.yaw, name: b.name, nameJa: b.ja, price: b.price });
+      }
+      addProp({ kind: 'fuel_sign', pos: g.at(-FUEL_SITE.along / 2 + 1, 0.9), yaw: g.yaw, variant: brand });
+      addCircle('pole', g.at(-FUEL_SITE.along / 2 + 1, 0.9), 0.35);
+      addBuilding({ ...g.box(-6, 6, 15.4, 20.4), type: 'shop', floors: 1, height: 3.7, facing: g.facing, wallColor: '#f1f1ee', roofColor: '#8b8b88', roof: 'flat', signText: `${b.ja} ${b.name}`, signColor: b.colour });
+      addProp({ kind: 'vending_machine', pos: g.at(8, 16.4), yaw: g.yaw, variant: i % 3 });
+      addProp({ kind: 'phone_booth', pos: g.at(10.4, 16.6), yaw: g.yaw });
+    }
+    const names = style0 === 'town' ? ['AOZORA STATION', 'MINORI 24', 'HIKARI MART'] : ['HIKARI MART', 'AOZORA STATION', 'MINORI 24'];
+    for (let i = 0; i < stores; i++) {
+      const g = next('konbini', SHOP_SITE.along, SHOP_SITE.deep);
+      if (!g) break;
+      const [w, d] = [SHOP_SITE.width, SHOP_SITE.depth];
+      addBuilding({ ...g.box(-w / 2, w / 2, SHOP_SITE.deep - d - 0.4, SHOP_SITE.deep - 0.4), type: 'konbini', floors: 1, height: 4.6, facing: g.facing, wallColor: '#f4f4f1', roofColor: '#8b8b88', roof: 'flat', signText: names[i % 3] });
+      const right = g.at(1, 0).x - g.at(0, 0).x || g.at(1, 0).z - g.at(0, 0).z; // which way u runs along the axis
+      const doorAt = turned({ x: -1, z: 0 }, facingYaw(g.facing), { x: 0, z: 0 }); // the door's side of the store
+      const k = Math.sign((Math.abs(doorAt.x) > 0.5 ? doorAt.x : doorAt.z) * right); // +1: the door is where u is large
+      for (const [n, u] of [9.0, 10.1].entries()) addProp({ kind: 'vending_machine', pos: g.at(-k * u, 9.4), yaw: g.yaw, variant: (i + n) % 3 });
+      addProp({ kind: 'recycle_bin', pos: g.at(-k * 11.1, 9.4), yaw: g.yaw });
+      addProp({ kind: 'phone_booth', pos: g.at(k * 9.6, 9.6), yaw: g.yaw });
+      addProp({ kind: 'post_box', pos: g.at(k * 11.1, 9.4), yaw: g.yaw });
+      for (let n = 0; n <= 4; n++) { // parking bays, away from the door
+        const u = -k * (0.6 + n * 2.6);
+        lotMarkings.push({ a: g.at(u, 2.2), b: g.at(u, 7), width: 0.12, color: 'white' });
+      }
+    }
   }
 
   function nearestFacing(r: Rect, inner: Rect, b: Block): Facing {
@@ -924,20 +1072,6 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     let roof: 'gable' | 'flat' = 'flat';
     let signText: string | undefined;
     let signColor: string | undefined;
-    if (spec.type === 'konbini') {
-      // Spread the chains out: no two konbini within 120 m.
-      const c = { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 };
-      if (buildings.some((o) => o.type === 'konbini' && Math.hypot((o.minX + o.maxX) / 2 - c.x, (o.minZ + o.maxZ) / 2 - c.z) < 120)) return false;
-      // Paved forecourt between the store and the pavement.
-      const fc: Rect =
-        facing === '-z' ? { minX: rect.minX, maxX: rect.maxX, minZ: inner.minZ, maxZ: rect.minZ }
-        : facing === '+z' ? { minX: rect.minX, maxX: rect.maxX, minZ: rect.maxZ, maxZ: inner.maxZ }
-        : facing === '-x' ? { minX: inner.minX, maxX: rect.minX, minZ: rect.minZ, maxZ: rect.maxZ }
-        : { minX: rect.maxX, maxX: inner.maxX, minZ: rect.minZ, maxZ: rect.maxZ };
-      groundAreas.push({ kind: 'asphalt_lot', ...fc });
-      addBuilding({ ...rect, type: 'konbini', floors: 1, height: 4.6, facing, wallColor: '#f4f4f1', roofColor: '#8b8b88', roof: 'flat', signText: konbiniBrands[--konbiniBudget] });
-      return true;
-    }
     if (spec.special === 'bank' || spec.special === 'hospital') {
       // Keep the branches apart: no two of the same landmark within 100 m.
       const c = { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 };
@@ -1049,9 +1183,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     const u0 = end ? hi - 0.7 : lo + 0.7;
     const step = end ? -1.08 : 1.08;
     let want = 0;
-    if (type === 'konbini') want = 2;
-    else if (type === 'shop') want = dress.chance(0.45) ? (dress.chance(0.4) ? 2 : 1) : 0;
-    else if (type === 'house' || type === 'apartment') want = dress.chance(type === 'house' ? 0.12 : 0.2) ? 1 : 0;
+    if (type === 'shop') want = dress.chance(0.7) ? (dress.chance(0.4) ? 2 : 1) : 0;
+    else if (type === 'house' || type === 'apartment') want = dress.chance(type === 'house' ? 0.16 : 0.4) ? 1 : 0;
     for (let i = 0; i < want; i++) {
       const p = at(u0 + step * i, 0.48);
       if (!free(p, 0.32)) break;
@@ -1062,7 +1195,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       if (free(p, 0.25)) addProp({ kind: 'recycle_bin', pos: p, yaw });
     }
     // 公衆電話: a green-and-grey public phone booth by some shops and every konbini.
-    if (phoneBudget > 0 && (type === 'konbini' || (type === 'shop' && dress.chance(0.16)))) {
+    if (phoneBudget > 0 && type === 'shop' && dress.chance(0.2)) {
       const p = at(end ? lo + 1.6 : hi - 1.6, 0.9);
       if (free(p, 0.6)) {
         addProp({ kind: 'phone_booth', pos: p, yaw });

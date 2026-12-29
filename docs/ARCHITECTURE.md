@@ -44,6 +44,14 @@ The loops are joined by single tracks (`railLinks` in the map; no train is timet
 break when hit fast, and give way from inside. A crossing closes before the train by time, not by distance, and opens when the last
 car has passed. Vehicles and people treat a closed crossing like a red light.
 
+**Petrol, shops and money.** `world/services.ts` holds the brands, the prices and the plan of a store (model and collisions both come from it).
+`placeServices()` in `world/layout.ts` finds level plots beside straight roads, away from junctions and level crossings, and exports `services`
+(pump, till, machine, phone) and `entrances` (ramps at the kerb; crossing the pavement there is no offence). `Drive::fuelStep()` empties and fills the tank,
+`Drive::service()` says what the player can use, `Game::menuShop()` takes the money. Lessons and bicycles need no petrol.
+
+**Weather and hours.** `Drive::skyStep()` changes them from the seed of the drive, so the same seed gives the same day; clouds come before rain, and
+rain before a storm. The road gets wet or dry within 40 seconds. `Gfx::drift()` lets rain, mist and wet roads come and go little by little and makes the lightning.
+
 **Fatal accidents.** `Drive::death` says how: by a train, struck on foot at 30 km/h or more, or in a crash of 70 km/h in a car or 45 km/h on two
 wheels. Any slower crash only damages the vehicle. `Game::drawDeath()` and `Sound::fatal()` show it, and the drive starts again.
 

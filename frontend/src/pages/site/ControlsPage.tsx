@@ -122,7 +122,7 @@ export function ControlsPage() {
   ];
   const other: Row[] = [
     ['M', t('Open the big map: where you are and everything around (E / Q zoom)', '大きな地図を開く：現在地とまわりのようす（E / Qで拡大・縮小）')],
-    ['T · Y', t('Time of day / weather (free practice)', '時間帯 / 天気の切替（自由練習）')],
+    ['T · Y', t('Time of day / weather (free drive)', '時間帯 / 天気の切替（自由練習）')],
     ['J', t('Take or give up a job', '仕事を受ける・やめる')],
     ['F12', t('Take a picture (Pictures › MICHI)', '写真をとる（ピクチャ › MICHI）')],
     ['R', t('Put the vehicle back on the nearest lane (after a crash or getting stuck)', '近くの車線に戻す（事故・立ち往生のとき）')],

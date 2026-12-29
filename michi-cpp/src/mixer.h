@@ -117,8 +117,8 @@ struct Mixer {
   Engine own, near[3];
   std::vector<Tone> tones, fresh;
   double now = 0;
-  Smooth gMaster, gOwn, gRoad, gScrub, gScreech, gTraffic, gRain, gMurmur, gHorn, gMotor, gStart, gSqueal, gn[3], pn[3];
-  Filter fRoad, fScrub, fScreech, fTraffic, fRain, fMurmur, fHorn, fOwn, fExtL, fExtR;
+  Smooth gMaster, gOwn, gRoad, gScrub, gScreech, gTraffic, gRain, gWind, gMurmur, gHorn, gMotor, gStart, gSqueal, gn[3], pn[3];
+  Filter fRoad, fScrub, fScreech, fTraffic, fRain, fWind, fMurmur, fHorn, fOwn, fExtL, fExtR;
   float phMotor = 0, phStart = 0, phA = 0, phB = 0, phSq = 0;
   double startAt = -9, nextCuckoo = 0, nextPiyo = 0, nextStep = 0, nextBell = 0;
   bool lastOn = false, petrol = true;
@@ -247,7 +247,7 @@ struct Mixer {
     }
     theme();
     lastBlink = live.blink;
-    fRoad.set(500, .7f, rate), fScrub.set(850, 1.2f, rate), fScreech.set(1500, 7, rate), fTraffic.set(380, 1, rate), fRain.set(1800, .5f, rate);
+    fRoad.set(500, .7f, rate), fScrub.set(850, 1.2f, rate), fScreech.set(1500, 7, rate), fTraffic.set(380, 1, rate), fRain.set(1800, .5f, rate), fWind.set(330, 2.2f, rate);
     fMurmur.set(550 + std::sin((float)now * 2.3f) * 120 + std::sin((float)now * 5.1f) * 80, 3, rate);
     fTrain.set(220, .8f, rate), fSiren.set(1100, .7f, rate);
     fHorn.set(live.horn == 2 ? 1300 : 900, .8f, rate);
@@ -271,7 +271,10 @@ struct Mixer {
       fRoad.run(z), s += fRoad.bp * fRoad.q * gRoad.to(eng * std::min(1.f, q.kmh / 110) * .35f, slow);
       fScrub.run(z), s += fScrub.bp * fScrub.q * gScrub.to(fx * (q.brake > .15f && q.kmh > 8 ? q.brake * std::min(1.f, q.kmh / 60) * .12f : 0), k);
       fScreech.run(z), s += fScreech.bp * fScreech.q * gScreech.to(fx * (q.grip > .97f && q.kmh > 10 ? .5f : 0), k);
-      fRain.run(z), s += fRain.h * gRain.to(fx * (q.rain ? (q.inCar ? .10f : .06f) : 0), slow);
+      fRain.run(z), s += fRain.h * gRain.to(fx * q.rain * (q.inCar ? .10f : .06f), slow);
+      if (gWind.v > 1e-4f || q.wind > 0) { // gusts
+        fWind.run(z), s += fWind.bp * gWind.to(fx * q.wind * (q.inCar ? .16f : .3f) * (.55f + .45f * std::sin((float)std::fmod(now * .9, 6.2832)) * std::sin((float)std::fmod(now * .37, 6.2832))), slow);
+      }
       phSq += TAU * 3600 / rate;
       if (phSq > TAU) phSq -= TAU;
       s += std::sin(phSq) * gSqueal.to(fx * (q.brake > .25f && q.kmh > 1 && q.kmh < 9 ? .006f : 0), slow);

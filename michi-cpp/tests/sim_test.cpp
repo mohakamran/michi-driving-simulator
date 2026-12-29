@@ -1,3 +1,4 @@
+#include <set>
 // Checks the rules without graphics: build with tests/run.sh
 #include "../src/sim/research.h"
 #include "../src/sim/wheel.h"
@@ -143,6 +144,146 @@ static void buttons(Map &m, const char *name) {
     break;
   }
   printf("%s: %d crossings with a button, %d get green sooner, %.0f s on average\n", name, tried, sooner, tried ? saved / tried : 0);
+}
+
+/** Weather and hours that go on by themselves: every kind comes, one after another, and the same seed gives the same day. */
+static void skies(Map &m) {
+  Drive a, b;
+  Setup s;
+  s.traffic = s.people = 0, s.change = 3, s.seed = 5;
+  a.init(m, s), b.init(m, s);
+  int seen[6] = {1}, hours[5] = {0, 1}, changes = 0;
+  double grip = a.friction();
+  for (int i = 0; i < 120 * 60 * 90; i++) {
+    const int w = a.set.weather, h = a.set.time;
+    a.skyStep(1.0 / 120), b.skyStep(1.0 / 120);
+    const int v = a.set.weather;
+    seen[v]++, hours[a.set.time]++;
+    if (std::abs(a.friction() - grip) >= .002) CHECK(false, "the road changes its grip at once: %.3f to %.3f", grip, a.friction());
+    grip = a.friction();
+    if (v != w) changes++;
+    if (v != w) CHECK( w == 4 || v == 4 || (rainy(v) && rainy(w)), "the weather jumps from %d to %d", w, v);
+    if (a.set.time != h) CHECK( a.set.time == (h + 1) % 5, "the clock jumps");
+    if (i % 1200 == 0) CHECK(v == b.set.weather && a.set.time == b.set.time, "the same seed, the same day");
+    if (bad > 20) return;
+  }
+  for (int i = 0; i < 6; i++) CHECK(seen[i] > 1, "weather %d never came", i);
+  for (int i = 0; i < 5; i++) CHECK(hours[i] > 1, "hour %d never came", i);
+  s.change = 0, a.init(m, s);
+  for (int i = 0; i < 120 * 900; i++) a.skyStep(1.0 / 120);
+  CHECK(!a.set.weather && a.set.time == 1, "nothing changes when you do not want it");
+  s.weather = 5, a.init(m, s), a.car.vx = 14, a.keys.up = true; // a storm pushes, but the car stays yours
+  const Vec2 p = a.car.pos, l = leftOfYaw(a.car.yaw);
+  for (int i = 0; i < 240; i++) a.step();
+  const double off = std::abs(dot(a.car.pos - p, l));
+  CHECK(off < 1 && a.dark(), "the storm blew the car %.2f m aside", off);
+  printf("%d changes of weather in 90 minutes, a gust moves the car %.2f m\n", changes, off);
+}
+
+/** Petrol, shops and the money for them. */
+static void services(Map &m, const char *name) {
+  int n[4] = {};
+  for (auto &v : m.services) n[v.kind]++;
+  CHECK(n[Service::Fuel] >= 4 && n[Service::Konbini] >= 2 && n[Service::Vending] >= 10 && n[Service::Phone] >= 3, "%s: %d pumps, %d stores, %d machines, %d phones", name, n[0], n[1], n[2], n[3]);
+  auto free = [&](const Shape &s) { Contact c; bool ok = true; m.obstacles.query(s.c, 4, [&](const Obstacle &o) { ok &= !(o.at(m.land(s.c)) && collide(s, o.shape, c)); }); return ok; };
+  Setup s;
+  s.traffic = s.people = 0;
+  auto fresh = [&](const char *vehicle, double full) {
+    auto d = std::make_unique<Drive>();
+    s.vehicle = vehicle, d->useFuel = true, d->fuel = full;
+    d->init(m, s);
+    return d;
+  };
+  auto hold = [](Drive &d, double sec) { for (int i = 0; i < sec * 120; i++) d.step(); };
+  int stations = 0;
+  for (auto &e : m.entrances) { // drive in from the road, past the pumps
+    const Service *pump = m.service(e.c, Service::Fuel, 16);
+    if (!pump) continue;
+    stations++;
+    auto d = fresh("compact-rhd", .4);
+    int fined = 0;
+    d->onPenalty = [&](const Penalty &p) { fined++, printf("  %s: %s\n", name, p.detail.en.c_str()); };
+    d->watch = [&](const Event &q) { if (q.type == "collision") printf("  %s: hit %s at %.1f\n", name, q.t("what").c_str(), q.g("impact")); };
+    const double u = -e.half + 1.6, yaw = std::atan2(e.out.x, e.out.z);
+    d->car.pos = e.c + e.along * u - e.out * 1.5, d->car.yaw = yaw, d->car.vx = 4;
+    d->keys.up = true;
+    for (int i = 0; i < 120 * 4 && dot(d->car.pos - e.c, e.out) < e.deep + 3; i++) d->car.vx = std::max(d->car.vx, 3.), d->step();
+    CHECK(!fined && d->collisions == 0 && dot(d->car.pos - e.c, e.out) >= e.deep + 3, "%s: into the station at %.0f %.0f: %d fines, %d hits, %.1f m in", name, d->car.pos.x, d->car.pos.z, fined, d->collisions, dot(d->car.pos - e.c, e.out));
+    const double row = dot(pump->p - e.c, e.out);
+    for (double side : {-1.95, 1.95})
+      for (double a = -e.half + 1; a < e.half - 2; a += 1) CHECK(free({false, e.c + e.along * a + e.out * (row + side), 2, .85, std::atan2(e.along.x, e.along.z)}), "%s: something beside the pumps at %.1f %.1f", name, (e.c + e.along * a).x, (e.c + e.along * a).z);
+  }
+  CHECK(stations >= 2, "%s: %d stations", name, stations);
+  for (auto &z : m.stores) { // on foot from outside to the till, a circle of 0.32 m
+    const Service *till = nullptr;
+    for (auto &v : m.services) if (v.kind == Service::Konbini && v.p.x > z[0] && v.p.x < z[1] && v.p.z > z[2] && v.p.z < z[3]) till = &v;
+    CHECK(till, "%s: a store without a till", name);
+    if (!till) continue;
+    std::vector<Vec2> way = {till->p};
+    std::set<std::pair<int, int>> seen = {{0, 0}};
+    bool out = false;
+    for (size_t i = 0; i < way.size() && !out && i < 9000; i++) {
+      const Vec2 at = way[i];
+      out = !m.inStore(at);
+      for (auto [a, b] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+        Vec2 q = at + Vec2{a * .2, b * .2};
+        if (Shape c; seen.insert({(int)std::lround((q.x - till->p.x) * 5), (int)std::lround((q.z - till->p.z) * 5)}).second && (c.circle = true, c.c = q, c.r = .32, free(c))) way.push_back(q);
+      }
+    }
+    CHECK(out, "%s: no way from the till at %.0f %.0f to the street", name, till->p.x, till->p.z);
+  }
+  { // it empties, tells you in time, and ends the drive only when the car stands
+    auto d = fresh("compact-rhd", .152);
+    std::vector<std::string> told;
+    d->watch = [&](const Event &e) { if (e.type.rfind("fuel", 0) == 0) told.push_back(e.type); };
+    const double was = d->fuel;
+    d->car.odometer += 1000, d->step();
+    CHECK(std::abs(was - d->fuel - d->tank / 20) < .02 && d->lowFuel() && told.size() == 1, "%s: a kilometre takes %.2f of %.0f litres", name, was - d->fuel, d->tank);
+    d->car.odometer += 1000, d->step();
+    CHECK(d->fuel > 0 && !d->ended(), "%s: %.2f litres left after two kilometres", name, d->fuel);
+    d->car.odometer += 1600, d->step();
+    CHECK(d->fuel == 0 && told.back() == "fuel_empty" && !d->engineOn(), "%s: empty", name);
+    hold(*d, 3);
+    CHECK(d->dry && d->ended(), "%s: out of fuel ends the drive", name);
+  }
+  { // the pump
+    const Service *pump = m.service(m.spawn, Service::Fuel);
+    auto d = fresh("compact-rhd", .3);
+    Say why;
+    CHECK(!d->canFill(*pump, why) && !why.en.empty(), "%s: the car is far away", name);
+    const Map::Mouth *e = nullptr;
+    for (auto &q : m.entrances) if (!e || dist(q.c, pump->p) < dist(e->c, pump->p)) e = &q;
+    d->car.pos = pump->p - e->out * 1.95, d->car.yaw = std::atan2(e->along.x, e->along.z), d->car.vx = 0;
+    CHECK(d->canFill(*pump, why), "%s: beside the pump: %s", name, why.en.c_str());
+    d->walking = true, d->walker.pos = pump->p + e->out * 1.4;
+    CHECK(d->service() == pump, "%s: the pump is in reach on foot", name);
+    const double was = d->fuel;
+    d->fill(5), hold(*d, 1);
+    CHECK(d->fuel > was && d->fuel < was + 5 && d->toFill > 0, "%s: it takes a moment", name);
+    d->walker.pos = d->car.pos + leftOfYaw(d->car.yaw) * 1.4;
+    CHECK(d->getIn() && d->walking, "%s: not away with the hose", name);
+    hold(*d, 4);
+    CHECK(std::abs(d->fuel - was - 5) < .01, "%s: five litres are five litres: %.2f", name, d->fuel - was);
+    d->fill(500), hold(*d, 16);
+    CHECK(std::abs(d->fuel - d->tank) < .01 && !d->canFill(*pump, why), "%s: never more than full: %.1f", name, d->fuel);
+    d->keys = {}, d->fuel = 0, d->walking = false, hold(*d, 4);
+    CHECK(!d->dry, "%s: beside a pump an empty tank is no end", name);
+  }
+  { // bicycles and lessons need none; a scooter does
+    auto b = fresh("bicycle", .1), k = fresh("scooter", .1);
+    b->car.odometer += 9000, k->car.odometer += 100, b->step(), k->step();
+    CHECK(!b->needsFuel() && b->fuel > 0 && !b->ended() && k->needsFuel() && k->tank == 5, "%s: bicycle needs %d left %.2f ended %d, scooter needs %d tank %.1f", name, b->needsFuel(), b->fuel, b->ended(), k->needsFuel(), k->tank);
+  }
+  { // money for each clean kilometre, more while fresh
+    auto d = fresh("compact-rhd", 1);
+    int yen = 0;
+    d->jobs = true;
+    d->onPay = [&](int y, const Say &, bool work) { yen += work ? 0 : y; };
+    d->car.vx = 8, d->car.odometer += 1001, hold(*d, .1);
+    const int plain = yen;
+    d->eat(1), d->car.odometer += 1001, hold(*d, .1);
+    printf("%s: %d yen for a kilometre, %d while fresh; petrol for it costs %.0f\n", name, plain, yen - plain, d->tank / 20 * 170);
+  }
 }
 
 /** Research data: every line complete, values in range, the files readable. */
@@ -756,7 +897,7 @@ static void street(Map &m) {
     auto d = fresh(0);
     d->jobs = true;
     int money = 0;
-    d->onPay = [&](int y, const Say &) { money += y; };
+    d->onPay = [&](int y, const Say &, bool) { money += y; };
     for (int i = 0; i < 120 * 30 && d->job.stage == Job::None; i++) d->step();
     CHECK(d->job.stage == Job::Offer && d->job.pay > 500, "a job is offered");
     CHECK(d->jobKey(), "take it");
@@ -967,7 +1108,7 @@ int main(int argc, char **argv) {
   m.load(slurp("assets/data/map.json"));
   auto L = loadLessons(m);
   Rng r(3);
-  if (!*only || !strcmp(only, "school")) wheels(), school(m), heights(m, "school"), arrows(m, "school"), trains(m, "school"), bars(m, "school"), buttons(m, "school"), research(m, "school");
+  if (!*only || !strcmp(only, "school")) wheels(), school(m), heights(m, "school"), arrows(m, "school"), trains(m, "school"), bars(m, "school"), buttons(m, "school"), services(m, "school"), skies(m), research(m, "school");
   // The public roads
   for (const char *name : {"town", "country", "city"}) {
     if (*only && strcmp(only, name)) continue;
@@ -991,7 +1132,7 @@ int main(int argc, char **argv) {
     CHECK(!blocked && !astray, "%s: %d places blocked, %d off the road", name, blocked, astray);
     busy(m, name);
     law(m, name, false);
-    scrambles(m, name), heights(m, name), arrows(m, name), trains(m, name), parking(m, name), deaths(m, name), bars(m, name), buttons(m, name), research(m, name);
+    scrambles(m, name), heights(m, name), arrows(m, name), trains(m, name), parking(m, name), deaths(m, name), bars(m, name), buttons(m, name), services(m, name), research(m, name);
     brakes(m);
     int n = 0;
     for (auto &l : L) {

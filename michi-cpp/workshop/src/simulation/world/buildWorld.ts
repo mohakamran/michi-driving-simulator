@@ -1,3 +1,5 @@
+import { RAMP, FUEL_BRANDS, FUEL_SITE, facingYaw, konbiniDoor, konbiniPlan } from './services';
+import { fuelSignTexture, pumpTexture, shelfTexture } from './textures';
 import { allRails } from './railway';
 import { buildFlyover } from './flyover';
 import { animalSign, bigScreen, buildMountains, buildRailway, citySkyline, greenhouse, scarecrow, skyTower, tunnelHill } from './mapProps';
@@ -416,6 +418,17 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
           root.add(b);
         }
         break;
+      case 'fuel_canopy':
+      case 'fuel_sign':
+        for (const p of props) {
+          const b = kind === 'fuel_sign' ? buildFuelSign(p) : buildFuelCanopy(p, opts.shadows);
+          b.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+            if (m?.emissiveMap || m?.name === 'lamp') nightMats.push([m, m.emissiveIntensity, 1.5]);
+          });
+          root.add(b);
+        }
+        break;
       case 'footbridge':
         for (const p of props) root.add(buildFootbridge(p));
         break;
@@ -584,6 +597,29 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   pools.visible = false;
   pools.renderOrder = 2;
   root.add(pools);
+
+  // Kerb ramps at the entrances of stations and stores
+  if (layout.entrances.length) {
+    const rubber = track(std({ color: '#3a3d40', roughness: 0.9, side: THREE.DoubleSide }));
+    const yellow = track(std({ color: '#d9b32a', roughness: 0.8, side: THREE.DoubleSide }));
+    const [black, bright]: number[][] = [[], []];
+    for (const e of layout.entrances) {
+      const n = Math.max(2, Math.round((e.half * 2) / 0.6));
+      const P = (u: number, v: number, y: number) => [e.c.x + e.along.x * u - e.out.x * v, y, e.c.z + e.along.z * u - e.out.z * v];
+      for (let i = 0; i < n; i++) {
+        const [u0, u1] = [-e.half + (2 * e.half * i) / n, -e.half + (2 * e.half * (i + 1)) / n - 0.015];
+        const [a, b, c, d] = [P(u0, 0, CURB_HEIGHT + 0.004), P(u1, 0, CURB_HEIGHT + 0.004), P(u1, RAMP, 0.008), P(u0, RAMP, 0.008)];
+        const up = (b[0] - a[0]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[0] - a[0]) < 0;
+        (i % 5 === 2 ? bright : black).push(...(up ? [a, b, c, a, c, d] : [a, c, b, a, d, c]).flat());
+      }
+    }
+    for (const [list, m] of [[black, rubber], [bright, yellow]] as const) {
+      const geo = track(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+      geo.computeVertexNormals();
+      root.add(new THREE.Mesh(geo, m));
+    }
+  }
 
   // ── Driving-school course elements ─────────────────────────────────────
   for (const r of allRails(town.map)) root.add(buildRailway(town.map, r, net, opts.shadows));
@@ -1275,6 +1311,62 @@ function buildKonbiniPoleSign(p: Prop): THREE.Group {
   return g;
 }
 
+/** 給油所: the roof on its two rows of posts, the islands and the pumps. Local X runs along the road, +Z towards it. */
+function buildFuelCanopy(p: Prop, shadows: boolean): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
+  g.rotation.y = p.yaw;
+  const b = FUEL_BRANDS[p.variant ?? 0];
+  const white = std({ color: '#f2f2ef', roughness: 0.5 });
+  const colour = std({ color: b.colour, roughness: 0.45 });
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material | THREE.Material[], cast = true) => {
+    const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    q.position.set(x, y, z);
+    q.castShadow = cast && shadows;
+    q.receiveShadow = shadows;
+    g.add(q);
+  };
+  box(0, 5.05, 0, 18, 0.5, 11, white);
+  for (const z of [-5.52, 5.52]) box(0, 5.05, z, 18.1, 0.56, 0.06, colour, false);
+  for (const x of [-9.02, 9.02]) box(x, 5.05, 0, 0.06, 0.56, 11.1, colour, false);
+  const lamp = std({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.7 });
+  lamp.name = 'lamp';
+  for (const x of [-6, 0, 6]) for (const z of [-3.4, 3.4]) box(x, 4.78, z, 1.3, 0.05, 0.5, lamp, false);
+  const face = std({ map: pumpTexture(p.variant ?? 0), emissive: '#ffffff', emissiveMap: pumpTexture(p.variant ?? 0), emissiveIntensity: 0.18, roughness: 0.4 });
+  const dark = std({ color: '#23272b', roughness: 0.7 });
+  for (const x of FUEL_SITE.pumps) {
+    box(x, 0.07, 0, 3.8, 0.16, 1, std({ color: '#b9bab6', roughness: 0.9 }), false);
+    for (const o of [-1.55, 1.55]) box(x + o, 2.45, 0, 0.3, 4.8, 0.3, white);
+    box(x, 1.05, 0, 1.0, 1.8, 0.56, [colour, colour, white, white, face, face]);
+    for (const z of [-0.32, 0.32]) for (const [n, c] of ['#d8322a', '#e8c21a', '#2f8f4a'].entries()) { // red regular, yellow high-octane, green diesel
+      box(x + 0.62, 1.15, z * 0.55 + (n - 1) * 0.0, 0.1, 0.1, 0.1, dark, false);
+      box(x - 0.28 + n * 0.28, 0.62, z, 0.09, 0.26, 0.1, std({ color: c, roughness: 0.5 }), false);
+    }
+    // Hoses hang in a loop from the top of the pump.
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x + 0.5, 1.75, 0), new THREE.Vector3(x + 0.86, 1.5, 0), new THREE.Vector3(x + 0.8, 0.55, 0.1), new THREE.Vector3(x + 0.55, 0.95, 0.3)]);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.028, 6), dark);
+    g.add(hose);
+  }
+  return g;
+}
+
+/** The tall sign at the entrance with the brand and today's prices. */
+function buildFuelSign(p: Prop): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(p.pos.x, CURB_HEIGHT, p.pos.z);
+  g.rotation.y = p.yaw + Math.PI / 2; // it faces the traffic, along the road
+  const tex = fuelSignTexture(p.variant ?? 0);
+  const face = std({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.4 });
+  const edge = std({ color: FUEL_BRANDS[p.variant ?? 0].colour });
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.6, 0.3), std({ color: '#d9d9d6' }));
+  pole.position.y = 3.3;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.6, 0.36), [edge, edge, edge, edge, face, face]);
+  board.position.y = 4.9;
+  g.add(pole, board);
+  g.traverse((o) => (o.castShadow = true));
+  return g;
+}
+
 function buildKonbini(
   b: {
     minX: number;
@@ -1295,20 +1387,56 @@ function buildKonbini(
   const d = sideways ? b.maxX - b.minX : b.maxZ - b.minZ;
   const h = b.height;
   g.position.set((b.minX + b.maxX) / 2, CURB_HEIGHT, (b.minZ + b.maxZ) / 2);
-  g.rotation.y = b.facing === '-z' ? 0 : b.facing === '+z' ? Math.PI : b.facing === '-x' ? Math.PI / 2 : -Math.PI / 2;
+  g.rotation.y = facingYaw(b.facing);
   const white = std({ color: '#f3f3f0' });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), white);
-  body.position.y = h / 2;
-  body.castShadow = shadows;
-  body.receiveShadow = shadows;
-  g.add(body);
-  const front = new THREE.Mesh(
-    new THREE.PlaneGeometry(w - 1, 2.9),
-    std({ map: konbiniFrontTexture(brand.name), emissive: '#ffffff', emissiveMap: konbiniFrontTexture(brand.name), emissiveIntensity: 0.35, roughness: 0.2 }),
-  );
-  front.position.set(0, 1.5, -d / 2 - 0.02);
-  front.rotation.y = Math.PI;
-  g.add(front);
+  // Open inside (店内): walls round a sales floor with a till, shelves and fridges, and a door that stands open.
+  const box = (x: number, y: number, z: number, bw: number, bh: number, bd: number, m: THREE.Material | THREE.Material[], cast = false) => {
+    const q = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+    q.position.set(x, y, z);
+    q.castShadow = cast && shadows;
+    q.receiveShadow = shadows;
+    g.add(q);
+    return q;
+  };
+  const goods = std({ map: shelfTexture(brand.name.length), emissive: '#ffffff', emissiveMap: shelfTexture(brand.name.length), emissiveIntensity: 0.3, roughness: 0.6 });
+  const cold = std({ map: shelfTexture(brand.name.length + 9, true), emissive: '#ffffff', emissiveMap: shelfTexture(brand.name.length + 9, true), emissiveIntensity: 0.45, roughness: 0.25 });
+  const grey = std({ color: '#c9ccce', roughness: 0.6 });
+  for (const q of konbiniPlan(w, d)) {
+    const [bw, bd] = [q.hx * 2, q.hz * 2];
+    if (q.kind === 'wall') box(q.x, q.h / 2, q.z, bw, q.h, bd, white, true);
+    else if (q.kind === 'shelf') box(q.x, q.h / 2, q.z, bw, q.h, bd, [goods, goods, white, white, goods, goods]);
+    else if (q.kind === 'fridge') box(q.x, q.h / 2, q.z, bw, q.h, bd, [grey, grey, white, grey, cold, cold]);
+    else {
+      box(q.x, q.h / 2, q.z, bw, q.h, bd, std({ color: brand.primary, roughness: 0.5 }));
+      box(q.x, q.h + 0.02, q.z, bw + 0.08, 0.05, bd + 0.08, white);
+      for (const o of [-1.1, 0.7]) box(q.x, q.h + 0.22, q.z + o, 0.34, 0.34, 0.42, std({ color: '#2c3138', roughness: 0.4 })), box(q.x + 0.18, q.h + 0.27, q.z + o, 0.02, 0.2, 0.3, cold);
+      box(-w / 2 + 0.42, 1.6, q.z, 0.3, 1.3, bd, [goods, goods, white, white, goods, goods]); // cigarettes and coffee behind the till
+    }
+  }
+  box(0, (h + 3.1) / 2, 0, w, h - 3.1, d, white, true); // ceiling and roof
+  box(0, 0.012, 0, w - 0.3, 0.03, d - 0.3, std({ color: '#dcdcd6', roughness: 0.35 }));
+  const lit = std({ color: '#f4f4f0', emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 0.8 }); // the room is bright by itself
+  box(0, 3.095, 0, w - 0.5, 0.02, d - 0.5, lit);
+  for (const q of konbiniPlan(w, d)) if (q.kind === 'wall') box(q.x - Math.sign(Math.round(q.x * 10 / w)) * (q.hx < 0.2 ? 0.13 : 0), 1.55, q.z - Math.sign(q.z) * (q.hz < 0.2 ? 0.13 : 0), q.hx < 0.2 ? 0.02 : q.hx * 2 - 0.02, 3.06, q.hz < 0.2 ? 0.02 : q.hz * 2 - 0.3, lit);
+  const tube = std({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.1 });
+  for (let x = -w / 2 + 2.5; x < w / 2 - 1; x += 2.8) box(x, 3.08, 0, 0.3, 0.05, d - 2.4, tube);
+  // The shop front on both sides of the door: the picture goes on from one pane to the other.
+  const door = konbiniDoor(w);
+  const paneMat = std({ map: konbiniFrontTexture(brand.name), emissive: '#ffffff', emissiveMap: konbiniFrontTexture(brand.name), emissiveIntensity: 0.35, roughness: 0.2 });
+  const half = (w - 1) / 2;
+  for (const [x0, x1] of [[-half, door.x - door.w / 2], [door.x + door.w / 2, half]]) {
+    const geo = new THREE.PlaneGeometry(x1 - x0, 2.9);
+    const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) {
+      const x = uv.getX(i) ? x0 : x1; // seen from the street, left and right change places
+      uv.setX(i, 0.5 - x / (w - 1));
+    }
+    const pane = new THREE.Mesh(geo, paneMat);
+    pane.position.set((x0 + x1) / 2, 1.5, -d / 2 - 0.02);
+    pane.rotation.y = Math.PI;
+    g.add(pane);
+  }
+  for (const o of [-1, 1]) box(door.x + (o * door.w) / 2, 1.5, -d / 2 - 0.02, 0.08, 3, 0.12, grey);
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(w, 1.3),
     std({ map: konbiniSignTexture(brand.name), emissive: '#ffffff', emissiveMap: konbiniSignTexture(brand.name), emissiveIntensity: 0.3 }),

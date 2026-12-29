@@ -29,6 +29,8 @@ void Drive::init(Map &m, const Setup &s) {
     }
   car.manual = s.manual && (par.kind == Kind::Car || par.kind == Kind::Motorcycle);
   car.mt = l && l->predrive ? 0 : 1;
+  tank = par.kind == Kind::Car ? par.mass < 1000 ? 27 : 40 : par.kind == Kind::Motorcycle ? 15 : 5;
+  fuel = std::clamp(fuel, 0.0, 1.0) * tank; // init() is given the part of the tank that is full
   car.height = m.groundHeight(car.pos);
   prev = {car.pos.x, car.pos.z, car.yaw};
   prevHeight = car.height;
@@ -70,15 +72,41 @@ void Drive::init(Map &m, const Setup &s) {
     } else course.start();
   }
   loc = m.locateAny(car.pos);
-  jobRng = Rng(s.seed * 31 + 5);
+  jobRng = Rng(s.seed * 31 + 5), skyRng = Rng(s.seed * 17 + 3);
+  skyAt = 80 + 60 * skyRng.next(), hourAt = 240, gripT = 99;
   police.init(m, !l && m.j["map"]["kind"].str() != "school", prev, car.height);
   works();
 }
+static double gripOf(int w, double k) { return w == 1 ? 0.8 - 0.16 * k : w == 5 ? 0.62 - 0.06 * k : w == 3 ? 0.48 - 0.2 * k : 1; }
 double Drive::friction() const {
-  double k = set.intensity;
-  return set.weather == 1 ? 0.8 - 0.16 * k : set.weather == 3 ? 0.48 - 0.2 * k : 1;
+  const double now = gripOf(set.weather, set.intensity);
+  return gripT > 40 ? now : gripWas + (now - gripWas) * gripT / 40; // a road gets wet, or dries, little by little
 }
-bool Drive::dark() const { return set.time == 4 || (set.time == 3 && set.darkness >= 0.4) || set.weather == 2 || (set.weather && set.intensity >= 0.6); }
+bool Drive::dark() const { return set.time == 4 || (set.time == 3 && set.darkness >= 0.4) || set.weather == 2 || set.weather == 5 || (!fair(set.weather) && set.intensity >= 0.6); }
+void Drive::skyStep(double dt) {
+  gripT += dt;
+  if (set.weather == 5 && !walking && car.speed() > 3) // gusts push from the side
+    car.vy += (0.55 * std::sin(time * 0.9) + 0.5 * std::sin(time * 2.3 + 1)) * (par.kind == Kind::Car ? 0.5 : 0.7) * dt;
+  if (set.lesson || !set.change || ended()) return;
+  const int w = set.weather, h = set.time;
+  if (set.change & 1 && (skyAt -= dt) <= 0) {
+    const double r = skyRng.next();
+    skyAt = 90 + 130 * skyRng.next();
+    set.weather = w == 0 ? 4 : w == 4 ? r < .42 ? 0 : r < .80 ? 1 : r < .90 ? 2 : 3 : w == 1 ? r < .45 ? 5 : 4 : w == 5 ? 1 : 4;
+  }
+  if (set.change & 2 && (hourAt -= dt) <= 0) set.time = (h + 1) % 5, hourAt = 300;
+  if (w == set.weather && h == set.time) return;
+  if (w != set.weather) gripWas = gripT > 40 ? gripOf(w, set.intensity) : gripWas + (gripOf(w, set.intensity) - gripWas) * gripT / 40, gripT = 0;
+  traffic.weather = set.weather;
+  darkT = -14; // time to reach for the switch
+  if (onEvent) onEvent("sky");
+  if (watch) watch(Event("sky_change").num("time", set.time).num("weather", set.weather));
+  if (!note) return;
+  static const Say SKY[6] = {{"晴れてきました", "The sun comes out"}, {"雨が降ってきました。路面がすべります。速度を落としましょう", "It starts to rain. The road gets slippery: slow down"}, {"霧が出てきました。ライトをつけ、車間をあけましょう", "Fog is coming up. Lights on, and keep your distance"}, {"雪が降ってきました。ゆっくり走りましょう", "It starts to snow. Drive slowly and brake early"}, {"雲が出てきました", "Clouds are coming up"}, {"嵐です。強い風と雷に注意し、ライトをつけましょう", "A storm: strong wind and lightning. Lights on, and slow down"}};
+  static const Say HOUR[5] = {{"朝になりました", "It is morning"}, {"お昼です", "It is midday"}, {"午後になりました", "It is afternoon"}, {"日が暮れてきました。ライトをつけましょう", "The sun goes down. Switch your lights on"}, {"夜になりました。ライトをつけましょう", "It is night. Switch your lights on"}};
+  if (w != set.weather) note({SKY[set.weather], fair(set.weather) ? 0 : 2, !fair(set.weather)});
+  if (h != set.time) note({HOUR[set.time], 0});
+}
 Shape Drive::box() const { return {false, car.pos + fwd(car.yaw) * par.bodyCentre, par.length / 2, par.width / 2, car.yaw}; }
 void Drive::setIndicator(int side) {
   if (side == indicator) return;
@@ -155,6 +183,7 @@ bool Drive::getOut(Say &why) {
 }
 bool Drive::getIn() {
   if (!walking || toVehicle() > par.length / 2 + 1.6) return false;
+  if (toFill > 0) { if (note) note({{"給油中です。終わるまで待ちましょう", "Still filling up. Wait until it is finished"}, 2}); return true; }
   walking = false;
   heldOver = true;
   shaper.out = {};
@@ -277,6 +306,7 @@ void Drive::step() {
   bool useKeys = !analogOn || (keys.any() && analog.throttle < 0.03 && analog.brake < 0.03);
   Input in = useKeys ? shaper.step(walking ? Keys{} : keys, dt) : analog;
   if (ended()) in = {0, 1, 0, true, 'D'};
+  if (needsFuel() && fuel <= 0) in.throttle = 0; // it only rolls on
   if (hasRoutine && !routine.complete()) {
     bool hb = keys.hand || in.handbrake;
     if (hb && !prevHand) routine.action('r', in.brake);
@@ -329,6 +359,8 @@ void Drive::step() {
   collisionsStep();
   railStep(dt);
   barStep(dt);
+  fuelStep(dt);
+  skyStep(dt);
   conesStep(dt);
   lawStep(dt);
   if (!set.lesson && !walking && police.state == Police::Idle) jobStep(dt);
@@ -408,6 +440,49 @@ void Drive::collisionsStep() {
     } else if (down && time - struck.t > 60) struck = {car.pos, time, 0};
     if (vn > 0.4) hit("p" + std::to_string(p.id), vn, "pedestrian");
   }
+}
+const Service *Drive::service() const {
+  if (!walking) return nullptr;
+  for (auto [kind, reach] : {std::pair{Service::Fuel, 2.7}, {Service::Konbini, 2.0}, {Service::Vending, 1.7}, {Service::Phone, 1.9}})
+    if (auto *v = map->service(walker.pos, kind, reach)) return v;
+  return nullptr;
+}
+bool Drive::canFill(const Service &pump, Say &why) const {
+  if (par.kind == Kind::Bicycle) why = {"自転車に燃料はいりません", "A bicycle needs no petrol"};
+  else if (set.lesson || !useFuel) why = {"いまは給油の必要がありません", "You need no petrol now"};
+  else if (dist(closestOnBox(pump.p, box()), pump.p) > 4.5) why = {"車を給油機のすぐ横に止めてください", "Park your vehicle right beside the pump"};
+  else if (tank - fuel < 0.5) why = {"もう満タンです", "The tank is full already"};
+  else return true;
+  return false;
+}
+void Drive::fuelStep(double dt) {
+  fresh = std::max(0.0, fresh - dt);
+  if (toFill > 0) { // about as fast as a real pump, times four
+    const double l = std::min(toFill, tank * dt / 14);
+    fuel = std::min(tank, fuel + l), toFill -= l, filled += l;
+    if (toFill <= 1e-6) {
+      toFill = 0;
+      const bool full = fuel > tank - 0.3;
+      if (note) note({full ? Say{"満タンになりました。車に戻って F で乗りましょう", "The tank is full. Go back to your vehicle and press F"} : Say{"給油が終わりました。車に戻って F で乗りましょう", "Filled up. Go back to your vehicle and press F"}, 1});
+      if (onEvent) onEvent("fuel_done");
+    }
+  }
+  const double went = std::max(0.0, car.odometer - fuelOdo);
+  fuelOdo = car.odometer;
+  if (!needsFuel() || walking) return;
+  fuel = std::max(0.0, fuel - went * tank / 40 / METRES_PER_LITRE);
+  const int now = fuel <= 0 ? 3 : fuel < tank * VERY_LOW ? 2 : lowFuel() ? 1 : 0;
+  if (now > fuelTold) {
+    static const Say TELL[3] = {{"燃料が少なくなっています。地図の給油所へ行きましょう", "Fuel is running low. Go to a petrol station: it is marked on the map"}, {"燃料がもうほとんどありません。すぐに給油しましょう", "Almost out of fuel! Fill up right now"}, {"燃料がなくなりました", "You have run out of fuel"}};
+    if (note) note({TELL[now - 1], now == 1 ? 2 : 3});
+    if (onEvent) onEvent(now == 3 ? "fuel_empty" : "fuel_low");
+    if (watch) watch(Event(now == 3 ? "fuel_empty" : "fuel_low"));
+  }
+  fuelTold = now;
+  // Rolled up to a pump with the last drop? Then it is not over yet.
+  const bool pump = map->service(car.pos, Service::Fuel, 8);
+  dryT = fuel <= 0 && car.speed() < 0.4 && !pump ? dryT + dt : 0;
+  if (dryT > 1.5) dry = true;
 }
 /** The bars at a level crossing. From outside one stops you, or breaks when you are fast; from inside it gives way (閉じ込められたら押して出る). */
 void Drive::barStep(double dt) {
@@ -674,7 +749,7 @@ void Drive::monitors(double dt) {
     if (speeding && (under += dt) >= 1) speeding = false, emit(Event("speeding_end").num("limit", limitStart).num("max", maxV));
   }
   // Off the road, wrong side, lane changes
-  bool isOff = loc.kind == Place::Sidewalk || loc.kind == Place::Offroad;
+  bool isOff = (loc.kind == Place::Sidewalk && std::isnan(map->entrance(car.pos))) || loc.kind == Place::Offroad; // to a station or a store the way leads over the pavement
   if (isOff && !off && v > 0.5) off = true, emit(Event("off_road_start").num("walk", loc.kind == Place::Sidewalk));
   else if (!isOff && off) off = false, emit(Event("off_road_end"));
   bool wrong = false;
@@ -789,7 +864,7 @@ void Drive::monitors(double dt) {
     if (leadGap < 0 || g < leadGap) leadGap = std::max(0.0, g), leadV = a.v;
   }
   (void)leadV;
-  double wet = set.weather ? 2 : 1;
+  double wet = fair(set.weather) ? 1 : 2;
   guide = guideGap(kmh, wet);
   bool moving = leadGap >= 0 && v >= 20 / 3.6;
   if (moving && leadGap < guide) {
@@ -967,6 +1042,7 @@ void Drive::works() {
     int side = jobRng.next() < .5 ? 1 : -1;
     Vec2 edge = r.start + r.dir * s + r.left * (side * r.lanes * r.laneWidth), along = r.dir * side, out = r.left * side;
     bool ok = dist(edge, car.pos) > 35;
+    for (double a = -6; a <= 16 && ok; a += 2) ok = std::isnan(map->entrance(edge + along * a + out * 1));
     for (double a = -2; a <= 12 && ok; a += 2) ok = free(edge + along * a + out * 0.8, 0.7) && map->locate(edge + along * a - out * 1).kind == Place::Road && map->locate(edge + along * a + out * 1).kind == Place::Sidewalk;
     for (auto &c : map->crosswalks) ok &= dist(c.c, edge + along * 5) > 18;
     for (auto &c : railway.crossings) ok &= dist(c.c, edge + along * 5) > 25;
@@ -1050,8 +1126,9 @@ void Drive::jobStep(double dt) {
   // A kilometre without a single mistake earns a little too
   cleanM += car.odometer - lastOdo, lastOdo = car.odometer;
   if (cleanM > 1000) {
-    cleanM = 0, earned += 300;
-    if (onPay) onPay(300, {"無違反で1km走行", "One kilometre without a mistake"});
+    const int pay = fresh > 0 ? 750 : 500;
+    cleanM = 0, earned += pay;
+    if (onPay) onPay(pay, fresh > 0 ? Say{"元気に無違反で1km走行", "Wide awake: one kilometre without a mistake"} : Say{"無違反で1km走行", "One kilometre without a mistake"}, false);
   }
   if (job.stage == Job::None) {
     if (time < std::max(10.0, job.offered)) return;
@@ -1080,7 +1157,7 @@ void Drive::jobStep(double dt) {
   }
   int pay = (int)std::lround(job.pay * (0.5 + 0.8 * job.tip) / 10) * 10;
   earned += pay, jobsDone++;
-  if (onPay) onPay(pay, job.slips ? Say{"配達完了", "Job done"} : Say{"完璧な運転！ チップつき", "Perfect driving: with a tip"});
+  if (onPay) onPay(pay, job.slips ? Say{"配達完了", "Job done"} : Say{"完璧な運転！ チップつき", "Perfect driving: with a tip"}, true);
   job = {}, job.offered = time + 14;
 }
 bool Drive::onFootNear() const {

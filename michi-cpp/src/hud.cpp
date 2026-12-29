@@ -413,7 +413,7 @@ void Game::drawHud() {
   if (q.walking) { if (q.toVehicle() < q.par.length / 2 + 1.6) hint = {{"F", t("Get back in", "乗る")}}; else hint = {{t("Arrows", "矢印"), t("Walk", "歩く")}, {t("Space", "スペース"), t("Run", "走る")}, {"C", t("View", "視点")}}; if (q.onFootNear()) hint.push_back({"U", t("Say hello", "あいさつ")}); }
   else if (!q.set.lesson && q.car.speed() < .01 && q.time > 3) { Say why; if (q.canLeave(why)) hint = {{"F", mine.bike ? t("Get off", "降りる") : t("Get out", "車を降りる")}}; }
   if (!hint.empty()) {
-keyStrip(hint, w / 2, h - 110, .5f);
+    keyStrip(hint, w / 2, std::min(h - 110, by), .5f); // above the messages
   }
   if (endAt >= 0) {
     bool ok = q.course.status == 1 && !q.ended();

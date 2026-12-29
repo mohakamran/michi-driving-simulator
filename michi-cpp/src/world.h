@@ -36,10 +36,10 @@ private:
   MaterialInstance *grassMi = nullptr;
   void growGrass(float3 eye);
   mat4f slant(float x, float z, float yaw) const;
-  struct Thing { Entity e; float3 at; float r; bool cast; };
+  struct Thing { Entity e; float3 at; float r; bool cast, shown, shade; };
   std::vector<Thing> things;
   size_t next = 0;
-  bool thinned = false;
-  /** Fast picture quality: leaves out what is only a few points big, and small shadows far away. */
+  int thinned = -1; // for which picture quality
+  
   void thin(float3 eye);
 };

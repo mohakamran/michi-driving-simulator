@@ -17,7 +17,7 @@ void World::unload() {
     utils::EntityManager::get().destroy(e);
   }
   for (auto *m : tints) std::erase(G.envInstances, m), G.engine->destroy(m);
-  made.clear(), things.clear(), thinned = false, tints.clear(), lamps.clear(), lampHeads.clear();
+  made.clear(), things.clear(), thinned = -1, tints.clear(), lamps.clear(), lampHeads.clear();
   G.unload(pack);
   pack = nullptr;
 }
@@ -107,7 +107,7 @@ void World::load(const std::string &file) {
       Box b = rm.getAxisAlignedBoundingBox(i);
       mat4f m = tm.getWorldTransform(tm.getInstance(e));
       float s = std::max({length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)});
-      things.push_back({e, (m * float4(b.center, 1)).xyz, length(b.halfExtent) * s, rm.isShadowCaster(i)});
+      things.push_back({e, (m * float4(b.center, 1)).xyz, length(b.halfExtent) * s, rm.isShadowCaster(i), true, rm.isShadowCaster(i)});
     }
   logLine("%s: %zu objects", file.c_str(), made.size());
 }
@@ -188,19 +188,21 @@ void World::growGrass(float3 eye) {
     }
 }
 
+/** Leaves out what would be a dot or two on the screen, and its shadow. How small that is depends on the picture quality. */
 void World::thin(float3 eye) {
-  bool on = G.quality == 0;
-  if (!on && !thinned) return;
+  if (things.empty()) return;
+  static constexpr struct { float seen, reach, shade; } LEAST[] = {{.0045f, 60, .012f}, {.0016f, 150, .004f}, {.0008f, 170, .002f}};
+  auto &least = LEAST[std::clamp(G.quality, 0, 2)];
   auto &rm = G.engine->getRenderableManager();
-  size_t n = on && thinned ? things.size() / 12 + 1 : things.size(); // a part each frame
-  for (size_t k = 0; k < n && !things.empty(); k++) {
+  size_t n = thinned == G.quality ? things.size() / 12 + 1 : things.size(); // a part each frame
+  for (size_t k = 0; k < n; k++) {
     Thing &t = things[next = (next + 1) % things.size()];
-    auto i = rm.getInstance(t.e);
     float d = length(t.at - eye);
-    rm.setLayerMask(i, 0xff, !on || t.r > d * .0045f ? 1 : 0);
-    if (t.cast) rm.setCastShadows(i, !on || (d - t.r < 60 && t.r > d * .012f));
+    bool shown = t.r > d * least.seen, shade = t.cast && d - t.r < least.reach && t.r > d * least.shade;
+    if (shown != t.shown) rm.setLayerMask(rm.getInstance(t.e), 0xff, shown ? 1 : 0), t.shown = shown;
+    if (shade != t.shade) rm.setCastShadows(rm.getInstance(t.e), shade), t.shade = shade;
   }
-  thinned = on;
+  thinned = G.quality;
 }
 void World::update(double simTime, float3 eye, const std::function<bool(const std::string &)> &lit) {
   for (auto &l : lamps) {
@@ -216,11 +218,11 @@ void World::update(double simTime, float3 eye, const std::function<bool(const st
   float night = G.env.night() * std::min(1.6f, 2 * G.env.lamps);
   std::vector<std::pair<float, float3>> d;
   if (night > 0)
-    for (auto &h : lampHeads) d.push_back({length(h - eye), h});
-  std::sort(d.begin(), d.end(), [](auto &a, auto &b) { return a.first < b.first; });
+    for (auto &h : lampHeads) if (float far = length(h - eye); far < 120) d.push_back({far, h});
+  std::partial_sort(d.begin(), d.begin() + (long)std::min(street.size(), d.size()), d.end(), [](auto &a, auto &b) { return a.first < b.first; });
   for (size_t i = 0; i < street.size(); i++) {
     auto li = lm.getInstance(street[i]);
-    if (i < d.size() && d[i].first < 120) {
+    if (i < d.size()) {
       lm.setPosition(li, d[i].second);
       lm.setIntensity(li, 90000 * night);
     } else lm.setIntensity(li, 0);

@@ -47,8 +47,8 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 
 | Download | Needs |
 | --- | --- |
-| [**MICHI-Setup.exe**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Setup.exe) (about 105 MB) | Windows 10 or 11, 64-bit |
-| [**MICHI-Mac.dmg**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Mac.dmg) (about 156 MB) | A Mac with Apple silicon (M1 or newer), macOS 13 or later |
+| [**MICHI-Setup.exe**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Setup.exe) (about 110 MB) | Windows 10 or 11, 64-bit |
+| [**MICHI-Mac.dmg**](https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/MICHI-Mac.dmg) (about 165 MB) | A Mac with Apple silicon (M1 or newer), macOS 13 or later |
 
 Free, without an account, and without internet while you play. The [Download page](https://michi-driving-sim.vercel.app/downloads)
 shows how to install it step by step, also when Windows or macOS warns about a new program. Not yet tried on many Windows

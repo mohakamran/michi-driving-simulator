@@ -11,8 +11,8 @@ type Os = 'windows' | 'mac';
 /** The installers of the C++ game: built from one code on every update (.github/workflows/game.yml). */
 const RELEASE_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/releases/tags/game-preview`;
 const APPS: Record<Os, { file: string; name: string; mb: number }> = {
-  windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 105 },
-  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 156 },
+  windows: { file: 'MICHI-Setup.exe', name: 'Windows', mb: 110 },
+  mac: { file: 'MICHI-Mac.dmg', name: 'Mac', mb: 165 },
 };
 const appUrl = (os: Os) => `${REPO_URL}/releases/download/game-preview/${APPS[os].file}`;
 

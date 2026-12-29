@@ -133,9 +133,14 @@ static void controller() {
 
 /** If the game ever stops by a fault: where in the code, on the error output (names need MICHI.pdb beside the game). */
 static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
+  const DWORD code = e->ExceptionRecord->ExceptionCode;
+  if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != 0xC0000374 /* heap */ && code != 0xC0000409) return EXCEPTION_CONTINUE_SEARCH;
+  static LONG once = 0;
+  if (InterlockedExchange(&once, 1)) return EXCEPTION_CONTINUE_SEARCH;
+  fprintf(stderr, "CRASH %08lx at %p, game at %p, stack %p, touching %p\n", code, e->ExceptionRecord->ExceptionAddress, (void *)GetModuleHandleA(nullptr), (void *)e->ContextRecord->Rsp, (void *)(e->ExceptionRecord->NumberParameters > 1 ? e->ExceptionRecord->ExceptionInformation[1] : 0));
+  fflush(stderr);
   HANDLE p = GetCurrentProcess();
   SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME), SymInitialize(p, nullptr, TRUE);
-  fprintf(stderr, "CRASH %08lx at %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress);
   CONTEXT c = *e->ContextRecord;
   STACKFRAME64 f{};
   f.AddrPC = {c.Rip, 0, AddrModeFlat}, f.AddrFrame = {c.Rbp, 0, AddrModeFlat}, f.AddrStack = {c.Rsp, 0, AddrModeFlat};
@@ -151,11 +156,11 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
     fprintf(stderr, "  %llx %s %s:%lu\n", (unsigned long long)(f.AddrPC.Offset - SymGetModuleBase64(p, f.AddrPC.Offset)), named ? n->Name : "?", line ? l.FileName : "", line ? l.LineNumber : 0);
   }
   fflush(stderr);
-  return EXCEPTION_EXECUTE_HANDLER;
+  return EXCEPTION_CONTINUE_SEARCH;
 }
 int main(int argc, char **argv) {
   ULONG spare = 65536;
-  SetThreadStackGuarantee(&spare), SetUnhandledExceptionFilter(crashed);
+  SetThreadStackGuarantee(&spare), AddVectoredExceptionHandler(1, crashed);
   utils::Panic::setPanicHandler([](void *, utils::Panic const &p) { fprintf(stderr, "PANIC %s in %s:%d\n", p.getReason(), p.getFunction(), p.getLine()); }, nullptr);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   char exe[MAX_PATH * 4] = {};

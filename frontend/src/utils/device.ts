@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 /** What the visitor is using. The game is for computers and tablets; phones are too small to drive on. */
 export type Device = 'windows' | 'mac' | 'tablet' | 'phone' | 'other';
 
@@ -28,3 +30,8 @@ export function thisDevice(): Device {
     shortSide: Math.min(window.screen.width, window.screen.height),
   });
 }
+
+const never = () => () => undefined;
+let known: Device | undefined;
+/** The visitor's device; 'other' in the page as it is written for everybody. */
+export const useDevice = (): Device => useSyncExternalStore(never, () => (known ??= thisDevice()), () => 'other' as const);

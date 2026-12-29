@@ -1,16 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--head-->
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/img/michi-badge.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MICHI 道 · 3-D Japanese Driving Game</title>
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#070917" />
     <meta name="author" content="Muhammad Kamran" />
-    <meta name="description" content="MICHI 道 — a free 3-D driving game set in Japan: real roads, rules and lessons. For Windows and Mac." />
+    <script>
+      // Before anything is drawn: the page in your language, and the theme you chose.
+      try {
+        var p = location.pathname, l = localStorage.getItem('michi.lang');
+        if (!/^\/ja(\/|$)/.test(p) && (l ? l === 'ja' : /^ja/i.test(navigator.language || ''))) location.replace('/ja' + (p === '/' ? '' : p) + location.search + location.hash);
+        if (localStorage.getItem('michi.theme') === 'light') document.documentElement.classList.remove('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--page--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

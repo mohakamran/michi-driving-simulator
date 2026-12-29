@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LandingPage } from '../pages/LandingPage';
+import { NotFoundPage } from '../pages/site/NotFoundPage';
+import { PageTitle } from '../seo/PageTitle';
 
 // The home page comes first and alone; each other page is loaded when it is opened.
 const DocsPage = lazy(() => import('../pages/DocsPage').then((m) => ({ default: m.DocsPage })));
@@ -35,7 +37,8 @@ const page = (element: ReactNode) => (
 
 export function App() {
   return (
-    <BrowserRouter>
+    <>
+      <PageTitle />
       <Routes>
         <Route path="/" element={page(<LandingPage />)} />
         <Route path="/docs" element={page(<DocsPage />)} />
@@ -50,8 +53,8 @@ export function App() {
         <Route path="/contact" element={page(<ContactPage />)} />
         <Route path="/drive" element={<Navigate to="/downloads" replace />} />
         <Route path="/download" element={<Navigate to="/downloads" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={page(<NotFoundPage />)} />
       </Routes>
-    </BrowserRouter>
+    </>
   );
 }

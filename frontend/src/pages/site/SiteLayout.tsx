@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from '../../components/SiteNav';
 import { Credit } from '../../components/Credit';
 import { Icon } from '../../components/Icon';
 import { useT } from '../../i18n';
+import { picture } from '../../utils/picture';
 
 /** Header, page and footer of every page on the site. `night`: always in the dark colours, like the game. */
 export function SiteFrame({ children, night = false }: { children: ReactNode; night?: boolean }) {
@@ -22,7 +23,7 @@ export function PageHead({ title, intro, image }: { title: string; intro?: React
     <div className="relative isolate overflow-hidden bg-night text-white">
       {image && (
         <div className="absolute inset-x-0 top-0 -z-10 h-60 opacity-60 lg:left-auto lg:h-full lg:w-3/5 lg:opacity-100">
-          <img src={image} alt="" className="head-photo h-full w-full object-cover" />
+          <img {...picture(image)} alt="" fetchPriority="high" className="head-photo h-full w-full object-cover" />
           {/* Keeps the menu readable on a bright sky. */}
           <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-night/85 to-transparent" />
         </div>

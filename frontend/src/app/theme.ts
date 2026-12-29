@@ -36,5 +36,6 @@ export function useTheme(): Theme {
       return () => subs.delete(cb);
     },
     () => current,
+    () => 'dark' as const,
   );
 }

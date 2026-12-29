@@ -1,0 +1,1 @@
+{ "name": "MICHI 道", "short_name": "MICHI", "start_url": "/", "display": "browser", "background_color": "#070917", "theme_color": "#070917", "icons": [{ "src": "/img/michi-badge.png", "sizes": "256x256", "type": "image/png" }, { "src": "/img/michi-badge-512.png", "sizes": "512x512", "type": "image/png" }] }

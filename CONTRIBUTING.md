@@ -52,3 +52,10 @@ did, what you expected, what happened, and your computer. A screenshot helps.
 
 By contributing you agree that your contribution is licensed under the MIT licence of this
 project and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## The website
+
+`frontend/` is built with `npm run build`. After the normal build, `src/prerender.tsx` writes every page as a finished file in
+English (`/docs`) and Japanese (`/ja/docs`), with its title, description, links between the languages and structured data, and
+makes `sitemap.xml`, `robots.txt` and `llms.txt`. Titles, descriptions and the questions on the home page are in
+`src/seo/meta.ts`; say only what is true of the game. A new page needs an entry there, or the tests fail.

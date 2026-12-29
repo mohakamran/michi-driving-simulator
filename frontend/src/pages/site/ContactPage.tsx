@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { CONTACT_EMAIL, GITHUB_URL, LINKEDIN_URL, REPO_URL, WEBSITE_URL } from '../../components/Credit';
 import { Icon, type IconName } from '../../components/Icon';
 import { useT } from '../../i18n';
@@ -5,8 +6,11 @@ import { SiteLayout } from './SiteLayout';
 
 export function ContactPage() {
   const t = useT();
+  // Filled in by the browser, so that the address is not in the page file where spam robots look for it.
+  const [mail, setMail] = useState('');
+  useEffect(() => setMail(CONTACT_EMAIL), []);
   const rows: [IconName, string, string][] = [
-    ['mail', t('Email', 'メール'), CONTACT_EMAIL],
+    ['mail', t('Email', 'メール'), mail],
     ['globe', t('Website', 'ウェブサイト'), WEBSITE_URL],
     ['work', 'LinkedIn', LINKEDIN_URL],
     ['code', 'GitHub', GITHUB_URL],
@@ -24,7 +28,7 @@ export function ContactPage() {
         {rows.map(([icon, label, value]) => (
           <a
             key={label}
-            href={value.includes('@') ? `mailto:${value}?subject=${encodeURIComponent('MICHI driving game')}` : value}
+            href={value.includes('@') ? `mailto:${value}?subject=${encodeURIComponent('MICHI driving game')}` : value || undefined}
             target={value.includes('@') ? undefined : '_blank'}
             rel="noreferrer"
             className="flex items-center gap-4 rounded-xl border border-line p-5 transition hover:border-accent/30 hover:bg-sign-soft"

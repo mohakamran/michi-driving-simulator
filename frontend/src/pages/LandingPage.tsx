@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useT } from '../i18n';
+import { useLang, useT } from '../i18n';
 import { Icon, type IconName } from '../components/Icon';
 import { COURSE, MAPS, VEHICLES } from '../data';
-import { thisDevice } from '../utils/device';
+import { picture } from '../utils/picture';
+import { useDevice } from '../utils/device';
+import { QUESTIONS } from '../seo/meta';
 import { SiteFrame } from './site/SiteLayout';
 
 /* The pictures and films are the C++ game itself: michi-cpp/tools/trailer/site.sh makes them again. */
@@ -32,7 +34,8 @@ function Film({ name, alt, className = '', eager = false }: { name: string; alt:
   }, [name]);
   return (
     <>
-      <img src={`/img/film/${name}.jpg`} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} className={className} />
+      {/* A small file for phones, a sharp one for big screens. */}
+      <img {...picture(`/img/film/${name}.jpg`)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} className={className} />
       <video ref={ref} muted loop playsInline preload="none" aria-hidden onPlaying={() => setOn(true)} className={`${className} transition-opacity duration-700 ${on ? 'opacity-100' : 'opacity-0'}`} />
     </>
   );
@@ -69,7 +72,7 @@ function Trailer() {
 
 function GetGame() {
   const t = useT();
-  const [device] = useState(thisDevice);
+  const device = useDevice();
   return (
     <Link to="/downloads" className="btn">
       <Icon name="download" />
@@ -90,7 +93,7 @@ function Hero() {
         <h1 className="poster text-[clamp(4rem,14vw,14rem)] [text-shadow:0_4px_40px_rgb(7_9_23/.5)]">{t('Drive in Japan', '日本を、走ろう。')}</h1>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-x-12 gap-y-7">
           <p className="max-w-xl text-lg leading-8 text-white/90 sm:text-xl">
-            {t('Four Japanese worlds. Twenty vehicles. Real roads, real rules, and an instructor beside you when you want one. Free.', '日本の4つの舞台、20台の乗り物、本物の道路とルール。教えてほしいときは教官が隣に。無料です。')}
+            {t('A free driving simulator game set in Japan. Four worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.', '日本の道路を走る、無料の運転シミュレーターゲーム。4つの舞台、20台の乗り物、本物の交通ルール。教えてほしいときは教官が隣に。')}
           </p>
           <div className="flex flex-wrap gap-4 pl-1">
             <GetGame />
@@ -123,7 +126,7 @@ function Places() {
   return (
     <section aria-label={t('Four worlds', '4つの舞台')} className="relative isolate flex min-h-[max(92svh,40rem)] flex-col justify-between overflow-hidden bg-night pt-20 text-white sm:pt-24">
       {seen.map((i) => (
-        <img key={i} src={`/img/world/${PLACES[list[i].id]?.img}.jpg`} alt="" loading="lazy" className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${i === at ? 'opacity-100' : 'opacity-0'}`} />
+        <img key={i} {...picture(`/img/world/${PLACES[list[i].id]?.img}.jpg`)} alt="" loading="lazy" className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${i === at ? 'opacity-100' : 'opacity-0'}`} />
       ))}
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#090c1c,rgb(9_12_28/.35)_24%,transparent_45%,rgb(9_12_28/.85)_78%,#090c1c)]" />
       <div className={`${WRAP} w-full`}>
@@ -182,7 +185,7 @@ function Showroom() {
         </div>
       </div>
       <div className="relative isolate mt-8 overflow-hidden bg-night text-white">
-        <img key={id} src={`/img/showroom/${id}.jpg`} alt={t(m.name, m.nameJa)} loading="lazy" className="aspect-[4/3] w-full object-cover sm:aspect-[21/9] sm:origin-[0%_70%] sm:scale-[1.17] sm:object-[50%_62%]" />
+        <img key={id} {...picture(`/img/showroom/${id}.jpg`)} alt={t(m.name, m.nameJa)} loading="lazy" className="aspect-[4/3] w-full object-cover sm:aspect-[21/9] sm:origin-[0%_70%] sm:scale-[1.17] sm:object-[50%_62%]" />
         <div className="absolute inset-0 -z-0 bg-[linear-gradient(180deg,#090c1c,transparent_16%,transparent_55%,#090c1c)] sm:bg-[linear-gradient(180deg,#090c1c,transparent_16%,transparent_70%,#090c1c),linear-gradient(90deg,rgb(9_12_28/.85),transparent_46%)]" />
         <div className={`${WRAP} relative max-sm:-mt-10 sm:absolute sm:inset-0 sm:flex sm:flex-col sm:justify-center`}>
           <div aria-live="polite" className="max-w-sm xl:max-w-md">
@@ -269,7 +272,7 @@ function Skies() {
         </div>
         <div className="relative mt-10 aspect-[4/3] overflow-hidden rounded-xl bg-night sm:aspect-[2/1]">
           {seen.map((s) => (
-            <img key={s} src={`/img/hero/${s}.jpg`} alt={s === sky ? t('A red coupé on a city avenue, inside MICHI', 'MICHIの大都市に停まる赤いクーペ') : ''} loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${s === sky ? 'opacity-100' : 'opacity-0'}`} />
+            <img key={s} {...picture(`/img/hero/${s}.jpg`)} alt={s === sky ? t('A red coupé on a city avenue, inside MICHI', 'MICHIの大都市に停まる赤いクーペ') : ''} loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${s === sky ? 'opacity-100' : 'opacity-0'}`} />
           ))}
           <div role="radiogroup" aria-label={t('Light and weather', '時間帯と天気')} className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-linear-to-t from-night/90 to-transparent px-2 pt-14 pb-4 text-white sm:gap-2 sm:pb-6">
             {skies.map(([s, icon, label]) => (
@@ -308,7 +311,7 @@ function School() {
         <div>
           <h2 className={TITLE}>{t('From first gear to full licence', 'はじめの一歩から、卒業まで')}</h2>
           <p className="mt-6 max-w-xl text-lg leading-8 sm:text-xl">{t(`${COURSE.length} lessons in the order a Japanese driving school teaches them. Your instructor speaks to you, watches how you drive and tells you what to fix. Then come questions like those of the written test.`, `日本の教習所と同じ順番の${COURSE.length}の教習。教官が声で教え、運転を見て、直すところを伝えます。最後に学科試験のような問題も。`)}</p>
-          <img src="/img/world/lesson.jpg" alt={t('The instructor in the passenger seat', '助手席の教官')} loading="lazy" className="mt-8 aspect-video w-full rounded-xl object-cover" />
+          <img {...picture('/img/world/lesson.jpg')} alt={t('The instructor in the passenger seat', '助手席の教官')} loading="lazy" className="mt-8 aspect-video w-full rounded-xl object-cover" />
           <div className="mt-6"><More to="/docs#lessons">{t('How lessons work', '教習のしくみ')}</More></div>
         </div>
         <div className="grid content-start gap-x-10 gap-y-10 sm:grid-cols-2">
@@ -339,7 +342,7 @@ function Life() {
   ];
   const small: [IconName, Pair, Pair][] = [
     ['flag', ['Real rules, real fines', '本当のルールと反則金'], ['The points and amounts the Japanese police publish, for cars, motorbikes and bicycles.', '警察が公表する点数と反則金を、車・バイク・自転車ごとに。']],
-    ['train', ['Trains and level crossings', '電車と踏切'], ['Bells ring, the barrier falls, and everyone waits for the train to pass. On all four maps.', '警報が鳴り、遮断機が下り、みんなが電車を待ちます。4つのマップすべてに。']],
+    ['train', ['Trains and level crossings', '電車と踏切'], ['Commuter trains, an express and freight trains, long and short. Bells ring, the barrier falls, and everyone waits.', '通勤電車、特急、貨物列車。長いのも短いのも。警報が鳴り、遮断機が下り、みんなが待ちます。']],
     ['shield', ['The police are watching', '警察が見ている'], ['Hit somebody in town and a patrol car comes after you. If you are arrested, the game is over.', '街で人をはねると、パトカーが追ってきます。逮捕されるとゲームオーバー。']],
     ['work', ['Work for your money', '仕事でかせぐ'], ['Pick up a job on the way, drive carefully and get paid. Careless driving costs you.', '走りながら仕事を受け、ていねいに運転して報酬を。乱暴な運転は高くつきます。']],
     ['sound', ['Engines you can tell apart', '車ごとに違うエンジン音'], ['A three-cylinder kei, a hybrid, a diesel, a V-twin: each has its own voice.', '軽の3気筒、ハイブリッド、ディーゼル、Vツイン。それぞれの声があります。']],
@@ -352,7 +355,7 @@ function Life() {
         <div className="mt-12 grid gap-x-8 gap-y-12 lg:grid-cols-2">
           {big.map((b) => (
             <div key={b.img}>
-              <img src={`/img/world/${b.img}.jpg`} alt="" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
+              <img {...picture(`/img/world/${b.img}.jpg`)} alt="" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
               <h3 className="display mt-6 text-3xl text-ink sm:text-4xl">{t(...b.title)}</h3>
               <p className="mt-3 max-w-xl text-lg leading-8">{t(...b.body)}</p>
             </div>
@@ -372,14 +375,38 @@ function Life() {
   );
 }
 
+/** What people ask before they download; search engines get the same words (seo/meta.ts). */
+function Questions() {
+  const t = useT();
+  const lang = useLang();
+  return (
+    <section id="questions" className="bg-panel py-24 sm:py-32">
+      <div className={`${WRAP} grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_1.4fr]`}>
+        <h2 className={TITLE}>{t('Good to know', 'よくある質問')}</h2>
+        <div className="border-t border-line">
+          {QUESTIONS.map(({ q, a }) => (
+            <details key={q.en} className="group border-b border-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-xl font-bold text-ink [&::-webkit-details-marker]:hidden">
+                <h3>{q[lang]}</h3>
+                <Icon name="arrow" className="h-5 w-5 shrink-0 rotate-90 text-accent transition-transform group-open:-rotate-90" />
+              </summary>
+              <p className="max-w-2xl pb-6 text-lg leading-8">{a[lang]}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Finale() {
   const t = useT();
   return (
     <section className="relative isolate overflow-hidden bg-night text-white">
-      <img src="/img/world/end.jpg" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_60%]" />
+      <img {...picture('/img/world/end.jpg')} alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_60%]" />
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,var(--color-night),rgb(7_9_23/.5)_40%,rgb(7_9_23/.6)_70%,var(--color-night))]" />
       <div className={`${WRAP} flex min-h-[max(85svh,36rem)] flex-col items-center justify-center py-24 text-center`}>
-        <img src="/img/michi-badge-512.png" alt="" width={512} height={512} loading="lazy" className="h-32 w-32 sm:h-40 sm:w-40" />
+        <img src="/img/michi-badge-320.png" alt="" width={320} height={320} loading="lazy" className="h-32 w-32 sm:h-40 sm:w-40" />
         <h2 className="poster mt-6 text-[clamp(3rem,10vw,9rem)]">{t('Your road is waiting', '道は、待っている')}</h2>
         <p className="mt-5 max-w-xl text-lg leading-8 text-white/90 sm:text-xl">{t('Free for Windows and Mac. No account, no adverts, no internet needed while you play.', 'Windows・Macで無料。アカウントも広告もなく、プレイ中のインターネットも不要です。')}</p>
         <div className="mt-9 flex flex-wrap justify-center gap-4">
@@ -406,6 +433,7 @@ export function LandingPage() {
         <Skies />
         <School />
         <Life />
+        <Questions />
         <Finale />
       </main>
     </SiteFrame>

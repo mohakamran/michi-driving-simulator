@@ -3,45 +3,28 @@ import { useCallback, useSyncExternalStore } from 'react';
 /**
  * Bilingual UI (日本語 / English). Strings live next to the code as
  * `t('English', '日本語')` pairs, so every screen is translated in place.
- * The choice is saved; the first visit follows the browser language.
+ * The address decides: /docs is English, /ja/docs is Japanese, so that both can be found and shared.
+ * A first visit follows the choice made before, or the language of the browser (the small script in index.html).
  */
 export type Lang = 'ja' | 'en';
 
 const KEY = 'michi.lang';
-const initial = ((): Lang => {
-  try {
-    const v = localStorage.getItem(KEY);
-    if (v === 'ja' || v === 'en') return v;
-    return navigator.language?.toLowerCase().startsWith('ja') ? 'ja' : 'en';
-  } catch {
-    return 'en';
-  }
-})();
+let lang: Lang = typeof location !== 'undefined' && /^\/ja(\/|$)/.test(location.pathname) ? 'ja' : 'en';
 
-let lang = initial;
-const listeners = new Set<() => void>();
-export function setLang(l: Lang) {
+/** For prerender.tsx: the language of the page being written. */
+export const writeIn = (l: Lang): void => void (lang = l);
+
+/** Remember the visitor's choice; the link itself leads to the page in that language. */
+export function keepLang(l: Lang): void {
   try {
     localStorage.setItem(KEY, l);
   } catch {
     /* private window */
   }
-  lang = l;
-  applyDocument(l);
-  listeners.forEach((f) => f());
 }
-const subscribe = (f: () => void) => {
-  listeners.add(f);
-  return () => void listeners.delete(f);
-};
-function applyDocument(lang: Lang) {
-  if (typeof document === 'undefined') return;
-  document.documentElement.lang = lang;
-  document.title = lang === 'ja' ? 'MICHI 道 · 日本を走る3Dドライブゲーム' : 'MICHI 道 · 3-D Japanese Driving Game';
-}
-applyDocument(initial);
 
-export const useLang = (): Lang => useSyncExternalStore(subscribe, () => lang);
+const never = () => () => undefined;
+export const useLang = (): Lang => useSyncExternalStore(never, () => lang, () => lang);
 
 export type T = (en: string, ja: string) => string;
 

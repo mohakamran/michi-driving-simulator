@@ -21,7 +21,7 @@ const menu = (t: T): Item[] => [
 export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`flex items-center gap-3.5 ${className}`}>
-      <img src="/img/michi-badge.png" alt="" width={44} height={44} className="h-11 w-11" />
+      <img src="/img/michi-badge-s.png" alt="" width={44} height={44} className="h-11 w-11" />
       <img src="/img/michi-word.png" alt="MICHI" width={640} height={191} className="h-7 w-auto" />
     </span>
   );

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/prerender.tsx --outDir .ssr && node .ssr/prerender.js",
     "preview": "vite preview",
     "test": "vitest run"
   },

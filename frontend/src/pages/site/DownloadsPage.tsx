@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { REPO_URL } from '../../components/Credit';
 import { Icon } from '../../components/Icon';
-import { thisDevice } from '../../utils/device';
+import { useDevice } from '../../utils/device';
 import { H2, SiteLayout, Table } from './SiteLayout';
 
 type Os = 'windows' | 'mac';
@@ -124,10 +124,11 @@ export function DownloadsPage() {
   const t = useT();
   /** Sizes of the published installers by file name; null until known. */
   const [apps, setApps] = useState<Record<string, number> | null>(null);
-  const [device] = useState(thisDevice);
+  const device = useDevice();
   /** The system whose steps are shown first; on anything else than a computer we cannot know, so Windows. */
   const os0: Os = device === 'mac' ? 'mac' : 'windows';
-  const [os, setOs] = useState<Os>(os0);
+  const [picked, setOs] = useState<Os | null>(null);
+  const os = picked ?? os0;
   useEffect(() => {
     fetch(RELEASE_API)
       .then((r) => (r.ok ? r.json() : r.status === 404 ? { assets: [] } : null))
@@ -152,7 +153,7 @@ export function DownloadsPage() {
     >
       {/* One big button for this visitor's own system; the other system stays one click away. */}
       <section className="mt-6 rounded-2xl bg-panel px-6 py-10 text-center sm:px-10" aria-label={t('MICHI for Windows and Mac', 'MICHI Windows版・Mac版')}>
-        <img src="/img/michi-badge-512.png" alt="" width={144} height={144} className="mx-auto h-36 w-36 drop-shadow-xl" />
+        <img src="/img/michi-badge-320.png" alt="" width={144} height={144} className="mx-auto h-36 w-36 drop-shadow-xl" />
         {known ? (
           <>
             <p className="mt-5 text-lg">{t(`You are on ${APPS[os0].name}. This is the game for you:`, `お使いのパソコンは${APPS[os0].name}です。こちらをどうぞ：`)}</p>

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import game from '../src/data/game.json';
+import { PAGES, QUESTIONS } from '../src/seo/meta';
 
 const root = path.resolve('.');
 const files = fs.readdirSync(path.join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
@@ -34,4 +35,22 @@ test('the tables are complete', () => {
   expect(game.vehicles.length).toBe(20);
   expect(game.maps.map((m) => m.crossings > 0)).toEqual([true, true, true, true]);
   for (const r of game.rules) expect(r.fines.length, r.code).toBe(4);
+});
+
+test('search engines get a title and a description of the right length for every page, in both languages', () => {
+  const routes = [...text['app/App.tsx'].matchAll(/path="(\/[a-z]*)" element=\{page/g)].map((m) => m[1]);
+  expect(Object.keys(PAGES).sort()).toEqual(routes.sort());
+  // Japanese letters are twice as wide as Latin ones.
+  const wide = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 2 : 1), 0);
+  for (const key of ['title', 'description'] as const)
+    for (const lang of ['en', 'ja'] as const) {
+      const all = Object.values(PAGES).map((p) => p[key][lang]);
+      expect(new Set(all).size).toBe(all.length);
+      for (const s of all) expect(wide(s), s).toBeLessThanOrEqual(key === 'title' ? 66 : 175);
+    }
+  for (const { q, a } of QUESTIONS) for (const s of [q.en, q.ja, a.en, a.ja]) expect(s.length).toBeGreaterThan(5);
+});
+
+test('large pictures have a small copy for phones', () => {
+  for (const d of ['hero', 'maps', 'world', 'showroom', 'film']) for (const f of fs.readdirSync(path.join(root, 'public/img', d)).filter((x) => x.endsWith('.jpg') && !x.endsWith('-s.jpg'))) expect(fs.existsSync(path.join(root, 'public/img', d, f.replace('.jpg', '-s.jpg'))), f).toBe(true);
 });

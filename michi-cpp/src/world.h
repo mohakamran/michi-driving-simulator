@@ -36,7 +36,7 @@ private:
   MaterialInstance *grassMi = nullptr;
   void growGrass(float3 eye);
   mat4f slant(float x, float z, float yaw) const;
-  struct Thing { Entity e; float3 at; float r; bool cast, shown, shade; };
+  struct Thing { Entity e; float3 at; float r; bool cast, shown, shade; float fine = 1; }; // fine: more for small things with many triangles, such as parked cars
   std::vector<Thing> things;
   size_t next = 0;
   int thinned = -1; // for which picture quality

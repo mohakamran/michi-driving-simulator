@@ -87,6 +87,15 @@ set traffic 2
 place -150 0 1.57
 v 0 12
 cam 0 -7 13 -26 3 4 40 46
+shot m_old 0.2
+set place 4
+set vehicle 4
+set time 3
+set weather 0
+set traffic 2
+place -31 -84 0
+v 0 10
+cam 0 -2 1.6 -7 0 2 20 46
 # ── every vehicle, in the same place and light ──
 shot v_compact-rhd 0.1
 set place 3

@@ -48,6 +48,7 @@ void World::load(const std::string &file) {
   });
   auto &mj = pack->head["meshes"];
   size_t n = pack->meshes.size();
+  std::vector<float> triangles; // of each thing made
   std::unordered_map<uint64_t, MaterialInstance *> tinted;
   for (size_t i = 0; i < n; i++) {
     PackMesh &m = pack->meshes[i];
@@ -60,6 +61,7 @@ void World::load(const std::string &file) {
     }
     const float *a = pack->floats(j["inst"].i()), *t = pack->floats(j["tint"].i(-1));
     int count = j["count"].i();
+    triangles.resize(made.size(), 0);
     for (int k = 0; k < count; k++) {
       mat4f at;
       memcpy(&at, a + k * 16, 64);
@@ -86,6 +88,7 @@ void World::load(const std::string &file) {
         made.push_back(G.mesh(*pack, m, {}, at, &use));
       } else made.push_back(G.mesh(*pack, m, {}, at));
     }
+    triangles.resize(made.size(), pack->geos[m.geo].count / 3.f);
   }
   for (auto &d : pack->mats)
     if (d.tag.find('|') != std::string::npos) {
@@ -102,12 +105,14 @@ void World::load(const std::string &file) {
   }
   auto &rm = G.engine->getRenderableManager();
   auto &tm = G.engine->getTransformManager();
-  for (Entity e : made)
-    if (auto i = rm.getInstance(e)) {
+  triangles.resize(made.size(), 0);
+  for (size_t k = 0; k < made.size(); k++)
+    if (Entity e = made[k]; auto i = rm.getInstance(e)) {
       Box b = rm.getAxisAlignedBoundingBox(i);
       mat4f m = tm.getWorldTransform(tm.getInstance(e));
       float s = std::max({length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)});
       things.push_back({e, (m * float4(b.center, 1)).xyz, length(b.halfExtent) * s, rm.isShadowCaster(i), true, rm.isShadowCaster(i)});
+      if (Thing &t = things.back(); triangles[k] > 200 * t.r * t.r) t.fine = 6;
     }
   logLine("%s: %zu objects", file.c_str(), made.size());
 }
@@ -191,14 +196,14 @@ void World::growGrass(float3 eye) {
 /** Leaves out what would be a dot or two on the screen, and its shadow. How small that is depends on the picture quality. */
 void World::thin(float3 eye) {
   if (things.empty()) return;
-  static constexpr struct { float seen, reach, shade; } LEAST[] = {{.0045f, 60, .012f}, {.0016f, 150, .004f}, {.0008f, 170, .002f}};
+  static constexpr struct { float seen, reach, shade; } LEAST[] = {{.0045f, 60, .012f}, {.0022f, 130, .0065f}, {.0008f, 170, .002f}};
   auto &least = LEAST[std::clamp(G.quality, 0, 2)];
   auto &rm = G.engine->getRenderableManager();
   size_t n = thinned == G.quality ? things.size() / 12 + 1 : things.size(); // a part each frame
   for (size_t k = 0; k < n; k++) {
     Thing &t = things[next = (next + 1) % things.size()];
     float d = length(t.at - eye);
-    bool shown = t.r > d * least.seen, shade = t.cast && d - t.r < least.reach && t.r > d * least.shade;
+    bool shown = t.r > d * least.seen * t.fine, shade = t.cast && d - t.r < least.reach && t.r > d * least.shade * (t.fine > 1 ? 10 : 1);
     if (shown != t.shown) rm.setLayerMask(rm.getInstance(t.e), 0xff, shown ? 1 : 0), t.shown = shown;
     if (shade != t.shade) rm.setCastShadows(rm.getInstance(t.e), shade), t.shade = shade;
   }

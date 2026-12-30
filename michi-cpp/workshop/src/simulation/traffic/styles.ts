@@ -25,4 +25,5 @@ export const CAR_STYLE_DIMS: Record<CarStyle, { length: number; width: number }>
   bus: { length: 9, width: 2.3 },
   minibus: { length: 7, width: 2 },
   truck: { length: 6.25, width: 1.9 },
+  ambulance: { length: 5.65, width: 1.9 },
 };

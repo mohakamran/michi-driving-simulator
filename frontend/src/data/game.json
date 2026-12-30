@@ -304,31 +304,38 @@
  "maps": [
   {
    "id": "jp-school-01",
-   "roads": 47,
-   "buildings": 594,
-   "signals": 28,
+   "roads": 45,
+   "buildings": 503,
+   "signals": 27,
    "crossings": 12
   },
   {
    "id": "jp-urban-01",
-   "roads": 53,
-   "buildings": 434,
-   "signals": 33,
+   "roads": 54,
+   "buildings": 432,
+   "signals": 34,
    "crossings": 8
   },
   {
    "id": "jp-country-01",
-   "roads": 37,
-   "buildings": 88,
-   "signals": 14,
+   "roads": 35,
+   "buildings": 76,
+   "signals": 13,
    "crossings": 22
   },
   {
    "id": "jp-city-01",
    "roads": 63,
-   "buildings": 403,
+   "buildings": 372,
    "signals": 38,
    "crossings": 7
+  },
+  {
+   "id": "jp-oldtown-01",
+   "roads": 36,
+   "buildings": 721,
+   "signals": 18,
+   "crossings": 8
   }
  ],
  "lessons": [
@@ -627,6 +634,166 @@
    "stage": "チャレンジ",
    "summary": "Parallel park in bay 1, pull out, loop round and reverse into garage 1 — both against the clock. Pass at 90.",
    "summaryJa": "縦列駐車枠1に入れたら出て、回り込んで車庫1にバックで入れる。タイム勝負。90点以上で合格。"
+  },
+  {
+   "id": "go-school-round",
+   "title": "Round the town",
+   "titleJa": "町ひとまわり",
+   "stage": "チャレンジ",
+   "summary": "From the north town over the hill to the south town.",
+   "summaryJa": "北町から丘の上を越えて南町へ。"
+  },
+  {
+   "id": "go-school-shops",
+   "title": "Evening shopping",
+   "titleJa": "夕方の買い物",
+   "stage": "チャレンジ",
+   "summary": "Dusk, when the shops are busy. Watch for cars coming out of the car parks.",
+   "summaryJa": "お店が混む夕方。駐車場から出てくる車に注意。"
+  },
+  {
+   "id": "go-town-errands",
+   "title": "Errands in town",
+   "titleJa": "街のおつかい",
+   "stage": "チャレンジ",
+   "summary": "Second-hand clothes, the convenience store, then the hospital.",
+   "summaryJa": "古着を買って、コンビニに寄って、病院へ。"
+  },
+  {
+   "id": "go-town-lunch",
+   "title": "Lunch in the rain",
+   "titleJa": "雨の昼休み",
+   "stage": "チャレンジ",
+   "summary": "Lunch for the university on wet roads. Keep twice the distance.",
+   "summaryJa": "ぬれた道で昼食を届けます。車間距離は2倍に。"
+  },
+  {
+   "id": "go-town-night",
+   "title": "Night drive to the east bank",
+   "titleJa": "川東の夜道",
+   "stage": "チャレンジ",
+   "summary": "Over the bridge and along the rice fields. People are hard to see on dark roads.",
+   "summaryJa": "橋を渡って田んぼ通りへ。暗い道では歩行者が見えにくくなります。"
+  },
+  {
+   "id": "go-country-pass",
+   "title": "Over the pass",
+   "titleJa": "峠越え",
+   "stage": "チャレンジ",
+   "summary": "Mountain bends and a tunnel. Use engine braking on the way down.",
+   "summaryJa": "山道のカーブとトンネル。下りはエンジンブレーキ。"
+  },
+  {
+   "id": "go-country-temple",
+   "title": "Temple and udon",
+   "titleJa": "お寺とうどん",
+   "stage": "チャレンジ",
+   "summary": "Visit the temple, have some udon, and finish at the roadside station.",
+   "summaryJa": "お寺にお参りして、うどんを食べて、道の駅へ。"
+  },
+  {
+   "id": "go-country-fog",
+   "title": "Fog over the rice fields",
+   "titleJa": "霧の田園",
+   "stage": "チャレンジ",
+   "summary": "Level crossings and narrow lanes in fog. Use low beam.",
+   "summaryJa": "霧の中を踏切と細い道で集落へ。ロービームで。"
+  },
+  {
+   "id": "go-city-neon",
+   "title": "Neon night",
+   "titleJa": "ネオンの夜",
+   "stage": "チャレンジ",
+   "summary": "From the club street to the tower and the station.",
+   "summaryJa": "夜のクラブ街からタワー、駅前へ。"
+  },
+  {
+   "id": "go-city-bay",
+   "title": "Round the harbour",
+   "titleJa": "港めぐり",
+   "stage": "チャレンジ",
+   "summary": "From the harbour over the great bridge to the island. Choose your lane early.",
+   "summaryJa": "港から大橋を渡って向島へ。車線は早めに選びましょう。"
+  },
+  {
+   "id": "go-city-rush",
+   "title": "Rush hour",
+   "titleJa": "ラッシュアワー",
+   "stage": "チャレンジ",
+   "summary": "Heavy traffic on the avenues to the business district.",
+   "summaryJa": "交通量の多い大通りでビジネス街へ。"
+  },
+  {
+   "id": "go-old-kaido",
+   "title": "The old highway",
+   "titleJa": "旧街道を行く",
+   "stage": "チャレンジ",
+   "summary": "The stone-paved old highway and the lane of storehouses. Pass others slowly.",
+   "summaryJa": "石畳の旧街道と蔵の小路。すれ違いはゆっくり。"
+  },
+  {
+   "id": "go-old-night",
+   "title": "Night in the bar streets",
+   "titleJa": "飲み屋街の夜",
+   "stage": "チャレンジ",
+   "summary": "From the bar street to the food stalls by the river. People may step out suddenly.",
+   "summaryJa": "夜の飲み屋街から川端の屋台へ。急に出てくる人に注意。"
+  },
+  {
+   "id": "go-old-river",
+   "title": "Dusk by the river",
+   "titleJa": "川端の夕暮れ",
+   "stage": "チャレンジ",
+   "summary": "From the pump house past the shrine and over the bridge to the west bank.",
+   "summaryJa": "ポンプ室から神社、橋を渡って西岸へ。"
+  },
+  {
+   "id": "go-old-shops",
+   "title": "Shopping on the main road",
+   "titleJa": "国道でお買い物",
+   "stage": "チャレンジ",
+   "summary": "Hama-sushi, 2nd STREET and HARD OFF, in this order.",
+   "summaryJa": "はま寿司、セカンドストリート、ハードオフの順に。"
+  },
+  {
+   "id": "exam-school",
+   "title": "Driving exam: driving school area",
+   "titleJa": "運転免許試験（教習所の町）",
+   "stage": "免許試験",
+   "summary": "About five minutes on the road, a different route each time. Everything is marked, from getting ready to the last stop. Then 20 theory questions. Pass both and you get a certificate (PDF).",
+   "summaryJa": "約5分の技能試験。コースは毎回変わります。発進の手順から停車まで、すべて採点されます。そのあと学科試験20問。両方に合格すると合格証（PDF）がもらえます。"
+  },
+  {
+   "id": "exam-town",
+   "title": "Driving exam: Sakuragaoka town",
+   "titleJa": "運転免許試験（桜ヶ丘）",
+   "stage": "免許試験",
+   "summary": "About five minutes on the road, a different route each time. Everything is marked, from getting ready to the last stop. Then 20 theory questions. Pass both and you get a certificate (PDF).",
+   "summaryJa": "約5分の技能試験。コースは毎回変わります。発進の手順から停車まで、すべて採点されます。そのあと学科試験20問。両方に合格すると合格証（PDF）がもらえます。"
+  },
+  {
+   "id": "exam-country",
+   "title": "Driving exam: Midorisato valley",
+   "titleJa": "運転免許試験（みどり里）",
+   "stage": "免許試験",
+   "summary": "About five minutes on the road, a different route each time. Everything is marked, from getting ready to the last stop. Then 20 theory questions. Pass both and you get a certificate (PDF).",
+   "summaryJa": "約5分の技能試験。コースは毎回変わります。発進の手順から停車まで、すべて採点されます。そのあと学科試験20問。両方に合格すると合格証（PDF）がもらえます。"
+  },
+  {
+   "id": "exam-city",
+   "title": "Driving exam: Minato Chuo city",
+   "titleJa": "運転免許試験（みなと中央）",
+   "stage": "免許試験",
+   "summary": "About five minutes on the road, a different route each time. Everything is marked, from getting ready to the last stop. Then 20 theory questions. Pass both and you get a certificate (PDF).",
+   "summaryJa": "約5分の技能試験。コースは毎回変わります。発進の手順から停車まで、すべて採点されます。そのあと学科試験20問。両方に合格すると合格証（PDF）がもらえます。"
+  },
+  {
+   "id": "exam-old",
+   "title": "Driving exam: Nakama old town",
+   "titleJa": "運転免許試験（なかま旧市街）",
+   "stage": "免許試験",
+   "summary": "About five minutes on the road, a different route each time. Everything is marked, from getting ready to the last stop. Then 20 theory questions. Pass both and you get a certificate (PDF).",
+   "summaryJa": "約5分の技能試験。コースは毎回変わります。発進の手順から停車まで、すべて採点されます。そのあと学科試験20問。両方に合格すると合格証（PDF）がもらえます。"
   }
  ],
  "rules": [

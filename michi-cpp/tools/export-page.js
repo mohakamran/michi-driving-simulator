@@ -125,8 +125,8 @@ class Pack {
     await post(name, all);
   }
 }
-// The four maps: the driving school keeps the plain names, and its map.json also holds what all maps share.
-const PLACE = { 'jp-school-01': '', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city' }[MAP];
+// The five maps: the driving school keeps the plain names, and its map.json also holds what all maps share.
+const PLACE = { 'jp-school-01': '', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city', 'jp-oldtown-01': '_old' }[MAP];
 const TAGS = new Map(), SURFACES = new Map(), NIGHT = new Map(), SNOW = new Set();
 
 const { Town } = await import(`${S}/town.ts`);
@@ -189,7 +189,7 @@ if (WHAT === 'world') {
   e.walkways.links.forEach((l, i) => { if (l.signal) for (const a of ['stop', 'walk']) add(`ped|${i}|${a}`, (t) => { const st = e.walkways.signalFor(l, e.signals, t); return a === 'stop' ? st === 'dont_walk' : st === 'walk' || (st === 'flash' && Math.floor(t * 2) % 2 === 0); }); });
   add('flash|A|yellow', (t) => t % 1 < 0.5);
   let tagged = 0;
-  for (const m of glow) { const n = names.get(rhythm.get(m)); if (n) { const want = m.emissiveMap ? n.find((k) => /ped|arrow|ahead/.test(k)) : n[0]; TAGS.set(m, want ?? n[0]); tagged++; } }
+  for (const m of glow) { const n = names.get(rhythm.get(m)); if (n) { const want = m.emissiveMap && !m.userData.round ? n.find((k) => /ped|arrow|ahead/.test(k)) : n[0]; TAGS.set(m, want ?? n[0]); tagged++; } }
   // Push-button lamps idle: find them by place instead.
   console.log('lamps recognised', tagged, 'of', glow.filter((m) => rhythm.get(m).includes('1') && rhythm.get(m).includes('0')).length);
   w.update(0);
@@ -230,9 +230,11 @@ if (WHAT === 'map') {
   const { isTwoWheeler } = await import(`${S}/vehicles/vehicleModel.ts`);
   const L = await import(`${S}/lessons/lessons.ts`);
   const Q = await import(`${S}/lessons/quiz.ts`);
+  const { TOURS } = await import(`${S}/lessons/tours.ts`);
+  const { junctionNames } = await import(`${S}/maps/junctionNames.ts`);
   const RU = await import(`${S}/rules/japaneseRules.ts`);
   const out = {
-    map: net.map,
+    map: net.map, names: Object.fromEntries(junctionNames(net.map)),
     roads: net.roads, corners: net.corners.map((c) => ({ ...c, ix: c.ix.def.id })),
     intersections: net.intersections.map((i) => ({ id: i.def.id, def: i.def, halfX: i.halfX, halfZ: i.halfZ, coreX: i.coreX, coreZ: i.coreZ, arms: [...i.arms], roads: i.roads.map((r) => r.def.id) })),
     approaches: net.controlApproaches, crosswalks: net.crosswalks, rivers: net.rivers, blocks: net.blocks,
@@ -244,9 +246,14 @@ if (WHAT === 'map') {
     course: e.course.pieces.map((c) => ({ def: c.def, length: c.line.length, cum: c.line.cum })),
     links: e.walkways.links, pedPaths: Object.fromEntries(Object.entries(e.walkways).filter(([k, v]) => Array.isArray(v) && k !== 'peds' && k !== 'links')),
     vehicles: VEHICLE_MODELS.map((v) => ({ ...v, kind: kindOf(v) })),
-    lessons: Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v !== 'function')), quiz: Object.fromEntries(L.LESSONS.filter((l) => l.quiz && l.stage !== '検定').map((l) => [l.id, Q.allFor(l.id)])),
+    lessons: { ...Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v !== 'function')), TOURS }, quiz: Object.fromEntries(L.LESSONS.filter((l) => l.quiz && l.stage !== '検定').map((l) => [l.id, Q.allFor(l.id)])),
   };
   if (PLACE) for (const k of ['rules', 'fines', 'advice', 'vehicles', 'lessons', 'quiz']) delete out[k];
+  const RS = await import(`${S}/world/roadSigns.ts`);
+  if (!PLACE) { // the pictures of the signs for the theory questions
+    out.signNames = RS.SIGN_NAMES;
+    await post('signs.png', await new Promise((r) => RS.signSheet().toBlob(r)));
+  }
   await post(`map${PLACE}.json`, JSON.stringify(out, (k, v) => (v instanceof Set ? [...v] : v instanceof Map ? Object.fromEntries(v) : v)));
 }
 
@@ -369,14 +376,14 @@ if (WHAT === 'ai') {
   const types = [];
   for (const [style, real] of [['bicycle'], ['bicycle', 'citybike'], ['bicycle', 'ebike'], ['scooter'], ['motorcycle'], ['sport'], ['cruiser'], ['sedan'], ['hatch'], ['liftback'], ['wagon'], ['kei'],
     // public roads
-    ['taxi'], ['minivan'], ['suv'], ['kei_van'], ['kei_truck'], ['sports', 'silvia'], ['sports', 'mr2'], ['bus'], ['minibus'], ['truck']]) {
+    ['taxi'], ['minivan'], ['suv'], ['kei_van'], ['kei_truck'], ['sports', 'silvia'], ['sports', 'mr2'], ['bus'], ['minibus'], ['truck'], ['ambulance'], ['police']]) {
     const two = ['bicycle', 'scooter', 'motorcycle', 'sport', 'cruiser'].includes(style);
     const kind = real === 'ebike' ? 'ebike' : style;
-    const d = CAR_STYLE_DIMS[style];
+    const d = CAR_STYLE_DIMS[style] ?? { length: 4.69, width: 1.8 };
     const heavy = HV.isHeavy(style);
-    const spec = two || heavy ? null : aiSpec(style, d.length, d.width);
+    const spec = two || heavy ? null : aiSpec(style === 'police' ? 'sedan' : style, d.length, d.width);
     if (real === 'silvia') spec.frontAxle = 1.2625, spec.rearAxle = -1.2625;
-    const parts = two ? CI.bikeParts(kind, real) : heavy ? CI.heavyParts(style) : CI.carParts(spec, real);
+    const parts = two ? CI.bikeParts(kind, real) : heavy ? CI.heavyParts(style) : style === 'police' ? CI.patrolParts() : CI.carParts(spec, real);
     const t = { style, real: real ?? '', two, length: d.length, width: d.width, riders: [], teachers: [] };
     p.nodes.push({ name: `${style}|${real ?? ''}`, parent: -1, p: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1] });
     for (const q of parts) {

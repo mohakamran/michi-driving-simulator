@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 const D = new URL('../assets/data/', import.meta.url), read = (f) => JSON.parse(fs.readFileSync(new URL(f, D), 'utf8'));
 const g = read('map.json');
-const maps = ['map.json', 'map_town.json', 'map_country.json', 'map_city.json'].map((f) => {
+const maps = ['map.json', 'map_town.json', 'map_country.json', 'map_city.json', 'map_old.json'].map((f) => {
   const m = read(f), p = {};
   for (const x of m.props) p[x.kind] = (p[x.kind] ?? 0) + 1;
   return { id: m.map.id, roads: m.roads.length, buildings: m.buildings.length, signals: m.intersections.filter((i) => i.def?.control === 'signal' || i.control === 'signal').length, crossings: (m.map.railCrossings ?? []).length };
@@ -12,7 +12,7 @@ const fine = (code, k) => (k === 'car' ? g.rules[code].fineJpy : code in (g.fine
 const out = {
   vehicles: g.vehicles.map((v) => ({ id: v.id, name: v.name, nameJa: v.nameJa, category: v.category, categoryJa: v.categoryJa, description: v.description, descriptionJa: v.descriptionJa, kind: v.kind ?? v.params.kind ?? 'car', engine: v.specs.engine, power: v.specs.power, mass: v.specs.mass, size: v.specs.size, grip: v.params.tyreFriction })),
   maps,
-  lessons: g.lessons.LESSONS.map((l) => ({ id: l.id, title: l.title, titleJa: l.titleJa, stage: l.stage, summary: l.summary, summaryJa: l.summaryJa })),
+  lessons: [...g.lessons.LESSONS, ...g.lessons.TOURS].map((l) => ({ id: l.id, title: l.title, titleJa: l.titleJa, stage: l.stage, summary: l.summary, summaryJa: l.summaryJa })),
   rules: Object.values(g.rules).map((r) => ({ code: r.code, name: r.nameEn, nameJa: r.nameJa, points: r.points, fines: kinds.map((k) => fine(r.code, k)) })),
 };
 const to = new URL('../../frontend/src/data/game.json', import.meta.url);

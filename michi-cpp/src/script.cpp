@@ -136,10 +136,26 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
           game.setCamera(game.set.camera);
           break;
         }
+    } else if (a == "seek") { // go on until something happens, and look at it: seek turn left|right · seek bus · seek ambulance · seek police
+      auto &d = *game.drive();
+      const sim::Agent *hit = nullptr;
+      for (int i = 0; i < 120 * 200 && !hit; i++) {
+        d.step();
+        for (auto &o : d.traffic.agents) {
+          if (o.parked) continue;
+          auto &l = d.map->lanes[(size_t)o.el];
+          if (b == "turn" ? !l.lane && l.turn == (v == "right" ? 2 : 1) && o.s > l.length * .45 && o.v > 2 && o.length < 6 && o.style != "bicycle" : b == "bus" ? o.boarding && d.time > 5 : o.style == b && o.v > 3) { hit = &o; break; }
+        }
+      }
+      if (!hit) { printf("nothing found\n"), fflush(stdout); continue; }
+      const sim::Vec2 f = sim::fwd(hit->pose.yaw), l = sim::leftOf(f), p = hit->pose.p() + f * (b == "bus" ? 9 : 6) + l * (b == "bus" ? 7 : 5);
+      game.watch = true;
+      game.watchFrom = {p.x, hit->y + 2.4, p.z}, game.watchAt = {hit->pose.x, hit->y + .9, hit->pose.z};
     } else if (a == "police") { // somebody has been hurt
       auto &d = *game.drive();
       d.police.call({"歩行者をはねた重大な人身事故", "You struck a pedestrian: a serious injury accident"});
     } else if (a == "pass") game.drive()->course.status = 1;
+    else if (a == "fps") printf("%.1f fps\n", game.fps), fflush(stdout);
     else if (a == "memory") {
       printf("memory %.0f MB\n", memoryMB()), fflush(stdout);
     } else if (!a.empty()) fprintf(stderr, "unknown word %s\n", a.c_str()), exit(2);

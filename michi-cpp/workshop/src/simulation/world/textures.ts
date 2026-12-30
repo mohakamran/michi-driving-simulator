@@ -789,7 +789,7 @@ export const roadTextTexture = (text: string) =>
   });
 
 /** Lane-use arrows (straight+left / straight+right) and the crossing-ahead diamond. */
-export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'diamond' | 'manhole') =>
+export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'diamond' | 'manhole' | 'no_uturn') =>
   cached(`roadsym_${kind}`, () => {
     const [c, g] = canvas(128, 512);
     g.fillStyle = 'rgba(245,245,240,0.95)';
@@ -817,6 +817,15 @@ export const roadSymbolTexture = (kind: 'straight_left' | 'straight_right' | 'di
         g2.fill();
       }
       return finish(c2);
+    }
+    if (kind === 'no_uturn') { // 転回禁止: up on the left, round, and back down on the right, crossed out
+      g.fillStyle = g.strokeStyle = '#f09a2c';
+      g.lineWidth = 15;
+      g.beginPath(), g.moveTo(32, 490), g.lineTo(32, 120), g.bezierCurveTo(32, 20, 96, 20, 96, 120), g.lineTo(96, 230), g.stroke();
+      g.beginPath(), g.moveTo(96, 330), g.lineTo(68, 215), g.lineTo(124, 215), g.fill();
+      g.lineWidth = 11;
+      g.beginPath(), g.moveTo(74, 370), g.lineTo(118, 480), g.moveTo(118, 370), g.lineTo(74, 480), g.stroke();
+      return finish(c);
     }
     if (kind === 'diamond') {
       g.lineWidth = 12;
@@ -924,81 +933,74 @@ export const glowTexture = () =>
     return finish(c);
   });
 
-/** Japanese pedestrian signal lamp faces: red standing figure / blue-green walking figure. */
-/**
- * Japanese pedestrian lamp face: a lit figure made of LED dots on a black face (red standing
- * figure on top, green walking figure below). Used as the emissive map, so only the figure glows.
- */
-export const pedLampTexture = (kind: 'stop' | 'walk') =>
-  cached(`pedlamp2_${kind}`, () => {
-    const [c, g] = canvas(128, 128);
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#ffffff';
-    g.strokeStyle = '#ffffff';
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    g.beginPath();
-    g.arc(kind === 'stop' ? 64 : 68, 22, 11, 0, Math.PI * 2);
-    g.fill();
-    if (kind === 'stop') {
-      // Standing figure: solid body, arms at the sides, legs together.
-      g.beginPath();
-      g.moveTo(46, 38);
-      g.lineTo(82, 38);
-      g.lineTo(86, 76);
-      g.lineTo(76, 76);
-      g.lineTo(75, 116);
-      g.lineTo(53, 116);
-      g.lineTo(52, 76);
-      g.lineTo(42, 76);
-      g.closePath();
-      g.fill();
-    } else {
-      // Walking figure: body leaning forward, arms and legs in stride.
-      g.lineWidth = 16;
-      g.beginPath();
-      g.moveTo(66, 40);
-      g.lineTo(60, 76);
-      g.stroke();
-      g.lineWidth = 12;
-      g.beginPath();
-      g.moveTo(60, 74);
-      g.lineTo(50, 94);
-      g.lineTo(38, 114);
-      g.moveTo(60, 74);
-      g.lineTo(74, 94);
-      g.lineTo(86, 112);
-      g.moveTo(66, 46);
-      g.lineTo(84, 64);
-      g.moveTo(64, 46);
-      g.lineTo(46, 62);
-      g.stroke();
+/** Round LEDs on black. */
+const leds = (g: CanvasRenderingContext2D, size: number, at: [number, number][], r: number) => {
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, size, size);
+  g.fillStyle = '#ffffff';
+  for (const [x, y] of at) g.beginPath(), g.arc(x, y, r, 0, 7), g.fill();
+};
+/** Places of LEDs in rows, every other row moved by half a step, where `on` holds. */
+const ledRows = (size: number, step: number, on: (x: number, y: number) => boolean) => {
+  const out: [number, number][] = [];
+  for (let y = step / 2, k = 0; y < size; y += step * 0.88, k++) for (let x = step * (k % 2 ? 1 : 0.5); x < size; x += step) if (on(x, y)) out.push([x, y]);
+  return out;
+};
+/** Distance from a point to a line of joined points. */
+const toLine = (x: number, y: number, pts: number[][]) => {
+  let d = 1e9;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [[ax, ay], [bx, by]] = [pts[i], pts[i + 1]];
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+  }
+  return d;
+};
+
+/** The round lamp of a signal: LEDs in slanting rows that fill the disc, with dark gaps between them. */
+export const signalLampTexture = () =>
+  cached('signallamp_led', () => {
+    const [c, g] = canvas(256, 256);
+    const at: [number, number][] = [];
+    for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) {
+      const [x, y] = [(i - j) * 9.6, (i + j) * 8.2];
+      if (Math.hypot(x, y) < 116) at.push([128 + x, 128 + y]);
     }
-    // LED dot matrix: dark gaps between the lit dots.
-    g.fillStyle = '#000000';
-    for (let y = 0; y < 128; y += 6) for (let x = 0; x < 128; x += 6) g.fillRect(x + 4, y, 2, 6), g.fillRect(x, y + 4, 6, 2);
+    leds(g, 256, at, 6.6);
     return finish(c);
   });
 
-/** Arrow lamp face (矢印信号): white arrow on black (emissive map), pointing right or up. */
+/** Japanese pedestrian lamp faces, drawn with single LEDs: a red standing figure, a green one that walks. */
+export const pedLampTexture = (kind: 'stop' | 'walk') =>
+  cached(`pedlamp3_${kind}`, () => {
+    const [c, g] = canvas(256, 256);
+    const figure = kind === 'stop'
+      ? (x: number, y: number) => Math.hypot(x - 128, y - 38) < 21 || (x > 86 && x < 170 && y > 70 && y < 152) || (y >= 150 && y < 240 && (Math.abs(x - 110) < 14 || Math.abs(x - 146) < 14))
+      : (x: number, y: number) =>
+        Math.hypot(x - 122, y - 34) < 21 ||
+        toLine(x, y, [[124, 78], [130, 146]]) < 26 ||
+        toLine(x, y, [[104, 78], [74, 112], [48, 124]]) < 10 || toLine(x, y, [[146, 78], [184, 104], [188, 136]]) < 10 ||
+        toLine(x, y, [[118, 150], [102, 190], [76, 234]]) < 13 || toLine(x, y, [[142, 150], [164, 190], [186, 232]]) < 13;
+    leds(g, 256, ledRows(256, 13, figure), 4.7);
+    return finish(c);
+  });
+
+/** Arrow lamp face (矢印信号): an open arrow of LEDs in double lines, pointing left, right or up. */
 export const arrowLampTexture = (dir: 'left' | 'right' | 'up') =>
-  cached(`arrowlamp_${dir}`, () => {
-    const [c, g] = canvas(128, 128);
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, 128, 128);
-    g.save();
-    g.translate(64, 64);
-    if (dir !== 'right') g.rotate(dir === 'up' ? -Math.PI / 2 : Math.PI);
-    g.fillStyle = '#ffffff';
-    g.fillRect(-40, -11, 50, 22);
-    g.beginPath();
-    g.moveTo(44, 0);
-    g.lineTo(6, -34);
-    g.lineTo(6, 34);
-    g.closePath();
-    g.fill();
-    g.restore();
+  cached(`arrowlamp2_${dir}`, () => {
+    const [c, g] = canvas(256, 256);
+    const a = dir === 'right' ? 0 : dir === 'up' ? -Math.PI / 2 : Math.PI;
+    const at: [number, number][] = [];
+    const row = (x0: number, y0: number, x1: number, y1: number) => {
+      const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 14);
+      for (let k = 0; k <= n; k++) {
+        const [x, y] = [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n];
+        at.push([128 + x * Math.cos(a) - y * Math.sin(a), 128 + x * Math.sin(a) + y * Math.cos(a)]);
+      }
+    };
+    for (const y of [-7, 7]) row(-92, y, 62, y);
+    for (const s of [-1, 1]) row(92, 0, 14, 78 * s), row(72, 0, 0, 72 * s);
+    leds(g, 256, at, 5.4);
     return finish(c);
   });
 
@@ -1018,20 +1020,38 @@ export const plateTexture = (text: string) =>
     return finish(c);
   });
 
-/** Vertical 押ボタン式 plate hung beside push-button pedestrian signals. */
-export const pushButtonSignTexture = () =>
-  cached('pushbtn_sign', () => {
-    const [c, g] = canvas(64, 256);
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 64, 256);
-    g.strokeStyle = '#2a5ab3';
-    g.lineWidth = 5;
-    g.strokeRect(4, 4, 56, 248);
-    g.fillStyle = '#2a5ab3';
-    g.font = 'bold 40px sans-serif';
+/** The narrow 押ボタン式 plate between the pole and an older pedestrian signal. */
+export const pushButtonTallTexture = () =>
+  cached('pushbtn_tall', () => {
+    const [c, g] = canvas(96, 320);
+    g.fillStyle = '#f4f5f7';
+    g.fillRect(0, 0, 96, 320);
+    g.strokeStyle = g.fillStyle = '#2348a0';
+    g.lineWidth = 4;
+    g.beginPath(), g.roundRect(6, 6, 84, 308, 6), g.stroke();
+    g.font = '600 56px "Hiragino Sans", "Yu Gothic", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    ['押', 'ボ', 'タ', 'ン', '式'].forEach((ch, k) => g.fillText(ch, 32, 30 + k * 48));
+    ['押', 'ボ', 'タ', 'ン', '式'].forEach((ch, k) => g.fillText(ch, 48, 42 + k * 59));
+    return finish(c);
+  });
+
+/** The white 押ボタン信号 plate hung beside push-button pedestrian signals. */
+export const pushButtonSignTexture = () =>
+  cached('pushbtn_sign', () => {
+    const [c, g] = canvas(256, 592);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 256, 592);
+    g.strokeStyle = '#2a5fc0';
+    g.lineWidth = 6;
+    g.beginPath(), g.roundRect(11, 11, 234, 570, 12), g.stroke();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const [t, y, size, color] of [['押ボタン信号', 126, 42, '#2a5fc0'], ['Push button signal', 190, 25, '#1b1b1b'], ['押ボタンを', 330, 42, '#2a5fc0'], ['おしてください', 394, 38, '#2a5fc0'], ['Push button', 458, 28, '#1b1b1b'], ['to cross street', 498, 28, '#1b1b1b']] as const) {
+      g.fillStyle = color;
+      g.font = `600 ${size}px "Hiragino Sans", "Yu Gothic", sans-serif`;
+      g.fillText(t, 128, y, 216);
+    }
     return finish(c);
   });
 

@@ -93,7 +93,7 @@ function Hero() {
         <h1 className="poster text-[clamp(4rem,14vw,14rem)] [text-shadow:0_4px_40px_rgb(7_9_23/.5)]">{t('Drive in Japan', '日本を、走ろう。')}</h1>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-x-12 gap-y-7">
           <p className="max-w-xl text-lg leading-8 text-white/90 sm:text-xl">
-            {t('A free driving simulator game set in Japan. Four worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.', '日本の道路を走る、無料の運転シミュレーターゲーム。4つの舞台、20台の乗り物、本物の交通ルール。教えてほしいときは教官が隣に。')}
+            {t('A free driving simulator game set in Japan. Five worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.', '日本の道路を走る、無料の運転シミュレーターゲーム。5つの舞台、20台の乗り物、本物の交通ルール。教えてほしいときは教官が隣に。')}
           </p>
           <div className="flex flex-wrap gap-4 pl-1">
             <GetGame />
@@ -107,12 +107,13 @@ function Hero() {
 
 const PLACES: Record<string, { img: string; line: Pair; body: Pair }> = {
   'jp-city-01': { img: 'city', line: ['Bright lights, wide roads', '光あふれる大通り'], body: ['Skyscrapers and six-lane avenues, buses, crowds, a canal, and a long bridge to the next district.', '高層ビルと6車線の大通り、バスと人の波、運河、そして隣の街へ渡る大きな橋。'] },
+  'jp-oldtown-01': { img: 'old', line: ['Wooden houses, paper lanterns', '木の町家と赤ちょうちん'], body: ['A stone-paved old highway, storehouses, a shrine, bar streets and food stalls by the river.', '石畳の旧街道、土蔵、神社、飲み屋街、そして川べりの屋台。'] },
   'jp-country-01': { img: 'country', line: ['The road to the mountains', '山へ続く道'], body: ['Rice fields, farmhouses and rivers, then a climb through the trees to a mountain tunnel.', '田んぼと農家、川。その先は木々の中を登り、山のトンネルへ。'] },
   'jp-urban-01': { img: 'town', line: ['Every corner is alive', '曲がり角ごとに暮らしがある'], body: ['Shops, a school, a hospital and homes on the hillside. Watch for children and bicycles.', '商店、学校、病院、丘の住宅地。子どもと自転車に気をつけて。'] },
   'jp-school-01': { img: 'school', line: ['Where everyone begins', 'だれもが、ここから'], body: ['A full Japanese driving course: S-curve, crank, hill start, level crossing and parking bays.', '日本の教習コースをまるごと。S字、クランク、坂道、踏切、駐車。'] },
 };
 
-/** The four maps, one filling the screen at a time. */
+/** The five maps, one filling the screen at a time. */
 function Places() {
   const t = useT();
   const list = [...MAPS].sort((a, b) => Object.keys(PLACES).indexOf(a.id) - Object.keys(PLACES).indexOf(b.id));
@@ -124,20 +125,20 @@ function Places() {
   };
   const p = PLACES[list[at].id];
   return (
-    <section aria-label={t('Four worlds', '4つの舞台')} className="relative isolate flex min-h-[max(92svh,40rem)] flex-col justify-between overflow-hidden bg-night pt-20 text-white sm:pt-24">
+    <section aria-label={t('Five worlds', '5つの舞台')} className="relative isolate flex min-h-[max(92svh,40rem)] flex-col justify-between overflow-hidden bg-night pt-20 text-white sm:pt-24">
       {seen.map((i) => (
         <img key={i} {...picture(`/img/world/${PLACES[list[i].id]?.img}.jpg`)} alt="" loading="lazy" className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${i === at ? 'opacity-100' : 'opacity-0'}`} />
       ))}
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#090c1c,rgb(9_12_28/.35)_24%,transparent_45%,rgb(9_12_28/.85)_78%,#090c1c)]" />
       <div className={`${WRAP} w-full`}>
-        <h2 className={`${TITLE} text-white!`}>{t('Four worlds', '4つの舞台')}</h2>
+        <h2 className={`${TITLE} text-white!`}>{t('Five worlds', '5つの舞台')}</h2>
       </div>
       <div className={`${WRAP} w-full`}>
         <div aria-live="polite" className="max-w-2xl [text-shadow:0_1px_16px_rgb(7_9_23/.9)]">
           <h3 className="display text-3xl sm:text-5xl">{p && t(...p.line)}</h3>
           <p className="mt-3 text-lg leading-8">{p && t(...p.body)}</p>
         </div>
-        <div role="radiogroup" aria-label={t('Choose a place', '場所を選ぶ')} className="mt-10 grid grid-cols-2 border-t border-white/25 lg:grid-cols-4">
+        <div role="radiogroup" aria-label={t('Choose a place', '場所を選ぶ')} className="mt-10 grid grid-cols-2 border-t border-white/25 lg:grid-cols-5">
           {list.map((m, i) => (
             <button key={m.id} type="button" role="radio" aria-checked={i === at} onClick={() => go(i)} className={`relative py-5 pr-4 text-left text-lg font-bold transition-colors sm:py-7 sm:text-xl before:absolute before:inset-x-0 before:-top-px before:h-1 before:origin-left before:bg-sign-bright before:transition-transform before:duration-500 ${i === at ? 'before:scale-x-100' : 'text-white/75 before:scale-x-0 hover:text-white'}`}>
               {t(m.name, m.nameJa)}

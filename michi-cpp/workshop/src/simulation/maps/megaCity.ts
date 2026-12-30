@@ -125,5 +125,6 @@ export const MEGA_CITY_MAP: MapDef = withCrossings({
     { id: 'south', name: 'Minami-dōri', nameJa: '南通り', position: { x: 420, z: 195.125 }, roadId: 'h45' },
   ],
   spawn: { position: { x: -90, z: -8.125 }, yaw: Math.PI / 2 },
+  nightlife: [{ min: { x: -236, z: -196 }, max: { x: -124, z: -4 } }, { min: { x: 124, z: -196 }, max: { x: 236, z: -104 } }],
   dressingSeed: 20261224,
 });

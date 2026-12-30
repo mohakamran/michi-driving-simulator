@@ -1,6 +1,7 @@
 // One drive: steps physics, traffic, people and signals 120 times a second and checks every rule.
 #pragma once
 #include "coach.h"
+#include "exam.h"
 #include "lessons.h"
 #include "people.h"
 #include "police.h"
@@ -35,6 +36,7 @@ struct Note { // short message for the driver
 struct Walker {
   Vec2 pos;
   double yaw = 0, v = 0, phase = 0, y = 0;
+  int bridge = -1; // the footbridge you are on
 };
 /** Things that stand in the way on purpose: cones fly off, barriers do not. */
 struct Cone {
@@ -76,6 +78,8 @@ struct Drive {
   double deadly() const { return par.kind == Kind::Car ? 19.4 : 12.5; }
   static constexpr double DEADLY_ON_FOOT = 8.3; // 30 km/h
   Course course;
+  Guide way; // drives between places: which way to go
+  bool guided() const { return set.lesson && set.lesson->tour && course.status == 0; }
   Coach coach;
   Routine routine;
   bool hasRoutine = false;
@@ -207,6 +211,8 @@ private:
   double brakeT = 0, brakeFrom = 0; bool brakeOn = false;
   struct Struck { Vec2 at; double t = -99, stood = 0; } struck; // somebody you hit and have not stopped for yet
   void lawStep(double dt);
+  void tourStep(double dt);
+  double saidT = 0, startT = 0, slowT = 0, cornerV = 0; std::string toldTurn; int toldStep = -1;
   void called();
   bool arrestTold = false;
   double over = 0, under = 0, maxV = 0, limitStart = 0; bool speeding = false;

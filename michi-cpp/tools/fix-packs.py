@@ -3,7 +3,7 @@
 
 Cars    Each wheel is cut out again: whole pieces that lie inside the tyre's circle, turning about the tyre's own
         middle. (The export cuts by triangle, which leaves half a tyre on the body and a bit of the arch on the wheel.)
-        The other drivers' cars get turning wheels too: nodes "<name>#front" and "<name>#rear".
+        The other drivers' cars get turning wheels too: nodes "<name>#frontL", "#frontR" (they steer) and "#rear".
 World   Surfaces that lie at exactly the same height, and so flicker, are moved a millimetre or two apart.
 """
 import array, collections, glob, json, math, os, struct
@@ -237,15 +237,15 @@ def others(f):
             print(f"others {name}: found {len(W)} tyres, left as it was")
             continue
         axle = {}
-        for front in (True, False):
-            a, b = W[(True, front)], W[(False, front)]
-            c = [0, (a[0][1] + b[0][1]) / 2, (a[0][2] + b[0][2]) / 2]
-            axle[front] = (len(N), c, (a[1] + b[1]) / 2)
-            N.append({"name": f"{name}#{'front' if front else 'rear'}", "parent": -1, "p": c, "q": [0, 0, 0, 1], "s": [1, 1, 1], "radius": axle[front][2]})
+        for key in ("frontL", "frontR", "rear"):
+            a, b = W[(True, key != "rear")], W[(False, key != "rear")]
+            c = [{"frontL": a[0][0], "frontR": b[0][0], "rear": 0}[key], (a[0][1] + b[0][1]) / 2, (a[0][2] + b[0][2]) / 2]
+            axle[key] = (len(N), c, (a[1] + b[1]) / 2)
+            N.append({"name": f"{name}#{key}", "parent": -1, "p": c, "q": [0, 0, 0, 1], "s": [1, 1, 1], "radius": axle[key][2]})
         groups = collections.defaultdict(list)
         for n, p in enumerate(parts):
             k = belongs.get(n)
-            groups[(k[1] if k else None, p[0][0].m["mats"][0])] += p
+            groups[(("rear" if not k[1] else "frontL" if k[0] else "frontR") if k else None, p[0][0].m["mats"][0])] += p
         like = {s.m["mats"][0]: s.m for s in shapes}
         touched = {mat for (k, mat) in groups if k is not None}
         drop = {s.mi for s in shapes if s.m["mats"][0] in touched}
@@ -254,7 +254,7 @@ def others(f):
             if mat in touched:
                 write(pk, axle[k][0] if k is not None else body, axle[k][1] if k is not None else [0, 0, 0], mat, tris, like[mat])
         pk.h["meshes"] = [m for m in pk.h["meshes"] if m]
-        print("others", name, " ".join(f"{'front' if k else 'rear'} z {c[2]:.2f} r {r:.3f}" for k, (_, c, r) in axle.items()))
+        print("others", name, " ".join(f"{k} z {c[2]:.2f} r {r:.3f}" for k, (_, c, r) in axle.items()))
     pk.save()
 
 

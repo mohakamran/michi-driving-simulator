@@ -178,7 +178,7 @@ static Vec2 v2(const Json &j) { return {j["x"].num(), j["z"].num()}; }
 void Map::load(const std::string &text) {
   std::vector<std::pair<std::string, Json>> shared;
   for (auto &p : j.o)
-    for (const char *k : {"rules", "fines", "advice", "vehicles", "lessons", "quiz"})
+    for (const char *k : {"rules", "fines", "advice", "vehicles", "lessons", "quiz", "signNames"})
       if (p.first == k) shared.push_back(std::move(p));
   *this = Map{};
   j = Json::parse(text.data(), text.size());
@@ -224,8 +224,11 @@ void Map::load(const std::string &text) {
       double ar = t["rightArrow"].num();
       const bool all = t["arrows"].b();
       auto go = [&](int g, double dur) { return all ? Phase{dur, Aspect::Red, Aspect::Red, g + 1, false, 3} : Phase{dur, g ? Aspect::Red : Aspect::Green, g ? Aspect::Green : Aspect::Red, 0}; };
-      Phase p[] = {go(0, t["greenA"].num()), {t["yellow"].num(), Aspect::Yellow, Aspect::Red, 0}, {ar, Aspect::Red, Aspect::Red, 1}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0},
-                    go(1, t["greenB"].num()), {t["yellow"].num(), Aspect::Red, Aspect::Yellow, 0}, {ar, Aspect::Red, Aspect::Red, 2}, {t["allRed"].num(), Aspect::Red, Aspect::Red, 0}, {t["scramble"].num(0), Aspect::Red, Aspect::Red, 0, true}, {t["scramble"].num(0) > 0 ? 3.0 : 0.0, Aspect::Red, Aspect::Red, 0}};
+      // The arrow ends with a yellow of its own, as it does on the road: nobody can stop on the spot
+      const double red = t["allRed"].num(), warn = ar > 2 && red >= 2 ? 2 : 0;
+      auto off = [&](int g) { return Phase{warn, g ? Aspect::Red : Aspect::Yellow, g ? Aspect::Yellow : Aspect::Red, 0}; };
+      Phase p[] = {go(0, t["greenA"].num()), {t["yellow"].num(), Aspect::Yellow, Aspect::Red, 0}, {ar, Aspect::Red, Aspect::Red, 1}, off(0), {red - warn / 2, Aspect::Red, Aspect::Red, 0},
+                    go(1, t["greenB"].num()), {t["yellow"].num(), Aspect::Red, Aspect::Yellow, 0}, {ar, Aspect::Red, Aspect::Red, 2}, off(1), {red - warn / 2, Aspect::Red, Aspect::Red, 0}, {t["scramble"].num(0), Aspect::Red, Aspect::Red, 0, true}, {t["scramble"].num(0) > 0 ? 3.0 : 0.0, Aspect::Red, Aspect::Red, 0}};
       for (auto &x : p)
         if (x.dur > 0) s.phases.push_back(x), s.cycle += x.dur;
       s.allArrows = all, s.hasArrow = ar > 0, s.scramble = t["scramble"].num(0) > 0;
@@ -336,6 +339,8 @@ void Map::load(const std::string &text) {
       }
     }
   }
+  bridges.clear();
+  for (auto &p : j["props"].a) if (p["kind"].str() == "footbridge") bridges.push_back({{p["pos"]["x"].num(), p["pos"]["z"].num()}, p["yaw"].num(), p["span"].num() / 2 - 0.9});
 }
 double Map::inTunnel(Vec2 p) const {
   double k = 0;
@@ -472,6 +477,18 @@ const Service *Map::service(Vec2 p, int kind, double within) const {
   for (auto &v : services)
     if (double d = dist(v.p, p); v.kind == kind && d < within) within = d, best = &v;
   return best;
+}
+bool Footbridge::step(Vec2 from, Vec2 &to) const {
+  Vec2 a = local(from), b = local(to);
+  if (b.z < FOOT - 0.35) return false;
+  const double R = 0.26, side = b.x < 0 ? -1 : 1, land = DECK - HALF; // land: where the landing meets the deck
+  const bool before = a.z >= land + R;                                  // came from the deck
+  bool stair = b.z < land + R;
+  if (stair && before && std::abs(std::abs(b.x) - sx) > STAIR - R) b.z = land + R, stair = false;
+  if (stair) b.x = side * clampd(std::abs(b.x), sx - STAIR + R, sx + STAIR - R);
+  else b.z = std::min(b.z, DECK + HALF - R), b.x = clampd(b.x, -sx - STAIR + R, sx + STAIR - R);
+  to = world(b);
+  return true;
 }
 double Map::groundHeight(Vec2 p, double y) const {
   CourseHit h;

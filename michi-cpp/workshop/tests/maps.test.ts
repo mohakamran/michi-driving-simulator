@@ -53,7 +53,7 @@ for (const id of Object.keys(MAPS)) {
       const rails = map.railways!;
       expect(rails.length).toBeGreaterThan(2);
       for (const a of rails) for (const b of rails) if (a !== b) for (const p of railPath(a)) expect(toRail([b], p)).toBeGreaterThan(18);
-      expect(viaducts(map).length > 0).toBe(map.style === 'city' || (map.kind !== 'school' && map.style !== 'country'));
+      expect(viaducts(map).length > 0).toBe(map.style === 'city' || (map.kind !== 'school' && map.style !== 'country' && map.style !== 'old'));
     });
     it('all its railways are joined: every link begins and ends on the track of a loop', () => {
       const rails = map.railways!;

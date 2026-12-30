@@ -28,8 +28,10 @@ export const FB = {
   columnZ: [-0.2, 1.1] as const,
 };
 
-/** Local X of the staircases (±): against the kerb, leaving room to walk past behind them. */
-export const stairX = (p: FootbridgeProp): number => (p.span ?? 19.6) / 2 - 1.7;
+/** Local X of the staircases (±): at the back of the pavement, so people pass between them and the kerb. */
+export const stairX = (p: FootbridgeProp): number => (p.span ?? 24) / 2 - 0.9;
+/** The span that puts the stairs behind the footway of a road: half its width, and the width of its pavement. */
+export const spanFor = (halfWidth: number, sidewalk: number): number => 2 * (halfWidth + sidewalk / 2 + 1.55 + 0.9);
 
 /** Local (x across, z along) → world. */
 export function fbWorld(p: FootbridgeProp, lx: number, lz: number): Vec2 {
@@ -50,36 +52,4 @@ export function footbridgeSolids(p: FootbridgeProp): { center: Vec2; halfU: numb
     out.push({ center: fbWorld(p, x, zc), halfU: (FB.columnZ[1] - FB.columnZ[0]) / 2 + 0.2, halfV: 0.2, yaw: p.yaw });
   }
   return out;
-}
-
-/** A point of a walking route: world position and height above the pavement. */
-export interface RoutePoint {
-  x: number;
-  z: number;
-  h: number;
-}
-
-/** Bottom of the staircase on side `side` (where people step on from the pavement). */
-export function stairFoot(p: FootbridgeProp, side: 1 | -1): Vec2 {
-  return fbWorld(p, side * stairX(p), FB.stairTopZ - FB.stairRun - 0.5);
-}
-
-/** Route over the bridge starting on side `from`: up the stairs, across the deck, down the far stairs. */
-export function footbridgeRoute(p: FootbridgeProp, from: 1 | -1): RoutePoint[] {
-  const sx = stairX(p);
-  const top = FB.deckTop;
-  const bottomZ = FB.stairTopZ - FB.stairRun;
-  const pt = (lx: number, lz: number, h: number): RoutePoint => ({ ...fbWorld(p, lx, lz), h });
-  const a = from * sx;
-  const b = -from * sx;
-  return [
-    pt(a, bottomZ - 0.5, 0),
-    pt(a, bottomZ, 0),
-    pt(a, FB.stairTopZ, top),
-    pt(a, FB.deckZ, top),
-    pt(b, FB.deckZ, top),
-    pt(b, FB.stairTopZ, top),
-    pt(b, bottomZ, 0),
-    pt(b, bottomZ - 0.5, 0),
-  ];
 }

@@ -28,6 +28,8 @@ export interface RoadDef {
   over?: OverDef;
   /** How many times more traffic than usual looks for this road (default 1). */
   busy?: number;
+  /** 石畳風: slabs of stone along both edges of an old street, and lanterns instead of street lights. */
+  stone?: boolean;
 }
 
 /** Metres after the road's `from` junction: up between up0 and up1, down between down0 and down1; `h` is the height of the surface. */
@@ -200,8 +202,8 @@ export interface TunnelDef {
 export interface MapDef {
   /** 'urban' street network or 'school' (enclosed driving-school course). */
   kind?: 'urban' | 'school';
-  /** Look of an 'urban' map: 'town' (default), 'city' (towers) or 'country' (fields and hamlets). */
-  style?: 'town' | 'city' | 'country';
+  /** Look of an 'urban' map: 'town' (default), 'city' (towers), 'country' (fields and hamlets) or 'old' (wooden townhouses). */
+  style?: 'town' | 'city' | 'country' | 'old';
   /** Multiply the chosen number of vehicles / pedestrians for this map (default 1). */
   trafficScale?: number;
   pedestrianScale?: number;
@@ -246,5 +248,7 @@ export interface MapDef {
   /** Default player spawn. */
   spawn: { position: Vec2; yaw: number };
   /** Seed for procedural dressing (buildings, trees). */
-  dressingSeed: number;
+/** 歓楽街: here every house has a bar on each floor, with neon signs down its front. */
+  nightlife?: { min: Vec2; max: Vec2 }[];
+    dressingSeed: number;
 }

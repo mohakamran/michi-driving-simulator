@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { junctionPlateTexture } from './roadSigns';
 import { CURB_HEIGHT } from '../maps/RoadNetwork';
 import { realProp } from './realProps';
 import type { Prop } from './layout';
@@ -21,8 +22,6 @@ const MIRROR = std({ color: '#cfd8df', metalness: 0.95, roughness: 0.05 });
 const STEEL_BLUE = std({ color: '#7f97a8', metalness: 0.4, roughness: 0.5 });
 const CONCRETE = std({ color: '#b3b0a8' });
 const WALK_SURFACE = std({ color: '#6d7a72', roughness: 0.95 });
-const RAIL_STEEL = std({ color: '#d9dde0', metalness: 0.6, roughness: 0.35 });
-const FASCIA_WHITE = std({ color: '#eef1f2', roughness: 0.6 });
 const POST_RED = std({ color: '#d1202a', roughness: 0.45, metalness: 0.2 });
 
 function base(p: Prop): THREE.Group {
@@ -150,37 +149,66 @@ export function buildPostBox(p: Prop): THREE.Group {
   return g;
 }
 
+/** 歩道橋: every town paints its own. */
+const BRIDGE_PAINT = [STEEL_BLUE, ...['#2fa9e0', '#6f9a86', '#c9d3cf'].map((color) => std({ color, metalness: 0.3, roughness: 0.5 }))];
 export function buildFootbridge(p: Prop): THREE.Group {
   // Local frame: X = across the road (the deck), +Z = along the road. Sizes shared with the walkers'
   // route and the solid parts (footbridge.ts), so people climb exactly these stairs.
   const g = base(p);
+  const steel = BRIDGE_PAINT[(p.variant ?? 0) % BRIDGE_PAINT.length];
   const span = p.span ?? 19.6;
   const sx = stairX(p);
   const top = FB.deckTop;
   const deckLen = span + 0.4;
   const zc = FB.deckZ;
   const W = FB.deckWidth;
-  // Deck: a deep steel box girder with a grey anti-slip walking surface on top.
-  add(g, new THREE.BoxGeometry(deckLen, FB.girderDepth, W), STEEL_BLUE, 0, top - FB.girderDepth / 2, zc);
+  // Deck: two steel girders and a walking surface; above it only thin railings, so you see through.
+  add(g, new THREE.BoxGeometry(deckLen, 0.16, W), steel, 0, top - 0.08, zc);
   add(g, new THREE.BoxGeometry(deckLen, 0.03, W - 0.12), WALK_SURFACE, 0, top + 0.015, zc);
-  // Solid steel side panels (parapets) with a round handrail on top, and a white fascia stripe.
-  for (const sz of [-1, 1]) {
-    const z = zc + sz * (W / 2 - 0.03);
-    add(g, new THREE.BoxGeometry(deckLen, 1.1, 0.06), STEEL_BLUE, 0, top + 0.55, z);
-    const rail = add(g, new THREE.CylinderGeometry(0.035, 0.035, deckLen, 8), RAIL_STEEL, 0, top + 1.12, z, 0, 0, Math.PI / 2);
-    rail.castShadow = false;
-    add(g, new THREE.BoxGeometry(deckLen, 0.12, 0.02), FASCIA_WHITE, 0, top - FB.girderDepth + 0.12, zc + sz * (W / 2 + 0.005));
+  const bars: THREE.BufferGeometry[] = [];
+  /** A railing from a to b (x, y, z of its foot): posts, upright bars, a rail above and one below. */
+  const railing = (a: number[], b: number[]) => {
+    const L = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const n = Math.max(1, Math.round(L / 0.14));
+    const at = (t: number) => a.map((v, k) => v + (b[k] - v) * t);
+    for (let k = 0; k <= n; k++) {
+      const [x, y, z] = at(k / n);
+      const post = k === 0 || k === n || k % 12 === 0;
+      const bar = new THREE.BoxGeometry(post ? 0.06 : 0.022, post ? 1.12 : 0.94, post ? 0.06 : 0.022);
+      bars.push(bar.translate(x, y + (post ? 0.56 : 0.59), z));
+    }
+    const len = Math.hypot(L, b[1] - a[1]);
+    const [mx, my, mz] = at(0.5);
+    for (const [h, thick] of [[1.12, 0.07], [0.12, 0.05]]) {
+      const alongX = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]);
+      const rail = alongX ? new THREE.BoxGeometry(len, thick, thick) : new THREE.BoxGeometry(thick, thick, len);
+      if (!alongX) rail.rotateX(-Math.atan2(b[1] - a[1], b[2] - a[2]));
+      bars.push(rail.translate(mx, my + h, mz));
+    }
+  };
+  const [z0, z1] = [zc - W / 2 + 0.05, zc + W / 2 - 0.05];
+  const hs = FB.stairWidth / 2;
+  for (const sz of [-1, 1]) add(g, new THREE.BoxGeometry(deckLen, FB.girderDepth, 0.14), steel, 0, top - FB.girderDepth / 2, zc + sz * (W / 2 - 0.05));
+  railing([-deckLen / 2, top, z1], [deckLen / 2, top, z1]);
+  railing([-sx + hs, top, z0], [sx - hs, top, z0]);
+  // The name of the bridge on both sides, over the lanes that drive towards it.
+  if (p.text) {
+    const tex = junctionPlateTexture(p.text as [string, string]);
+    for (const sz of [-1, 1]) {
+      const m = add(g, new THREE.PlaneGeometry(3.2, 1.0), std({ map: tex, roughness: 0.5 }), (sz * span) / 6, top + 0.12, zc + sz * (W / 2 + 0.06), 0, sz > 0 ? 0 : Math.PI);
+      m.castShadow = false;
+    }
   }
   for (const side of [-1, 1]) {
     const x = side * sx;
     // Steel columns under the deck end, with a cross beam.
-    for (const z of FB.columnZ) add(g, new THREE.BoxGeometry(0.3, top - FB.girderDepth, 0.3), STEEL_BLUE, x, (top - FB.girderDepth) / 2, z);
-    add(g, new THREE.BoxGeometry(0.25, 0.3, FB.columnZ[1] - FB.columnZ[0] + 0.3), STEEL_BLUE, x, top - FB.girderDepth - 0.15, (FB.columnZ[0] + FB.columnZ[1]) / 2);
+    for (const z of FB.columnZ) add(g, new THREE.BoxGeometry(0.3, top - FB.girderDepth, 0.3), steel, x, (top - FB.girderDepth) / 2, z);
+    add(g, new THREE.BoxGeometry(0.25, 0.3, FB.columnZ[1] - FB.columnZ[0] + 0.3), steel, x, top - FB.girderDepth - 0.15, (FB.columnZ[0] + FB.columnZ[1]) / 2);
     // Top landing joining the stairs to the deck.
     const landLen = zc - W / 2 - FB.stairTopZ + 0.05;
-    add(g, new THREE.BoxGeometry(FB.stairWidth + 0.1, FB.girderDepth, landLen), STEEL_BLUE, x, top - FB.girderDepth / 2, FB.stairTopZ + landLen / 2);
-    add(g, new THREE.BoxGeometry(FB.stairWidth - 0.04, 0.03, landLen), WALK_SURFACE, x, top + 0.015, FB.stairTopZ + landLen / 2);
-    // The staircase: real steps (tread + riser) on a sloping steel stringer, with solid side panels.
+    add(g, new THREE.BoxGeometry(FB.stairWidth + 0.1, 0.2, landLen), steel, x, top - 0.1, FB.stairTopZ + landLen / 2);
+    railing([(side * deckLen) / 2 - side * 0.03, top, z0], [(side * deckLen) / 2 - side * 0.03, top, z1]);
+    // The staircase: real steps between two sloping girders that end on the pavement.
     const bottomZ = FB.stairTopZ - FB.stairRun;
     const n = Math.round(top / 0.17);
     const rise = top / n;
@@ -192,28 +220,24 @@ export function buildFootbridge(p: Prop): THREE.Group {
       tread.translate(0, (k + 0.5) * rise, bottomZ + (k + 0.5) * run);
       steps.push(tread);
     }
-    const stepMesh = add(g, mergeGeometries(steps)!, WALK_SURFACE, x, 0, 0);
-    stepMesh.castShadow = true;
-    const ang = Math.atan2(top, FB.stairRun);
-    const len = Math.hypot(top, FB.stairRun);
-    const midZ = (FB.stairTopZ + bottomZ) / 2;
-    // Sloping underside plate below the steps.
-    add(g, new THREE.BoxGeometry(FB.stairWidth, 0.12, len), STEEL_BLUE, x, top / 2 - 0.12, midZ, -ang);
+    add(g, mergeGeometries(steps)!, WALK_SURFACE, x, 0, 0);
+    // Seen from the side: along the ground, up beside the steps, and back under them.
+    const slope = top / FB.stairRun;
+    const shape = new THREE.Shape([[bottomZ - 0.1, 0], [bottomZ - 0.1, 0.16], [FB.stairTopZ, top + 0.12], [FB.stairTopZ, top - 0.42], [bottomZ + 0.42 / slope, 0]].map(([q, y]) => new THREE.Vector2(-q, y)));
     for (const ss of [-1, 1]) {
-      const px = x + ss * (FB.stairWidth / 2 + 0.02);
-      // Side panel: a parallelogram (sloping band) 1.1 m high above the step nosings.
-      const panel = new THREE.BoxGeometry(0.05, 1.3, len);
-      add(g, panel, STEEL_BLUE, px, top / 2 + 0.45, midZ, -ang);
-      const hr = add(g, new THREE.CylinderGeometry(0.035, 0.035, len, 8), RAIL_STEEL, px, top / 2 + 1.12, midZ, Math.PI / 2 - ang);
-      hr.castShadow = false;
+      const px = x + ss * (hs + 0.02);
+      const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: false });
+      add(g, plate, steel, px - 0.03, 0, 0, 0, Math.PI / 2);
+      railing([px, rise, bottomZ], [px, top, FB.stairTopZ]);
+      railing([px, top, FB.stairTopZ], [px, top, z0]);
     }
     // Support legs under the stair flight.
     for (const f of [0.33, 0.66]) {
-      const z = bottomZ + FB.stairRun * f;
-      const h = top * f - 0.1;
-      add(g, new THREE.BoxGeometry(0.22, h, 0.22), STEEL_BLUE, x, h / 2, z);
+      const h = top * f - 0.3;
+      add(g, new THREE.BoxGeometry(0.22, h, 0.22), steel, x, h / 2, bottomZ + FB.stairRun * f);
     }
   }
+  add(g, mergeGeometries(bars.map((b) => b.toNonIndexed()))!, steel, 0, 0, 0);
   return g;
 }
 

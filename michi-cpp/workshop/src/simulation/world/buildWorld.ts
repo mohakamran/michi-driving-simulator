@@ -1,4 +1,7 @@
 import { RAMP, FUEL_BRANDS, FUEL_SITE, facingYaw, konbiniDoor, konbiniPlan } from './services';
+import { junctionNames } from '../maps/junctionNames';
+import { ROAD_SIGNS, SIGN_NAMES, buildDirectionBoard, junctionPlateTexture, pathPlateTexture, roadSignTexture, type RoadSign } from './roadSigns';
+import { buildBikeShelter, buildBillboard, buildStreetBuildings } from './streetBuildings';
 import { fuelSignTexture, pumpTexture, shelfTexture } from './textures';
 import { allRails } from './railway';
 import { buildFlyover } from './flyover';
@@ -48,6 +51,8 @@ import {
   pedLampTexture,
   pushButtonSignTexture,
   arrowLampTexture,
+  signalLampTexture,
+  pushButtonTallTexture,
   plateTexture,
   schoolZoneSignTexture,
 } from './textures';
@@ -175,6 +180,29 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
     mesh(blocks.lots, snowy(track(std({ ...BEHIND, map: lotTexture(), color: '#d3d6d8' }))));
     mesh(blocks.kerbs, track(std({ color: '#a8a49c' })));
   }
+  // 石畳: strips of stone slabs along both edges of the old streets.
+  const slabs = new QuadBatch();
+  for (const r of net.roads) if (r.def.stone) for (const t of [-1, 1]) {
+    const [a, b] = [r.start, r.end];
+    const [c0, c1] = [r.halfWidth - 1.05, r.halfWidth - 0.02].map((q) => q * t);
+    const xs = [a.x + r.left.x * c0, b.x + r.left.x * c1, a.x + r.left.x * c1, b.x + r.left.x * c0];
+    const zs = [a.z + r.left.z * c0, b.z + r.left.z * c1, a.z + r.left.z * c1, b.z + r.left.z * c0];
+    slabs.rect({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, 0.006, 1.6);
+  }
+  if (!slabs.empty) mesh(slabs.build(), track(std({ map: concreteTexture(), color: '#b9b2a6', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+  // 側溝: the open gutter in front of the old houses, with a slab at every door.
+  const [ditch, lids] = [new QuadBatch(), new QuadBatch()];
+  for (const r of net.roads) if (r.def.stone && !r.def.over) for (const t of [-1, 1]) {
+    const c = (r.halfWidth + r.def.sidewalkWidth - 0.24) * t;
+    const at = (q: number) => ({ x: r.start.x + r.dir.x * q + r.left.x * c, z: r.start.z + r.dir.z * q + r.left.z * c });
+    for (let q = 5; q < r.length - 5; q += 3.4) {
+      const e = Math.min(q + 3.4, r.length - 5);
+      if ([q, (q + e) / 2, e].some((k) => net.locate(at(k)).kind !== 'sidewalk')) continue;
+      ditch.strip(at(q), at(e), 0.34, CURB_HEIGHT + 0.005);
+      lids.strip(at(q + 0.9), at(Math.min(q + 2.2, e)), 0.46, CURB_HEIGHT + 0.012);
+    }
+  }
+  if (!ditch.empty) mesh(ditch.build(), track(std({ color: '#22261f', roughness: 0.5 }))), mesh(lids.build(), track(std({ map: concreteTexture(), color: '#a9a294' })));
   // 川: the river (town) or canal (school course), its stone embankments and the bridge decks.
   const river = buildRivers(net);
   if (river) {
@@ -187,7 +215,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   for (const a of layout.groundAreas) if (a.kind === 'park_grass') grass.rect(a, CURB_HEIGHT + 0.004, 4);
   const yard = new QuadBatch();
   for (const a of layout.groundAreas) if (a.kind === 'schoolyard') yard.rect(a, CURB_HEIGHT + 0.004, 6);
-  if (!yard.empty) mesh(yard.build(), snowy(track(std({ map: lotTexture(), color: '#c9a77c' }))));
+  if (!yard.empty) mesh(yard.build(), snowy(track(std({ map: concreteTexture(), color: '#d9bd92' }))));
   if (!grass.empty) mesh(grass.build(), snowy(track(std({ map: grassTexture() }))));
 
   // Blades of grass around the viewer, on lawns and verges (not on bare plots, beds, courts or parked cars' lots).
@@ -229,7 +257,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
       const tex =
         d.kind === 'text'
           ? roadTextTexture(d.texture)
-          : roadSymbolTexture(d.texture as 'straight_left' | 'straight_right' | 'diamond');
+          : roadSymbolTexture(d.texture as 'straight_left' | 'straight_right' | 'diamond' | 'no_uturn');
       mat = track(
         std({ map: tex, transparent: true, alphaTest: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       );
@@ -248,6 +276,9 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   const homes = buildHomes(layout.buildings, style === 'country', CURB_HEIGHT, opts.shadows);
   root.add(homes.group);
   for (const m of homes.windows) nightMats.push([m, 0, 0.55]);
+  const street = buildStreetBuildings(layout.buildings, opts.shadows);
+  root.add(street.group);
+  nightMats.push(...street.night);
   const bg = buildBuildings(layout.buildings, homes.placed);
   for (const kind of ['house', 'apartment', 'office', 'shopUpper', 'glass'] as const) {
     const g = bg.walls[kind];
@@ -376,7 +407,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
         instanced(templates.utilityPole(variant === 1), props);
         break;
       case 'streetlight':
-        instanced(templates.streetlight, props);
+        instanced(variant === 2 ? templates.oldLight : templates.streetlight, props);
         break;
       case 'street_tree':
       case 'garden_tree':
@@ -531,6 +562,22 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
           root.add(group);
         }
         break;
+      case 'road_sign':
+        instanced(templates.roadSign(SIGN_NAMES[variant]), props);
+        break;
+      case 'direction_board':
+        for (const p of props) root.add(buildDirectionBoard(JSON.parse(p.text![0]), p.pos.x, CURB_HEIGHT, p.pos.z, p.yaw));
+        break;
+      case 'billboard':
+        for (const p of props) {
+          const { group, glow } = buildBillboard(p);
+          nightMats.push([glow, 0.08, 1.2]);
+          root.add(group);
+        }
+        break;
+      case 'bike_shelter':
+        for (const p of props) root.add(buildBikeShelter(p));
+        break;
       case 'sky_tower':
         for (const p of props) {
           const { group, light } = skyTower(p, opts.shadows);
@@ -572,7 +619,8 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   const lampSpots: { x: number; z: number; r: number; h: number }[] = [];
   for (const p of layout.props) {
     const f = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
-    if (p.kind === 'streetlight') lampSpots.push({ x: p.pos.x + f.x * 1.85, z: p.pos.z + f.z * 1.85, r: 10, h: 8.1 });
+    if (p.kind === 'streetlight' && p.variant === 2) lampSpots.push({ x: p.pos.x + f.x * 0.2, z: p.pos.z + f.z * 0.2, r: 7, h: 3 });
+    else if (p.kind === 'streetlight') lampSpots.push({ x: p.pos.x + f.x * 1.85, z: p.pos.z + f.z * 1.85, r: 10, h: 8.1 });
     if (p.kind === 'utility_pole') lampSpots.push({ x: p.pos.x + f.x * 1.05, z: p.pos.z + f.z * 1.05, r: 7, h: 6.2 });
   }
   const poolMat = track(
@@ -698,16 +746,28 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
   const arrowMats = new Map<string, THREE.MeshStandardMaterial>();
   const arrowSets: { ctrl: SignalController | FlashingSignal; group: 'A' | 'B'; way: ArrowWay; mat: THREE.MeshStandardMaterial }[] = [];
   const scrambleSign = track(std({ map: plateTexture('歩車分離式'), roughness: 0.6 }));
+  const crossingNames = junctionNames(net.map);
+  const plates = new Map<string, THREE.MeshStandardMaterial>();
+  const plateOf = (id: string) => {
+    const n = crossingNames.get(id);
+    if (n && !plates.has(id)) plates.set(id, track(std({ map: junctionPlateTexture(n, net.map.style === 'country'), roughness: 0.5 })));
+    return plates.get(id);
+  };
   for (const p of layout.props.filter((x) => x.kind === 'traffic_signal')) {
     const ctrl = town.signals.get(p.intersectionId!) ?? (net.map.intersections.some((i) => i.id === p.intersectionId && i.flashing) ? new FlashingSignal() : undefined);
     if (!ctrl || !p.signalGroup) continue;
     const key = `${p.intersectionId}:${p.signalGroup}`;
     let mats = lampMats.get(key);
     if (!mats) {
+      const led = (color: string, emissive: string) => {
+        const m = track(std({ color, emissive, emissiveMap: signalLampTexture(), emissiveIntensity: 0 }));
+        m.userData.round = true;
+        return m;
+      };
       mats = {
-        green: track(std({ color: '#0d2a22', emissive: '#00d39a', emissiveIntensity: 0 })),
-        yellow: track(std({ color: '#2d2508', emissive: '#ffb300', emissiveIntensity: 0 })),
-        red: track(std({ color: '#2d0b0b', emissive: '#ff1608', emissiveIntensity: 0 })),
+        green: led('#0d2a22', '#00d39a'),
+        yellow: led('#2d2508', '#ffb300'),
+        red: led('#2d0b0b', '#ff1608'),
       };
       lampMats.set(key, mats);
       lampSets.push({ key, ctrl, group: p.signalGroup, mats });
@@ -728,7 +788,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
       }
       return mat;
     });
-    root.add(buildTrafficSignal(p, mats, opts.shadows, haloMats(key), arrows, 'scramble' in ctrl && ctrl.scramble ? scrambleSign : undefined));
+    root.add(buildTrafficSignal(p, mats, opts.shadows, haloMats(key), arrows, 'scramble' in ctrl && ctrl.scramble ? scrambleSign : undefined, plateOf(p.intersectionId!), net.map.style === 'country'));
   }
 
   // ── Pedestrian signals at signalised crossings ─────────────────────────
@@ -738,15 +798,17 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
     walk: THREE.MeshStandardMaterial;
   }[] = [];
   const pushBoxMat = track(std({ color: '#f2c21b', roughness: 0.5 }));
-  const pushSignMat = track(std({ map: pushButtonSignTexture(), roughness: 0.6 }));
-  const pedHousingMat = track(std({ color: '#cfcfc6', roughness: 0.6 }));
+  // Two kinds: the newer dark one with a plate in two languages, and the older pale one with a narrow plate and an arm below too.
+  const newer = ['jp-urban-01', 'jp-city-01'].includes(net.map.id);
+  const pushSignMat = track(std({ map: newer ? pushButtonSignTexture() : pushButtonTallTexture(), roughness: 0.6 }));
+  const pedHousingMat = track(std({ color: newer ? '#3a3532' : '#c9c8cc', roughness: 0.6 }));
   const pedPoleGeo = track(new THREE.CylinderGeometry(0.075, 0.085, 3.8, 10));
-  const pedArmGeo = track(new THREE.BoxGeometry(0.88, 0.07, 0.07));
+  const pedArmGeo = track(new THREE.BoxGeometry(newer ? 1.3 : 0.88, 0.07, 0.07));
   const pedTieGeo = track(new THREE.CylinderGeometry(0.008, 0.008, 0.96, 4));
   const pedHangerGeo = track(new THREE.BoxGeometry(0.1, 0.16, 0.1));
   const pedHousingGeo = track(new THREE.BoxGeometry(0.42, 0.98, 0.22));
   const pedHoodGeo = track(new THREE.BoxGeometry(0.36, 0.025, 0.12));
-  const pedPlateGeo = track(new THREE.PlaneGeometry(0.15, 0.62));
+  const pedPlateGeo = track(new THREE.PlaneGeometry(newer ? 0.33 : 0.26, newer ? 0.763 : 0.87));
   const pushPlateMat = track(new THREE.MeshStandardMaterial({ map: pushButtonPlateTexture(), roughness: 0.6 }));
   // In Japan the pedestrian heads (and the 押ボタン box) are usually fixed to the same pole as the
   // vehicle signals at the corner. Use that pole when one stands close to where the head belongs.
@@ -787,8 +849,13 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
         g.add(pole);
       }
       const arm = new THREE.Mesh(pedArmGeo, templates.metal);
-      arm.position.set((sgn * (reach + 0.1)) / 2, 3.08, 0);
+      arm.position.set((sgn * (reach + (newer ? 0.52 : 0.1))) / 2, 3.08, 0);
       g.add(arm);
+      if (!newer) {
+        const low = new THREE.Mesh(pedArmGeo, templates.metal);
+        low.position.set((sgn * (reach + 0.1)) / 2, 1.88, 0);
+        g.add(low);
+      }
       // Tie rod from higher up the pole to the arm end, as on real pedestrian-signal brackets.
       const tie = new THREE.Mesh(pedTieGeo, templates.metal);
       tie.position.set((sgn * reach) / 2, 3.36, 0);
@@ -814,7 +881,7 @@ export function buildWorld(town: Town, opts: { shadows: boolean; /** Tufts of re
       }
       if (link.crosswalk.pushButton) {
         const plate = new THREE.Mesh(pedPlateGeo, pushSignMat);
-        plate.position.set(sgn * (reach - 0.36), 2.45, 0.02);
+        plate.position.set(sgn * (newer ? reach + 0.42 : reach - 0.38), 2.45, 0.02);
         g.add(plate);
       }
       // 押ボタン箱: the yellow push-button box at hand height on the pole, with its
@@ -982,6 +1049,14 @@ function createTemplates() {
     { geometry: new THREE.BoxGeometry(0.34, 0.12, 0.7), material: lampMat, local: at(0, 7.95, 1.85), cast: false },
   ];
 
+  // 街路灯, old style: a dark post with a square lantern under a little roof.
+  const oldLight: Part[] = [
+    { geometry: new THREE.CylinderGeometry(0.05, 0.08, 2.8, 8), material: darkMetal, local: at(0, 1.4, 0) },
+    { geometry: new THREE.BoxGeometry(0.3, 0.42, 0.3), material: lampMat, local: at(0, 3.02, 0), cast: false },
+    { geometry: new THREE.ConeGeometry(0.34, 0.22, 4, 1, false, Math.PI / 4), material: darkMetal, local: at(0, 3.34, 0) },
+    { geometry: new THREE.BoxGeometry(0.36, 0.04, 0.36), material: darkMetal, local: at(0, 2.8, 0) },
+  ];
+
   const tree = (variant: number, street: boolean, blossom = false, style = 'town'): Part[] => {
     const real = blossom && realProp(variant === 2 ? 'weeping' : 'sakura');
     if (real) return real.parts.map((q) => ({ geometry: q.geometry, material: q.material, local: new THREE.Matrix4().makeRotationY(variant * 2.1), depth: q.depth }));
@@ -1038,6 +1113,21 @@ function createTemplates() {
     { geometry: new THREE.PlaneGeometry(0.6, 0.6), material: signBack, local: at(0, 2.55, 0.045, 0, Math.PI) },
   ];
 
+  const roadSign = (name: RoadSign): Part[] => {
+    const { shape, size } = ROAD_SIGNS[name];
+    const plate = shape === 'round' ? new THREE.CircleGeometry(size / 2, 28) : new THREE.PlaneGeometry(size, size);
+    const front = std({ map: roadSignTexture(name), roughness: 0.4, ...(shape === 'diamond' || shape === 'free' ? { transparent: true, alphaTest: 0.5, side: THREE.DoubleSide } : {}) });
+    return [
+      { geometry: slimPole, material: metal, local: at(0, 1.45, 0) },
+      { geometry: plate, material: front, local: at(0, 2.5, 0.05), cast: false },
+      ...(shape === 'diamond' || shape === 'free' ? [] : [{ geometry: plate, material: signBack, local: at(0, 2.5, 0.045, 0, Math.PI) }]),
+      // Which side is for whom, in two languages
+      ...(name === 'shared' ? [
+        { geometry: new THREE.PlaneGeometry(0.96, 0.21), material: std({ map: pathPlateTexture(), roughness: 0.4 }), local: at(0, 2.04, 0.055), cast: false },
+        { geometry: new THREE.PlaneGeometry(0.96, 0.21), material: signBack, local: at(0, 2.04, 0.045, 0, Math.PI) },
+      ] : []),
+    ];
+  };
   const schoolSign = (kmh: number): Part[] => [
     { geometry: new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6), material: metal, local: at(0, 1.6, 0) },
     {
@@ -1094,10 +1184,12 @@ function createTemplates() {
   return {
     utilityPole,
     streetlight,
+    oldLight,
     tree,
     vending,
     recycleBin,
     roundSign,
+    roadSign,
     stopSign,
     squareSign,
     parkingSign,
@@ -1509,6 +1601,9 @@ function buildTrafficSignal(
   halos: Record<SignalAspect, THREE.MeshBasicMaterial>,
   arrows: THREE.MeshStandardMaterial[],
   sign?: THREE.MeshStandardMaterial,
+  name?: THREE.MeshStandardMaterial,
+  /** 縦型: red on top and the arrows beside it, as in regions with much snow. */
+  upright = false,
 ): THREE.Group {
   // Local frame: +Z = toward the carriageway (arm direction), +X = inbound
   // travel direction, so lamps face −X (toward approaching drivers).
@@ -1528,6 +1623,7 @@ function buildTrafficSignal(
   // Hoods (庇) are open half-shells: draw both faces so the inside shows from below.
   const hoodMat = std({ color: '#6c7278', metalness: 0.3, roughness: 0.7, side: THREE.DoubleSide });
   const lampGeo = new THREE.CircleGeometry(0.26, 28);
+  const turnedLamp = lampGeo.clone().rotateZ(-Math.PI / 2); // keeps the arrows the right way up in a unit that stands on end
   const haloGeo = new THREE.PlaneGeometry(1.7, 1.7);
   const visorGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.32, 18, 1, true, 0, Math.PI);
   const backGeo = new THREE.BoxGeometry(0.02, 0.8, 2.0);
@@ -1542,44 +1638,49 @@ function buildTrafficSignal(
     const h = new THREE.Group();
     h.position.set(0, y, zc);
     h.scale.setScalar(scale);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.7, 1.95), housingMat);
+    const [high, wide0] = upright ? [1.95, 0.7] : [0.7, 1.95];
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.36, high, wide0), housingMat);
     h.add(housing);
     // Black back plate (sun shield) makes the lit lamp stand out against the sky.
     const plate = new THREE.Mesh(backGeo, std({ color: '#1d1f21' }));
+    if (upright) plate.rotation.x = Math.PI / 2;
     plate.position.set(0.19, 0, 0);
     h.add(plate);
-    for (const [aspect, dz] of order) {
+    for (const [aspect, step] of order) {
+      const [dy, dz] = upright ? [step, 0] : [0, step];
       const lamp = new THREE.Mesh(lampGeo, mats[aspect]);
-      lamp.position.set(-0.185, 0, dz);
+      lamp.position.set(-0.185, dy, dz);
       lamp.rotation.y = -Math.PI / 2;
       h.add(lamp);
       const halo = new THREE.Mesh(haloGeo, halos[aspect]);
-      halo.position.set(-0.21, 0, dz);
+      halo.position.set(-0.21, dy, dz);
       halo.rotation.y = -Math.PI / 2;
       halo.renderOrder = 3;
       h.add(halo);
       const visor = new THREE.Mesh(visorGeo, hoodMat);
       // Hood axis points at the driver; the half-shell covers the top of the lamp (庇).
       visor.rotation.z = Math.PI / 2;
-      visor.position.set(-0.35, 0.02, dz);
+      visor.position.set(-0.35, dy + 0.02, dz);
       h.add(visor);
     }
     // 矢印信号: the arrows ← ↑ → hang under the lamps, → under the red one.
     if (arrows.length) {
       const unit = new THREE.Group();
       const wide = arrows.length * 0.62;
-      unit.position.set(0, -0.72, 0.93 - wide / 2);
+      if (upright) unit.position.set(0, -0.93 + wide / 2, 0.71), unit.rotation.x = -Math.PI / 2; // the first arrow comes to the bottom
+      else unit.position.set(0, -0.72, 0.93 - wide / 2);
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, wide + 0.08), housingMat);
       unit.add(box);
       for (const [mat, dz] of arrows.map((m, i): [THREE.MeshStandardMaterial, number] => [m, (i + 0.5) * 0.62 - wide / 2])) {
         const lamp = new THREE.Mesh(lampGeo, mat);
         lamp.position.set(-0.175, 0, dz);
         lamp.rotation.y = -Math.PI / 2;
+        if (upright) lamp.rotation.set(0, -Math.PI / 2, 0), lamp.geometry = turnedLamp;
         unit.add(lamp);
         const visor = new THREE.Mesh(visorGeo, hoodMat);
         visor.rotation.z = Math.PI / 2;
         visor.position.set(-0.34, 0.02, dz);
-        unit.add(visor);
+        if (!upright) unit.add(visor);
       }
       h.add(unit);
     }
@@ -1592,10 +1693,17 @@ function buildTrafficSignal(
     plate.position.set(-0.05, 6.15, arm);
     g.add(plate);
   }
+  if (name) { // 交差点名
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 1.47), name);
+    plate.position.set(-0.1, 6.44, Math.max(0.85, arm * 0.42));
+    const stay = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.05), grey);
+    stay.position.set(0, 6.1, plate.position.z);
+    g.add(plate, stay);
+  }
   // Lamps, glows and hoods are too small for their shadow to be seen, and there are hundreds of them.
   g.traverse((o) => {
     const geo = (o as THREE.Mesh).geometry;
-    o.castShadow = shadows && !!geo && geo !== lampGeo && geo !== haloGeo && geo !== visorGeo && geo !== backGeo;
+    o.castShadow = shadows && !!geo && geo !== lampGeo && geo !== turnedLamp && geo !== haloGeo && geo !== visorGeo && geo !== backGeo;
   });
   return g;
 }

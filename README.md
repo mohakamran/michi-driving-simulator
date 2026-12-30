@@ -12,7 +12,7 @@
 
 </div>
 
-Four Japanese worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.
+Five Japanese worlds, twenty vehicles, real road rules, and an instructor beside you when you want one.
 Shinkansen and local trains, level crossings that close, police, flyovers, jobs and all kinds of weather. Free and open source.
 
 | | |
@@ -28,11 +28,12 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 
 | | |
 | --- | --- |
-| **Four maps** | Driving school, town, countryside with a mountain road, and a big city with six-lane avenues, flyovers and slopes |
+| **Five maps** | Driving school, town, countryside with a mountain road, a big city with six-lane avenues, and an old town of wooden houses with bar streets and food stalls. Flyovers and footbridges you can walk over on all of them |
 | **20 vehicles** | 12 cars, 4 motorbikes and scooters, 4 bicycles, each with its own weight, tyre grip, dashboard and engine sound |
-| **Lessons** | 22 lessons in the order of a Japanese driving school, 15 challenges, a speaking instructor and questions as in the written test |
+| **Lessons** | 22 lessons in the order of a Japanese driving school, 30 challenges, a speaking instructor and questions as in the written test |
+| **Driving exam** | On every map, by car or motorbike: a different route each time, marked like the Japanese road test (70 of 100 points), then 20 theory questions (18 right). Pass both and save a certificate as a PDF |
 | **Trains** | Three railway loops of different shape, six tracks, joined by connecting tracks, on every map, with trains of up to 16 carriages that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train, freight. On the ground, bells ring and solid barriers close; in the town and the city some lines run on bridges above the road |
-| **Junctions** | 113 junctions with signals of three, four, five or six lamps: 53 have green arrows (← ↑ →) under the round ones, and scramble crossings where all walkers go together |
+| **Junctions** | 130 junctions with LED signals of three to six lamps: 56 have green arrows (← ↑ →) under the round ones, and scramble crossings where all walkers go together |
 | **Accidents** | Most crashes damage your vehicle. A train, or a crash at a speed nobody survives, ends in black, with what you can learn from it |
 | **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |

@@ -48,10 +48,10 @@ export const PAGES: Record<string, PageMeta> = {
   },
   '/features': {
     name: { en: 'Features', ja: '機能' },
-    title: { en: 'Features: 4 Japanese Maps, 20 Vehicles, Trains, Police | MICHI', ja: '機能：4つのマップ・20台の乗り物・電車・警察 | MICHI' },
+    title: { en: 'Features: 5 Japanese Maps, 20 Vehicles, Trains, Police | MICHI', ja: '機能：5つのマップ・20台の乗り物・電車・警察 | MICHI' },
     description: {
-      en: 'Everything in MICHI: a driving school, a town, the countryside and a big city in Japan, 20 vehicles, traffic and pedestrians, trains, police, weather, mirrors and jobs.',
-      ja: '教習所・街・田舎・大都市の4マップ、20台の乗り物、交通と歩行者、電車と踏切、警察、天気、映るミラー、仕事。日本を走る3DドライブゲームMICHIの全機能。',
+      en: 'Everything in MICHI: a driving school, a town, the countryside, a big city and an old town in Japan, 20 vehicles, a driving exam, traffic, trains, police, weather and jobs.',
+      ja: '教習所・街・田舎・大都市・旧市街の5マップ、20台の乗り物、運転免許試験、交通と歩行者、電車と踏切、警察、天気、仕事。日本を走る3DドライブゲームMICHIの全機能。',
     },
   },
   '/downloads': {
@@ -132,8 +132,8 @@ export const QUESTIONS: { q: Text; a: Text }[] = [
   {
     q: { en: 'Can I practise for a Japanese driving licence?', ja: '免許や仮免の練習になりますか？' },
     a: {
-      en: 'You can get to know the course and the rules: S-curve, crank, hill start, level crossing, parking, 22 lessons in the order of a Japanese driving school, tests and written-style questions. It is a game, not official training, and does not replace a driving school.',
-      ja: 'S字・クランク・坂道発進・踏切・駐車、教習所と同じ順番の22の教習、検定、学科試験のような問題で、コースの流れとルールに慣れることができます。ただしゲームであり、公式の教習ではなく、教習所の代わりにはなりません。',
+      en: 'You can get to know the course and the rules: S-curve, crank, hill start, level crossing, parking, 22 lessons in the order of a Japanese driving school, and a full driving exam with 20 theory questions, different each time. It is a game, not official training, and does not replace a driving school.',
+      ja: 'S字・クランク・坂道発進・踏切・駐車、教習所と同じ順番の22の教習、そして毎回変わる20問の学科問題つきの運転免許試験で、コースの流れとルールに慣れることができます。ただしゲームであり、公式の教習ではなく、教習所の代わりにはなりません。',
     },
   },
   {

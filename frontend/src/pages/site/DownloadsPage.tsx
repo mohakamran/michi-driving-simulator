@@ -192,7 +192,7 @@ export function DownloadsPage() {
           [
             ['menu', t('A menu made for a game: keyboard, mouse or controller, with Back and Forward on every page.', 'キーボード・マウス・コントローラーで操作できるメニュー。どのページにも「戻る」「進む」があります。')],
             ['garage', t('20 vehicles: 12 cars and 8 two-wheelers. Pay for new paint with the money you earn.', '乗り物は20種類（車12台・二輪車8台）。かせいだお金で塗装も選べます。')],
-            ['maps', t('Four maps: driving school, town, countryside and big city.', '4つのマップ：教習所・街・田舎・大都市。')],
+            ['maps', t('Five maps: driving school, town, countryside, big city and old town.', '5つのマップ：教習所・街・田舎・大都市・旧市街。')],
             ['town', t('Real mirrors, a back camera and 11 camera views, by day, at night, in rain, fog and snow.', '映るミラー、バックカメラ、11のカメラ。昼も夜も、雨・霧・雪でも。')],
           ] as [string, string][]
         ).map(([img, text]) => (
@@ -204,10 +204,11 @@ export function DownloadsPage() {
       </div>
       <ul className="mt-5 list-disc space-y-1 pl-5 text-base leading-7 text-body">
         <li>{t('Lessons with an instructor who tells you what went wrong and how to do it right', '間違いと正しいやり方を教えてくれる教官つきの教習')}</li>
+        <li>{t('A driving exam with a new route and new questions each time, and a certificate (PDF) when you pass', '道順も問題も毎回変わる運転免許試験。合格すると合格証（PDF）')}</li>
         <li>{t('Jobs that pay: passengers, parcels and medicine. Fines come out of your money', 'お金がかせげる仕事：乗客・荷物・薬。反則金はそこから引かれます')}</li>
         <li>{t('Shinkansen, local and steam trains on every map, level crossings that close, flyovers, slopes, roadworks and broken-down cars', 'すべてのマップに新幹線・普通電車・蒸気機関車と踏切。立体交差、坂道、工事、故障車も')}</li>
         <li>{t('Police in the town, the countryside and the city: hurt somebody and they come for you', '町・田舎・大都市には警察が。人をはねると追われます')}</li>
-        <li>{t('Get out and walk; press the button at a crossing and wait for the green man', '車を降りて歩けます。横断歩道でボタンを押し、青信号を待ちましょう')}</li>
+        <li>{t('Get out and walk; press the button at a crossing and wait for the green man, or take the footbridge', '車を降りて歩けます。歩道橋も渡れます。横断歩道でボタンを押し、青信号を待ちましょう')}</li>
         <li>{t('For research and teaching: save every drive as data (CSV) and as a report with advice (PDF)', '研究・教育向け：運転をデータ（CSV）とアドバイス付きレポート（PDF）で保存')}</li>
         <li>{t('Steering wheels from Logitech, Fanatec, Thrustmaster, MOZA and HORI, set up in four steps', 'ロジクール・Fanatec・Thrustmaster・MOZA・HORI のハンコンに対応。4ステップで設定')}</li>
       </ul>

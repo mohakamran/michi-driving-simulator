@@ -16,6 +16,7 @@ export type ObstacleTag =
   | 'tree'
   | 'wall'
   | 'street_furniture'
+  | 'footbridge'
   | 'roadworks'
   | 'cargo';
 

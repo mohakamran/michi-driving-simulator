@@ -17,7 +17,7 @@ export function DocsPage() {
   const yen = (v: number | null) => (v === null ? t('criminal case', '刑事処分') : v < 0 ? '–' : v ? `¥${v.toLocaleString('en')}` : '–');
   const contents: Contents = [
     [t('Start', 'はじめに'), [['first', t('Your first drive', 'はじめての運転')], ['controls', t('Controls', '操作方法')], ['screen', t('Reading the screen', '画面の見かた')], ['wheel', t('Steering wheels', 'ハンコン')]]],
-    [t('The game', 'ゲーム'), [['maps', t('Four maps', '4つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['petrol', t('Petrol and shops', '給油とお店')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
+    [t('The game', 'ゲーム'), [['maps', t('Five maps', '5つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['exam', t('The driving exam', '運転免許試験')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['petrol', t('Petrol and shops', '給油とお店')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
     [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules, points and fines', 'ルール・点数・反則金')]]],
     [t('More', 'そのほか'), [['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
   ];
@@ -60,6 +60,7 @@ export function DocsPage() {
     'jp-urban-01': [t('Shops, a school, a hospital, a flyover and busy main roads.', '商店、学校、病院、立体交差、交通量の多い大通り。'), 'town'],
     'jp-country-01': [t('Rice fields, a local train, slopes and a mountain tunnel.', '田んぼ、ローカル線、坂道、山のトンネル。'), 'country'],
     'jp-city-01': [t('Six-lane avenues with the heaviest traffic, a flyover, buses and crowds.', '交通量が一番多い6車線の大通り、立体交差、バス、人の波。'), 'city'],
+    'jp-oldtown-01': [t('An invented old post town in the spirit of the old parts of Fukuoka: wooden merchant houses, a stone-paved highway, storehouses, a shrine, bar streets and food stalls by the river. The lanes are narrow.', '福岡の古い町並みの雰囲気を参考にした架空の宿場町。木造の町家、石畳の旧街道、土蔵、神社、飲み屋街、川べりの屋台。道は狭めです。'), 'old'],
   };
   const order = ['signal_disregard', 'stop_sign', 'pedestrian_obstruction', 'speeding_lt15', 'speeding_15_19', 'speeding_20_24', 'speeding_25_29', 'speeding_30_plus', 'speeding_50_plus', 'railroad_stop', 'railroad_closed'];
   const at = (c: string) => (order.includes(c) ? order.indexOf(c) : 99);
@@ -126,7 +127,7 @@ export function DocsPage() {
         <Tip>{t('The wheel code has been tested with simulated wheels, not yet with every real model. Please tell us if yours behaves oddly.', 'ハンコンの動作は模擬信号で確認しています。実機すべてでは試していません。動きがおかしいときは、お知らせください。')}</Tip>
       </Section>
 
-      <Section id="maps" title={t('Four maps', '4つのマップ')}>
+      <Section id="maps" title={t('Five maps', '5つのマップ')}>
         <div className="grid gap-6 sm:grid-cols-2">
           {MAPS.map((m) => (
             <figure key={m.id}>
@@ -163,7 +164,27 @@ export function DocsPage() {
         <p>{t(`The ${COURSE.length} lessons follow the order of a Japanese driving school. The instructor explains, watches, and tells you at once what went wrong and what to do instead. After a lesson come true-or-false questions, as in the written test.`, `${COURSE.length}の教習は、日本の教習所と同じ順番です。教官が説明し、運転を見て、間違いと直し方をその場で伝えます。教習のあとは、学科試験と同じ○×問題です。`)}</p>
         <Table head={['', t('Lesson', '教習'), t('What you practise', '内容')]} rows={COURSE.map((l, i) => [i + 1, t(l.title, l.titleJa), t(l.summary, l.summaryJa)])} />
         <h3 className="text-xl font-bold text-ink">{t('Challenges', 'チャレンジ')}</h3>
+        <p>{t('In some of them you drive between shops, temples, stations and harbours. A blue sign shows the next turn and how far it is, the way is blue on the round map, and it is a little different each time.', 'お店・お寺・駅・港などを回るチャレンジもあります。次に曲がる方向と距離は青い案内板に、道順は丸い地図に青で表示されます。道順は毎回少し変わります。')}</p>
         <p>{CHALLENGES.map((l) => t(l.title, l.titleJa)).join(t(', ', '、'))}{t('.', '。')}</p>
+      </Section>
+
+      <Section id="exam" title={t('The driving exam', '運転免許試験')}>
+        <Figure src="/img/game/exam.jpg" alt={t('The start page of the driving exam', '運転免許試験の開始画面')} />
+        <p>{t('Menu → EXAM. Choose one of the five maps, a car or a motorbike, the gearbox and the weather. The marks follow the driving test of the Japanese police.', 'メニュー →「免許試験」。5つのマップ、車またはバイク、変速機、天気を選びます。採点は、日本の警察の技能試験の基準にならっています。')}</p>
+        <ol className="list-decimal space-y-2 pl-6">
+          <li>{t('Get ready: look round, belt (helmet on a motorbike), brake, engine, gear, parking brake, signal. The order is marked, and nobody tells you which step is next.', '発進の準備：周囲の確認、シートベルト（バイクはヘルメット）、ブレーキ、エンジン、ギア、駐車ブレーキ、合図。順番も採点され、次の手順は教えてもらえません。')}</li>
+          <li>{t('Drive where the examiner sends you, for about five minutes (12 at most). On the way you pull in at the kerb and move off again. The route is different each time, and you cannot leave the car.', '試験官の指示する場所へ約5分走ります（最長12分）。途中で路肩への停車と発進もします。道順は毎回違い、途中で車を降りることはできません。')}</li>
+          <li>{t('Answer 20 theory questions with four answers each, many with a road sign. They are drawn from more than 100, and the ones you had last time do not come back at once.', '4択の学科問題を20問。標識の問題もあります。100問以上から選ばれ、前回出た問題はすぐには出ません。')}</li>
+        </ol>
+        <Table
+          head={[t('Part', '試験'), t('To pass', '合格の基準')]}
+          rows={[
+            [t('Practical', '技能'), t('70 of 100 points. Marks are taken off for no signal, no look over the shoulder, speed, too little distance, harsh braking, touching the kerb and more.', '100点中70点以上。合図・安全確認の忘れ、速度、車間距離、急ブレーキ、縁石への接触などで減点。')],
+            [t('Ends at once', 'その場で中止'), t('A red light, no stop at 止まれ or a level crossing, not giving way to people, the wrong side of the road, a crash.', '信号無視、一時不停止、踏切不停止、横断者の保護違反、右側通行、接触事故。')],
+            [t('Theory', '学科'), t('18 of 20 right (90 %)', '20問中18問以上（90％）')],
+          ]}
+        />
+        <p>{t('At the end you see every deduction and the right answer to every question you missed. Pass both parts, type your name and save a certificate as a PDF in “MICHI Data”. It is a certificate from a game, not a driving licence.', '最後に、すべての減点と、間違えた問題の正解が表示されます。両方に合格したら、名前を入れて合格証をPDFで「MICHI Data」に保存できます。これはゲームの合格証で、運転免許ではありません。')}</p>
       </Section>
 
       <Section id="startup" title={t('Start-up routine (乗車前の確認)', '乗車前の確認')}>
@@ -203,6 +224,8 @@ export function DocsPage() {
       <Section id="foot" title={t('On foot', '歩行者になる')}>
         <Figure src="/img/film/walk.jpg" alt={t('Walking in the city', '街を歩く')} />
         <p>{t('Stop completely, press ', '完全に止まって ')}<Keys k="F" />{t(' and walk. Now the rules for walkers apply: use the pavement and the crossings, and wait for the green man. At a crossing with signals, stand at the kerb and press E: the yellow button lights up (おまち下さい) and green comes sooner, once the cars have had their turn. Other people press it as well. C changes between the view from behind and your own eyes. Cars and riders stop for you, but look first. Park where parking is allowed, or you will be fined for leaving the car.', ' を押すと歩けます。ここからは歩行者のルールです。歩道と横断歩道を使い、青信号を待ちましょう。信号のある横断歩道では、歩道の端でEキーを押します。黄色いボタンが光り（おまち下さい）、車の番が終わると早めに青になります。ほかの歩行者も押します。Cキーで、後ろからの視点と自分の目の視点が切り替わります。車は止まってくれますが、まず確認を。駐車できない場所で車を離れると、放置駐車の反則金です。')}</p>
+        <p>{t('Every map has footbridges (歩道橋). Walk to the foot of the stairs, go up, over the road and down on the other side. Other people use them too, and no signal keeps you waiting.', 'どのマップにも歩道橋があります。階段の下まで歩き、上って道路の上を渡り、反対側へ下ります。ほかの歩行者も使います。信号を待つ必要はありません。')}</p>
+        <Figure src="/img/game/footbridge.jpg" alt={t('A blue footbridge over a main road', '大通りに架かる青い歩道橋')} />
       </Section>
 
       <Section id="weather" title={t('Time and weather', '時間帯と天気')}>
@@ -222,7 +245,7 @@ export function DocsPage() {
           ]}
         />
         <List>
-          <li>{t('Signals have three, four, five or six lamps, as in Japan. Of the 113 junctions with signals, 60 have the three round lamps only, 18 have one arrow (→) under them, 20 have two arrows and 15 have all three (← ↑ →). While the round lamp is red, a lit arrow lets you go that way only. The signal display at the top right shows the lit arrows too.', '日本と同じように、信号機には3灯・4灯・5灯・6灯があります。信号のある交差点113か所のうち、60か所は丸い3灯だけ、18か所はその下に右折矢印（→）が1つ、20か所は矢印が2つ、15か所は3つ（← ↑ →）。丸い灯が赤でも、光った矢印の方向にだけ進めます。右上の信号表示にも、光っている矢印が出ます。')}</li>
+          <li>{t('Signals have three, four, five or six lamps, as in Japan. Of the 130 junctions with signals, 74 have the three round lamps only, 20 have one arrow (→) under them, and 36 have two or three arrows (← ↑ →). The lamps are made of LED dots, and in the countryside the signals stand upright, as in snowy parts of Japan. While the round lamp is red, a lit arrow lets you go that way only. The right arrow ends with yellow: then stop. The signal display at the top right shows the lit arrows too.', '日本と同じように、信号機には3灯・4灯・5灯・6灯があります。信号のある交差点130か所のうち、74か所は丸い3灯だけ、20か所はその下に右折矢印（→）が1つ、36か所は矢印が2つか3つ（← ↑ →）。灯はLEDの粒でできていて、田舎では雪国のような縦型です。丸い灯が赤でも、光った矢印の方向にだけ進めます。右折矢印は黄色で終わります。黄色になったら止まりましょう。右上の信号表示にも、光っている矢印が出ます。')}</li>
           <li>{t('At one or two busy junctions all cars stop together, and people cross in every direction at once (歩車分離式). The green man there is not for you.', '人の多い1〜2か所の交差点は歩車分離式です。すべての車が止まり、歩行者が一斉に渡ります。その青は車のためのものではありません。')}</li>
           <li>{t('Roads that cross each other are never green for cars at the same time.', '交差する道路の車の信号が、同時に青になることはありません。')}</li>
         </List>

@@ -451,7 +451,7 @@ void Others::load() {
   if (ai) return;
   ai = G.load("ai.pk");
   size_t n = ai->mats.size();
-  for (auto *v : {&tail[0], &tail[1], &tail[2], &blink[0], &blink[1], &head[0], &head[1]}) v->assign(n, nullptr);
+  for (auto *v : {&tail[0], &tail[1], &tail[2], &blink[0], &blink[1], &head[0], &head[1], &bar[0], &bar[1]}) v->assign(n, nullptr);
   for (size_t i = 0; i < n; i++) {
     auto &d = ai->mats[i];
     auto make = [&](float3 c, float k) {
@@ -463,6 +463,7 @@ void Others::load() {
     float3 r(1, 0.03f, 0.02f), a(1, 0.42f, 0.03f), w(1, 0.96f, 0.88f);
     if (d.tag == "tail") tail[0][i] = make(r, 0.02f), tail[1][i] = make(r, 1), tail[2][i] = make(r, 4.5f);
     if (d.tag == "blinkL" || d.tag == "blinkR") blink[0][i] = make(a, 0), blink[1][i] = make(a, 6);
+    if (d.tag == "bar") bar[0][i] = make(r, 0.03f), bar[1][i] = make(r, 9);
     if (d.tag == "head") head[0][i] = make(w, 0.03f), head[1][i] = make(w, 6);
   }
 }
@@ -505,7 +506,7 @@ void Others::begin(const sim::Drive &d) {
     float top = 0;
     for (auto &m : ai->meshes) {
       const std::string &nm = nj[(size_t)m.node]["name"].str();
-      int axle = nm == node + "#front" ? 0 : nm == node + "#rear" ? 1 : -1;
+      int axle = nm == node + "#frontL" ? 0 : nm == node + "#frontR" ? 1 : nm == node + "#rear" ? 2 : -1;
       if (nm != node && axle < 0) continue;
       Entity under = c.root;
       if (axle >= 0) {
@@ -522,7 +523,7 @@ void Others::begin(const sim::Drive &d) {
         use[(size_t)mat0] = c.paint;
       }
       Entity e = G.mesh(*ai, m, under, m.m, &use);
-      int r = role == "tail" ? 1 : role == "blinkL" ? 2 : role == "blinkR" ? 3 : role == "head" ? 4 : 0;
+      int r = role == "tail" ? 1 : role == "blinkL" ? 2 : role == "blinkR" ? 3 : role == "head" ? 4 : role == "bar" ? 5 : 0;
       c.parts.push_back(e), c.role.push_back(r), c.tailM.push_back(mat0);
       const Box &b = ai->geos[(size_t)m.geo].box;
       if (axle < 0) top = std::max(top, xform(m.m, b.center).y + b.halfExtent.y);
@@ -599,16 +600,16 @@ void Others::update(const sim::Drive &d, float alpha, float dt, float3 eye, bool
     if (a.two) m = m * mat4f::rotation(-(float)a.lean, float3(0, 0, 1));
     G.setPose(c.root, m);
     if (near && c.radius > 0)
-      for (int k = 0; k < 2; k++)
-        if (c.turning[k]) G.setPose(c.turning[k], mat4f::translation(c.axle[k]) * mat4f::rotation((float)std::fmod(a.wheel / c.radius, 6.2831853), float3(1, 0, 0)));
+      for (int k = 0; k < 3; k++)
+        if (c.turning[k]) G.setPose(c.turning[k], mat4f::translation(c.axle[k]) * mat4f::rotation(k < 2 ? (float)a.steer : 0.f, float3(0, 1, 0)) * mat4f::rotation((float)std::fmod(a.wheel / c.radius, 6.2831853), float3(1, 0, 0)));
     if (a.style == "bicycle") c.rider.set(a.v > 0.4 ? std::fmod((float)a.wheel / 5.2f, 1.f) * 16 : 16, a.v > 0.4);
     else if (a.two) c.rider.set(a.v > 0.4 ? 0 : 1);
-    int st = (a.braking ? 2 : night > 0.2f ? 1 : 0) | ((a.indicator & 1) && blinkOn ? 4 : 0) | ((a.indicator & 2) && blinkOn ? 8 : 0) | (night > 0.2f || G.env.raining() || G.env.weather == Weather::Fog ? 16 : 0);
+    int st = (a.braking ? 2 : night > 0.2f ? 1 : 0) | ((a.indicator & 1) && blinkOn ? 4 : 0) | ((a.indicator & 2) && blinkOn ? 8 : 0) | (night > 0.2f || G.env.raining() || G.env.weather == Weather::Fog ? 16 : 0) | (a.call && (int)std::floor(d.time * 5) % 2 == 0 ? 32 : 0);
     if (st == c.state) continue;
     c.state = st;
     for (size_t k = 0; k < c.parts.size(); k++) {
       size_t q = (size_t)c.tailM[k];
-      MaterialInstance *mi = c.role[k] == 1 ? tail[st & 3][q] : c.role[k] == 2 ? blink[(st >> 2) & 1][q] : c.role[k] == 3 ? blink[(st >> 3) & 1][q] : c.role[k] == 4 ? head[(st >> 4) & 1][q] : nullptr;
+      MaterialInstance *mi = c.role[k] == 1 ? tail[st & 3][q] : c.role[k] == 2 ? blink[(st >> 2) & 1][q] : c.role[k] == 3 ? blink[(st >> 3) & 1][q] : c.role[k] == 4 ? head[(st >> 4) & 1][q] : c.role[k] == 5 ? bar[(st >> 5) & 1][q] : nullptr;
       if (mi)
         if (auto in = rm.getInstance(c.parts[k])) rm.setMaterialInstanceAt(in, 0, mi);
     }
@@ -661,6 +662,7 @@ void Others::update(const sim::Drive &d, float alpha, float dt, float3 eye, bool
     }
     w.body.rows(mx.bones, mx.bones, 0);
     bool road = p.mode == M::Cross || p.mode == M::Down || p.mode == M::Stagger || p.mode == M::Rising || (p.mode == M::Return && p.link >= 0);
+    if (p.link >= 0 && !d.people.links[(size_t)p.link].over.empty()) road = false; // on a footbridge
     float fall = (float)p.fall;
     mat4f r = mat4f::translation(float3(x, (float)p.y + (road ? 0 : 0.15f) + fall * 0.13f, z)) * mat4f::rotation(fall > 0.01f ? (float)p.fallYaw : w.yaw, float3(0, 1, 0)) * mat4f::rotation(fall * 1.52f, float3(1, 0, 0)) * mat4f::scaling(float3(w.scale));
     G.setPose(w.body.root, r);

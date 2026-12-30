@@ -39,7 +39,7 @@ std::vector<Column> Research::table() {
   auto car = [&](const char *n, const char *u, int digits, std::function<double(N)> f, const char *about) { num(n, u, digits, [f](N x) { return x.foot ? NONE : f(x); }, about); };
   auto txt = [&](const char *n, std::function<std::string(N)> f, const char *about) { c.push_back({n, "text", about, 0, nullptr, std::move(f)}); };
   // The drive (the same in every line)
-  txt("map", [](N n) { return n.r.info.map; }, "Map: jp-school-01, jp-urban-01, jp-country-01 or jp-city-01");
+  txt("map", [](N n) { return n.r.info.map; }, "Map: jp-school-01, jp-urban-01, jp-country-01, jp-city-01 or jp-oldtown-01");
   txt("mode", [](N n) { return n.d.set.lesson ? n.d.set.lesson->id : std::string("free"); }, "free, or the number of the lesson");
   txt("vehicle", [](N n) { return n.r.info.vehicle; }, "Vehicle model");
   txt("vehicle_type", [](N n) { return std::string(n.d.par.kind == Kind::Car ? "car" : n.d.par.kind == Kind::Bicycle ? "bicycle" : n.d.par.kind == Kind::Scooter ? "scooter" : "motorcycle"); }, "car, bicycle, scooter or motorcycle");

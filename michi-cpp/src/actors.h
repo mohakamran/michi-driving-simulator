@@ -112,14 +112,14 @@ private:
     int type = 0;
     Entity root;
     std::vector<Entity> parts;
-    std::vector<int> role; // 0 plain, 1 tail, 2 blinkL, 3 blinkR, 4 head
+    std::vector<int> role; // 0 plain, 1 tail, 2 blinkL, 3 blinkR, 4 head, 5 the red lamps of an ambulance
     std::vector<int> tailM;
     MaterialInstance *paint = nullptr;
     Seated rider, teacher;
     bool shown = true;
     int state = -1;
-    Entity turning[2]; // the front and the rear wheels
-    float3 axle[2];
+    Entity turning[3]; // the front wheels, left and right, and the rear ones
+    float3 axle[3];
     float radius = 0;
   };
   std::vector<Car> cars;
@@ -132,7 +132,7 @@ private:
     bool child = false;
   };
   std::vector<Walker> walkers;
-  std::vector<MaterialInstance *> tail[3], blink[2], head[2]; // per pack material: off/on states
+  std::vector<MaterialInstance *> tail[3], blink[2], head[2], bar[2]; // per pack material: off/on states
   float clock = 0;
 };
 /** You, on foot. */

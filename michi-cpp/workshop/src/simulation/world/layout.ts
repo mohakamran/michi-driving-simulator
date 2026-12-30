@@ -3,7 +3,10 @@ import { landHeight } from '../maps/land';
 import { FUEL_BRANDS, FUEL_SITE, SHOP_SITE, facingYaw, konbiniPlan, konbiniTill, turned, type Mouth, type Service } from './services';
 import { groundRailways, openFor, railHeight, railPath, railCuts, railFence, railHalf, railPieces, railPiers, railRects, railwayAt, toRail, viaducts } from './railway';
 import { roadsUnder } from './flyover';
-import { footbridgeSolids } from './footbridge';
+import { junctionNames } from '../maps/junctionNames';
+import { distanceText, metresTo, placesAhead, waysAt, type Way } from '../maps/wayfinding';
+import { SIGN_NAMES, type BoardText, type RoadSign } from './roadSigns';
+import { FB, fbWorld, footbridgeSolids, spanFor, stairX } from './footbridge';
 import { RoadNetwork, leftOf, type Block, type RoadGeometry } from '../maps/RoadNetwork';
 import type { RoadKind } from '../maps/types';
 import { SpatialHash, boundingRadius, closestPointOnOBB, type ObstacleTag, type Shape } from '../physics/collision';
@@ -16,7 +19,7 @@ import { type Vec2, add, scale, sub, yawFromDir } from '../../utils/math';
  * The same layout feeds the renderer (what you see) and the collision world
  * (what you hit), so visuals and physics can never disagree.
  */
-export type BuildingType = 'house' | 'apartment' | 'shop' | 'office' | 'konbini' | 'school' | 'koban';
+export type BuildingType = 'house' | 'apartment' | 'shop' | 'office' | 'konbini' | 'school' | 'koban' | 'special';
 export type Facing = '+x' | '-x' | '+z' | '-z';
 
 export interface Rect {
@@ -37,6 +40,8 @@ export interface Building extends Rect {
   roof: 'gable' | 'flat';
   signText?: string;
   signColor?: string;
+  /** 'special' buildings: which drawing in streetBuildings.ts, "look" or "look:detail". */
+  look?: string;
   /** Curtain-wall glass tower. */
   glass?: boolean;
 }
@@ -101,7 +106,13 @@ export type PropKind =
   | 'animal_sign'
   /** LED screen on a building front (length = width, span = height above ground) and the broadcast tower (city). */
   | 'big_screen'
-  | 'sky_tower';
+  | 'sky_tower'
+  /** 道路標識 (variant: its place in SIGN_NAMES), 案内標識 on an arm (text: [BoardText as JSON]). */
+  | 'road_sign'
+  | 'direction_board'
+  /** Advertising beside the road (0) and the tall sign of a shop (1): text = [board, distance]. */
+  | 'billboard'
+  | 'bike_shelter';
 
 export interface Prop {
   kind: PropKind;
@@ -200,6 +211,10 @@ const rectsOverlap = (a: Rect, b: Rect, margin = 0): boolean =>
 const rectInside = (a: Rect, outer: Rect): boolean =>
   a.minX >= outer.minX && a.maxX <= outer.maxX && a.minZ >= outer.minZ && a.maxZ <= outer.maxZ;
 
+/** Finds and reserves a free plot beside a road; `at(u, v)`: u along the road, v away from it. */
+type SiteFinder = (kind: string, along: number, deep: number, o?: { near?: Vec2; apart?: number; paved?: boolean }) =>
+  { at: (u: number, v: number) => Vec2; out: Vec2; facing: Facing; box: (u0: number, u1: number, v0: number, v1: number) => Rect; yaw: number } | undefined;
+
 export function generateLayout(network: RoadNetwork, seed: number): WorldLayout {
   const rng = new SeededRandom(seed);
   const map = network.map;
@@ -237,6 +252,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   /** Mouths of petrol stations and stores: road, from, to and side (1 left of the road's direction). */
   const mouths: { road: string; s0: number; s1: number; side: number }[] = [];
   const nameCount = new Map<string, number>();
+  /** The shops and restaurants of a chain on this map, for the advertising. */
+  const chains: { key: string; roadId: string; position: Vec2 }[] = [];
 
   const addObstacle = (tag: ObstacleTag, shape: Shape) => obstacles.insert(tag, shape);
   /** True when a circle at p of radius r touches any obstacle placed so far. */
@@ -278,6 +295,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const out = d.x * e.out.x + d.z * e.out.z;
       if (out > -1 && out < e.deep + 1.2 && Math.abs(d.x * e.along.x + d.z * e.along.z) < e.half + (p.length ?? 0) / 2) return p;
     }
+    if (p.kind !== 'footbridge') // nor does anything stand at the foot of the stairs of a footbridge
+      for (const q of props) if (q.kind === 'footbridge' && [1, -1].some((e) => { const g = fbWorld(q, e * stairX(q), FB.stairTopZ - FB.stairRun - 1.3); return Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 1.9; })) return p;
     if (p.kind !== 'rail_gate') {
       const line = p.length ? Array.from({ length: Math.ceil(p.length) + 1 }, (_, i) => (i / Math.ceil(p.length!) - 0.5) * p.length!) : [];
       if (line.some((o) => nearRail(ground, { x: p.pos.x + Math.sin(p.yaw) * o, z: p.pos.z + Math.cos(p.yaw) * o }, 1.6))) return p; // across the railway
@@ -373,7 +392,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       }
       case 'footbridge': {
         // Stairs + columns on both pavements (shared with the model and the walkers' route); the deck is overhead.
-        for (const s of footbridgeSolids(p)) addBox('street_furniture', s.center, s.halfU, s.halfV, s.yaw);
+        for (const s of footbridgeSolids(p)) addBox('footbridge', s.center, s.halfU, s.halfV, s.yaw);
         break;
       }
       case 'speed_sign':
@@ -418,6 +437,15 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       case 'a_sign':
         addCircle('street_furniture', p.pos, 0.3);
         break;
+      case 'road_sign':
+        addCircle('sign', p.pos, 0.08);
+        break;
+      case 'direction_board':
+      case 'billboard':
+        addCircle('pole', p.pos, p.kind === 'billboard' && !p.variant ? 1.6 : 0.16);
+        break;
+      case 'bike_shelter':
+        break; // the bicycles under it are in the way already
       case 'tobidashi':
         addCircle('sign', p.pos, 0.12);
         break;
@@ -488,11 +516,15 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   // ── Feature sites ──────────────────────────────────────────────────────
   if (isSchool) {
     buildDrivingSchool();
+    addCurveMirrors();
   } else if (style === 'city') {
     buildCitySites();
     addCurveMirrors();
   } else if (style === 'country') {
     buildCountrySites();
+    addCurveMirrors();
+  } else if (style === 'old') {
+    buildOldTownSites();
     addCurveMirrors();
   } else {
     buildKonbini();
@@ -621,6 +653,13 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
           }
         }
       }
+    } else if (r.def.stone) {
+      // 旧街道: no poles and no cables; lamps in the old style, by turns on both sides.
+      for (let s = s0 + 9, k = 0; s < s1 - 5; s += 17, k++) {
+        const side = k % 2 ? 1 : -1;
+        const p = roadPoint(r, s, side * (curb + 0.4));
+        if (!inRanges(s, xw)) addProp({ kind: 'streetlight', pos: p, yaw: yawFromDir(scale(r.left, -side)), variant: 2 });
+      }
     } else {
       // Utility poles on the 'with' side at the property line, with overhead cables.
       const run: Vec2[] = [];
@@ -708,6 +747,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     }
   }
 
+  footbridges();
+  busStops();
+  roadSigns();
+  directionBoards();
+
   // ── Buildings along every road-facing block edge, then interior fill ──
   for (const b of network.blocks) {
     if (!isSchool) {
@@ -722,6 +766,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   if (isSchool) dressSchoolInfield();
   dressStreetFronts();
   if (style === 'city') cityScreens();
+  billboards();
 
   // ── Rivers: railings along both banks, concrete parapets on the bridges ──
   for (const v of rivers) {
@@ -869,7 +914,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
             continue;
           }
         }
-        let spec = pickBuilding(e.kind);
+        const here = alongX ? { x: cursor + 4, z: e.facing === '-z' ? inner.minZ + 6 : inner.maxZ - 6 } : { x: e.facing === '-x' ? inner.minX + 6 : inner.maxX - 6, z: cursor + 4 };
+        let spec = nightAt(here) ? pickNight() : pickBuilding(e.kind);
         if (hospitalBudget > 0 && e.kind === 'arterial' && dress.chance(0.18)) spec = { type: 'office', width: 30, depth: 20, setback: 6, floors: 6, special: 'hospital' };
         else if (bankBudget > 0 && e.kind !== 'residential' && dress.chance(0.1)) spec = { type: 'office', width: 15, depth: 13, setback: 3, floors: 3, special: 'bank' };
         const width = spec.width;
@@ -895,7 +941,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       for (let z = inner.minZ + margin; z < inner.maxZ - margin; z += 13) {
         if (!rng.chance(style === 'country' ? 0.4 : outskirts ? 0.6 : 0.85)) continue;
         if (style === 'country' && !inVillage(x, z)) continue;
-        const spec = pickBuilding(style === 'city' ? 'collector' : 'residential');
+        const spec = nightAt({ x, z }) ? pickNight() : pickBuilding(style === 'city' ? 'collector' : 'residential');
         const w = style === 'city' ? spec.width : Math.min(spec.width, 11);
         const d = style === 'city' ? spec.depth : Math.min(spec.depth, 10);
         const cx = x + rng.range(-1.5, 1.5);
@@ -915,7 +961,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
   /** Petrol stations (ガソリンスタンド) and convenience stores: on level ground beside a straight road, well apart from each other. */
   function placeServices(): void {
     const style0 = map.kind === 'school' ? 'school' : (map.style ?? 'town');
-    const [stations, stores] = { school: [2, 2], town: [3, 4], country: [3, 2], city: [4, 6] }[style0] ?? [2, 2];
+    const [stations, stores] = { school: [2, 2], town: [3, 4], country: [3, 2], city: [4, 6], old: [2, 3] }[style0] ?? [2, 2];
     const taken: { p: Vec2; kind: string }[] = buildings.filter((b) => b.type === 'konbini').map((b) => ({ p: { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 }, kind: 'konbini' }));
     const spawn = map.spawn.position;
     const options = (along: number, deep: number) => {
@@ -930,6 +976,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
           const e = r.halfWidth + r.def.sidewalkWidth;
           const [p, q] = [roadPoint(r, s - along / 2, side * e), roadPoint(r, s + along / 2, side * (e + deep))];
           const rect: Rect = { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minZ: Math.min(p.z, q.z), maxZ: Math.max(p.z, q.z) };
+          if (deep > 25 && !network.blocks.some((v) => rect.minX > v.min.x && rect.maxX < v.max.x && rect.minZ > v.min.z && rect.maxZ < v.max.z)) continue;
           if (rect.minX < map.bounds.min.x + 2 || rect.maxX > map.bounds.max.x - 2 || rect.minZ < map.bounds.min.z + 2 || rect.maxZ > map.bounds.max.z - 2) continue;
           if (reserved.some((o) => rectsOverlap(rect, o, 1)) || buildings.some((o) => rectsOverlap(rect, o, 2)) || groundAreas.some((o) => rectsOverlap(rect, o, 1))) continue;
           let good = true;
@@ -944,23 +991,27 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       }
       return out;
     };
-    const next = (kind: string, along: number, deep: number) => {
+    /** Finds the plot; `near`: as close as possible to this point; `apart`: metres to any other site; `paved`: a car park with an entrance. */
+    const next = (kind: string, along: number, deep: number, { near, apart = 45, paved = true }: { near?: Vec2; apart?: number; paved?: boolean } = {}) => {
       let best: ReturnType<typeof options>[number] | undefined;
       let most = -1;
       for (const o of options(along, deep)) {
         const same = taken.filter((t) => t.kind === kind).map((t) => Math.hypot(t.p.x - o.c.x, t.p.z - o.c.z));
         const any = taken.map((t) => Math.hypot(t.p.x - o.c.x, t.p.z - o.c.z));
         const start = Math.hypot(spawn.x - o.c.x, spawn.z - o.c.z);
-        if (Math.min(...any, 999) < 45 || Math.min(...same, 999) < 110) continue;
+        if (Math.min(...any, 999) < apart || Math.min(...same, 999) < 110) continue;
         // The first one is easy to find from the start; the others fill the gaps. Busy roads first.
         const v = (same.length ? Math.min(...same, 260) : 400 - Math.abs(start - 110)) + (o.r.def.kind === 'residential' ? 0 : 50);
-        if (v > most) [most, best] = [v, o];
+        const u = near ? 1000 - Math.hypot(o.c.x - near.x, o.c.z - near.z) : v;
+        if (u > most) [most, best] = [u, o];
       }
       if (!best) return undefined;
       taken.push({ p: best.c, kind });
       reserved.splice(onGround++, 0, best.rect);
-      openMouth(best.r, best.s, along / 2, best.side);
-      groundAreas.push({ kind: 'asphalt_lot', ...best.rect });
+      if (paved) {
+        openMouth(best.r, best.s, along / 2, best.side);
+        groundAreas.push({ kind: 'asphalt_lot', ...best.rect });
+      }
       const { r, s, side } = best;
       const e = r.halfWidth + r.def.sidewalkWidth;
       const out = scale(r.left, side);
@@ -1007,6 +1058,458 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         lotMarkings.push({ a: g.at(u, 2.2), b: g.at(u, 7), width: 0.12, color: 'white' });
       }
     }
+    placeSites(next);
+  }
+
+  /** Numbers on the bays: digits of straight strokes, read by a driver who looks along `up`. */
+  function bayNumber(n: number, at: Vec2, up: Vec2): void {
+    const right = { x: -up.z, z: up.x };
+    const on = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+    const seg: Record<string, number[]> = { a: [0, 2, 1, 2], b: [1, 2, 1, 1], c: [1, 1, 1, 0], d: [0, 0, 1, 0], e: [0, 1, 0, 0], f: [0, 2, 0, 1], g: [0, 1, 1, 1] };
+    const digits = String(n).split('').map(Number);
+    const [w, h, step] = [0.34, 0.38, 0.52];
+    digits.forEach((d, i) => {
+      const x0 = (i - (digits.length - 1) / 2) * step - w / 2;
+      const p = (u: number, v: number): Vec2 => ({ x: at.x + right.x * (x0 + u * w) + up.x * (v - 1) * h, z: at.z + right.z * (x0 + u * w) + up.z * (v - 1) * h });
+      for (const k of on[d]) {
+        const [a, b, c, e] = seg[k];
+        lotMarkings.push({ a: p(a, b), b: p(c, e), width: 0.09, color: 'white' });
+      }
+    });
+  }
+
+  /** Shops, restaurants, parks, schools, sports grounds, shrines and temples on free plots beside the roads. */
+  function placeSites(next: SiteFinder): void {
+    const s0 = map.kind === 'school' ? 'school' : (map.style ?? 'town');
+    let count = 0;
+    type Site = NonNullable<ReturnType<SiteFinder>>;
+    const line = (g: Site, u0: number, v0: number, u1: number, v1: number, width = 0.1) => lotMarkings.push({ a: g.at(u0, v0), b: g.at(u1, v1), width, color: 'white' });
+    const alongYaw = (g: Site) => yawFromDir({ x: g.out.z, z: -g.out.x });
+    const tree = (g: Site, u: number, v: number, kind: PropKind = 'garden_tree') => {
+      const pos = g.at(u + dress.range(-0.6, 0.6), v + dress.range(-0.6, 0.6));
+      if (!blocked(pos, 1)) addProp({ kind, pos, yaw: dress.range(0, 6), variant: dress.int(0, 2) });
+    };
+    /** Bays side by side between u0 and u1, v from the road, numbered from `first`; the cars point away from the road (or towards it). */
+    const bays = (g: Site, u0: number, u1: number, v: number, away: boolean, first: number, full: number) => {
+      const n = Math.floor((u1 - u0) / 2.6);
+      const up = scale(g.out, away ? 1 : -1);
+      for (let i = 0; i <= n; i++) {
+        line(g, u0 + i * 2.6, v, u0 + i * 2.6, v + 4.8, 0.12);
+        if (i === n) break;
+        const u = u0 + (i + 0.5) * 2.6;
+        bayNumber(first + i, g.at(u, away ? v + 0.65 : v + 4.15), up);
+        if (dress.chance(full)) addProp({ kind: 'parked_car', pos: g.at(u, v + 2.4), yaw: yawFromDir(up), color: dress.pick(CAR_COLORS) });
+      }
+      line(g, u0, away ? v + 4.8 : v, u0 + n * 2.6, away ? v + 4.8 : v, 0.12);
+      return n;
+    };
+    /** 駐輪場: bicycles under a roof. */
+    const shelter = (g: Site, u: number, v: number, length: number) => {
+      addProp({ kind: 'bicycle_rack', pos: g.at(u, v), yaw: g.yaw, length });
+      addProp({ kind: 'bike_shelter', pos: g.at(u, v), yaw: g.yaw, length });
+    };
+    const special = (g: Site, look: string, box: Rect, height: number, floors = 1) => {
+      count++;
+      return addBuilding({ ...box, type: 'special', look, floors, height, facing: g.facing, wallColor: '#cccccc', roofColor: '#555555', roof: 'flat' });
+    };
+    const ground = (kind: GroundArea['kind'], r: Rect) => groundAreas.push({ kind, ...r });
+    const near = (key: string): { near?: Vec2; apart?: number } => {
+      const p = map.places.find((q) => q.id === key);
+      return p && s0 === 'old' ? { near: p.position, apart: 1 } : { apart: 24 };
+    };
+    const build: Record<string, () => void> = {
+      cinema: () => {
+        const g = next('cinema', 40, 44, { apart: 30 });
+        if (!g) return;
+        special(g, s0 === 'old' ? 'cinema:meiga' : 'cinema', g.box(-15, 15, 24, 43), s0 === 'old' ? 9.5 : 13);
+        const n = bays(g, -17, 12, 14.5, true, 1, 0.5);
+        bays(g, -17, 12, 2, false, n + 1, 0.4);
+        shelter(g, 16.4, 17, 5);
+        for (const u of [-18.5, 18.5]) for (const v of [26, 34, 41]) tree(g, u, v);
+      },
+      school: () => {
+        const g = next('school', 60, 54, { apart: 40, paved: false });
+        if (!g) return;
+        const name = s0 === 'country' ? '緑里小学校' : s0 === 'old' ? '中間中学校' : s0 === 'city' ? 'みなと高校' : '野川小学校';
+        addBuilding({ ...g.box(-25, 25, 40, 52), type: 'school', floors: 3, height: 11.4, facing: g.facing, wallColor: '#ece6d6', roofColor: '#8a8a86', roof: 'flat', signText: name, signColor: '#2f5d3a' });
+        ground('schoolyard', g.box(-28, 28, 4, 38));
+        // The running track, a football goal at each end and the gate in the fence.
+        for (const k of [0, 1.2]) {
+          const [a, b, c] = [13 - k, 11 - k, 21];
+          for (const q of [-1, 1]) line(g, -a, c + q * b, a, c + q * b);
+          for (const q of [-1, 1]) for (let i = 0; i < 10; i++) {
+            const p = (j: number) => [q * (a + Math.sin((j * Math.PI) / 10) * b), c - Math.cos((j * Math.PI) / 10) * b];
+            line(g, p(i)[0], p(i)[1], p(i + 1)[0], p(i + 1)[1]);
+          }
+        }
+        for (const q of [-1, 1]) addProp({ kind: 'net_fence', pos: g.at(q * 16.5, 3.4), yaw: alongYaw(g), length: 24 });
+        for (const u of [-3.6, 3.6]) addProp({ kind: 'gatepost', pos: g.at(u, 2.6), yaw: g.yaw });
+        for (let u = -26; u <= 26; u += 7.4) if (Math.abs(u) > 5) tree(g, u, 6, 'sakura_tree');
+        shelter(g, 24, 36.2, 8);
+        addProp({ kind: 'flag_pole', pos: g.at(-8, 38.6), yaw: g.yaw });
+        count++;
+      },
+      university: () => {
+        const g = next('university', 58, 46, { apart: 40, paved: false });
+        if (!g) return;
+        const name = s0 === 'city' ? 'みなと工科大学 MINATO TECH' : '野川大学 NOGAWA UNIV.';
+        addBuilding({ ...g.box(-16, 16, 30, 44), type: 'office', floors: 5, height: 18, facing: g.facing, wallColor: '#c9b59a', roofColor: '#6d6258', roof: 'flat', signText: name, signColor: '#24476b' });
+        addBuilding({ ...g.box(-28, -19, 14, 40), type: 'office', floors: 3, height: 11.5, facing: g.facing, wallColor: '#d9d2c4', roofColor: '#6d6258', roof: 'flat', signText: '図書館 LIBRARY', signColor: '#24476b' });
+        ground('park_grass', g.box(-17, 17, 5, 25));
+        for (const u of [-14, -7, 7, 14]) for (const v of [8, 21]) tree(g, u, v, dress.chance(0.4) ? 'sakura_tree' : 'garden_tree');
+        for (const u of [-4, 4]) addProp({ kind: 'bench', pos: g.at(u, 23), yaw: g.yaw });
+        for (const v of [12, 20, 28]) shelter(g, 23.5, v, 8);
+        for (const u of [-3.6, 3.6]) addProp({ kind: 'gatepost', pos: g.at(u, 1), yaw: g.yaw });
+        count++;
+      },
+      baseball: () => { // 野球場: 27.4 m between the bases
+        const g = next('sport', 56, 56, { apart: 40, paved: false });
+        if (!g) return;
+        ground('park_grass', g.box(-27, 27, 1.5, 24));
+        ground('schoolyard', g.box(-27, 27, 24.1, 54.5));
+        const home = [0, 47];
+        const b = 19.4;
+        for (const q of [-1, 1]) {
+          line(g, home[0], home[1], q * 26, home[1] - 26);
+          line(g, q * b, home[1] - b, 0, home[1] - 2 * b, 0.06);
+          for (const [x0, x1] of [[0.4, 1.6]]) for (const v of [-1.1, 0.9]) line(g, q * x0, home[1] + v, q * x1, home[1] + v, 0.08);
+          line(g, q * 1.6, home[1] - 1.1, q * 1.6, home[1] + 0.9, 0.08);
+          addProp({ kind: 'net_fence', pos: g.at(q * 27.3, 28), yaw: yawFromDir(g.out), length: 52 });
+          addProp({ kind: 'bench', pos: g.at(q * 17, 50), yaw: g.yaw });
+        }
+        for (const [u, v] of [[b, home[1] - b], [-b, home[1] - b], [0, home[1] - 2 * b], [0, home[1] - 18.4]]) line(g, u - 0.25, v, u + 0.25, v, 0.4);
+        addProp({ kind: 'net_fence', pos: g.at(0, 54.8), yaw: alongYaw(g), length: 54 });
+        addProp({ kind: 'net_fence', pos: g.at(-6, 1.3), yaw: alongYaw(g), length: 40 });
+        shelter(g, 22, 3.4, 6);
+        count++;
+      },
+      hockey: () => { // ホッケー場, a small pitch
+        const g = next('sport', 64, 42, { apart: 40, paved: false });
+        if (!g) return;
+        ground('park_grass', g.box(-31, 31, 1.5, 40.5));
+        const [L, W, c] = [27, 16, 21];
+        for (const q of [-1, 1]) {
+          line(g, -L, c + q * W, L, c + q * W), line(g, q * L, c - W, q * L, c + W), line(g, q * 13.5, c - W, q * 13.5, c + W);
+          for (let i = 0; i < 12; i++) { // the shooting circle
+            const p = (j: number) => [q * (L - Math.sin((j * Math.PI) / 12) * 8.5), c - Math.cos((j * Math.PI) / 12) * 10.3];
+            line(g, p(i)[0], p(i)[1], p(i + 1)[0], p(i + 1)[1]);
+          }
+          addProp({ kind: 'fence', pos: g.at(q * (L + 0.8), c), yaw: yawFromDir(g.out), length: 3.7 });
+          addProp({ kind: 'net_fence', pos: g.at(q * 30.8, c), yaw: yawFromDir(g.out), length: 38 });
+        }
+        line(g, 0, c - W, 0, c + W);
+        addProp({ kind: 'net_fence', pos: g.at(0, 40.3), yaw: alongYaw(g), length: 60 });
+        for (const u of [-12, 12]) addProp({ kind: 'bench', pos: g.at(u, 2.8), yaw: g.yaw + Math.PI });
+        shelter(g, 24, 2.6, 6);
+        count++;
+      },
+      temple: () => {
+        const g = next('temple', 34, 38, { apart: 30, paved: false });
+        if (!g) return;
+        ground('schoolyard', g.box(-16, 16, 1, 37));
+        special(g, 'temple', g.box(-9, 9, 21, 34), 4.6);
+        for (const q of [-1, 1]) {
+          addProp({ kind: 'wall', pos: g.at(q * 10, 1), yaw: alongYaw(g), length: 13, variant: 2 });
+          addProp({ kind: 'gatepost', pos: g.at(q * 3, 1.2), yaw: g.yaw });
+          for (const v of [7, 13]) addProp({ kind: 'stone_lantern', pos: g.at(q * 3.2, v), yaw: g.yaw });
+          for (const v of [5, 11, 17, 24, 31]) tree(g, q * 13.6, v, v === 11 ? 'sakura_tree' : 'garden_tree');
+        }
+        addProp({ kind: 'bench', pos: g.at(-8, 9), yaw: g.yaw });
+      },
+      shrine: () => {
+        const g = next('shrine', 26, 34, { apart: 30, paved: false });
+        if (!g) return;
+        ground('park_grass', g.box(-12.5, 12.5, 1, 33));
+        addProp({ kind: 'torii', pos: g.at(0, 3), yaw: g.yaw });
+        for (const q of [-1, 1]) {
+          for (const v of [9, 15]) addProp({ kind: 'stone_lantern', pos: g.at(q * 2.6, v), yaw: g.yaw });
+          for (const v of [6, 11, 16, 21, 26, 31]) tree(g, q * 9.4, v), tree(g, q * 6 , 31);
+        }
+        addProp({ kind: 'shrine', pos: g.at(0, 24), yaw: g.yaw });
+        count++;
+      },
+      park: () => {
+        const g = next('park', 30, 26, { apart: 24, paved: false });
+        if (!g) return;
+        ground('park_grass', g.box(-14.5, 14.5, 1, 25));
+        for (let u = -13; u <= 13; u += 2) if (Math.abs(u) > 2.5) addProp({ kind: 'hedge', pos: g.at(u, 1.6), yaw: g.yaw, variant: Math.abs(u) % 4 > 2 ? 1 : 0 });
+        for (const u of [-12.5, -6, 0, 6, 12.5]) tree(g, u, 22.5, u === 0 ? 'sakura_tree' : 'garden_tree');
+        for (const q of [-1, 1]) for (const v of [6, 12, 17]) tree(g, q * 12, v, v === 12 ? 'sakura_tree' : 'garden_tree');
+        for (const [u, v] of [[-5, 18.5], [5, 18.5], [-7, 9]]) addProp({ kind: 'bench', pos: g.at(u, v), yaw: g.yaw });
+        addProp({ kind: 'vending_machine', pos: g.at(9, 4), yaw: g.yaw, variant: count % 3 });
+        count++;
+      },
+      parking: () => {
+        const g = next('parking', 24, 19, { apart: 20 });
+        if (!g) return;
+        bays(g, -11, 9, 13.2, true, 1, 0.6);
+        addProp({ kind: 'parking_sign', pos: g.at(-11.2, 1.2), yaw: g.yaw });
+        shelter(g, 7.5, 2.2, 5);
+        count++;
+      },
+    };
+    /** A shop or a restaurant beside the road: car park in front, tall sign, bicycles under a roof. */
+    const chain = (key: string) => {
+      const g = next(`chain:${key}`, 34, 31, near(key));
+      if (!g) return;
+      const big = key === 'second' || key === 'hardoff';
+      special(g, `store:${key}`, g.box(big ? -13 : -10, big ? 13 : 10, 18, 30), big ? 7 : 5.2);
+      bays(g, -15, 8.4, 12.6, true, 1, 0.45);
+      shelter(g, 12.6, 14.6, 5);
+      addProp({ kind: 'billboard', variant: 1, pos: g.at(-15.6, 1.3), yaw: alongYaw(g), text: [key, ''] });
+      for (const u of [-15.4, 15.4]) for (const v of [22, 28]) tree(g, u, v, 'street_tree');
+      if (key === 'mcd' || key === 'family') addProp({ kind: 'vending_machine', pos: g.at(big ? 14 : 11, 17.6), yaw: g.yaw, variant: 1 });
+      const c = g.at(0, -1);
+      const r = network.roads.map((q) => ({ q, d: Math.abs((c.x - q.fullStart.x) * q.left.x + (c.z - q.fullStart.z) * q.left.z), s: (c.x - q.fullStart.x) * q.dir.x + (c.z - q.fullStart.z) * q.dir.z }))
+        .filter((o) => o.s > 0 && o.s < o.q.fullLength).sort((a, b) => a.d - b.d)[0];
+      if (r) chains.push({ key, roadId: r.q.def.id, position: c });
+    };
+    const lists: Record<string, string[]> = {
+      town: ['hama', 'second', 'mcd', 'baseball', 'temple', 'park', 'cinema', 'kfc', 'hardoff', 'park', 'ramen', 'parking', 'family', 'park', 'shrine', 'parking', 'yakiniku'],
+      city: ['school', 'temple', 'park', 'mcd', 'second', 'hockey', 'cinema', 'shrine', 'kfc', 'hama', 'park', 'parking', 'university', 'hardoff', 'ramen', 'park', 'parking'],
+      country: ['school', 'baseball', 'hama', 'temple', 'udon', 'mcd', 'park', 'hardoff', 'second', 'family', 'park', 'ramen'],
+      old: ['hama', 'second', 'school', 'temple', 'park', 'mcd', 'cinema', 'baseball', 'kfc', 'udon', 'park', 'hardoff', 'parking', 'ramen', 'park', 'yakiniku'],
+      school: ['university', 'baseball', 'mcd', 'hama', 'second', 'park', 'school', 'kfc', 'cinema', 'hockey', 'park', 'hardoff', 'family', 'parking', 'park', 'udon', 'parking'],
+    };
+    for (const key of lists[s0] ?? []) (build[key] ?? (() => chain(key)))();
+  }
+
+  /** なかま旧市街: the wooden station, the shrine by the river, the brick pump house and the food stalls. */
+  function buildOldTownSites(): void {
+    const special = (look: string, r: Rect, height: number, facing: Facing) => addBuilding({ ...r, type: 'special', look, floors: 1, height, facing, wallColor: '#cccccc', roofColor: '#555555', roof: 'flat' });
+    special('station', { minX: 40, maxX: 80, minZ: -132, maxZ: -122 }, 4.6, '+z');
+    groundAreas.push({ kind: 'asphalt_lot', minX: 15, maxX: 105, minZ: -117, maxZ: -103.5 });
+    for (let i = 0; i < 9; i++) {
+      const x = 17 + i * 2.6;
+      lotMarkings.push({ a: { x, z: -116 }, b: { x, z: -111.2 }, width: 0.12, color: 'white' });
+      if (i < 8) bayNumber(i + 1, { x: x + 1.3, z: -111.8 }, { x: 0, z: -1 });
+      if (i < 8 && i % 3 === 1) addProp({ kind: 'parked_car', pos: { x: x + 1.3, z: -113.6 }, yaw: Math.PI, color: CAR_COLORS[i % 7] });
+    }
+    for (const x of [86, 97]) {
+      addProp({ kind: 'bicycle_rack', pos: { x, z: -120 }, yaw: 0, length: 9 });
+      addProp({ kind: 'bike_shelter', pos: { x, z: -120 }, yaw: 0, length: 9 });
+    }
+    for (const x of [20, 28, 36]) addProp({ kind: 'sakura_tree', pos: { x, z: -122 }, yaw: x, variant: x % 3 });
+    for (const [x, v] of [[83.5, 0], [84.6, 1]]) addProp({ kind: 'vending_machine', pos: { x: x - 1, z: -118 }, yaw: 0, variant: v });
+    addProp({ kind: 'phone_booth', pos: { x: 38, z: -118.5 }, yaw: 0 });
+    addProp({ kind: 'post_box', pos: { x: 36.4, z: -118.5 }, yaw: 0 });
+
+    groundAreas.push({ kind: 'park_grass', minX: -172, maxX: -117.5, minZ: -73, maxZ: -9 });
+    addProp({ kind: 'torii', pos: { x: -121, z: -41 }, yaw: Math.PI / 2 });
+    for (const x of [-129, -136, -143]) for (const z of [-44, -38]) addProp({ kind: 'stone_lantern', pos: { x, z }, yaw: Math.PI / 2 });
+    addProp({ kind: 'shrine', pos: { x: -154, z: -41 }, yaw: Math.PI / 2 });
+    for (let i = 0; i < 60; i++) {
+      const p = { x: rng.range(-170, -119.5), z: rng.range(-71, -11) };
+      if (Math.abs(p.z + 41) < 6.5 || blocked(p, 1.8)) continue;
+      addProp({ kind: i % 4 ? 'garden_tree' : 'sakura_tree', pos: p, yaw: i, variant: i % 3 });
+    }
+
+    groundAreas.push({ kind: 'park_grass', minX: -172, maxX: -117.5, minZ: 21, maxZ: 69 });
+    special('brick', { minX: -168, maxX: -156, minZ: 32, maxZ: 60 }, 5.6, '+x');
+    for (const z of [25, 32, 60, 66]) addProp({ kind: 'sakura_tree', pos: { x: -124, z }, yaw: z, variant: z % 3 });
+    for (const z of [38, 54]) addProp({ kind: 'bench', pos: { x: -140, z }, yaw: Math.PI / 2 });
+    for (let z = 23; z <= 67; z += 2) if (Math.abs(z - 46) > 3) addProp({ kind: 'hedge', pos: { x: -118.6, z }, yaw: Math.PI / 2 });
+
+    // 屋台: food stalls in a row above the river.
+    for (let i = 0; i < 6; i++) special('yatai', { minX: -121.2, maxX: -118.9, minZ: 77 + i * 5.6, maxZ: 80.2 + i * 5.6 }, 2.8, '+x');
+  }
+
+  /** 歩道橋 over busy roads, in the middle between two junctions, where the pavements are wide enough for the stairs. */
+  function footbridges(): void {
+    if (map.id === 'jp-urban-01') return; // the town has its own
+    const names = junctionNames(map);
+    const done: Vec2[] = [];
+    const want = style === 'city' ? 4 : style === 'country' ? 1 : 2;
+    for (const r of [...network.roads].sort((a, b) => b.halfWidth - a.halfWidth || b.length - a.length)) {
+      if (done.length >= want || r.def.over || r.def.sidewalkWidth < 2.3 || r.def.kind === 'residential' || (isSchool && onCampus(r.start, 1) && onCampus(r.end, 1)) || r.length < 90) continue;
+      const keep = keepClear(r);
+      for (let k = 0; k < 40; k++) {
+        const s = r.fullLength / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2;
+        const pos = roadPoint(r, s, 0);
+        if (s < trimStart(r) + 30 || s > r.fullLength - trimEnd(r) - 30 || inRanges(s, keep) || inRanges(s - 10, keep) || nearRail(ground, pos, 20) || nearRail(high, pos, 16) || inRiver(pos) || done.some((q) => Math.hypot(q.x - pos.x, q.z - pos.z) < 130)) continue;
+        if ([1, -1].some((side) => [-10, -7, -4, 0, 2].some((q) => blocked(roadPoint(r, s + q, side * (r.halfWidth + r.def.sidewalkWidth / 2 + 1.55)), 0.9)))) continue;
+        addProp({ kind: 'footbridge', pos, yaw: yawFromDir(r.dir), span: spanFor(r.halfWidth, r.def.sidewalkWidth), variant: 1 + (done.length % 3), text: names.get(r.def.to)?.map((n, i) => n + (i ? ' Footbridge' : '歩道橋')) });
+        done.push(pos);
+        break;
+      }
+    }
+  }
+  /** バス停 on both sides of every road that has room for one. */
+  function busStops(): void {
+    const names = junctionNames(map);
+    const placed = props.filter((p) => p.kind === 'bus_stop').map((p) => ({ p: p.pos, yaw: p.yaw }));
+    for (const r of network.roads) {
+      if (r.def.kind === 'residential' || r.length < 100 || r.def.sidewalkWidth < 2.3 || (isSchool && (onCampus(r.start, 1) || onCampus(r.end, 1)))) continue;
+      const keep = keepClear(r);
+      for (const side of [1, -1] as const) {
+        const yaw = yawFromDir(scale(r.left, -side));
+        const [a, b] = [trimStart(r) + 22, r.fullLength - trimEnd(r) - 22];
+        const mid = r.fullLength * (side > 0 ? 0.6 : 0.4);
+        let found = false;
+        for (let k = 0; k < (b - a) / 3 && !found; k++) {
+          const s = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3;
+          if (s < a || s > b || keep.some(([x, y]) => s > x - 5 && s < y + 5)) continue;
+          const pos = roadPoint(r, s, side * (r.halfWidth + (r.def.sidewalkWidth >= 3 ? 2.75 : 2.2)));
+          if ([-3, 0, 3].some((q) => blocked(roadPoint(r, s + q, side * (r.halfWidth + 1.4)), 0.7)) || nearRail(ground, pos, 16) || inRiver(pos)) continue;
+          if (placed.some((q) => Math.hypot(q.p.x - pos.x, q.p.z - pos.z) < (Math.cos(q.yaw - yaw) > 0.5 ? 130 : 12))) continue;
+          const ix = side * (s - r.fullLength / 2) > 0 === side > 0 ? r.def.to : r.def.from;
+          addProp({ kind: 'bus_stop', pos, yaw, text: [names.get(ix)?.[0] ?? names.get(r.def.to)?.[0] ?? '停留所'] });
+          placed.push({ p: pos, yaw });
+          found = true;
+        }
+      }
+    }
+  }
+  /** Stretches of a road (m along it) where nothing may stand: crossings, entrances, flyovers and what is below them, railways. */
+  function keepClear(r: RoadGeometry): [number, number][] {
+    const out = crosswalkRanges(r);
+    for (const m of mouths) if (m.road === r.def.id) out.push([m.s0 - 1, m.s1 + 1]);
+    if (r.def.over) out.push([r.def.over.up0 - 2, r.def.over.down1 + 2]);
+    for (const q of network.roads) if (q.def.over) for (const u of roadsUnder(network, q)) if (u.road === r) {
+      const k = (q.fullStart.x - r.fullStart.x) * r.dir.x + (q.fullStart.z - r.fullStart.z) * r.dir.z;
+      out.push([k - q.halfWidth - 3, k + q.halfWidth + 3]);
+    }
+    for (const c of map.railCrossings ?? []) if (c.roadId === r.def.id) out.push([c.s - c.width / 2 - 3, c.s + c.width / 2 + 3]);
+    for (const t of map.tunnels ?? []) if (t.roadId === r.def.id) out.push([t.s0 - 2, t.s1 + 2]);
+    return out;
+  }
+
+  /** 道路標識: what a driver has to know, on the left of every street in both directions. */
+  function roadSigns(): void {
+    for (const r of network.roads) {
+      if (isSchool && onCampus(r.start, 1) && onCampus(r.end, 1)) continue;
+      const keep = keepClear(r);
+      const [s0, s1] = [trimStart(r), r.fullLength - trimEnd(r)];
+      const quiet = r.def.centreLine === 'none';
+      const country = style === 'country';
+      for (const side of [1, -1] as const) {
+        const travel = scale(r.dir, side);
+        /** From metres driven since the junction to metres along the road. */
+        const S = (d: number) => (side > 0 ? s0 + d : s1 - d);
+        const len = s1 - s0;
+        const want: [RoadSign, number][] = [];
+        const back = (d: number) => len - d;
+        const far = (s: number) => (side > 0 ? s - s0 : s1 - s);
+        if (quiet && r.def.speedLimitKmh <= 30) want.push(['zone30', 7]);
+        if (/Kokudō|Sakura-dōri|Grand|Central/.test(r.def.name)) want.push(['route_national', Math.min(48, len * 0.4)]);
+        else if (r.def.kind !== 'residential') want.push(['route_pref', Math.min(46, len * 0.4)]);
+        if (r.def.centreLine === 'yellow-solid') want.push(['no_passing', Math.min(62, len * 0.55)]);
+        for (const c of map.railCrossings ?? []) if (c.roadId === r.def.id) want.push(['rail', far(c.s) - 38]);
+        const end = network.intersection(side > 0 ? r.def.to : r.def.from);
+        if (end.arms.size === 2) {
+          const other = end.roads.find((q) => q !== r);
+          if (other) {
+            const o = other.def.from === end.def.id ? other.dir : scale(other.dir, -1);
+            const l = leftOf(travel);
+            want.push([o.x * l.x + o.z * l.z > 0 ? 'bend_left' : 'bend_right', back(34)]);
+          }
+        } else if (end.def.control === 'signal') {
+          if (len > 95) want.push(['signals', back(78)]);
+        } else want.push([end.arms.size === 3 ? 'tee' : 'cross', back(28)]);
+        if (r.def.over) want.push(['steep', far(side > 0 ? r.def.over.up0 : r.def.over.down1) - 7]);
+        for (let d = 14; d < len - 24; d += 4) { // a slope of the land
+          const h = (k: number) => landHeight(map, roadPoint(r, S(d + k), 0).x, roadPoint(r, S(d + k), 0).z);
+          if (Math.abs(h(22) - h(10)) > 0.55) {
+            want.push(['steep', d]);
+            if (country) want.push(['rocks', d + 14]);
+            break;
+          }
+        }
+        for (const v of rivers) if (v.maxX - v.minX > 12 || v.maxZ - v.minZ > 12) {
+          const k = Math.abs(r.dir.x) > 0.5 ? (v.def.axis === 'z' ? (v.def.at - r.fullStart.x) * r.dir.x : -1) : v.def.axis === 'x' ? (v.def.at - r.fullStart.z) * r.dir.z : -1;
+          if (v.def.width >= 13 && k > s0 + 20 && k < s1 - 20 && network.bridges(v).includes(r)) want.push(['wind', far(k) - v.def.width / 2 - 16]);
+        }
+        for (const b of buildings) if (b.type === 'school') {
+          const c = { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
+          const k = (c.x - r.fullStart.x) * r.dir.x + (c.z - r.fullStart.z) * r.dir.z;
+          if (k > s0 && k < s1 && Math.abs((c.x - r.fullStart.x) * r.left.x + (c.z - r.fullStart.z) * r.left.z) < 62) want.push(['school', far(k) - 44]);
+        }
+        for (const c of network.crosswalks) if (c.roadId === r.def.id && !c.midblock && end.def.control !== 'signal') {
+          const k = far((c.center.x - r.fullStart.x) * r.dir.x + (c.center.z - r.fullStart.z) * r.dir.z);
+          if (k > len / 2) want.push(['crossing', k - 5]);
+        }
+        if (quiet && len > 60 && end.def.control !== 'signal') want.push(['slow', back(46)]);
+        if (r.def.sidewalkWidth >= 4) want.push(['shared', 20]);
+        const strict = r.def.kind !== 'residential' && !country;
+        for (let d = quiet ? 24 : 30; d < len - 14; d += 88) want.push([strict && d > 80 ? 'no_stopping' : 'no_parking', d]);
+        // Each one goes to the nearest free spot, eight metres from the next.
+        const used: number[] = props.filter((p) => /sign$|board/.test(p.kind)).map((p) => ({ q: p.pos, t: (p.pos.x - r.fullStart.x) * r.left.x + (p.pos.z - r.fullStart.z) * r.left.z })).filter((o) => o.t * side > 0 && o.t * side < r.halfWidth + 3).map((o) => (o.q.x - r.fullStart.x) * r.dir.x + (o.q.z - r.fullStart.z) * r.dir.z);
+        for (const [name, d0] of want) {
+          for (let k = 0; k < 14; k++) {
+            const d = d0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.7;
+            if (d < 4 || d > len - 4) continue;
+            const s = S(d);
+            const pos = roadPoint(r, s, side * (r.halfWidth + 0.5));
+            if (inRanges(s, keep) || used.some((u) => Math.abs(u - s) < 7) || blocked(pos, 0.45) || network.locate(pos).kind === 'road' || network.locate(pos).kind === 'intersection' || inRiver(pos)) continue;
+            addProp({ kind: 'road_sign', pos, yaw: yawFromDir(scale(travel, -1)), variant: SIGN_NAMES.indexOf(name) });
+            used.push(s);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /** 案内標識: where the next junction leads to and how far it is, measured along the roads of the map. */
+  function directionBoards(): void {
+    const entry = (w: Way | undefined, more = 0) => (w ? [w.ja, w.en, distanceText(w.metres + more)] : undefined);
+    const rank = (r: RoadGeometry) => (r.def.kind === 'arterial' ? 0 : r.def.centreLine === 'yellow-solid' ? 1 : 2);
+    const roads = network.roads.filter((r) => r.def.centreLine !== 'none' && r.length > 84 && !(isSchool && (onCampus(r.start, 1) || onCampus(r.end, 1)))).sort((a, b) => rank(a) - rank(b) || b.length - a.length);
+    let [ways, lists] = [0, 0];
+    const put = (r: RoadGeometry, side: 1 | -1, s0: number, b: BoardText) => {
+      const keep = keepClear(r);
+      for (let k = 0; k < 16; k++) {
+        const s = s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.8;
+        if (s < trimStart(r) + 8 || s > r.fullLength - trimEnd(r) - 24 + (side < 0 ? 18 : 0)) continue;
+        const pos = roadPoint(r, s, side * (r.halfWidth + 0.7));
+        if (inRanges(s, keep) || blocked(pos, 1.1) || network.locate(pos).kind === 'road' || inRiver(pos)) continue;
+        // No tree, signal or viaduct in front of the board.
+        if (props.some((p) => /tree|traffic_signal|big_screen/.test(p.kind) && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 7) || nearRail(high, pos, 9)) continue;
+        addProp({ kind: 'direction_board', pos, yaw: yawFromDir(scale(r.dir, -side)), text: [JSON.stringify(b)] });
+        return true;
+      }
+      return false;
+    };
+    for (const r of roads) for (const side of [1, -1] as const) {
+      const ix = network.intersection(side > 0 ? r.def.to : r.def.from);
+      const len = r.length;
+      if (ways < (style === 'city' ? 34 : 26) && ix.arms.size > 2) {
+        const w = waysAt(network, ix.def.id, r, scale(r.dir, side));
+        const back = Math.min(66, len * 0.55);
+        const s = side > 0 ? r.fullLength - trimEnd(r) - back : trimStart(r) + back;
+        if (Object.keys(w).length > 1 && put(r, side, s, { kind: 'ways', left: entry(w.left, back), ahead: entry(w.ahead, back), right: entry(w.right, back), far: `${Math.round(back / 10) * 10} m` })) ways++;
+      }
+      if (lists < 14 && len > 150) {
+        const s = side > 0 ? trimStart(r) + 34 : r.fullLength - trimEnd(r) - 34;
+        const rows = placesAhead(network, r, s, side).map((w) => entry(w)!);
+        if (rows.length > 1 && put(r, side, s, { kind: 'list', rows })) lists++;
+      }
+    }
+  }
+
+  /** 野立て看板: advertising beside the road, with the way still to go to the shop. */
+  function billboards(): void {
+    const ads = ['adTea', 'adOnsen', 'adBeer', 'adPhone'];
+    let n = 0;
+    const max = style === 'city' ? 6 : 14;
+    for (const r of network.roads) {
+      if (n >= max || r.def.centreLine === 'none' || r.length < 90 || (isSchool && (onCampus(r.start, 1) || onCampus(r.end, 1)))) continue;
+      const keep = keepClear(r);
+      for (const side of [1, -1] as const) {
+        const d = style === 'country' ? 3 : 1.7;
+        for (let k = 0; k < 20; k++) {
+          const s = trimStart(r) + 24 + k * 4.3;
+          if (s > r.fullLength - trimEnd(r) - 22) break;
+          const pos = roadPoint(r, s, side * (r.halfWidth + r.def.sidewalkWidth + d));
+          if (inRanges(s, keep) || network.locate(pos).kind !== 'offroad' || blocked(pos, 2.4) || inRiver(pos) || nearRail(ground, pos, 5) || nearRail(high, pos, 6)) continue;
+          const next = chains.map((c) => ({ c, m: metresTo(network, r, s, side, c) })).filter((o) => o.m > 80 && o.m < 900).sort((a, b) => a.m - b.m)[n % 2];
+          addProp({ kind: 'billboard', variant: 0, pos, yaw: yawFromDir(scale(r.dir, -side)) + side * 0.22, text: next ? [next.c.key, distanceText(next.m)] : [ads[n % 4], ''] });
+          n++;
+          break;
+        }
+        if (n >= max) break;
+      }
+    }
   }
 
   function nearestFacing(r: Rect, inner: Rect, b: Block): Facing {
@@ -1028,10 +1531,27 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     setback: number;
     floors: number;
     special?: 'hospital' | 'bank' | 'tower';
+    look?: string;
+  }
+  function nightAt(p: Vec2): boolean {
+    return (map.nightlife ?? []).some((q) => p.x > q.min.x && p.x < q.max.x && p.z > q.min.z && p.z < q.max.z);
+  }
+  /** A house with a bar on every floor, now and then a club. */
+  function pickNight(): Spec {
+    if (dress.chance(0.12)) return { type: 'special', look: dress.chance(0.5) ? 'club' : 'club:club2', width: 14, depth: 13, setback: 0.6, floors: 3 };
+    const old = style === 'old';
+    return { type: 'special', look: 'bar', width: dress.range(6.5, 10.5), depth: dress.range(10, 13), setback: 0.5, floors: old ? dress.int(2, 4) : dress.int(4, 7) };
   }
 
   function pickBuilding(kind: RoadKind): Spec {
     const r = rng.next();
+    if (style === 'old') {
+      if (r < (kind === 'residential' ? 0.7 : 0.5)) return { type: 'special', look: 'machiya', width: rng.range(6, 8.5), depth: rng.range(9, 12.5), setback: 0.35, floors: 2 };
+      if (r < (kind === 'residential' ? 0.84 : 0.58)) return { type: 'special', look: 'kura', width: rng.range(6, 7.5), depth: rng.range(8, 11), setback: 0.6, floors: 2 };
+      if (kind === 'residential' || r < 0.76) return { type: 'house', width: rng.range(8, 11), depth: rng.range(8, 10), setback: rng.range(1, 2), floors: 2 };
+      if (r < 0.92) return { type: 'shop', width: rng.range(7, 10), depth: rng.range(9, 12), setback: 0.4, floors: 2 };
+      return { type: 'apartment', width: rng.range(12, 16), depth: rng.range(10, 12), setback: 1.5, floors: rng.int(2, 3) };
+    }
     if (style === 'country') return { type: 'house', width: rng.range(10, 13), depth: rng.range(8, 10), setback: rng.range(3, 6), floors: rng.chance(0.6) ? 2 : 1 };
     if (style === 'city') {
       // Skyscrapers on the avenues, mid-rise blocks and shops on the streets between them.
@@ -1084,6 +1604,9 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         roofColor = rng.pick(ROOFS_HOUSE);
         roof = 'gable';
         break;
+      case 'special':
+        [wall, roofColor] = ['#5d4634', '#4c5156'];
+        break;
       case 'apartment':
         wall = rng.pick(WALLS_APT);
         roofColor = '#8d8b86';
@@ -1124,7 +1647,8 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       ...rect,
       type: spec.type,
       floors: spec.floors,
-      height: spec.floors * floorH + (roof === 'flat' ? 0.6 : 0),
+      height: spec.look === 'machiya' ? 5.2 : spec.look === 'kura' ? 5 : spec.look === 'bar' ? spec.floors * 3.1 : spec.look ? 9.5 : spec.floors * floorH + (roof === 'flat' ? 0.6 : 0),
+      look: spec.look,
       facing,
       wallColor: wall,
       roofColor,
@@ -1608,6 +2132,11 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
           const pl = front(t, 0.45);
           if (sidewalkFree(pl, 0.4)) addProp({ kind: 'planter', pos: pl, yaw, variant: rng.int(0, 2) });
         }
+      } else if (b.look === 'machiya') { // pots with plants along the wall of the old houses
+        for (const t of roll < 0.4 ? [halfAlong - 0.7, halfAlong - 1.4] : roll < 0.7 ? [-halfAlong + 0.8] : []) {
+          const pl = front(t, 0.1);
+          if (network.locate(pl).kind !== 'road' && !blocked(pl, 0.2)) addProp({ kind: 'planter', pos: pl, yaw, variant: rng.int(0, 2) });
+        }
       } else if ((b.type === 'house' || b.type === 'apartment') && roll < 0.45) {
         const pl = front(halfAlong * (roll < 0.22 ? 0.4 : -0.4), 0.4);
         if (sidewalkFree(pl, 0.4)) addProp({ kind: 'planter', pos: pl, yaw, variant: rng.int(0, 2) });
@@ -1831,8 +2360,6 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
     carPark('city_parking', 132, 222, 16, 38, [150, 204]);
 
-    addProp({ kind: 'guide_sign', pos: { x: -42, z: 0 }, yaw: Math.PI / 2, span: 22.6, variant: 0, text: ['中央通り Chūō-dōri', 'みなと中央駅 Station', '南通り Minami-dōri'] });
-    addProp({ kind: 'guide_sign', pos: { x: 42, z: 0 }, yaw: -Math.PI / 2, span: 22.6, variant: 1, text: ['南通り Minami-dōri', 'スカイタワー Sky Tower', '北通り Kita-dōri'] });
   }
 
   /** LED advertising screens on the fronts of the tall buildings nearest the centre (all fictional brands). */
@@ -1878,7 +2405,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
     for (let i = 0; i < 6; i++) addProp({ kind: 'greenhouse', pos: { x: -146 + 4 + i * 9, z: 35 }, yaw: 0, length: 40 });
 
     // 動物注意: wildlife warnings on the long stretches.
-    for (const [id, s] of [['r_n1', 60], ['r_n4', 60], ['r_s1', 70], ['r_e1', 90], ['nat_e', 80], ['yama_1', 50], ['yama_2', 60], ['yama_2', 380]] as [string, number][]) {
+    for (const [id, s] of [['r_n1', 60], ['r_n4', 60], ['r_s1', 70], ['r_e1', 75], ['nat_e', 80], ['yama_1', 50], ['yama_2', 60], ['yama_2', 380]] as [string, number][]) {
       const r = network.road(id);
       addProp({ kind: 'animal_sign', pos: roadPoint(r, s, r.halfWidth + 0.5), yaw: yawFromDir(scale(r.dir, -1)) });
     }
@@ -2023,6 +2550,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
         lotMarkings.push({ a: { x, z: zc - 2.5 }, b: { x, z: zc + 2.5 }, width: 0.12, color: 'white' });
         if (i === n) break;
         const cx = x + 1.3;
+        bayNumber((zc === rowNear ? 0 : n) + i + 1, { x: cx, z: zc + (zc === rowNear ? dirZ : -dirZ) * 1.9 }, { x: 0, z: zc === rowNear ? -dirZ : dirZ });
         // Leave the entrance gaps in the near row free so cars can drive in.
         if (zc === rowNear && gates.some((g) => Math.abs(g - cx) < 6.5)) continue;
         const gate = gates.reduce((best, g) => (Math.abs(g - cx) < Math.abs(best - cx) ? g : best), gates[0]);
@@ -2101,24 +2629,7 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
 
   function buildExtras(): void {
     // Pedestrian footbridge (歩道橋) over Main Road east.
-    addProp({ kind: 'footbridge', pos: { x: 120.8, z: 0 }, yaw: Math.PI / 2, span: 19.6 });
-    // Overhead blue guide signs (案内標識) before the main junction.
-    addProp({
-      kind: 'guide_sign',
-      pos: { x: -52, z: 0 },
-      yaw: Math.PI / 2,
-      span: 16.2,
-      variant: 0,
-      text: ['北通り Kita-dōri', '桜ヶ丘駅 Sakuragaoka Sta.', '南通り Minami-dōri'],
-    });
-    addProp({
-      kind: 'guide_sign',
-      pos: { x: 25, z: 0 },
-      yaw: -Math.PI / 2,
-      span: 16.2,
-      variant: 1,
-      text: ['南通り Minami-dōri', '西通り Nishi-dōri', '北通り Kita-dōri'],
-    });
+    addProp({ kind: 'footbridge', pos: { x: 120.8, z: 0 }, yaw: Math.PI / 2, span: spanFor(7.25, 5), variant: 1, text: ['桜ヶ丘歩道橋', 'Sakuragaoka Footbridge'] });
     // Red post box (〒) on the sidewalk by the convenience store.
     addProp({ kind: 'post_box', pos: { x: 11.5, z: 9.8 }, yaw: Math.PI });
     // 公衆電話: green public phone booths at the usual spots (store, bus stop, kōban, shrine).
@@ -2155,6 +2666,20 @@ export function generateLayout(network: RoadNetwork, seed: number): WorldLayout 
       const pos = add(add(ix.def.position, scale(a.inboundDir, boxHalf + 1.1)), scale(leftOf(a.inboundDir), road.halfWidth + 1.5));
       if (network.locate(pos).kind === 'road') continue;
       addProp({ kind: 'curve_mirror', pos, yaw: yawFromDir(scale(a.inboundDir, -1)) });
+    }
+    // At a bend the mirror stands on the outside, where drivers from both sides look into it.
+    for (const ix of network.intersections) {
+      if (ix.arms.size !== 2 || onCampus(ix.def.position, 1)) continue;
+      const [p, q] = ix.roads.map((r) => (r.def.from === ix.def.id ? r.dir : scale(r.dir, -1)));
+      const out = { x: -(p.x + q.x) / Math.SQRT2, z: -(p.z + q.z) / Math.SQRT2 };
+      if (Math.hypot(out.x, out.z) < 0.5) continue;
+      for (let d = 0; d < 20; d += 0.5) {
+        const pos = add(ix.def.position, scale(out, d));
+        const k = network.locate(pos).kind;
+        if (k === 'road' || k === 'intersection' || blocked(pos, 0.4)) continue;
+        addProp({ kind: 'curve_mirror', pos: add(pos, scale(out, 0.6)), yaw: yawFromDir(scale(out, -1)) });
+        break;
+      }
     }
   }
 

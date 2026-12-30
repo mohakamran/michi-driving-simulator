@@ -77,7 +77,7 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
   name: 'Japanese Urban Neighbourhood (Sakuragaoka)',
   trafficScale: 1.5,
   pedestrianScale: 1.4,
-  bounds: { min: { x: -320, z: -255 }, max: { x: 320, z: 255 } },
+  bounds: { min: { x: -320, z: -335 }, max: { x: 320, z: 255 } },
   // 坂の街: the northern district lies on a slope, up to 10 % steep.
   hills: [{ h: 4.2, z: [-2000, -1999, -178, -124] }],
   junctionFlare: 2,
@@ -174,8 +174,9 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
     // Outer districts.
     corner('ONW', -250, -190, ['out_n1', 'out_w1'], 4),
     signal('ONw', -150, -190, ['out_n1', 'out_n2'], 20, 12, 8),
-    signal('ONq', 120, -190, ['out_n2', 'out_n3'], 20, 12, 15),
-    corner('ONE', 250, -190, ['out_n3', 'out_e1'], 22),
+    corner('N2W', -150, -270, ['out_x1', 'out_x2'], 11),
+    corner('N2Q', 120, -270, ['out_x2', 'sak_n'], 3),
+    corner('ONE', 250, -190, ['out_n2', 'out_e1'], 22),
     signal('NWW', -250, -110, ['out_w1', 'out_w2'], 18, 14, 0),
     signal('WW', -250, 0, ['out_w2', 'out_w3'], 18, 16, 12, 5, { arrows: true }),
     signal('SWW', -250, 110, ['out_w3', 'out_w4'], 18, 14, 20),
@@ -217,8 +218,10 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
     ring('ring_es', 'Higashi-dōri (East)', 'E', 'SE'),
     // Outer districts.
     ring('out_n1', 'Yamate-dōri (Hillside)', 'ONW', 'ONw'),
-    ring('out_n2', 'Yamate-dōri (Hillside)', 'ONw', 'ONq'),
-    ring('out_n3', 'Yamate-dōri (Hillside)', 'ONq', 'ONE'),
+    // 高架橋: Yamate-dōri passes over Sakamichi Street.
+    { ...ring('out_n2', 'Yamate-dōri (Hillside)', 'ONw', 'ONE'), over: { h: 5.5, up0: 178, up1: 258, down0: 282, down1: 362 } },
+    ring('out_x1', 'Miharashi-dōri (Viewpoint road)', 'ONw', 'N2W'),
+    ring('out_x2', 'Miharashi-dōri (Viewpoint road)', 'N2W', 'N2Q'),
     ring('out_e1', 'Kawahigashi-dōri (East bank)', 'ONE', 'NEE'),
     ring('out_e2', 'Kawahigashi-dōri (East bank)', 'NEE', 'EE'),
     ring('out_e3', 'Kawahigashi-dōri (East bank)', 'EE', 'SEE'),
@@ -240,7 +243,7 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
     ring('link_se', 'Minami-dōri (South)', 'SE', 'SEE'),
     ring('link_n', 'Nishi-dōri (West)', 'ONw', 'NW'),
     ring('link_s', 'Nishi-dōri (West)', 'SW', 'OSw'),
-    residential('sak_n', 'ONq', 'Nq', 'Sakamichi Street (Zone 30)'),
+    residential('sak_n', 'N2Q', 'Nq', 'Sakamichi Street (Zone 30)'),
     residential('sak_s', 'Sq', 'OSq', 'Mizuho Street (Zone 30)'),
   ],
   // On the ground through the south; on viaducts in the west and, for the Shinkansen, from the hillside to the east bank.
@@ -269,8 +272,8 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
     // Bus stop on Main Road (westbound side).
     { id: 'bus_stop', min: { x: 84, z: 9 }, max: { x: 100, z: 14 } },
     // Pedestrian footbridge (歩道橋) stairs on both Main Road sidewalks.
-    { id: 'footbridge_n', min: { x: 109, z: -12 }, max: { x: 123.5, z: -7 } },
-    { id: 'footbridge_s', min: { x: 109, z: 7 }, max: { x: 123.5, z: 12 } },
+    { id: 'footbridge_n', min: { x: 109, z: -12.6 }, max: { x: 123.5, z: -7 } },
+    { id: 'footbridge_s', min: { x: 109, z: 7 }, max: { x: 123.5, z: 12.6 } },
     // Elementary school (school building + schoolyard) and the police box (交番) at the junction.
     { id: 'school', min: { x: 8, z: -102 }, max: { x: 56, z: -28 } },
     { id: 'koban', min: { x: 5, z: -26 }, max: { x: 22, z: -9 } },
@@ -300,12 +303,13 @@ export const JAPANESE_URBAN_MAP: MapDef = withCrossings({
     { id: 'university', name: 'Sakuragaoka University', nameJa: '桜ヶ丘大学', position: { x: -50, z: -111.625 }, roadId: 'ring_nw2' },
     { id: 'hospital', name: 'Sakuragaoka General Hospital', nameJa: '桜ヶ丘総合病院', position: { x: -50, z: 111.625 }, roadId: 'ring_sw2' },
     { id: 'line', name: 'Level crossing (Minami-dōri side)', nameJa: '桜ヶ丘の踏切', position: { x: -1.5, z: 62 }, roadId: 'cen_s' },
-    { id: 'hillside', name: 'Yamate hillside (north)', nameJa: '山手（北の丘）', position: { x: 60, z: -191.625 }, roadId: 'out_n2' },
+    { id: 'hillside', name: 'Yamate hillside (north)', nameJa: '山手（北の丘）', position: { x: -20, z: -191.625 }, roadId: 'out_n2' },
     { id: 'east_bank', name: 'Kawahigashi (east bank)', nameJa: '川東', position: { x: 248.375, z: -60 }, roadId: 'out_e2' },
     { id: 'paddies', name: 'Tanbo-dōri (south)', nameJa: '田んぼ通り', position: { x: 90, z: 191.625 }, roadId: 'out_s3' },
     { id: 'west_gate', name: 'Nishi-dōri (south-west)', nameJa: '西通り', position: { x: -151.625, z: 60 }, roadId: 'ring_ws' },
   ],
   // Spawn on Main Road, eastbound (−Z side, left-hand traffic), heading east.
   spawn: { position: { x: -110, z: -4.875 }, yaw: Math.PI / 2 },
+  nightlife: [{ min: { x: -96, z: 4 }, max: { x: -64, z: 106 } }, { min: { x: 66, z: 40 }, max: { x: 116, z: 106 } }],
   dressingSeed: 20261201,
 });

@@ -221,6 +221,12 @@ void Game::drawMap(float cx, float cy, float r) {
   }
   for (int pass = 0; pass < 2; pass++)
     for (auto &o : map.roads) seg(P(o.fullStart), P(o.fullStart + o.dir * o.fullLength), (float)((o.halfWidth * 2 + (pass ? 0 : 2)) * k) * S, pass ? rgb(0xf2f4fa) : rgb(0x1c2745));
+  if (q.guided())
+    for (size_t i = 0; i < q.way.path.size(); i++) {
+      const auto &e = map.lanes[(size_t)q.way.path[i]];
+      const double from = i ? 0 : e.project(me).first;
+      for (double u = from; u < e.length; u += 6) seg(P(e.at(u).p()), P(e.at(std::min(u + 6, e.length)).p()), 5 * S, rgb(0x2f7bff));
+    }
   if (auto &T = q.railway; T.has) { // the railway: black and white, as on Japanese maps
     for (int pass = 0; pass < 2; pass++)
       for (auto &g : T.shape)
@@ -472,12 +478,13 @@ void Game::drawHud() {
     panel(20, 20, L ? 262 : 292, 72, 14, .74f);
     if (L) {
       gradient(20, 20, 8, 72, RED, PINK, 4);
-      text(body, 14, 42, 28, rgb(GOLD), t(L->test() ? "TEST" : L->challenge() ? "CHALLENGE" : "LESSON", L->test() ? "検定" : L->challenge() ? "チャレンジ" : "教習"));
+      text(body, 14, 42, 28, rgb(GOLD), t(L->exam ? "EXAM" : L->test() ? "TEST" : L->challenge() ? "CHALLENGE" : "LESSON", L->exam ? "免許試験" : L->test() ? "検定" : L->challenge() ? "チャレンジ" : "教習"));
       std::string n = ui::t(L->title);
       float px = 21, tw = size(bold, px, n).x / S;
       text(bold, tw > 160 ? px * 160 / tw : px, 42, 50, IM_COL32_WHITE, n);
       int sc = q.course.score;
-      text(heavy, 38, 268, 28, sc >= 80 ? rgb(GREEN) : sc >= 60 ? rgb(GOLD) : rgb(0xff7a6e), I(sc), 1);
+      if (L->exam) text(heavy, 30, 268, 34, IM_COL32_WHITE, I(std::min<size_t>(q.course.step + 1, L->steps.size())) + " / " + I(L->steps.size()), 1); // the marks are secret until the end
+      else text(heavy, 38, 268, 28, sc >= 80 ? rgb(GREEN) : sc >= 60 ? rgb(GOLD) : rgb(0xff7a6e), I(sc), 1);
       if (!L->steps.empty()) {
         float pr = (float)q.course.step / L->steps.size();
         gradient(28, 88, std::max(2.f, 246 * pr), 4, GOLD, RED, 0);
@@ -583,9 +590,28 @@ void Game::drawHud() {
     text(bold, 19, x, y - (ja ? 34 : 36), rgb(p.line == 2 ? 0xb3231a : 0x18224d), s, .5f);
   }
 
-  // Start-up routine
-  if (q.hasRoutine && !q.routine.complete()) {
-    auto &it = sim::Routine::items();
+  if (q.set.lesson && q.set.lesson->tour && q.course.status == 0) drawWay();
+
+  // Start-up routine. In an exam nobody tells you the order: only what the keys do, and what is done.
+  if (q.hasRoutine && !q.routine.complete() && q.set.lesson && q.set.lesson->exam) {
+    auto &it = q.routine.list();
+    std::vector<size_t> by(it.size());
+    for (size_t i = 0; i < by.size(); i++) by[i] = i;
+    std::sort(by.begin(), by.end(), [&](size_t a, size_t b) { return std::string(it[a].id) < it[b].id; });
+    float y = 144;
+    panel(20, y, 372, 74 + it.size() * 40.f, 14, .82f);
+    text(bold, 22, 38, y + 9, rgb(GOLD), t("Get ready to drive", "発進の準備"));
+    text(body, 14, 38, y + 38, rgb(MUTED), t("In the right order. The examiner is watching.", "正しい順番で。試験官が見ています。"));
+    y += 66;
+    for (size_t i : by) {
+      const bool done = (int)i < q.routine.index;
+      l->AddCircleFilled({46 * S, (y + 17) * S}, 7 * S, done ? rgb(GREEN) : IM_COL32(255, 255, 255, 70));
+      text(bold, 16, 64, y, done ? rgb(MUTED) : IM_COL32_WHITE, ui::t(it[i].label), 0, 0);
+      text(body, 13.5f, 64, y + 19, done ? rgb(MUTED, .7f) : rgb(GOLD), ui::t(it[i].keys));
+      y += 40;
+    }
+  } else if (q.hasRoutine && !q.routine.complete()) {
+    auto &it = q.routine.list();
     float y = 112;
     panel(20, y, 372, 46 + it.size() * 44.f, 14, .82f);
     text(bold, 22, 38, y + 9, rgb(GOLD), t("Before you drive off", "発進前の手順"));
@@ -691,10 +717,11 @@ void Game::drawHud() {
     keyStrip(hint, w / 2, std::min(h - 110, by), .5f); // above the messages
   }
   if (endAt >= 0) {
-    bool ok = q.course.status == 1 && !q.ended();
+    const auto *L0 = q.set.lesson;
+    bool ok = (q.course.status == 1 && !q.ended()) || (L0 && L0->exam);
     float k = (float)std::min(1.0, (uiClock - endAt) * 3);
     slant(w / 2 - 330 * k, h / 2 - 60, 660 * k, 110, 26, ok ? TEAL : RED, ok ? BLUE : PINK, .94f);
-    std::string s = q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.dry ? t("OUT OF FUEL", "燃料切れ") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
+    std::string s = L0 && L0->exam ? t("PRACTICAL OVER", "技能試験終了") : q.police.state == sim::Police::Arrested ? t("ARRESTED", "逮捕") : q.dry ? t("OUT OF FUEL", "燃料切れ") : q.wrecked ? t("CRASHED", "事故") : ok ? t("LESSON COMPLETE!", "教習終了！") : t("NOT THIS TIME", "不合格");
     text(heavy, 60, w / 2 + 10, h / 2 - (ja ? 40 : 46), rgb(WHITE, k), s, .5f);
   }
   if (help) menuControls();

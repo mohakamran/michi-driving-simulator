@@ -124,9 +124,9 @@ struct Mixer {
   bool lastOn = false, petrol = true;
   int lastBlink = -1;
   double nextGong = 0, nextJoint = 0;
-  Smooth gTrain, gSiren;
+  Smooth gTrain, gSiren, gPeepo;
   Filter fTrain, fSiren;
-  float phSi = 0;
+  float phSi = 0, phPp = 0;
   double nextMine = 0, themeAt = 0;
   int themeStep = 0;
   uint32_t seed = 7;
@@ -295,6 +295,11 @@ struct Mixer {
         phSi += (430 + 440 * u) / rate;
         if (phSi > 1) phSi -= 1;
         fSiren.run(std::tanh(std::sin(phSi * TAU) * 2.4f)), s += fSiren.lo * gSiren.to(fx * q.siren * .38f, slow);
+      }
+      { // 救急車 ピーポー: 960 Hz and 770 Hz, 0.65 s each
+        phPp += (std::fmod(t, 1.3) < .65 ? 960 : 770) / rate;
+        if (phPp > 1) phPp -= 1;
+        s += (std::sin(phPp * TAU) + .22f * std::sin(phPp * TAU * 2)) * gPeepo.to(fx * q.peepo * .16f, slow);
       }
       // Outside: other vehicles, crowd, signals
       float l = 0, r = 0;

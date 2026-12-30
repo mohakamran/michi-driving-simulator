@@ -2,6 +2,7 @@ import { DRIVING_SCHOOL_MAP } from './drivingSchool';
 import { JAPANESE_URBAN_MAP } from './japaneseUrban';
 import { MEGA_CITY_MAP } from './megaCity';
 import { COUNTRYSIDE_MAP } from './countryside';
+import { OLD_TOWN_MAP } from './oldTown';
 import type { MapDef } from './types';
 
 export const MAPS: Record<string, MapDef> = {
@@ -9,6 +10,7 @@ export const MAPS: Record<string, MapDef> = {
   [DRIVING_SCHOOL_MAP.id]: DRIVING_SCHOOL_MAP,
   [COUNTRYSIDE_MAP.id]: COUNTRYSIDE_MAP,
   [MEGA_CITY_MAP.id]: MEGA_CITY_MAP,
+  [OLD_TOWN_MAP.id]: OLD_TOWN_MAP,
 };
 
 export const MAP_LIST: { id: string; name: string; nameJa: string; description: string }[] = [
@@ -35,5 +37,11 @@ export const MAP_LIST: { id: string; name: string; nameJa: string; description: 
     name: 'Minato Chuo',
     nameJa: 'みなと中央',
     description: 'City centre with skyscrapers, multi-lane avenues, buses and crowds, a canal, and the Mukōjima district across the Minato Bridge.',
+  },
+  {
+    id: OLD_TOWN_MAP.id,
+    name: 'Nakama old town',
+    nameJa: 'なかま旧市街',
+    description: 'A railway town on the Onga river: wooden townhouses, white storehouses and narrow lanes, with roadside shops on the national road.',
   },
 ];

@@ -1,6 +1,6 @@
 # MICHI C++ — the 3-D game for the desktop
 
-The game, written in C++ with a modern graphics engine: four maps (driving school, town, countryside, big city).
+The game, written in C++ with a modern graphics engine: five maps (driving school, town, countryside, big city, old town).
 One code for Mac and Windows. How a change reaches both: `../docs/ONE-PRODUCT.md`.
 
 ## Play
@@ -30,8 +30,10 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 
 ## What is in it
 
-- 22 lessons and 15 challenges with an instructor beside you, start-up routine, scoring, quiz, and the licence tests
+- 22 lessons and 30 challenges with an instructor beside you, start-up routine, scoring, quiz, and the licence tests
 - The instructor tells you what you did wrong and how to do it right, warns you before a red light, a stop sign or people at a crossing, and keeps quiet in a test. Sound, notices, both or neither: Options › Instructor, separately for free driving and lessons
+- A driving exam on every map: a different route each time, marked like the Japanese road test, 20 theory questions out of more than 100, and a certificate (PDF)
+- Footbridges: other people cross them, and so can you
 - A beep and a flashing sign while you are over the speed limit
 - On foot, pedestrian rules apply instead of car rules: the walking signal is shown, and crossing on red goes on your record
 - People are solid: they stop, look at you and answer when you greet or bump into them
@@ -48,7 +50,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - Push buttons at crossings with signals: E at the kerb; other people press them too, and green comes sooner
 - Research data (Options › Research data): each drive or walk as CSV with 126 columns and as a PDF report. Files in `MICHI Data` in your home folder; columns in `src/sim/research.cpp`
 - Police in the town, countryside and city: they chase you after a serious accident; an arrest ends the game
-- 113 junctions with signals of three to six lamps: 53 have one, two or three green arrows (← ↑ →) under the round ones; scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
+- 130 junctions with LED signals of three to six lamps: 56 have one, two or three green arrows (← ↑ →) under the round ones; scramble crossings where all walkers go together; flyovers, slopes, busy main roads, broken-down vehicles
 - Tyre grip, weight and steering of each vehicle; Japanese rules, points and fines for each class of vehicle
 - English and Japanese
 

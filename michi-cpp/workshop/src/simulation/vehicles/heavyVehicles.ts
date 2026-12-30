@@ -8,8 +8,8 @@ import { fitReal, realVehicle } from './realVehicles';
  * and the box truck use downloaded models (see credits.ts), recoloured because the files carry no colours.
  * Vehicle frame: +Z forward, +X = left (the doors' side in Japan), origin on the ground at the body centre.
  */
-export type HeavyStyle = 'bus' | 'minibus' | 'truck';
-export const isHeavy = (s: string): s is HeavyStyle => s === 'bus' || s === 'minibus' || s === 'truck';
+export type HeavyStyle = 'bus' | 'minibus' | 'truck' | 'ambulance';
+export const isHeavy = (s: string): s is HeavyStyle => s === 'bus' || s === 'minibus' || s === 'truck' || s === 'ambulance';
 
 const named = <T extends THREE.Material>(m: T, name: string): T => {
   m.name = name;
@@ -288,13 +288,111 @@ function buildReal(style: 'minibus' | 'truck'): THREE.Group | null {
   return root;
 }
 
+/** 救急車: a high-roofed white van with a red stripe, 救急 on its sides and red lamps on the roof (material "bar", lit by the game). */
+export function buildAmbulance(): THREE.Group {
+  const root = new THREE.Group();
+  const [L, W] = [5.65, 1.9];
+  const zf = L / 2;
+  const m = lamps();
+  const white = std('#f6f6f4', 0.35);
+  const red = std('#c9141c', 0.4);
+  const dark = std('#1b1d20', 0.6);
+  const bar = named(std('#8a0a0a'), 'bar');
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+    const o = new THREE.Mesh(geo, mat);
+    o.position.set(x, y, z);
+    root.add(o);
+    return o;
+  };
+  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+  /** A body part drawn from the side: points are [z, y], pulled out across the width. */
+  const side = (pts: [number, number][], w: number, mat: THREE.Material) => {
+    const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: w - 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 });
+    g.translate(0, 0, -(w - 0.1) / 2).rotateY(Math.PI / 2);
+    return add(g, mat, 0, 0, 0);
+  };
+  // Lower body with its short bonnet, then the box behind the cab; the cab is open so that one sees in.
+  side([[-zf + 0.05, 0.36], [zf - 0.08, 0.36], [zf - 0.05, 0.85], [zf - 0.22, 1.04], [zf - 0.75, 1.2], [-zf + 0.05, 1.2]], W, white);
+  side([[-zf + 0.05, 1.2], [0.55, 1.2], [0.55, 2.42], [-zf + 0.12, 2.42]], W - 0.02, white);
+  side([[0.4, 2.02], [1.35, 1.98], [0.95, 2.36], [0.4, 2.42]], W - 0.04, white); // the roof rises over the cab
+  // Windscreen, front pillars and the windows of the front doors.
+  const [z0, y0, z1, y1] = [zf - 0.76, 1.22, 1.3, 2.0];
+  const tilt = Math.atan2(z0 - z1, y1 - y0);
+  add(new THREE.BoxGeometry(W - 0.22, Math.hypot(z0 - z1, y1 - y0), 0.03), m.glass, 0, (y0 + y1) / 2, (z0 + z1) / 2).rotation.x = -tilt;
+  for (const s of [1, -1]) {
+    add(new THREE.BoxGeometry(0.08, Math.hypot(z0 - z1, y1 - y0) + 0.04, 0.09), white, s * (W / 2 - 0.07), (y0 + y1) / 2, (z0 + z1) / 2).rotation.x = -tilt;
+    const w = new THREE.Shape([[-0.6, 1.24], [-z0 + 0.12, 1.24], [-z1 + 0.02, 1.96], [-0.6, 1.96]].map(([x, y]) => new THREE.Vector2(x, y)));
+    add(new THREE.ShapeGeometry(w).rotateY(Math.PI / 2), m.glass, s * (W / 2 - 0.03), 0, 0);
+  }
+  m.glass.side = THREE.DoubleSide;
+  box(W - 0.24, 0.12, 0.34, dark, 0, 1.24, z0 - 0.24); // dashboard
+  for (const s of [1, -1]) box(0.46, 0.62, 0.12, dark, s * 0.44, 1.42, 0.72);
+  // The red stripe round the car, and the words.
+  const text = (t: string, w: number, h: number, color: string) =>
+    new THREE.MeshStandardMaterial({
+      map: textTexture(512, Math.round((512 * h) / w), '#f6f6f4', (g) => {
+        g.fillStyle = color;
+        g.font = `bold ${Math.round((512 * h) / w) * 0.8}px ${FONT}`;
+        g.fillText(t, 256, (512 * h) / w / 2 + 3, 500);
+      }),
+      roughness: 0.4,
+    });
+  const word = text('救 急', 1.0, 0.36, '#c9141c');
+  const latin = text('AMBULANCE', 1.2, 0.2, '#c9141c');
+  for (const s of [1, -1]) {
+    box(0.012, 0.2, L - 0.5, red, s * (W / 2 + 0.002), 1.02, -0.12);
+    add(new THREE.PlaneGeometry(1.0, 0.36), word, s * (W / 2 + 0.004), 2.08, -0.3).rotation.y = (s * Math.PI) / 2;
+    add(new THREE.PlaneGeometry(1.2, 0.2), latin, s * (W / 2 + 0.004), 2.06, -1.75).rotation.y = (s * Math.PI) / 2;
+    box(0.02, 0.5, 1.0, m.glass, s * (W / 2 - 0.005), 1.6, -0.35);
+    box(0.02, 0.5, 0.9, m.glass, s * (W / 2 - 0.005), 1.6, -1.75);
+    box(0.014, 1.75, 0.02, dark, s * (W / 2 + 0.001), 1.32, 0.3); // door gaps
+    box(0.014, 1.5, 0.02, dark, s * (W / 2 + 0.001), 1.42, -1.05);
+    box(0.02, 0.05, 0.16, dark, s * (W / 2 + 0.01), 1.14, 0.55);
+    add(new RoundedBoxGeometry(0.2, 0.3, 0.1, 2, 0.03), white, s * (W / 2 + 0.13), 1.42, z0 - 0.35);
+    // Lamps
+    add(new RoundedBoxGeometry(0.34, 0.2, 0.08, 2, 0.03), m.head, s * 0.7, 0.86, zf - 0.02);
+    box(0.1, 0.18, 0.08, s > 0 ? m.blinkL : m.blinkR, s * 0.87, 0.86, zf - 0.06);
+    box(0.12, 0.4, 0.05, m.tail, s * 0.85, 1.2, -zf - 0.005);
+    box(0.12, 0.14, 0.05, s > 0 ? m.blinkL : m.blinkR, s * 0.85, 1.5, -zf - 0.005);
+    box(0.12, 0.1, 0.05, m.reverse, s * 0.85, 0.94, -zf - 0.005);
+    box(0.3, 0.12, 0.06, bar, s * 0.62, 2.3, -zf - 0.0); // red lamps high at the back
+    box(0.16, 0.08, 0.05, bar, s * 0.42, 0.98, zf - 0.04); // and in the grille
+  }
+  box(W - 0.02, 0.2, 0.012, red, 0, 1.02, -zf - 0.003);
+  add(new THREE.PlaneGeometry(0.9, 0.32), word, 0, 2.02, -zf - 0.006).rotation.y = Math.PI;
+  box(1.36, 0.5, 0.02, m.glass, 0, 1.62, -zf - 0.002);
+  box(0.02, 1.9, 0.02, dark, 0, 1.4, -zf - 0.004);
+  box(0.9, 0.16, 0.05, dark, 0, 0.72, zf - 0.02); // grille
+  add(new RoundedBoxGeometry(W, 0.26, 0.2, 2, 0.06), white, 0, 0.5, zf - 0.02);
+  add(new RoundedBoxGeometry(W, 0.24, 0.16, 2, 0.05), dark, 0, 0.5, -zf);
+  box(0.33, 0.165, 0.02, std('#f2f2ee', 0.5), 0, 0.52, zf + 0.09);
+  box(0.33, 0.165, 0.02, std('#f2f2ee', 0.5), 0, 0.8, -zf - 0.02);
+  // The light bar over the cab.
+  add(new RoundedBoxGeometry(1.5, 0.08, 0.4, 2, 0.03), dark, 0, 2.5, 0.42);
+  for (const x of [-0.5, 0, 0.5]) add(new RoundedBoxGeometry(0.44, 0.17, 0.34, 2, 0.05), bar, x, 2.61, 0.42);
+  box(W - 0.2, 0.2, L - 0.6, dark, 0, 0.33, 0);
+  const r = 0.35;
+  const tyre = std('#17181a', 0.92);
+  const rim = std('#d5d8db', 0.35, 0.6);
+  for (const z of [1.72, -1.5]) for (const s of [1, -1]) {
+    const arch = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.09, r + 0.09, 0.05, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), dark);
+    arch.position.set(s * (W / 2 - 0.012), r, z);
+    const wh = wheel(r, 0.22, tyre, rim);
+    wh.position.set(s * (W / 2 - 0.09), r, z);
+    root.add(arch, wh);
+  }
+  return root;
+}
+
 /** The driver's eyes (vehicle frame). */
 export function heavyEyeOf(style: HeavyStyle): THREE.Vector3 {
-  return style === 'bus' ? new THREE.Vector3(-0.62, 1.95, 3.6) : style === 'minibus' ? new THREE.Vector3(-0.5, 1.75, 2.1) : new THREE.Vector3(-0.42, 1.7, 2.1);
+  return style === 'ambulance' ? new THREE.Vector3(-0.42, 1.62, 1.25) : style === 'bus' ? new THREE.Vector3(-0.62, 1.95, 3.6) : style === 'minibus' ? new THREE.Vector3(-0.5, 1.75, 2.1) : new THREE.Vector3(-0.42, 1.7, 2.1);
 }
 
 /** A bus, minibus or truck body. Falls back to the built-in bus body, shortened, if a model is missing. */
 export function buildHeavy(style: HeavyStyle): THREE.Group {
+  if (style === 'ambulance') return buildAmbulance();
   if (style !== 'bus') {
     const g = buildReal(style);
     if (g) return g;

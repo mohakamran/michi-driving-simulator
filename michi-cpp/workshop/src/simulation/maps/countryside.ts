@@ -57,8 +57,8 @@ export const COUNTRYSIDE_MAP: MapDef = withCrossings({
   // two local lines inside it.
   railways: [
     { path: [[-460, -150], [590, -150], [590, 165], [-460, 165]], radius: 100, double: true, kmh: 72, trains: 2 },
-    { path: [[-400, -95], [-120, -95], [-80, -55], [-80, 100], [-340, 100], [-400, 40]], radius: 60, double: true, rural: true, kmh: 42, trains: 2 },
-    { path: [[235, -105], [505, -105], [540, -70], [540, 102], [260, 102], [200, 42], [200, -70]], radius: 42, double: true, rural: true, kmh: 45, trains: 2 },
+    { path: [[-400, -95], [-120, -95], [-80, -55], [-80, 100], [-340, 100], [-400, 40]], radius: 60, double: true, rural: true, kmh: 42, trains: 1 },
+    { path: [[235, -105], [505, -105], [540, -70], [540, 102], [260, 102], [200, 42], [200, -70]], radius: 42, double: true, rural: true, kmh: 45, trains: 1 },
   ],
   railLinks: [
     { path: [[-145, -97], [-113.8, -97], [-78, -148], [-46.8, -148]], radius: 60, rural: true },
@@ -78,7 +78,6 @@ export const COUNTRYSIDE_MAP: MapDef = withCrossings({
     signal('W', -300, 0, ['r_w1', 'r_w2'], 20, 14, 8, 5, { arrows: true }),
     signal('A', -160, 0, ['nat_w', 'nat_ab'], 26, 12, 14, 5),
     signal('C', 140, 0, ['nat_bc', 'nat_e'], 26, 12, 6, 5),
-    signal('E', 300, 0, ['nat_e', 'nat_ee'], 24, 16, 20, 5, { arrows: true }),
     signal('EE', 430, 0, ['r_f2', 'r_f3'], 20, 14, 3, 5, { arrows: true }),
     flashing('NA', -160, -200, ['farm_a', 'r_m2']),
     signal('NB', 0, -200, ['r_n2', 'r_n3'], 22, 12, 10, 5, { arrows: true }),
@@ -104,7 +103,7 @@ export const COUNTRYSIDE_MAP: MapDef = withCrossings({
     national('nat_w', 'W', 'A'),
     national('nat_ab', 'A', 'B'),
     national('nat_bc', 'B', 'C'),
-    national('nat_e', 'C', 'E'),
+    national('nat_e', 'C', 'EE'),
     ring('r_n1', 'NW', 'NA'),
     ring('r_n2', 'NA', 'NB'),
     ring('r_n3', 'NB', 'NC'),
@@ -116,9 +115,8 @@ export const COUNTRYSIDE_MAP: MapDef = withCrossings({
     ring('r_s3', 'SC', 'SE'),
     ring('r_w1', 'NW', 'W'),
     ring('r_w2', 'W', 'SW'),
-    ring('r_e1', 'NE', 'E'),
-    ring('r_e2', 'E', 'SE'),
-    national('nat_ee', 'E', 'EE'),
+    // 高架橋: the farm road passes over the national road.
+    { ...ring('r_e1', 'NE', 'SE'), over: { h: 5.5, up0: 112, up1: 190, down0: 210, down1: 288 } },
     ring('r_s5', 'SE', 'SEE'),
     ring('r_f1', 'MEE', 'NEE'),
     ring('r_f2', 'NEE', 'EE'),

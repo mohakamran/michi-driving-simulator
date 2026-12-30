@@ -73,6 +73,11 @@ docs/           how it is designed, and what comes next`}</Code>
             ['src/sim/research.cpp, pdf.cpp', t('Research data: the columns, the report', '研究データ：列とレポート')],
             ['src/sim/coach.cpp', t('What the instructor says', '教官の言葉')],
             ['src/sim/lessons.cpp', t('Lessons, scoring, questions', '教習・採点・問題')],
+            ['src/sim/exam.cpp, theory.cpp', t('The driving exam: route planning, the theory questions, the certificate', '運転免許試験：道順の計画、学科問題、合格証')],
+            ['src/exam_ui.cpp', t('The pages of the exam, and the blue sign for the next turn', '試験の画面と、次に曲がる方向の青い案内')],
+            ['src/sim/core.h (Footbridge)', t('Footbridges: height, stairs, railings', '歩道橋：高さ・階段・手すり')],
+            ['workshop/src/simulation/lessons/tours.ts', t('Drives between places, and the five exams', '場所を回るチャレンジと5つの試験')],
+            ['workshop/src/simulation/world/roadSigns.ts', t('Road signs, direction boards, junction names', '道路標識・案内板・交差点名')],
             ['src/game.cpp, hud.cpp, menus.cpp', t('Cameras and sound cues, the driving screen, the menus', 'カメラと音、運転画面、メニュー')],
             ['workshop/src/simulation/world/services.ts', t('Petrol stations and stores: brands, prices, sizes', '給油所とコンビニ：ブランド・値段・大きさ')],
             ['src/gfx.cpp, world.cpp', t('Light, weather, mirrors, the map', '光・天気・ミラー・マップ')],
@@ -129,7 +134,8 @@ print(s.groupby("participant").max_speed_kmh.mean())`}</Code>
       </Section>
 
       <Section id="tests" title={t('Tests', 'テスト')}>
-        <Code>{`tests/run.sh              # about 290,000 checks: rules, traffic, trains, lessons, data
+        <Code>{`tests/run.sh old exam     # only the exams and footbridges of one map
+tests/run.sh              # about 410,000 checks: rules, traffic, trains, lessons, data
 tests/look.sh             # drives, opens every menu, keeps the pictures
 tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # your own script`}</Code>
       </Section>

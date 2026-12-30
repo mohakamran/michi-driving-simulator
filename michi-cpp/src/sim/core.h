@@ -251,7 +251,20 @@ struct Service {
   Say name;
   int price = 0; // yen for a litre
 };
+/** 歩道橋: stairs behind the footway on both sides and a deck over the road. The sizes are those of workshop footbridge.ts. */
+struct Footbridge {
+  static constexpr double TOP = 5.5, DECK = 0.4, HALF = 1, STAIR = 0.7, UP = -0.5, FOOT = -9.9; // UP, FOOT: where the stairs end and begin, along the road
+  Vec2 pos;
+  double yaw = 0, sx = 11;
+  Vec2 local(Vec2 p) const { Vec2 r = p - pos; return {dot(r, leftOfYaw(yaw)), dot(r, fwd(yaw))}; } // x: over the road, z: along it
+  Vec2 world(Vec2 l) const { return pos + leftOfYaw(yaw) * l.x + fwd(yaw) * l.z; }
+  double height(double z) const { return clampd((z - FOOT) / (UP - FOOT), 0, 1) * TOP; }
+  bool foot(Vec2 p) const { Vec2 l = local(p); return std::abs(std::abs(l.x) - sx) < STAIR - 0.05 && l.z > FOOT - 0.35 && l.z < FOOT + 0.6; }
+  /** A step from a to b on the stairs or the deck, kept between the railings. False: back on the pavement. */
+  bool step(Vec2 a, Vec2 &b) const;
+};
 struct Map {
+  std::vector<Footbridge> bridges;
   Json j; // what all maps share (vehicles, lessons, rules…) stays in it when another map is loaded
   std::vector<Road> roads;
   std::vector<Junction> junctions;

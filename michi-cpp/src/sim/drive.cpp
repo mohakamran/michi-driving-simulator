@@ -64,9 +64,15 @@ void Drive::init(Map &m, const Setup &s) {
     course.say = [this](const Say &x, SayKind k) { if (say) say(x, k); };
     course.teach = set.coach > 0;
     course.begin(*l, m);
-    hasRoutine = l->predrive && par.kind == Kind::Car;
+    hasRoutine = l->predrive && par.kind != Kind::Bicycle;
+    routine.two = par.kind != Kind::Car;
+    if (l->tour) way.init(m);
     if (hasRoutine) {
-      routine.say = course.say;
+      if (l->exam) { // the examiner does not help
+        course.say({"これから技能試験を始めます。発進の準備をして、安全を確かめてから出発してください。", "The exam begins. Get ready, and move off when it is safe."}, SayKind::Instruction);
+        routine.say = [](const Say &, SayKind) {};
+      }
+      else routine.say = course.say;
       routine.mistake = [this](const Say &x) { course.penalise(time, 5, {"手順不良（" + x.ja + "）", "Routine out of order (" + x.en + ")"}, "predrive", false); };
       routine.start();
     } else course.start();
@@ -194,6 +200,7 @@ void Drive::walk(double dt) {
   double to = dead() ? 0 : keys.up ? (keys.hand ? 3.4 : 1.5) : keys.down ? -0.9 : 0;
   w.v = approach(w.v, to, 6 * dt);
   if (!dead()) w.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * 2.2 * dt;
+  const Vec2 was = w.pos;
   w.pos = w.pos + fwd(w.yaw) * (w.v * dt);
   w.phase += w.v * dt;
   auto push = [&](const Shape &s) {
@@ -213,8 +220,13 @@ void Drive::walk(double dt) {
     if (s.u - std::abs(pu) < s.v - std::abs(pv)) w.pos = w.pos + u * ((pu < 0 ? -1 : 1) * (s.u + R) - pu);
     else w.pos = w.pos + v * ((pv < 0 ? -1 : 1) * (s.v + R) - pv);
   };
-  map->obstacles.query(w.pos, 1, [&](const Obstacle &o) { if (o.at(w.y)) push(o.shape); });
-  push(box());
+  // 歩道橋: you may climb it like everybody else
+  if (w.bridge < 0)
+    for (size_t i = 0; i < map->bridges.size(); i++) if (map->bridges[i].foot(w.pos)) w.bridge = (int)i;
+  if (w.bridge < 0) {
+    map->obstacles.query(w.pos, 1, [&](const Obstacle &o) { if (o.at(w.y)) push(o.shape); });
+    push(box());
+  }
   auto vehicle = [&](const Shape &b, double v) {
     Vec2 q = closestOnBox(w.pos, b), n = w.pos - q;
     if (len(n) < 1e-6) n = w.pos - b.c;
@@ -252,8 +264,12 @@ void Drive::walk(double dt) {
   for (auto &b : barriers) push({false, b.pos, 0.08, b.kind ? 0.5 : 0.65, b.yaw});
   const double past = railway.has ? railway.reach + 4 : -2; // along the track you may walk out of the map
   w.pos.x = clampd(w.pos.x, map->min.x - past, map->max.x + past), w.pos.z = clampd(w.pos.z, map->min.z + 2, map->max.z - 2);
-  w.y = map->groundHeight(w.pos, w.y);
-  walkRules(dt);
+  if (w.bridge >= 0 && !map->bridges[(size_t)w.bridge].step(was, w.pos)) w.bridge = -1;
+  if (w.bridge >= 0) {
+    const Footbridge &b = map->bridges[(size_t)w.bridge];
+    w.y = map->land(w.pos) + b.height(b.local(w.pos).z);
+    kerbAway = 99;
+  } else w.y = map->groundHeight(w.pos, w.y), walkRules(dt);
   if (Say why; !left && toVehicle() > 12) {
     left = true;
     if (noStopping(car.pos, why)) emit(Event("parking_left").str("ja", why.ja).str("en", why.en));
@@ -339,7 +355,7 @@ void Drive::step() {
   // Everyone else
   Location at = map->locate(car.pos, car.height);
   std::vector<Traffic::Hazard> hz;
-  if (walking && map->locate(walker.pos, walker.y).kind != Place::Sidewalk) hz.push_back({walker.pos, walker.y});
+  if (walking && walker.bridge < 0 && map->locate(walker.pos, walker.y).kind != Place::Sidewalk) hz.push_back({walker.pos, walker.y});
   for (auto &p : people.peds)
     if (p.mode == PedMode::Down || p.mode == PedMode::Rising || p.mode == PedMode::Stagger || p.mode == PedMode::Return) hz.push_back({p.pose.p(), p.y});
   if (police.out && police.v < 3) hz.push_back({police.pose.p(), police.y});
@@ -355,6 +371,14 @@ void Drive::step() {
   if (police.out && low(police.pose.p(), police.y)) boxes.push_back(police.box()), movers.push_back({police.pose.p(), fwd(police.pose.yaw) * police.v});
   if (walking && low(walker.pos, walker.y)) boxes.push_back({false, walker.pos, 0.12, 0.12, walker.yaw});
   for (auto &kv : map->signals) if (kv.second.wanted) kv.second.serve(time);
+  std::vector<BusAt> buses;
+  for (auto &a : traffic.agents) {
+    if ((a.style != "bus" && a.style != "minibus") || a.parked) continue;
+    Vec2 q = a.pose.p() + fwd(a.pose.yaw) * (a.length / 2 - 0.9) + leftOfYaw(a.pose.yaw) * (a.width / 2 + 0.35);
+    buses.push_back({a.id, {q.x, q.z, a.pose.yaw + PI / 2}, a.doors > 1.2 && a.doors < 14});
+    a.boarding = people.boarding(a.id);
+  }
+  people.serve(buses, dt);
   people.update(dt, time, movers, boxes);
   collisionsStep();
   railStep(dt);
@@ -371,7 +395,39 @@ void Drive::step() {
   if (par.kind == Kind::Scooter && (loc.kind == Place::Road || loc.kind == Place::Intersection || loc.kind == Place::Course)) loc.limit = std::min(loc.limit > 0 ? loc.limit : 30, 30.0);
   if (indicator && std::abs(wrap(car.yaw - indYaw)) > 1.05 && std::abs(car.steerAngle) < 0.04) setIndicator(0);
   if (!walking) monitors(dt); // on foot only the rules for people on foot count
-  if (set.lesson && course.started) course.update(dt, time, {car.pos, car.yaw, car.vx, car.speed(), indicator, car.gear, corners(box())});
+  if (set.lesson && course.started) course.update(dt, time, {car.pos, car.yaw, car.vx, car.speed(), indicator, car.gear, corners(box()), last.handbrake, time - look[2]});
+  if (guided() && course.started && !walking) tourStep(dt);
+}
+
+/** The way to the next place, and what only an examiner would notice. */
+void Drive::tourStep(double dt) {
+  Vec2 to;
+  const bool road = loc.kind == Place::Road;
+  if (steps % 24 == 0 && course.target(to)) {
+    way.update(car.pos, car.yaw, car.height, road, to);
+    const auto &n = way.next;
+    const std::string key = n.ix + "/" + std::to_string(course.step);
+    if (n.way && road && n.away < 170 && key != toldTurn && time > 1) {
+      if (toldStep != course.step) toldStep = course.step, saidT = 0; // the new target is said first
+      else if ((saidT += 24 * dt) > (n.away < 70 ? 1. : 3.)) toldTurn = key, saidT = 0, course.say(way.words(n), SayKind::Instruction);
+    }
+  }
+  if (loc.kind == Place::Intersection) cornerV = std::max(cornerV, car.speed());
+  if (!set.lesson->exam) return;
+  double d;
+  Aspect a;
+  const ApproachDef *ap = upcoming(d, a);
+  const Step *s = course.cur();
+  const bool stopping = s && s->kind != "goto";
+  // Green, the road ahead is free, and nothing happens
+  static constexpr double SLOW_START = 7;
+  const bool waits = ap && ap->signal && d < 9 && a == Aspect::Green && !indicator && car.speed() < .3 && (leadGap < 0 || leadGap > 12) && !mustBrake();
+  startT = waits ? startT + dt : 0;
+  if (startT > SLOW_START && startT - dt <= SLOW_START) emit(Event("slow_start"));
+  // A free, straight road, and still far below the limit
+  const bool free = road && !loc.bend && loc.limit >= 40 && !stopping && !indicator && fair(set.weather) && (leadGap < 0 || leadGap > 45) && !(ap && d < 90) && !mustBrake() && way.next.away > 90;
+  slowT = free && car.speed() * 3.6 < loc.limit * .55 ? slowT + dt : free ? 0 : std::max(0., slowT - dt);
+  if (slowT > 14) slowT = -30, emit(Event("slow_drive"));
 }
 
 void Drive::hit(const std::string &key, double v, const std::string &what) {
@@ -803,10 +859,11 @@ void Drive::monitors(double dt) {
     } else {
       if (std::abs(d) > 0.6 && v > 0.5) {
         emit(Event("turn").num("side", turn));
+        if (set.lesson && set.lesson->exam && cornerV * 3.6 > (turn == 1 ? 25 : 32)) emit(Event("turn_too_fast").num("kmh", cornerV * 3.6));
         if (turnSig != turn) emit(Event("turn_without_signal").num("side", turn));
         else if (const Road *r = map->road(lastLane.road); r && r->lanes > 1 && lastLane.lane && lastLane.lane != (turn == 1 ? 1 : r->lanes)) emit(Event("turn_wrong_lane").num("side", turn));
       }
-      turnIx.clear();
+      turnIx.clear(), cornerV = 0;
     }
   }
   // Turning right across somebody who is coming straight on

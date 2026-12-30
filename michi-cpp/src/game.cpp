@@ -16,14 +16,15 @@ static std::string I(double v) { return std::to_string((long)std::lround(v)); }
 static uint32_t hexOf(const std::string &s) { return s.size() == 7 ? (uint32_t)strtoul(s.c_str() + 1, nullptr, 16) : 0xffffff; }
 static float3 lin(uint32_t c) { auto f = [](uint32_t v) { return std::pow((float)v / 255.f, 2.2f); }; return {f(c >> 16 & 255), f(c >> 8 & 255), f(c & 255)}; }
 
-const MapInfo MAPS[4] = {
+const MapInfo MAPS[5] = {
     {"jp-school-01", "", "school", {"教習所", "Driving school"}, {"はじめての方に", "Start here"}, {"S字・クランク・坂道・踏切・駐車の練習コースと、川の向こうの小さな街。", "S-curve, crank, hill, level crossing and parking bays, with a small town across the river."}, {"教習所コースです。左側通行で、安全運転を。", "Welcome to the driving school. Keep left and drive safely."}},
     {"jp-urban-01", "_town", "town", {"桜ヶ丘の街", "Sakuragaoka town"}, {"日常の運転", "Everyday driving"}, {"商店街、スクールゾーン、2本の川、丘の住宅地と田んぼ。バスやトラックも走ります。", "Shops, a school zone, two rivers, hillside homes and rice fields, with buses and trucks."}, {"桜ヶ丘の街です。スクールゾーンと横断歩道に気をつけて。", "Welcome to Sakuragaoka. Watch the school zone and the crossings."}},
     {"jp-country-01", "_country", "country", {"みどり里", "Midorisato valley"}, {"静かな道", "Quiet roads"}, {"田んぼと集落、みどりトンネルのある山道、6つの踏切、中央線のない細い道。", "Rice fields and hamlets, a mountain road with a tunnel, six level crossings and narrow lanes."}, {"みどり里です。踏切では必ず一時停止しましょう。", "Welcome to Midorisato. Always stop at the level crossings."}},
     {"jp-city-01", "_city", "city", {"みなと中央", "Minato Chuo city"}, {"交通量が多い", "Heavy traffic"}, {"高層ビル街、片側3車線の大通り、右折矢印、みなと大橋と運河。人も車も多い街です。", "Towers, avenues with three lanes each way, turn arrows, a long bridge and crowds."}, {"みなと中央です。車線と右折矢印をよく見て走りましょう。", "Welcome to Minato Chuo. Choose your lane early and watch for the turn arrows."}},
+    {"jp-oldtown-01", "_old", "old", {"なかま旧市街", "Nakama old town"}, {"昔ながらの町並み", "Old streets"}, {"木造の町家と土蔵、石畳の旧街道、神社、駅前、川沿いの屋台と飲み屋街。", "Wooden town houses, a stone-paved old highway, a shrine, the station, riverside food stalls and bar streets."}, {"なかま旧市街です。細い道と見通しの悪い角では、カーブミラーを見ましょう。", "Welcome to the old town. In the narrow streets, look into the mirrors at the corners."}},
 };
 int Game::placeOf(const std::string &id) {
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < 5; i++)
     if (id == MAPS[i].id) return i;
   return 0;
 }
@@ -60,9 +61,10 @@ void Settings::load() {
     eachSetting(*this, [&](const char *n, int &x) { if (k == n) x = atoi(v.c_str()); });
     eachReal(*this, [&](const char *n, float &x) { if (k == n) x = (float)atof(v.c_str()); });
     if (k == "done") done.push_back(v);
+    if (k == "asked") asked.push_back(atoi(v.c_str()));
   }
   auto fix = [](int &x, int lo, int hi) { x = std::max(lo, std::min(hi, x)); };
-  fix(time, 0, 4), fix(weather, 0, 5), fix(change, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(fuelUse, 0, 1), fix(research, 0, 1), fix(rate, 0, 4), fix(same, 0, 1), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 3);
+  fix(time, 0, 4), fix(weather, 0, 5), fix(change, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(fuelUse, 0, 1), fix(research, 0, 1), fix(rate, 0, 4), fix(same, 0, 1), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 4);
 }
 void Settings::save() const {
   std::ofstream f(settingsFile());
@@ -70,6 +72,7 @@ void Settings::save() const {
   eachSetting(s, [&](const char *n, int &x) { f << n << ' ' << x << '\n'; });
   eachReal(s, [&](const char *n, float &x) { f << n << ' ' << x << '\n'; });
   for (auto &x : done) f << "done " << x << '\n';
+  for (int x : asked) f << "asked " << x << '\n';
 }
 void Game::saveWheel() const {
   if (settingsFile() != "/dev/null") std::ofstream(settingsFile() + ".wheel") << wheel.write();
@@ -183,21 +186,35 @@ void Game::makeDrive(int l, bool background) {
   sim::Setup s;
   s.vehicle = veh(set.vehicle)["id"].str();
   s.manual = set.manual, s.traffic = set.traffic, s.people = set.people, s.time = set.time, s.weather = set.weather, s.change = background || l >= 0 ? 0 : set.change, s.intensity = set.intensity, s.darkness = set.darkness, s.coach = tells() ? 2 : 0;
+  if (l >= 0 && lessons[(size_t)l].tour) { // another way each time
+    auto &x = lessons[(size_t)l];
+    sim::Rng r{(uint32_t)rng.below(1 << 30) + 1};
+    const auto &size = veh(set.vehicle)["params"];
+    bool ok = false;
+    for (int i = 0; i < 8 && !ok; i++) ok = sim::planTour(map, x, r, size["width"].num(1.7));
+    if (!ok) l = lesson = -1; // no way there: just drive
+    if (x.exam) {
+      static const int TIME[4] = {1, 2, 4, 1}, SKY[4] = {0, 1, 0, 0};
+      x.hasEnv = true, x.time = TIME[examSky], x.weather = SKY[examSky];
+      if (examSky == 3) x.time = r.below(5), x.weather = std::array{0, 4, 1, 2, 0, 5}[(size_t)r.below(6)];
+    }
+  }
   s.lesson = l >= 0 ? &lessons[(size_t)l] : nullptr;
   s.seed = set.research && set.same ? 20261229 : (uint32_t)rng.below(1 << 30) + 1; // research: the same traffic for every participant
   showVehicle(l >= 0);
   toasts.clear(), slips.clear(), spoken.at = -99, task = {}, endAt = -1, saved = false, quiz.clear(), quizAt = quizWrong = 0, quizPick = -1;
   acc = 0, crankA = 0;
-  n->note = [this](const sim::Note &x) { if (!x.rule || (tells() & 2)) toast(x.text, x.tone); };
-  n->say = [this](const Say &x, sim::SayKind k) {
-    if (d->dead()) return;
+  const bool exam = l >= 0 && lessons[(size_t)l].exam; // no hints, no warnings: everything is told at the end
+  n->note = [this, exam](const sim::Note &x) { if (exam && x.rule) return; if (!x.rule || (tells() & 2)) toast(x.text, x.tone); };
+  n->say = [this, exam](const Say &x, sim::SayKind k) {
+    if (d->dead() || (exam && (k == sim::SayKind::Warning || k == sim::SayKind::Feedback))) return;
     if (k == sim::SayKind::Instruction) task = x;
     if (k == sim::SayKind::Instruction || (tells() & 2)) spoken = {x, (int)k, uiClock}; // what to do next is always written
     if (!(tells() & 1)) return;
     if (k == sim::SayKind::Warning) sound.click(4);
     if (set.voice > 0.01f) sound.say(ui::t(x), ui::ja, k == sim::SayKind::Instruction || k == sim::SayKind::Warning);
   };
-  n->onPenalty = [this](const sim::Penalty &p) { if (tells() & 2) slips.push_back({p, uiClock}); if (tells() & 1) sound.click(3); if (!d->set.lesson && p.fine > 0) set.money = std::max(0, set.money - p.fine); };
+  n->onPenalty = [this, exam](const sim::Penalty &p) { if (exam) return; if (tells() & 2) slips.push_back({p, uiClock}); if (tells() & 1) sound.click(3); if (!d->set.lesson && p.fine > 0) set.money = std::max(0, set.money - p.fine); };
   n->onOffer = [] { sound.click(7); };
   n->onPay = [this](int yen, const Say &why, bool work) { set.money += yen, paidTotal += yen, paid = {yen, why, uiClock}, sound.click(6); if (work) set.jobs++; set.save(); };
   n->jobs = !background && l < 0;
@@ -262,8 +279,8 @@ void Game::startDrive(int l) {
   if (int p = l >= 0 ? placeOf(lessons[(size_t)l].map) : set.place; p != placeNow) return travel(p, [this, l] { startDrive(l); });
   sound.hush();
   if (l >= 0) { // lessons are for cars
-    std::string k = veh(set.vehicle)["params"]["kind"].str();
-    if (mine.bike) set.vehicle = 0, set.colour = 0;
+    const std::string &k = veh(set.vehicle)["kind"].str();
+    if (lessons[(size_t)l].exam ? k == "bicycle" : k != "car") set.vehicle = 0, set.colour = 0; // the exam is for motorbikes too
   }
   makeDrive(l, false);
   go(Screen::Drive);
@@ -277,7 +294,7 @@ void Game::turnTo(Screen s) {
   if (s != Screen::Drive) for (auto &k : keys) k = false;
 }
 void Game::go(Screen s) {
-  auto road = [](Screen x) { return x == Screen::Drive || x == Screen::Quiz || x == Screen::Results || x == Screen::Data; };
+  auto road = [](Screen x) { return x == Screen::Drive || x == Screen::Quiz || x == Screen::Results || x == Screen::Data || x == Screen::Theory || x == Screen::Verdict; };
   if (s == Screen::Atlas || screen == Screen::Atlas || s == Screen::Shop || screen == Screen::Shop) return turnTo(s); // a look at the map leaves no trace
   if (trailAt > 0 && trail[trailAt - 1] == s) trailAt--; // the way back: Forward stays possible
   else if (road(s) || road(screen) || (screen == Screen::Paused && s == Screen::Main)) trail = {s}, trailAt = 0; // a new start
@@ -286,6 +303,7 @@ void Game::go(Screen s) {
 }
 void Game::goBack() {
   if (screen == Screen::Atlas || screen == Screen::Shop) return turnTo(Screen::Drive);
+  if (screen == Screen::Theory || screen == Screen::Verdict) return;
   if (screen == Screen::Data) { if (fromPause) go(Screen::Paused); return; }
   if (trailAt > 0) turnTo(trail[--trailAt]);
   else if (screen == Screen::Paused) go(Screen::Drive);
@@ -341,6 +359,7 @@ void Game::key(Key k, bool down) {
 void Game::actions(Key k) {
   sim::Drive &q = *d;
   bool routine = q.hasRoutine && !q.routine.complete();
+  if (examining() && (k == Key::Reset || (k == Key::Leave && !routine))) return toast({"試験中はできません", "Not during the exam"}, 2);
   switch (k) {
   case Key::Pause: go(Screen::Paused); break;
   case Key::Help: help = !help; break;
@@ -367,7 +386,7 @@ void Game::actions(Key k) {
   case Key::Ignition: if (routine) q.routine.action('i', q.car.brake); break;
   case Key::Shift: if (routine) q.routine.action('s', q.car.brake); break;
   case Key::Hand: if (routine) q.routine.action('r', q.car.brake); break;
-  case Key::Enter: if (auto *v = q.dead() ? nullptr : q.service()) { shop = v, go(Screen::Shop); break; } if (q.dead()) { if (endAt >= 0 && uiClock - endAt > 3) endAt = uiClock - AGAIN; } else if (routine) q.routine.autoComplete(); else if (q.job.stage == sim::Job::Offer) q.jobKey(), sound.click(2); else if (q.button() && q.pressButton()) sound.click(2); break;
+  case Key::Enter: if (auto *v = q.dead() ? nullptr : q.service()) { shop = v, go(Screen::Shop); break; } if (q.dead()) { if (endAt >= 0 && uiClock - endAt > 3) endAt = uiClock - AGAIN; } else if (routine && !examining()) q.routine.autoComplete(); else if (q.job.stage == sim::Job::Offer) q.jobKey(), sound.click(2); else if (q.button() && q.pressButton()) sound.click(2); break;
   case Key::Job:
     if (q.job.stage == sim::Job::None) toast(q.set.lesson ? Say{"仕事は自由走行で受けられます", "Jobs are offered in free driving"} : Say{"いまは仕事がありません。走っていると依頼が来ます", "No job right now. One will come while you drive"}, 0);
     else q.jobKey(), sound.click(1);
@@ -724,10 +743,12 @@ void Game::sounds() {
     if (double dd = R.nearest(L, T, k, true); dd < 90) f.train = (float)((1 - dd / 90) * (1 - dd / 90) * std::min(1.0, .15 + T->v / 15)), f.trainV = (float)T->v;
   }
   if (q.police.active() && q.police.out) if (double dd = dist(q.police.pose.p(), L); dd < 220) f.siren = (float)((1 - dd / 220) * (1 - dd / 220));
+  for (auto &a : q.traffic.agents)
+    if (a.call) if (double dd = dist(a.pose.p(), L); dd < 160) f.peepo = std::max(f.peepo, (float)((1 - dd / 160) * (1 - dd / 160)));
   f.horn = keys[(int)Key::Horn] && screen == Screen::Drive && !q.walking ? (q.par.kind == sim::Kind::Bicycle ? 3 : q.par.kind == sim::Kind::Car ? 1 : 2) : 0;
   q.horn = f.horn != 0;
   // Over the limit: a beep that goes on until you slow down
-  bool over = f.active && (tells() & 1) && !q.walking && q.par.kind != sim::Kind::Bicycle && q.loc.limit > 0 && f.kmh > q.loc.limit + 1;
+  bool over = f.active && !examining() && (tells() & 1) && !q.walking && q.par.kind != sim::Kind::Bicycle && q.loc.limit > 0 && f.kmh > q.loc.limit + 1;
   if (!over) beepAt = uiClock + .4;
   else if (uiClock > beepAt) beepAt = uiClock + 1.3, sound.click(5);
   sound.voiceVolume = set.voice * std::min(1.f, set.volume * 1.25f);
@@ -807,7 +828,14 @@ void Game::frame(float dt, float w, float h, float scale) {
   camera(live || menu ? dt : 0, w / h, alpha);
   sounds();
   if (live) keepFuel();
-  if (live && q.dead()) { // the picture goes black, and the drive begins again by itself
+  if (live && examining() && q.course.status == 0 && (q.dead() || q.ended())) { // an accident ends the exam as well
+    q.course.status = 2, q.course.score = 0;
+    if (q.course.failReason.en.empty()) q.course.failReason = q.death == sim::Drive::Death::Train ? Say{"踏切事故", "Accident on a level crossing"} : q.police.state == sim::Police::Arrested ? Say{"逮捕されたため試験中止", "Arrested: the exam is over"} : q.dry ? Say{"燃料切れ", "Out of fuel"} : Say{"事故のため試験中止", "The exam ended with an accident"};
+  }
+  if (live && examining() && q.course.status != 0) { // practical over: the theory comes next, whatever the result
+    if (endAt < 0) endAt = uiClock, sound.click(q.course.status == 1 ? 2 : 3);
+    if (uiClock - endAt > 4) leave([this] { beginTheory(); });
+  } else if (live && q.dead()) { // the picture goes black, and the drive begins again by itself
     if (endAt < 0) {
       endAt = uiClock, sound.hush();
       if (set.effects) sound.fatal((float)q.hitSpeed, q.death == sim::Drive::Death::Train);
@@ -844,6 +872,9 @@ void Game::frame(float dt, float w, float h, float scale) {
   case Screen::Data: menuData(); break;
   case Screen::Atlas: menuAtlas(); break;
   case Screen::Shop: menuShop(); break;
+  case Screen::Exam: menuExam(); break;
+  case Screen::Theory: menuTheory(); break;
+  case Screen::Verdict: menuVerdict(); break;
   }
   if (ui::chose) sound.click(1);
   else if (ui::moved) sound.click(0);

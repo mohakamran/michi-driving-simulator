@@ -45,6 +45,19 @@ std::vector<Lesson> loadLessons(const Map &m) {
     }
     out.push_back(q);
   }
+  for (auto &l : m.j["lessons"]["TOURS"].a) {
+    Lesson q;
+    q.tour = true, q.map = l["mapId"].str() == "jp-school-01" ? "" : l["mapId"].str(), q.id = l["id"].str(), q.stage = l["stage"].str();
+    q.exam = q.stage == "免許試験", q.predrive = q.exam;
+    q.title = {l["titleJa"].str(), l["title"].str()}, q.summary = {l["summaryJa"].str(), l["summary"].str()};
+    for (auto &v : l["via"].a) q.via.push_back(v.kind == Json::Str ? Lesson::Via{v.str(), {}} : Lesson::Via{v["at"].str(), {v["ja"].str(), v["en"].str()}});
+    q.traffic = q.exam ? 2 : l.has("traffic") ? level(l["traffic"].str()) : 1, q.people = 2;
+    const std::string &t = l["timeOfDay"].str(), &w = l["weather"].str();
+    q.hasEnv = true, q.time = t == "dusk" ? 3 : t == "night" ? 4 : 1;
+    q.weather = w == "rain" ? 1 : w == "fog" ? 2 : w == "snow" ? 3 : w == "cloudy" ? 4 : 0;
+    if (!q.exam) q.par = 180;
+    out.push_back(q);
+  }
   return out;
 }
 std::vector<Question> questions(const Map &m, const std::vector<Lesson> &all, const Lesson &l, Rng &rng) {
@@ -85,6 +98,7 @@ void Course::fail(double t, Say why) {
   deductions.push_back({t, score, {why.ja + "（検定中止）", why.en + " (test stopped)"}, ""});
   score = 0;
   Say how = teach && !def->test() ? teaching(failKey, limitNow).how : Say{};
+  if (def->exam) return speak({why.ja + "。試験はここで中止です。", why.en + ". The exam stops here."}, SayKind::Result);
   speak({why.ja + "。" + how.ja + "ここで終了です。", why.en + "." + (how.en.empty() ? "" : " " + how.en) + " The lesson ends here."}, SayKind::Result);
 }
 void Course::penalise(double t, int pts, Say why, const std::string &key, bool aloud) {
@@ -108,7 +122,8 @@ void Course::event(const Event &e, double t) {
   size_t n = deductions.size();
   if (e.type == "speeding_start") limitNow = e.g("limit");
   failKey = e.type;
-  judge(e, t);
+  if (def->exam) examine(e, t);
+  else judge(e, t);
   if (deductions.size() > n && e.type.ends_with("_start")) ongoing.push_back({e.type, t, deductions[n].why, deductions[n].points});
 }
 void Course::judge(const Event &e, double t) {
@@ -143,6 +158,48 @@ void Course::judge(const Event &e, double t) {
   } else if (k == "headlights_off_in_dark") D(10, "無灯火（ライトをつけましょう：L キー）", "Driving in the dark without headlights (press L)");
   else if (k == "high_beam_glare") D(5, "減光しない（対向車にはロービーム：K キー）", "High beam dazzled an oncoming car (press K)");
 }
+/** 運転免許技能試験: the marks of the police for the road test. They are told at the end, not on the way. */
+void Course::examine(const Event &e, double t) {
+  const std::string &k = e.type;
+  auto D = [&](int p, std::string ja, std::string en) { penalise(t, p, {std::move(ja), std::move(en)}, k, false); };
+  // 特別減点: the first time is only noted, the second time both count
+  auto Sp = [&](int p, std::string ja, std::string en) {
+    const auto n = std::count_if(deductions.begin(), deductions.end(), [&](auto &d) { return d.key == k; });
+    if (!n) deductions.push_back({t, 0, {ja + "（1回目：注意のみ）", en + " (first time: only noted)"}, k});
+    else D(n == 1 ? 2 * p : p, std::move(ja), std::move(en));
+  };
+  auto stop = [&](const char *ja, const char *en) { fail(t, {ja, en}); };
+  if (k == "red_light_violation") stop("信号無視", "Ran a red light");
+  else if (k == "stop_sign_violation") stop("指定場所一時不停止", "Did not stop at a 止まれ sign");
+  else if (k == "railroad_closed_entry") stop("遮断踏切立入り", "Entered a closing level crossing");
+  else if (k == "railroad_stop_violation") stop("踏切不停止", "Did not stop at the level crossing");
+  else if (k == "railroad_blocked") stop("踏切内で停止", "Stopped on a level crossing");
+  else if (k == "pedestrian_yield_violation") stop("横断者保護違反", "Did not stop for somebody at a crossing");
+  else if (k == "wrong_side_start") stop("右側通行", "Drove on the wrong side");
+  else if (k == "off_road_start") stop("脱輪・路外への逸脱", "Left the road");
+  else if (k == "priority_violation" || k == "right_turn_cut") stop("進行妨害", "Got in the way of somebody with priority");
+  else if (k == "overtaking_prohibited") stop("追越し違反", "Overtook where it is forbidden");
+  else if (k == "collision") {
+    if (e.t("what") != "pole" && e.g("impact") > .3) stop("接触事故", "Collision");
+    else D(20, "接触", "Touched something");
+  } else if (k == "speeding_start") D(20, "速度超過（制限 " + I(e.g("limit")) + " km/h）", "Over the speed limit (" + I(e.g("limit")) + " km/h)");
+  else if (k == "tailgating_start") D(20, "車間距離不保持", "Much too close to the vehicle in front");
+  else if (k == "following_close") Sp(10, "車間距離が短い", "Not enough distance to the vehicle in front");
+  else if (k == "turn_without_signal" || k == "lane_change_without_signal") D(5, "合図不履行", "No indicator, or too late");
+  else if (k == "safety_check") { if (!e.g("done")) D(10, e.g("turn") ? "巻き込み確認なし" : "進路変更時の安全確認なし", e.g("turn") ? "No look over the left shoulder before turning left" : "No look over the shoulder before changing lanes"); }
+  else if (k == "turn_wrong_lane") D(10, "通行帯違反（右左折の車線）", "Turned from the wrong lane");
+  else if (k == "turn_too_fast") D(20, "徐行違反（右左折が速い：" + I(e.g("kmh")) + " km/h）", "Too fast round the corner (" + I(e.g("kmh")) + " km/h)");
+  else if (k == "junction_blocked") D(20, "交差点等進入禁止違反", "Stood inside a junction");
+  else if (k == "cyclist_too_close" || k == "pedestrian_near_miss") D(20, "側方間隔不保持", "Passed a person or a bicycle too closely");
+  else if (k == "hard_braking") D(10, "急ブレーキ", "Harsh braking");
+  else if (k == "horn_misuse") D(10, "警音器使用制限違反", "Used the horn without need");
+  else if (k == "headlights_off_in_dark") D(10, "無灯火", "Drove in the dark without headlights");
+  else if (k == "high_beam_glare") D(10, "減光義務違反", "Dazzled somebody with high beam");
+  else if (k == "entered_on_yellow") Sp(10, "黄信号で進入", "Entered on yellow");
+  else if (k == "slow_start") Sp(10, "発進手間どり", "Slow to move off on green");
+  else if (k == "slow_drive") Sp(10, "速度維持（流れに乗らない）", "Much slower than the road allows");
+  else if (k == "kerb") { if (t - kerbAt > 6) kerbAt = t, D(10, "接輪（縁石に接触）", "Touched the kerb"); }
+}
 static const Json *bayOf(const Map &m, const std::string &id) {
   for (auto &b : m.j["map"]["parkingBays"].a)
     if (b["id"].str() == id) return &b;
@@ -151,7 +208,7 @@ static const Json *bayOf(const Map &m, const std::string &id) {
 bool Course::target(Vec2 &out) const {
   const Step *s = cur();
   if (!s || status) return false;
-  if (s->kind == "goto" || s->kind == "stop_at" || s->kind == "indicate") { out = s->target; return true; }
+  if (s->kind == "goto" || s->kind == "stop_at" || s->kind == "indicate" || s->kind == "pull_over" || s->kind == "finish") { out = s->target; return true; }
   if (s->kind == "park") {
     if (auto *b = bayOf(*map, s->id)) { out = v2((*b)["center"]); return true; }
   }
@@ -168,7 +225,7 @@ void Course::update(double dt, double t, const Car &c) {
     if (t - ongoing[i].t >= 8) {
       ongoing[i].t = t;
       On o = ongoing[i];
-      penalise(t, o.pts, {o.why.ja + "（続いています）", o.why.en + " (still going on)"}, o.key);
+      penalise(t, o.pts, {o.why.ja + "（続いています）", o.why.en + " (still going on)"}, o.key, !def->exam);
     }
   const Step *s = cur();
   if (status || !s) return;
@@ -180,7 +237,43 @@ void Course::update(double dt, double t, const Car &c) {
   const CoursePiece *piece = nullptr;
   for (auto &p : map->course)
     if (p.id == s->id) piece = &p;
+  if (def->exam && elapsed > EXAM_SECONDS) return fail(t, {"時間切れ（12分）", "Out of time (12 minutes)"});
   if (k == "goto") done = dist(s->target, c.pos) < s->radius;
+  else if (k == "pull_over" || k == "finish") {
+    const Vec2 f = fwd(s->yaw), r = c.pos - s->target;
+    const double ahead = dot(r, f), aside = std::abs(dot(r, leftOf(f)));
+    const bool along = std::cos(c.yaw - s->yaw) > .7 && aside < 8;
+    if (along && ahead > -70 && ahead < 12) indicated |= c.indicator == 1, entered = true;
+    if (along && c.speed < .1 && std::abs(ahead) < s->radius) waited += dt;
+    else waited = 0;
+    if (entered && !bySide && along && ahead > 35) {
+      if (def->exam) penalise(t, 10, {"指示された場所を通り過ぎた", "Drove past the place where you should stop"}, "control", false), done = true;
+      else entered = false, penalise(t, 5, {"通り過ぎました", "Drove past the place"}, "control");
+    }
+    if (waited > .8 && !bySide) {
+      bySide = true;
+      double reach = -INF;
+      for (Vec2 q : c.corners) reach = std::max(reach, dot(q - s->target, leftOf(f)));
+      const double gap = s->edge - reach;
+      if (gap > .7) penalise(t, 5, {"停車が路端から離れすぎ（" + fmt("%.1f", gap) + " m）", "Stopped too far from the kerb (" + fmt("%.1f", gap) + " m)"}, "control", !def->exam);
+      if (!indicated) penalise(t, 5, {"停車の合図なし", "No signal before pulling in"}, "turn_without_signal", !def->exam);
+    }
+    if (bySide && k == "pull_over") done = true;
+    if (bySide && k == "finish") {
+      stopAt += dt;
+      if (c.hand) done = true;
+      else if (stopAt > 12) penalise(t, 5, {"駐車措置（サイドブレーキ）", "Parking brake not put on"}, "control", false), done = true;
+    }
+    if (done) stood = c.pos;
+  } else if (k == "move_off") {
+    indicated |= c.indicator == 2;
+    if (dist(c.pos, stood) < 1.5) laneChanged |= c.lookRight < 6;
+    if (dist(c.pos, stood) > 5) {
+      if (!indicated) penalise(t, 5, {"発進の合図なし", "No signal before moving off"}, "turn_without_signal", false);
+      if (!laneChanged) penalise(t, 10, {"発進時の安全確認なし", "No look over the right shoulder before moving off"}, "safety_check", false);
+      done = true;
+    }
+  }
   else if (k == "speed") {
     double v = c.speed * 3.6;
     hold = v >= s->min && v <= s->max ? hold + dt : 0;
@@ -283,7 +376,7 @@ Review Course::review() const {
 void Course::next(double t) {
   step++;
   stepTime = hold = maxS = hStop = hMin = hRolled = still = fast = 0;
-  indicated = railDone = laneChanged = braking = entered = hStopped = false;
+  indicated = railDone = laneChanged = braking = entered = hStopped = bySide = false, waited = stopAt = 0;
   reversals = 0, lastGear = 'D';
   if (const Step *s = cur()) {
     static const Say PRAISE[3] = {{"いいですね。", "Nice."}, {"その調子です。", "That’s the way."}, {"上手ですよ。", "Well driven."}};
@@ -296,7 +389,7 @@ void Course::next(double t) {
     else speak(s->say, SayKind::Instruction);
     return;
   }
-  bool points = def->challenge() || def->test(), retake = !def->challenge() && review().retake;
+  bool points = def->challenge() || def->test(), retake = !def->challenge() && !def->exam && review().retake; // the exam counts marks and nothing else
   status = !retake && (!points || score >= def->pass) ? 1 : 2;
   if (retake) {
     failReason = {"同じ違反や誤りが繰り返されたため、もう一度この教習を受けましょう", "The same rules were broken again and again, so this lesson has to be taken once more"};
@@ -308,7 +401,8 @@ void Course::next(double t) {
   if (status == 1 && def->challenge()) {
     rank = score >= 100 && elapsed <= def->par ? 'S' : score >= 90 && elapsed <= def->par * 1.3 ? 'A' : score >= 80 ? 'B' : 'C';
     speak({std::string("ゴール！ ランク") + rank + "です（" + fmt("%.1f", elapsed) + "秒、" + n + "点）。", std::string("Finish! Rank ") + rank + " (" + fmt("%.1f", elapsed) + " s, " + n + " points)."}, SayKind::Result);
-  } else if (status == 1 && !points) speak({"お疲れさまでした。安全な運転でした。合格です。", "Well done. You drove safely, and you have passed."}, SayKind::Result);
+  } else if (def->exam) speak({"お疲れさまでした。技能試験は終わりです。次は学科試験です。", "Thank you, that was the driving part. Now for the theory questions."}, SayKind::Result);
+  else if (status == 1 && !points) speak({"お疲れさまでした。安全な運転でした。合格です。", "Well done. You drove safely, and you have passed."}, SayKind::Result);
   else if (status == 1) speak({"お疲れさまでした。合格です（" + n + "点）。", "Well done, you have passed (" + n + " points)."}, SayKind::Result);
   else speak({"お疲れさまでした。今回は不合格です（" + n + "点）。", "Not a pass this time (" + n + " points)."}, SayKind::Result);
 }
@@ -324,7 +418,18 @@ void Course::applyQuiz(int wrong, int total) {
 }
 
 // ── Getting ready to drive ─────────────────────────────────────────────────
-const std::vector<Routine::Item> &Routine::items() {
+const std::vector<Routine::Item> &Routine::items(bool two) {
+  static const std::vector<Item> B = {
+      {"look", {"バイクの周りの安全確認（左・右・後ろ）", "Look all round: left, right and behind"}, {"Z・X・G を押して見る", "Hold Z, X and G to look"}},
+      {"seatbelt", {"ヘルメットをかぶり、あごひもを締める", "Put your helmet on and fasten the strap"}, {"F キー", "F key"}},
+      {"brake", {"前ブレーキをかけたまま、またがる", "Hold the brake and get on"}, {"S / ↓ を押し続ける", "Hold S / ↓"}},
+      {"ignition", {"エンジンをかける", "Start the engine"}, {"ブレーキをかけたまま I キー", "I key, brake held"}},
+      {"shift", {"サイドスタンドを払う", "Fold up the side stand"}, {"ブレーキをかけたまま Shift キー", "Shift key, brake held"}},
+      {"release", {"ギアを1速に入れる", "Shift into first gear"}, {"スペースキー", "Space bar"}},
+      {"signal", {"右の合図を出し、右後方を目で確認", "Signal right, then look over your right shoulder"}, {"E キー → X または G", "E key, then X or G"}},
+      {"go", {"ゆっくり発進", "Pull away gently"}, {"W / ↑", "W / ↑"}},
+  };
+  if (two) return B;
   static const std::vector<Item> L = {
       {"look", {"車の周りの安全確認（左・右・後ろ）", "Look all round: left, right and behind"}, {"Z・X・G を押して見る", "Hold Z, X and G to look"}},
       {"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}},
@@ -340,7 +445,7 @@ const std::vector<Routine::Item> &Routine::items() {
 void Routine::start() { say({"では、乗車してからの発進の手順を確認します。順番にやってみましょう。まず、車の周りの安全を確認してください。", "Let’s go through the start-up routine, step by step. First, look all round the car."}, SayKind::Instruction); }
 void Routine::advance() {
   index++;
-  if (!complete()) say(items()[(size_t)index].label, SayKind::Instruction);
+  if (!complete()) say(list()[(size_t)index].label, SayKind::Instruction);
   else say({"上手に発進できました。", "Nicely done — you are on your way."}, SayKind::Feedback);
 }
 void Routine::wrong(const Say &s) {
@@ -350,32 +455,32 @@ void Routine::wrong(const Say &s) {
 }
 void Routine::action(char a, double brake) {
   if (complete()) return;
-  std::string cur = items()[(size_t)index].id;
+  std::string cur = list()[(size_t)index].id;
   bool braked = brake > 0.3;
   if (a == 'b' && !belt) {
-    if (cur == "look") return wrong({"先に車の周りの安全を確認しましょう", "Look all round the car first"});
+    if (cur == "look") return wrong({"先に周りの安全を確認しましょう", "Look all round first"});
     belt = true;
     if (cur == "seatbelt") advance();
   } else if (a == 'i' && !engine) {
-    if (!belt) return wrong({"シートベルトを締めてからエンジンをかけます", "Fasten your seatbelt before starting the engine"});
+    if (!belt) return wrong(two ? Say{"ヘルメットをかぶってからエンジンをかけます", "Put your helmet on before starting the engine"} : Say{"シートベルトを締めてからエンジンをかけます", "Fasten your seatbelt before starting the engine"});
     if (!braked) return wrong({"ブレーキを踏んだままエンジンをかけてください", "Hold the brake while you start the engine"});
     engine = true;
     if (cur == "brake") index++;
-    if (std::string(items()[(size_t)index].id) == "ignition") advance();
+    if (std::string(list()[(size_t)index].id) == "ignition") advance();
   } else if (a == 's' && !inD) {
     if (!engine) return wrong({"まずエンジンをかけてください", "Start the engine first"});
     if (!braked) return wrong({"ブレーキを踏んだままギアを入れてください", "Keep the brake pressed while you shift"});
     inD = true;
     if (cur == "shift") advance();
   } else if (a == 'r' && parking) {
-    if (!inD) return wrong({"ギアを D に入れてからサイドブレーキを戻します", "Shift to D before releasing the parking brake"});
+    if (!inD) return wrong(two ? Say{"スタンドを払ってからギアを入れます", "Fold up the stand before shifting into gear"} : Say{"ギアを D に入れてからサイドブレーキを戻します", "Shift to D before releasing the parking brake"});
     parking = false;
     if (cur == "release") advance();
   }
 }
 void Routine::update(double dt, double brake, double speed, int ind, double head) {
   if (complete()) return;
-  std::string cur = items()[(size_t)index].id;
+  std::string cur = list()[(size_t)index].id;
   if (cur == "look") {
     left |= head > 0.8, right |= head < -0.8, back |= std::abs(head) > 2;
     if (left && right && back) advance();
@@ -390,14 +495,14 @@ void Routine::update(double dt, double brake, double speed, int ind, double head
 void Routine::nudge(double t) {
   if (!holds() || t - lastNudge < 4) return;
   lastNudge = t;
-  const Item &c = items()[(size_t)index];
+  const Item &c = list()[(size_t)index];
   say({"まだ発進できません。次は「" + c.label.ja + "」（" + c.keys.ja + "）。Enter キーで自動的に発進準備もできます。", "The car won't move yet — finish the checklist first. Next: " + c.label.en + " (" + c.keys.en + "). Or press Enter to start the car for you."}, SayKind::Feedback);
 }
 void Routine::autoComplete() {
   if (complete()) return;
   left = right = back = belt = engine = inD = true;
   parking = false;
-  index = (int)items().size() - 1;
+  index = (int)list().size() - 1;
   say({"発進準備ができました。周りを確認して、ゆっくり発進しましょう。", "The car is ready. Check around you and pull away gently (W / ↑)."}, SayKind::Instruction);
 }
 } // namespace sim

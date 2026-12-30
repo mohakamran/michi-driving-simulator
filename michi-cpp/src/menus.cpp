@@ -71,13 +71,15 @@ void Game::menuMain() {
   logo(56, 44, .94f);
   text(bold, 20, 179, 121, rgb(0xffd4de), t("DRIVE IN JAPAN", "日本を走るドライビングゲーム"));
   float x = 56, y = 168, w0 = 474;
-  if (card(x, y, w0, 146, Ic::Wheel, t("PLAY", "あそぶ"), t("Four maps: school, town, countryside, city", "教習所・街・田舎・大都市の4つのマップ"), RED, PINK, true)) go(Screen::Maps);
+  if (card(x, y, w0, 146, Ic::Wheel, t("PLAY", "あそぶ"), t("Five maps: school, town, countryside, city, old town", "教習所・街・田舎・大都市・旧市街の5つのマップ"), RED, PINK, true)) go(Screen::Maps);
   y += 162;
-  int done = 0;
-  for (auto &l : lessons) done += best(l.id) >= 0;
-  if (card(x, y, w0, 104, Ic::Book, t("LESSONS", "教習"), std::string(t("Learn with your instructor  ·  ", "教官と学ぶ　")) + I(done) + " / " + I(lessons.size()) + t(" passed", " 合格"), GOLD, 0xff7a2a)) go(Screen::Lessons);
-  gradient(x + 98, y + 88, 300, 4, 0xffffff, 0xffffff, 2, .16f);
-  if (done) gradient(x + 98, y + 88, std::max(6.f, 300.f * done / std::max<size_t>(1, lessons.size())), 4, WHITE, WHITE, 2, .95f);
+  int done = 0, all = 0, exams = 0;
+  for (auto &l : lessons) l.exam ? exams += best(l.id) >= 0 : (all++, done += best(l.id) >= 0);
+  const float half = (w0 - 14) / 2;
+  if (card(x + half + 14, y, half, 104, Ic::Licence, t("EXAM", "免許試験"), exams ? I(exams) + t(" of 5 passed", " / 5 合格") : t("Get your certificate", "合格証をめざす"), RED, GOLD)) examPlace = set.place, go(Screen::Exam);
+  if (card(x, y, half, 104, Ic::Book, t("LESSONS", "教習"), I(done) + " / " + I(all) + t(" passed", " 合格"), GOLD, 0xff7a2a)) go(Screen::Lessons);
+  gradient(x + 98, y + 88, 112, 4, 0xffffff, 0xffffff, 2, .16f);
+  if (done) gradient(x + 98, y + 88, std::max(6.f, 112.f * done / std::max(1, all)), 4, WHITE, WHITE, 2, .95f);
   y += 120;
   float hw = (w0 - 14) / 2;
   if (card(x, y, hw, 88, Ic::Car, t("GARAGE", "ガレージ"), t("20 vehicles", "20台の乗り物"), TEAL, BLUE)) go(Screen::Garage);
@@ -101,12 +103,13 @@ void Game::menuMaps() {
   ui::page(11, true);
   float w = W / S, h = H / S;
   backdrop(w, t("WHERE TO?", "どこを走る？"), t("Choose a map", "マップを選んでください"));
-  static const uint32_t A[4] = {TEAL, GOLD, GREEN, VIOLET}, B[4] = {BLUE, 0xff7a2a, TEAL, PINK};
-  static const Ic I4[4] = {Ic::Book, Ic::Home, Ic::Route, Ic::Traffic};
-  float gap = 22, bw = std::min(560.f, (w - 120 - gap) / 2), bh = std::min(bw * .6f, (h - 136 - 130 - gap) / 2), x0 = (w - bw * 2 - gap) / 2, y0 = 132;
+  static const uint32_t A[5] = {TEAL, GOLD, GREEN, VIOLET, RED}, B[5] = {BLUE, 0xff7a2a, TEAL, PINK, GOLD};
+  static const Ic I5[5] = {Ic::Book, Ic::Home, Ic::Route, Ic::Traffic, Ic::Clock};
+  // Three above, two below in the middle.
+  float gap = 22, bw = std::min(520.f, (w - 100 - gap * 2) / 3), bh = std::min(bw * .66f, (h - 136 - 130 - gap) / 2), x0 = (w - bw * 3 - gap * 2) / 2, y0 = 132;
   int hit = -1;
-  for (int i = 0; i < 4; i++) {
-    float x = x0 + (i % 2) * (bw + gap), y = y0 + (i / 2) * (bh + gap);
+  for (int i = 0; i < 5; i++) {
+    float x = x0 + (i % 3) * (bw + gap) + (i > 2 ? (bw + gap) / 2 : 0), y = y0 + (i / 3) * (bh + gap);
     bool f;
     if (pressed(x, y, bw, bh, &f)) hit = i;
     float k = ease(1100 + i, f ? 1.f : 0.f, 14), g = 4 * k, r = 18;
@@ -121,7 +124,7 @@ void Game::menuMaps() {
     l->AddRectFilled({a.x, mid * S}, b, rgb(INK, .80f), r * S, ImDrawFlags_RoundCornersBottom);
     if (k > .01f) gradient(x - g, y + bh + g - 6, bw + 2 * g, 6, A[i], B[i], 3, k);
     l->AddRect(a, b, rgb(WHITE, .16f + .76f * k), r * S, 0, (1 + 1.6f * k) * S);
-    badge(I4[i], x + 42, mid + 24, 23, A[i], B[i]);
+    badge(I5[i], x + 42, mid + 24, 23, A[i], B[i]);
     text(heavy, 28, x + 78, mid - 4, IM_COL32_WHITE, ui::t(MAPS[i].name));
     text(body, 15.5f, x + 79, mid + 34, rgb(0xe2e9ff), ui::t(MAPS[i].about), 0, bw - 100);
     std::string s = ui::t(MAPS[i].sub);
@@ -239,7 +242,8 @@ void Game::menuLessons() {
   float x = 50, y = 130, vis = h - 130 - 60, rowH = 46;
   float want = 0, total = 0, at = 0;
   std::string st;
-  for (size_t i = 0; i < lessons.size(); i++) {
+  const size_t many = (size_t)std::count_if(lessons.begin(), lessons.end(), [](auto &q) { return !q.exam; }); // the exams come last and have their own page
+  for (size_t i = 0; i < many; i++) {
     if (lessons[i].stage != st) st = lessons[i].stage, total += 40;
     if ((int)i == focused()) at = total;
     total += rowH;
@@ -250,7 +254,7 @@ void Game::menuLessons() {
   st.clear();
   float yy = y - scroll;
   int start = -1;
-  for (size_t i = 0; i < lessons.size(); i++) {
+  for (size_t i = 0; i < many; i++) {
     auto &l = lessons[i];
     uint32_t a = l.test() ? RED : l.challenge() ? VIOLET : l.stage == "第1段階" ? TEAL : BLUE, b = l.test() ? PINK : l.challenge() ? 0xd355ff : l.stage == "第1段階" ? BLUE : 0x59c2ff;
     if (l.stage != st) {
@@ -269,7 +273,7 @@ void Game::menuLessons() {
     yy += rowH;
   }
   dl()->PopClipRect();
-  int fi = std::min((int)lessons.size() - 1, focused());
+  int fi = std::min((int)many - 1, focused());
   auto &l = lessons[(size_t)fi];
   float px = 720, pw = std::min(520.f, w - px - 40);
   if (pw > 200) {
@@ -279,8 +283,8 @@ void Game::menuLessons() {
     float q = h - hh - 26;
     q += text(heavy, 30, px + 26, q, IM_COL32_WHITE, ui::t(l.title), 0, pw - 52) + 8;
     q += text(body, 17, px + 26, q, rgb(0xd9e2ff), s, 0, pw - 52) + 12;
-    text(bold, 17, px + 26, q, rgb(GOLD), l.challenge() ? t("Target time: ", "目標タイム：") + I(l.par) + " s" : l.test() ? std::string(t("You need ", "合格点：")) + I(l.pass) + t(" points", "点以上") : t("Pass by driving without repeated mistakes", "同じ違反を繰り返さなければ合格"));
-    text(body, 15, px + 26, q + 26, rgb(MUTED), t("Steps: ", "課題数：") + I(l.steps.size()) + (l.quiz ? std::string(t("   Questions afterwards: ", "   終了後の学科問題：")) + I(l.quiz) : ""));
+    text(bold, 17, px + 26, q, rgb(GOLD), l.tour ? std::string(t("Another way each time, with a target time", "道順は毎回変わります。目標タイムつき")) : l.challenge() ? t("Target time: ", "目標タイム：") + I(l.par) + " s" : l.test() ? std::string(t("You need ", "合格点：")) + I(l.pass) + t(" points", "点以上") : t("Pass by driving without repeated mistakes", "同じ違反を繰り返さなければ合格"));
+    text(body, 15, px + 26, q + 26, rgb(MUTED), t("Steps: ", "課題数：") + I(l.tour ? l.via.size() : l.steps.size()) + (l.quiz ? std::string(t("   Questions afterwards: ", "   終了後の学科問題：")) + I(l.quiz) : ""));
     { float kw = keycap(px + 26, h - 82, "Enter", 15); text(bold, 20, px + 36 + kw, h - 84, rgb(TEAL), t("Start the lesson", "教習を始める")); }
   }
   if (start >= 0) return startDrive(start);
@@ -725,7 +729,7 @@ void Game::menuResults() {
   if (!any && !q.ended()) text(bold, 24, x, ly + 10, rgb(GREEN), t("No mistakes. Very well driven!", "減点なし。すばらしい運転です！"));
   float by = h - 88;
   if (button(x, by, 260, 56, t("Drive again", "もう一度"), TEAL, Ic::Restart)) return startDrive(lesson);
-  bool nextOk = lessonRun && ok && lesson + 1 < (int)lessons.size();
+  bool nextOk = lessonRun && ok && lesson + 1 < (int)lessons.size() && !lessons[(size_t)lesson + 1].exam;
   if (nextOk && button(x + 300, by, 260, 56, t("Next lesson", "次の教習"), GOLD, Ic::Play)) return startDrive(lesson + 1);
   if (button(x + (nextOk ? 600 : 300), by, 260, 56, t("Menu", "メニュー"), 0x5a6791, Ic::Home) || pad.back) {
     Screen to = lessonRun ? Screen::Lessons : Screen::Main;

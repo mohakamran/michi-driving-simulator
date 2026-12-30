@@ -484,6 +484,37 @@ export function buildMarkings(net: RoadNetwork, lotLines: LineMark[]): MarkingGe
     }
   }
 
+  // スクランブル交差点: where all cars wait while people walk, the stripes also run from corner to corner.
+  for (const ix of net.intersections) {
+    if (!ix.def.signalTiming?.scramble) continue;
+    const four = net.crosswalks.filter((c) => c.intersectionId === ix.def.id && !c.midblock);
+    if (four.length !== 4) continue;
+    const half = (k: 'x' | 'z') => Math.min(...four.filter((c) => Math.abs(c.roadDir[k]) > 0.5).map((c) => Math.abs(c.center[k] - ix.def.position[k]) - c.width / 2)) - 0.5;
+    const [hx, hz] = [half('x'), half('z')];
+    const { x: cx, z: cz } = ix.def.position;
+    /** The part of a bar that lies between the four straight crossings. */
+    const inside = (p: Vec2) => Math.abs(p.x - cx) < hx && Math.abs(p.z - cz) < hz;
+    for (const k of [1, -1]) {
+      const L = Math.hypot(hx, hz);
+      const d = { x: hx / L, z: (k * hz) / L };
+      const n = leftOf(d);
+      for (let t = -L; t < L; t += 0.9) {
+        if (k < 0 && Math.abs(t) < 2.9) continue; // the first one goes through the middle
+        const m = { x: cx + d.x * t, z: cz + d.z * t };
+        let [a, b] = [-2, 2];
+        while (a < b && !inside(add(m, scale(n, a)))) a += 0.1;
+        while (b > a && !inside(add(m, scale(n, b)))) b -= 0.1;
+        if (b - a > 0.5) white.strip(add(m, scale(n, a)), add(m, scale(n, b)), 0.45, MARK_Y);
+      }
+    }
+  }
+
+  // 転回禁止: no U-turns on the widest roads.
+  for (const r of net.roads) if (r.def.kind === 'arterial' && r.def.lanesPerDirection > 1 && !r.def.over && r.length > 100) for (const side of [1, -1]) {
+    const s = r.length * (side > 0 ? 0.42 : 0.58);
+    decals.push({ texture: 'no_uturn', kind: 'symbol', center: add(add(r.start, scale(r.dir, s)), scale(r.left, 0.5 * r.def.laneWidth * side)), dir: scale(r.dir, side), width: 1.5, length: 4.6 });
+  }
+
   // Manhole covers along lane centres.
   for (const r of net.roads) {
     for (let s = 18; s < r.length - 12 && !r.def.over; s += 47) {

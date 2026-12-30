@@ -33,7 +33,7 @@ test('the browser game is gone', () => {
 
 test('the tables are complete', () => {
   expect(game.vehicles.length).toBe(20);
-  expect(game.maps.map((m) => m.crossings > 0)).toEqual([true, true, true, true]);
+  expect(game.maps.map((m) => m.crossings > 0)).toEqual([true, true, true, true, true]);
   for (const r of game.rules) expect(r.fines.length, r.code).toBe(4);
 });
 

@@ -18,6 +18,8 @@ struct Step {
   Vec2 target;
   double radius = 5, min = 0, max = 0, hold = 0;
   int side = 0; // 1 left, 2 right
+  double yaw = 0, edge = 0; // a place on the road: which way it runs, and from the middle of the lane to the kerb
+  Say name;
 };
 struct Lesson {
   std::string id, stage, map; // map: empty = the driving school
@@ -29,8 +31,13 @@ struct Lesson {
   double par = 0; // challenge: target time
   int time = 1, weather = 0; // TimeOfDay, Weather as in gfx.h
   std::vector<Step> steps;
-  bool test() const { return stage == "検定"; }
-  bool challenge() const { return par > 0; }
+  // A drive between places of a map (sim/exam.h): start, steps and par are filled in when it begins
+  struct Via { std::string at; Say name; };
+  std::vector<Via> via;
+  bool exam = false, tour = false;
+  double metres = 0;
+  bool test() const { return stage == "検定" || exam; }
+  bool challenge() const { return !exam && (tour || par > 0); }
 };
 struct Question {
   Say q, why;
@@ -51,6 +58,7 @@ struct Review {
   Area areas[5]; // rules, speed, distance, observation, control
   bool retake = false;
 };
+constexpr double EXAM_SECONDS = 720; // a wrong turn costs no marks, only time
 struct Course {
   const Lesson *def = nullptr;
   const Map *map = nullptr;
@@ -61,7 +69,7 @@ struct Course {
   Say failReason;
   std::vector<Deduction> deductions;
   std::function<void(const Say &, SayKind)> say;
-  struct Car { Vec2 pos; double yaw, vx, speed; int indicator; char gear; std::array<Vec2, 4> corners; };
+  struct Car { Vec2 pos; double yaw, vx, speed; int indicator; char gear; std::array<Vec2, 4> corners; bool hand = false; double lookRight = 99; };
   bool teach = true; // explain each mistake, not only name it
   void begin(const Lesson &l, const Map &m);
   void start();
@@ -90,7 +98,10 @@ private:
   int reversals = 0;
   char lastGear = 'D';
   double fast = 0;
-  bool braking = false;
+  bool braking = false, bySide = false;
+  double waited = 0, stopAt = 0, kerbAt = -99;
+  Vec2 stood;
+  void examine(const Event &e, double t);
   Vec2 brakeAt;
   struct On { std::string key; double t; Say why; int pts; };
   std::vector<On> ongoing;
@@ -102,7 +113,9 @@ private:
 
 struct Routine { // look round, belt, brake, engine, D, parking brake, signal, go
   struct Item { const char *id; Say label, keys; };
-  static const std::vector<Item> &items();
+  static const std::vector<Item> &items(bool two = false); // two: a motorbike, with helmet and side stand
+  bool two = false;
+  const std::vector<Item> &list() const { return items(two); }
   int index = 0;
   bool engine = false, belt = false, inD = false, parking = true;
   int mistakes = 0;
@@ -110,8 +123,8 @@ struct Routine { // look round, belt, brake, engine, D, parking brake, signal, g
   std::function<void(const Say &, SayKind)> say;
   std::function<void(const Say &)> mistake;
   void start();
-  bool complete() const { return index >= (int)items().size(); }
-  bool holds() const { return !complete() && index < (int)items().size() - 1; }
+  bool complete() const { return index >= (int)list().size(); }
+  bool holds() const { return !complete() && index < (int)list().size() - 1; }
   void action(char what, double brake); // b belt, i ignition, s shift, r release
   void update(double dt, double brake, double speed, int indicator, double headYaw);
   void nudge(double t);

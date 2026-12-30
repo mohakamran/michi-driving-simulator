@@ -4,9 +4,10 @@ import { driverEyeOf, lightCabin, windowBounds } from './lightCabin';
 import { buildCarModel, type CarModel, type CarSpec } from './carModel';
 import { buildBikeModel, type BikeKind } from './bikeModel';
 import { buildHeavy, type HeavyStyle } from './heavyVehicles';
+import { buildPatrolCar } from '../world/patrolCar';
 import type { RealId } from './realVehicles';
 
-export type PartRole = 'paint' | 'head' | 'tail' | 'blinkL' | 'blinkR' | 'static';
+export type PartRole = 'paint' | 'head' | 'tail' | 'blinkL' | 'blinkR' | 'bar' | 'static';
 
 export interface CarPart {
   role: PartRole;
@@ -46,6 +47,11 @@ export function carParts(spec: CarSpec, real?: RealId): CarPart[] {
   return bake(key, car);
 }
 
+/** A patrol car among the other traffic, its lamps off. */
+export function patrolParts(): CarPart[] {
+  return cache.get('patrol') ?? bake('patrol', buildPatrolCar(4.69, 1.8));
+}
+
 /** Instanced parts of a bus, minibus or truck. */
 export function heavyParts(style: HeavyStyle): CarPart[] {
   const key = `heavy:${style}`;
@@ -79,7 +85,7 @@ function bake(key: string, car: Pick<CarModel, 'root'>): CarPart[] {
     if (textured && !ni.attributes.uv) ni.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(ni.attributes.position.count * 2), 2));
     (byMat.get(m.material) ?? byMat.set(m.material, []).get(m.material)!).push(ni);
   });
-  const lightRoles: Record<string, PartRole> = { head: 'head', tail: 'tail', blinkL: 'blinkL', blinkR: 'blinkR' };
+  const lightRoles: Record<string, PartRole> = { head: 'head', tail: 'tail', blinkL: 'blinkL', blinkR: 'blinkR', bar: 'bar' };
   const parts: CarPart[] = [];
   for (const [material, geoms] of byMat) {
     const merged = mergeGeometries(geoms);

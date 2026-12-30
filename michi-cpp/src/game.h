@@ -7,6 +7,7 @@
 #include "extras.h"
 #include "special.h"
 #include "sim/research.h"
+#include "sim/exam.h"
 #include "sim/wheel.h"
 
 /** The maps: the driving school and three places with public roads. */
@@ -14,7 +15,7 @@ struct MapInfo {
   const char *id, *file, *icon;
   sim::Say name, sub, about, hello;
 };
-extern const MapInfo MAPS[4];
+extern const MapInfo MAPS[5];
 struct Spray { sim::Say name; uint32_t hex; int price; };
 constexpr int SPRAYS = 6;
 extern const Spray SPRAY[SPRAYS];
@@ -26,6 +27,7 @@ struct Settings {
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
   int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
+  std::vector<int> asked;        // theory questions of the last exams: others come first next time
   void load(), save() const;
 };
 enum class Key { Up, Down, Left, Right, Hand, LookL, LookR, LookB, Horn, Shift, IndL, IndR, Lights, High, Camera, Reset, Reverse, GearUp, GearDown, Leave, Ignition, Map, Time, Weather, Pause, Enter, Mute, Help, Back, Prev, Next, Shot, BackCam, Job, Count };
@@ -57,7 +59,7 @@ struct Game {
   void setCamera(int c) { set.camera = c, snap = true; }
   void openPage(int p, int tab = 0);
   /** Letters for the name on the page that saves research data; "\b" takes one away. */
-  bool typing() const { return screen == Screen::Data; }
+  bool typing() const { return screen == Screen::Data || screen == Screen::Verdict; }
   void type(const std::string &letters);
   std::string composing; // Japanese letters that are not finished yet
   void askQuit(); // the window is being closed: first ask for the data, if there is any
@@ -66,7 +68,7 @@ struct Game {
   void newTrains() { special.begin(*d); } // for the script
   void setFuel(double part) { d->fuel = d->tank * part; }
 private:
-  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas, Shop } screen = Screen::Main;
+  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas, Shop, Exam, Theory, Verdict } screen = Screen::Main;
   std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
   size_t trailAt = 0;
   bool forwardClick = false;
@@ -98,7 +100,7 @@ private:
   void leave(std::function<void()> then);
   void record();
   void menuData();
-  bool still() const { return screen == Screen::Paused || screen == Screen::Quiz || screen == Screen::Results || screen == Screen::Data || screen == Screen::Atlas || screen == Screen::Shop; } // the drive stands still behind a page
+  bool still() const { return screen == Screen::Paused || screen == Screen::Quiz || screen == Screen::Results || screen == Screen::Data || screen == Screen::Atlas || screen == Screen::Shop || screen == Screen::Theory || screen == Screen::Verdict; } // the drive stands still behind a page
   struct Block { float3 lo, hi; };
   std::vector<Block> blocks; // buildings, for the cameras outside
   float room = 1;            // how far the camera may go back before it is inside a building
@@ -176,6 +178,14 @@ private:
   void drawMap(float cx, float cy, float r);
   void menuShop(); // petrol pump, convenience store, vending machine or phone booth
   const sim::Service *shop = nullptr;
+  // the licence exam (exam_ui.cpp)
+  sim::Paper paper;
+  int paperAt = 0, examPlace = 0, examSky = 0;
+  std::string examNumber, examDate, examFile;
+  int examOf(int place) const;
+  sim::Say licenceOf(int vehicle) const;
+  bool examining() const { return lesson >= 0 && lessons[(size_t)lesson].exam; }
+  void menuExam(), menuTheory(), menuVerdict(), beginTheory(), drawWay();
   void keepFuel(); // the tank stays as it is until the next drive
   void menuAtlas(); // the whole map, with you on it
   float atlasZoom = 1;

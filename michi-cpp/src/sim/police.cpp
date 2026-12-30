@@ -80,7 +80,7 @@ bool Police::update(double dt, const Pose &you, double speed, double height, boo
       if (a > 0 && a < sees && std::abs(dot(r, l) - off) < WIDTH / 2 + wide + 0.2) free = std::min(free, a - half - LENGTH / 2);
     };
     for (auto &a : cars) if (std::abs(a.y - y) < 2.5) see(a.pose.p(), a.length / 2, a.width / 2);
-    for (auto &p : people) if (p.mode != PedMode::Walk && p.mode != PedMode::Wait) see(p.pose.p(), 0.5, 0.35);
+    for (auto &p : people) if (p.mode != PedMode::Walk && p.mode != PedMode::Wait && p.mode != PedMode::Ride) see(p.pose.p(), 0.5, 0.35);
     return free;
   };
   double to = 0, free = room(0);

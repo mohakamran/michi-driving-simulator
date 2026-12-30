@@ -2,7 +2,7 @@
  * Turns the workshop's maps, vehicles and people into plain files for the C++ game.
  *   cd michi-cpp/workshop && npm install && npm run dev      (in another terminal)
  *   CHROME=/path/to/chrome node michi-cpp/tools/export.mjs [world] [map] [vehicles] [ai] [people] [police] [train]
- * MAP=jp-school-01 (default), jp-urban-01, jp-country-01 or jp-city-01 chooses the map for `world` and `map`.
+ * MAP=jp-school-01 (default), jp-urban-01, jp-country-01, jp-city-01 or jp-oldtown-01 chooses the map for `world` and `map`.
  * ONLY=scooter,cruiser-1300 limits `vehicles` to these.
  * The page builds everything with the workshop's code; this script only stores what it sends.
  */
@@ -91,7 +91,7 @@ try {
 }
 if (!failed && !process.env.NOFIX) failed = spawnSync('python3', [path.join(path.dirname(new URL(import.meta.url).pathname), 'fix-packs.py')], { stdio: 'inherit' }).status !== 0; // wheels and flat surfaces
 if (!failed && !process.env.NOFIX && what.includes('world')) { // hills and slopes
-  const place = { 'jp-school-01': 'school', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city' }[process.env.MAP ?? 'jp-school-01'];
+  const place = { 'jp-school-01': 'school', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city', 'jp-oldtown-01': '_old' }[process.env.MAP ?? 'jp-school-01'];
   failed = spawnSync('node', [path.join(import.meta.dirname, 'shape-land.mjs'), place], { stdio: 'inherit' }).status !== 0;
 }
 process.exit(failed ? 1 : 0);

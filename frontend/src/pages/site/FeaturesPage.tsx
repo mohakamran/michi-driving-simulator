@@ -48,7 +48,9 @@ export function FeaturesPage() {
     [
       t('Places', '場所'),
       [
-        ['town', t('Four Japanese maps', '日本の4つのマップ')],
+        ['town', t('Five Japanese maps', '日本の5つのマップ')],
+        ['oldtown', t('Old town and nightlife', '旧市街と夜の街')],
+        ['streets', t('Shops, signs and footbridges', 'お店・標識・歩道橋')],
         ['sites', t('Hospital, university, warehouse', '病院・大学・倉庫市場')],
         ['petrol', t('Petrol and konbini', '給油とコンビニ')],
         ['weather', t('Time and weather', '時間帯と天気')],
@@ -59,6 +61,7 @@ export function FeaturesPage() {
       t('Learn and change it', '学ぶ・変える'),
       [
         ['school', t('Driving school', '教習所')],
+        ['exam', t('Driving exam with certificate', '合格証つき運転免許試験')],
         ['devices', t('PC, Mac and wheels', 'Windows・Mac・ハンコン')],
         ['carla', t('MICHI vs CARLA', 'MICHI と CARLA の比較')],
         ['developers', t('Change the code', 'コードを変更する')],
@@ -75,8 +78,8 @@ export function FeaturesPage() {
       <Section id="trailer" title={t('Trailer', '予告編')}>
         <p>
           {t(
-            'One minute from the game for Windows and Mac: the garage, the four maps, cars and motorbikes, your instructor, a walk on foot and back to the car, jobs, the back camera, day, night, rain and snow. At the end it shows how to download and play.',
-            'Windows・Mac版ゲームの1分間の映像：ガレージ、4つのマップ、車とバイク、教官、車を降りて歩いて戻る場面、仕事、バックカメラ、昼・夜・雨・雪。最後にダウンロードと遊び方を紹介します。',
+            'One minute from the game for Windows and Mac: the garage, the maps, cars and motorbikes, your instructor, a walk on foot and back to the car, jobs, the back camera, day, night, rain and snow. At the end it shows how to download and play.',
+            'Windows・Mac版ゲームの1分間の映像：ガレージ、マップ、車とバイク、教官、車を降りて歩いて戻る場面、仕事、バックカメラ、昼・夜・雨・雪。最後にダウンロードと遊び方を紹介します。',
           )}
         </p>
         <video className="aspect-video w-full rounded-lg bg-black" controls preload="metadata" poster="/img/trailer.jpg" playsInline>
@@ -86,7 +89,7 @@ export function FeaturesPage() {
 
       <Feature id="desktop" title={t('The game for Windows and Mac', 'Windows・Mac版のゲーム')} img="/img/game/town.jpg" caption={t('The game draws sunlight, mirrors and shadows with its own graphics engine.', '専用のグラフィックエンジンによる日差し・ミラー・影。')}>
         <p>
-          {t('The game is written in C++ with a modern graphics engine. It has four maps, 20 vehicles and lessons with an instructor; trains with closing level crossings; police; jobs that earn yen and a paint shop; a back camera with guide lines; kerbs you feel; barriers and cones you can knock over; people who answer when you say hello; pedestrian rules when you walk; music; and a menu with Back and Forward on every page.', '最新のグラフィックエンジンを使い C++ で書かれています。4つのマップ、20種類の乗り物、教官との教習、遮断機が下りる踏切と電車、警察、お金をかせぐ仕事と塗装、ガイド線つきバックカメラ、感触のある縁石、倒れるバリケードとコーン、あいさつに答える人々、歩くときの歩行者ルール、音楽、どのページにも「戻る」「進む」があるメニューを備えています。')}
+          {t('The game is written in C++ with a modern graphics engine. It has five maps, 20 vehicles and lessons with an instructor; trains with closing level crossings; police; jobs that earn yen and a paint shop; a back camera with guide lines; kerbs you feel; barriers and cones you can knock over; people who answer when you say hello; pedestrian rules when you walk; music; and a menu with Back and Forward on every page.', '最新のグラフィックエンジンを使い C++ で書かれています。5つのマップ、20種類の乗り物、教官との教習、遮断機が下りる踏切と電車、警察、お金をかせぐ仕事と塗装、ガイド線つきバックカメラ、感触のある縁石、倒れるバリケードとコーン、あいさつに答える人々、歩くときの歩行者ルール、音楽、どのページにも「戻る」「進む」があるメニューを備えています。')}
         </p>
       </Feature>
 
@@ -290,7 +293,7 @@ export function FeaturesPage() {
       </Feature>
       <Figure src="/img/features/ped-signal-pushbutton.jpg" alt={t('Pedestrian signal with push button', '押しボタン式の歩行者用信号')} caption={t('Pedestrian signal on the shared pole, with the 押ボタン式 plate and the yellow push-button box.', '共用柱の歩行者用信号。「押ボタン式」の表示板と黄色い押しボタン箱。')} />
 
-      <Feature id="town" title={t('Four Japanese maps', '日本の4つのマップ')} img="/img/maps/mega-city.jpg" caption={t('Minato Chuo, the big city.', '大都市「みなと中央」。')}>
+      <Feature id="town" title={t('Five Japanese maps', '日本の5つのマップ')} img="/img/maps/mega-city.jpg" caption={t('Minato Chuo, the big city.', '大都市「みなと中央」。')}>
         <p>
           {t(
             'Besides the driving school there is Sakuragaoka, an everyday town with a hillside to the north and rice fields to the south; Midorisato, a farming valley with rivers, farmhouses, light traffic and a mountain road through a tunnel; and Minato Chuo, a city of skyscrapers and multi-lane avenues with buses, crowds, a canal and a long bridge to the Mukōjima district. Every junction and every sharp corner has a light: full signals, or a flashing one where it is quiet. Streets have real-looking homes, cherry trees, grass, vending machines, post boxes and phone booths.',
@@ -299,6 +302,21 @@ export function FeaturesPage() {
         </p>
         <p>
           {t('In town: left-hand traffic, push-button crossings, 止まれ, Zone 30 and school zones, a railway with level crossings, a flyover, two rivers with bridges, a shrine, a convenience store, a school and a clinic. Some main roads are very busy.', '街：左側通行、押しボタン信号、止まれ、ゾーン30とスクールゾーン、線路と踏切、立体交差、橋のかかる2本の川、神社、コンビニ、学校、診療所。交通量のとても多い大通りもあります。')}
+        </p>
+      </Feature>
+
+      <Feature id="oldtown" title={t('Old town and nightlife', '旧市街と夜の街')} img="/img/world/old.jpg" caption={t('The main street of Nakama, the old town.', '旧市街「なかま」の本通り。')}>
+        <p>
+          {t('Nakama is an invented town in the spirit of the old parts of Fukuoka: wooden merchant houses with lattice fronts, white storehouses, a stone-paved highway with gutters at its sides, a shrine, a public bath, bar streets with neon signs, and food stalls with red lanterns by the river. The big city has a club street too, with bars, a cinema and bright billboards.', '「なかま」は、福岡の古い町並みの雰囲気を参考にした架空の町です。格子のある木造の町家、白い土蔵、側溝のある石畳の街道、神社、銭湯、ネオンの飲み屋街、赤ちょうちんの屋台が川べりに並びます。大都市にも、バーや映画館、明るい看板のあるクラブ街があります。')}
+        </p>
+      </Feature>
+
+      <Feature id="streets" title={t('Shops, signs and footbridges', 'お店・標識・歩道橋')} img="/img/game/footbridge.jpg" caption={t('People walk over the footbridge, and so can you.', '歩道橋は、ほかの歩行者も、あなたも渡れます。')}>
+        <p>
+          {t('Along the roads stand second-hand shops, sushi and burger restaurants, schools, baseball grounds, parks and temples, with numbered parking spaces and roofed bicycle stands. Road signs, blue direction boards with place names and distances, junction names and mirrors at blind corners help you find your way. Signals are made of LED dots, and pedestrian signals carry the push-button plate.', '道沿いには、リユース店、寿司やハンバーガーの店、学校、野球場、公園、お寺が並び、番号つきの駐車場や屋根つきの駐輪場もあります。道路標識、地名と距離を示す青い案内板、交差点の名前、見通しの悪い角のカーブミラーが道案内をします。信号はLEDの粒で光り、歩行者用信号には押ボタン式の表示板があります。')}
+        </p>
+        <p>
+          {t('Buses stop at their stops and people get on, trucks and taxis are everywhere, and ambulances and patrol cars pass by. Other vehicles now turn on real curves, with the front wheels leading and the rear following.', 'バスは停留所に止まって人を乗せ、トラックやタクシーも多く走ります。救急車やパトカーも通ります。ほかの車は、前輪から曲がり後輪がついてくる、本物らしい曲がり方になりました。')}
         </p>
       </Feature>
 
@@ -311,6 +329,13 @@ export function FeaturesPage() {
       <Feature id="school" title={t('Driving-school course and lessons', '教習所コースと教習')} img="/img/features/school-campus.jpg" alt={t('Driving-school course', '教習所コース')} caption={t('The driving school from above: the canal with bridges, sakura trees and flower beds, the curves and the open practice area.', '上から見た教習所：橋のかかる水路、桜並木と花壇、カーブ、広い練習エリア。')}>
         <p>
           {t('S-curve, crank, hill start, a level crossing with real trains, and parking on a driving-school course, with an instructor in the seat beside you, plus 15 challenges. The full course has 22 lessons from starting the engine to the final test. You pass on how you drive: keep repeating a mistake and you take the lesson again. The school stands in its own small town with streets on all sides and a river.', 'S字・クランク・坂道発進・電車が通る踏切・駐車を、隣に座る教官と練習できます。15のチャレンジもあります。教習は、エンジンのかけ方から卒業検定まで22課。同じミスを繰り返すと、もう一度受けます。教習所のまわりには小さな街と川があります。')}
+        </p>
+      </Feature>
+
+      <Feature id="exam" title={t('Driving exam with certificate', '合格証つき運転免許試験')} img="/img/game/exam.jpg" caption={t('Choose the place, the vehicle and the weather.', '場所・車両・天気を選びます。')}>
+        <p>
+          {t('Sit the exam on any of the five maps, with a car or a motorbike. You are marked from putting on your belt to the last stop: 100 points at the start, 70 needed, and a red light or a missed stop sign ends it at once. Then come 20 theory questions, different each time, of which 18 must be right. Pass both and save a certificate (PDF) with your name.', '5つのマップで、車でもバイクでも受けられます。シートベルトから最後の停車まで採点され、100点から始まって70点以上で合格。信号無視や一時不停止は、その場で中止です。続いて、毎回変わる学科問題が20問。18問以上の正解が必要です。両方に合格すると、名前入りの合格証（PDF）を保存できます。')}{' '}
+          <Link to="/docs#exam" className="font-semibold text-accent underline">{t('How the exam works', '試験の流れ')}</Link>
         </p>
       </Feature>
 

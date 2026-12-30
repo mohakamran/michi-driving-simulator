@@ -415,7 +415,7 @@ export function FeaturesPage() {
               {(
                 [
                   [t('Main purpose', '主な目的'), t('Learning to drive, ride and walk by Japanese rules', '日本のルールで運転・歩行を学ぶ'), t('Training and testing autonomous-driving software', '自動運転ソフトの学習・評価')],
-                  [t('Runs on', '動作環境'), t('A Windows or Mac computer, without internet', 'Windows・Macのパソコン（オフライン可）'), t('Windows or Linux desktop with a powerful GPU and tens of GB of disk', '高性能GPUと数十GBの空きがある Windows／Linux のPC')],
+                  [t('Runs on', '動作環境'), t('A Windows or Mac computer, without internet', 'Windows・Macのパソコン（オフライン可）'), t('Windows or Linux; about 20 GB of disk (225 GB for the Unreal Engine 5 version), strong graphics card recommended', 'Windows／Linux。約20 GBの空き容量（Unreal Engine 5版は225 GB）、高性能GPUを推奨')],
                   [t('Engine', 'エンジン'), t('C++ with Google Filament (starts in seconds)', 'C++ と Google Filament（数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
                   [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],

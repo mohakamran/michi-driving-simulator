@@ -923,7 +923,16 @@ static void exams(Map &m, const char *name) {
       if (d.dark()) d.setLights(1);
       Candidate c{d};
       d.watch = [&](const Event &e) { if (e.type == "kerb" && !d.loc.bend) printf("  kerb at %.1f %.1f yaw %.2f, turn %d\n", d.car.pos.x, d.car.pos.z, d.car.yaw, d.way.next.way); };
-      while (!d.course.status && d.time < 1000 && !d.ended()) c.step();
+      int doubts = 0, lane = -1, step = -1; // the guide may not go back to a way it has just given up
+      std::vector<std::string> said;
+      while (!d.course.status && d.time < 1000 && !d.ended()) {
+        c.step();
+        if (d.steps % 24 || d.way.path.empty() || d.loc.kind != Place::Road) continue;
+        if (lane != d.way.path[0] || step != d.course.step) lane = d.way.path[0], step = d.course.step, said.clear();
+        const std::string now = d.way.next.ix + "/" + std::to_string(d.way.next.way);
+        if (said.empty() || said.back() != now) doubts += std::find(said.begin(), said.end(), now) != said.end(), said.push_back(now);
+      }
+      CHECK(!doubts, "%s: the guide changed its mind %d times", l.id.c_str(), doubts);
       if (!l.exam) printf("  %s: %.0f m, %.0f s, target %.0f s\n", l.id.c_str(), l.metres, d.time, l.par);
       if (d.course.status != 1) printf("  %s %d: stuck at step %d, %.0f s, at %.0f %.0f, %s\n", l.id.c_str(), k, d.course.step, d.time, d.car.pos.x, d.car.pos.z, d.course.failReason.en.c_str()), c.why();
       for (auto &x : d.course.deductions) printf("  %s %d: %.0f s -%d %s\n", l.id.c_str(), k, x.t, x.points, x.why.en.c_str());

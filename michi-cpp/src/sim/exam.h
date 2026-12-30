@@ -9,6 +9,7 @@ struct Guide {
   const Map *map = nullptr;
   std::vector<Spot> spots; // places where a car may stop at the kerb
   std::vector<int> path;   // the lanes and junctions still to come
+  Vec2 aim{1e9, 1e9}; // the target of this way
   double left = 0;         // metres to the target
   Next next;
   void init(const Map &m);

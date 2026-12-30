@@ -106,8 +106,24 @@ void Guide::update(Vec2 p, double yaw, double y, bool on, Vec2 target) {
     double d = INF;
     for (auto &l : map->lanes) if (l.lane) if (auto [s, x] = l.project(target); x < d) d = x, to = {l.id, s};
     // On a road with several lanes any of them is right when you go past
+    // Two ways may be about as long: stay with the one you were told, as long as you are on it
+    std::vector<int> kept;
+    double old = INF;
+    if (auto at = std::find(path.begin(), path.end(), me.lane); at != path.end() && dist(target, aim) < 1) {
+      kept.assign(at, path.end());
+      const auto &L = map->lanes;
+      const double rest = L[(size_t)me.lane].length - me.s, end = L[(size_t)kept.back()].project(target).first;
+      const bool shift = kept.size() > 1 && L[(size_t)kept[1]].lane; // to the lane beside: only while there is room for it
+      if (kept.size() == 1) old = end > me.s ? end - me.s : INF;
+      else if (!shift || rest > 45) {
+        old = rest + end;
+        for (size_t i = 1; i + 1 < kept.size(); i++) if (!(L[(size_t)kept[i]].lane && L[(size_t)kept[i - 1]].lane)) old += L[(size_t)kept[i]].length;
+      }
+    }
     if (plan(me, to, w, m)) path = w, left = m;
     for (int b : beside[(size_t)to.lane]) if (plan(me, {b, to.s}, w, m) && m < left - 5) path = w, left = m;
+    if (old < left + 40) path = kept, left = old;
+    aim = target;
   }
   next = {};
   double at = 0;

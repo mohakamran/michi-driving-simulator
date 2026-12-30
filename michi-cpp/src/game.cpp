@@ -1,4 +1,5 @@
 #include "game.h"
+#include "update.h"
 #include <map>
 #include <cstdlib>
 #include <ctime>
@@ -88,7 +89,7 @@ int Game::best(const std::string &id) const {
 // ── Loading ────────────────────────────────────────────────────────────────
 
 void Game::init(const std::string &assets) {
-  (void)assets;
+  updater.init(assets);
   set.load();
   wheel.read(readFile(settingsFile() + ".wheel"));
   ui::ja = set.ja;
@@ -888,6 +889,7 @@ void Game::frame(float dt, float w, float h, float scale) {
   case Screen::Exam: menuExam(); break;
   case Screen::Theory: menuTheory(); break;
   case Screen::Verdict: menuVerdict(); break;
+  case Screen::Update: menuUpdate(); break;
   }
   if (ui::chose) sound.click(1);
   else if (ui::moved) sound.click(0);

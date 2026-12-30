@@ -11,6 +11,7 @@ filament::Engine::Backend pickBackend() {
   const char *e = getenv("MICHI_GRAPHICS");
   return e && !strcmp(e, "opengl") ? filament::Engine::Backend::OPENGL : filament::Engine::Backend::METAL;
 }
+void openLink(const std::string &url) { [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@(url.c_str())]]; }
 void openFolder(const std::string &path) { [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:@(path.c_str())]]; }
 double memoryMB() {
   task_vm_info_data_t ti;

@@ -1,6 +1,8 @@
 #include "script.h"
 #include "game.h"
 #include "platform.h"
+#include "update.h"
+#include <thread>
 #include <cstdlib>
 #include <sstream>
 
@@ -29,7 +31,16 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     std::stringstream q(c);
     std::string a, b, v;
     q >> a >> b >> v;
-    if (a == "wait") run(atof(b.c_str()));
+    if (a == "update") { // as if you had pressed "Check for updates"; until there is something to press
+      game.openUpdate();
+      int was = -1;
+      if (b != "go") do { // update go: do not wait
+        run(dt), std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        if (int now = updater.state; now != was) printf("update %d %s\n", was = now, updater.error.en.c_str()), fflush(stdout);
+      } while (updater.busy());
+      run(.3);
+    } else if (a == "restart") printf("restart %d\n", updater.install(ui::ja)), fflush(stdout);
+    else if (a == "wait") run(atof(b.c_str()));
     else if (a == "tap") game.key(word(b), true), run(dt), game.key(word(b), false), run(dt);
     else if (a == "hold") game.key(word(b), true);
     else if (a == "free") game.key(word(b), false);

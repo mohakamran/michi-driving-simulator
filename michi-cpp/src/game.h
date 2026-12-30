@@ -58,6 +58,7 @@ struct Game {
   void startDrive(int lesson); // −1 free
   sim::Drive *drive() { return d.get(); }
   void setCamera(int c) { set.camera = c, snap = true; }
+  void openUpdate(); // "Check for updates"
   void openPage(int p, int tab = 0);
   /** Letters for the name on the page that saves research data; "\b" takes one away. */
   bool typing() const { return screen == Screen::Data || screen == Screen::Verdict; }
@@ -69,7 +70,7 @@ struct Game {
   void newTrains() { special.begin(*d); } // for the script
   void setFuel(double part) { d->fuel = d->tank * part; }
 private:
-  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas, Shop, Exam, Theory, Verdict } screen = Screen::Main;
+  enum class Screen { Main, Lessons, Garage, Setup, Options, Controls, Credits, Drive, Paused, Quiz, Results, Maps, Wheel, Data, Atlas, Shop, Exam, Theory, Verdict, Update } screen = Screen::Main;
   std::vector<Screen> trail{Screen::Main}; // the menu pages visited, for Back and Forward
   size_t trailAt = 0;
   bool forwardClick = false;
@@ -193,6 +194,8 @@ private:
   void tellRow(float x, float y, float w, const char *name, bool lessons);
   void menuMain(), menuLessons(), menuGarage(), menuSetup(), menuOptions(), menuControls(), menuCredits(), menuPause(), menuQuiz(), menuResults(), menuWheel(), drawLoading();
   void drawBack();
+  void menuUpdate();
+
   void backdrop(float w, const std::string &title, const std::string &sub);
   void go(Screen s);
   std::vector<std::pair<std::string, uint32_t>> paints(int v) const;

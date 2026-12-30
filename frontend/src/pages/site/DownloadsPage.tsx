@@ -309,7 +309,8 @@ export function DownloadsPage() {
 
       <H2 id="update">{t('Updating and removing', '更新とアンインストール')}</H2>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-base leading-7 text-body">
-        <li>{t('The newest version is always on this page. Install it over the old one; your settings, money and lesson progress stay.', '最新版はいつもこのページにあります。上書きインストールしてください。設定・お金・教習の進み具合は残ります。')}</li>
+        <li>{t('In the game, press CHECK FOR UPDATES in the main menu. If there is a new version, the game downloads it, closes, updates and opens again. Your settings, money and lesson progress stay.', 'ゲームのメインメニューで「更新を確認」を押します。新しいバージョンがあれば、ダウンロードして更新し、ゲームが開き直します。設定・お金・教習の進み具合は残ります。')}</li>
+        <li>{t('No such button? Then your game is from before 31 December 2026. Install the version from this page over it once; after that it can update itself.', 'ボタンがない場合は、2026年12月31日より前のゲームです。このページの最新版を一度だけ上書きインストールすると、次からはゲームの中で更新できます。')}</li>
         <li>{t('Remove on Windows: Settings → Apps → Installed apps → MICHI → Uninstall.', 'Windowsでの削除：設定 → アプリ → インストールされているアプリ → MICHI → アンインストール。')}</li>
         <li>{t('Remove on Mac: drag MICHI from Applications to the Trash.', 'Macでの削除：「アプリケーション」のMICHIをゴミ箱へドラッグ。')}</li>
       </ul>

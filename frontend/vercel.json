@@ -2,6 +2,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
+    { "source": "/update/:file(update-mac\\.txt|update-windows\\.txt|MICHI-Mac\\.dmg|MICHI-Setup\\.exe)", "destination": "https://github.com/mohakamran/michi-driving-simulator/releases/download/game-preview/:file", "permanent": false },
     { "source": "/(drive|download)", "destination": "/downloads", "permanent": true },
     { "source": "/ja/(drive|download)", "destination": "/ja/downloads", "permanent": true }
   ],

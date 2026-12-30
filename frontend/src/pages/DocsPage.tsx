@@ -19,7 +19,7 @@ export function DocsPage() {
     [t('Start', 'はじめに'), [['first', t('Your first drive', 'はじめての運転')], ['controls', t('Controls', '操作方法')], ['screen', t('Reading the screen', '画面の見かた')], ['wheel', t('Steering wheels', 'ハンコン')]]],
     [t('The game', 'ゲーム'), [['maps', t('Five maps', '5つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['exam', t('The driving exam', '運転免許試験')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['petrol', t('Petrol and shops', '給油とお店')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
     [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules and fines', 'ルールと反則金')]]],
-    [t('More', 'そのほか'), [['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
+    [t('More', 'そのほか'), [['updates', t('Updates', '更新')], ['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
   ];
   const keys: [string, [string, string][]][] = [
     [t('Drive', '運転'), [
@@ -322,6 +322,17 @@ export function DocsPage() {
         <p>{t('Sources: ', '出典：')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/tetsuzuki/hansoku.html">{t('Tokyo police, fines', '警視庁・反則金一覧')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/gyosei/seido/tensu.html">{t('points', '点数一覧')}</Out>{t(', ', '、')}<Out to="https://www.npa.go.jp/bureau/traffic/bicycle/portal/system.html">{t('National Police Agency, bicycles', '警察庁・自転車')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/kotsu/doro/Residential_roads.html">{t('30 km/h roads', '生活道路の30キロ')}</Out>{t('.', '。')}</p>
       </Section>
 
+      <Section id="updates" title={t('Updates', '更新')}>
+        <p>{t('Press CHECK FOR UPDATES in the main menu or in Options. The game asks this website for the newest version for your computer.', 'メインメニューか設定の「更新を確認」を押すと、お使いのパソコン用の最新バージョンをこのサイトに確認します。')}</p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>{t('“MICHI is up to date”: you have the newest version, and there is nothing to do.', '「MICHI は最新です」：最新バージョンです。何もする必要はありません。')}</li>
+          <li>{t('A new version: the download starts, and a bar shows how far it is. You can play on meanwhile, or press Cancel. Then press Restart and update: the game closes, updates and opens again.', '新しいバージョンがあるとき：ダウンロードが始まり、進み具合がバーで表示されます。その間も遊べます。中止もできます。終わったら「再起動して更新」を押すと、ゲームが閉じ、更新されてまた開きます。')}</li>
+          <li>{t('Your money, lessons, exams and settings stay.', 'お金・教習・試験・設定はそのまま残ります。')}</li>
+          <li>{t('On a Mac, move MICHI into Applications first. Started from the download window, the game cannot replace itself and shows you what to do.', 'Macでは、先に MICHI を「アプリケーション」に入れてください。ダウンロードしたウィンドウから直接開いた場合は自動で更新できないため、手順が表示されます。')}</li>
+          <li>{t('The game goes online only when you press this button. It sends nothing about you.', 'ゲームがインターネットにつながるのは、このボタンを押したときだけです。あなたの情報は送りません。')}</li>
+        </ul>
+      </Section>
+
       <Section id="research" title={t('Data for research', '研究用データ')}>
         <Figure src="/img/game/data.jpg" alt={t('The game asks for a name and saves CSV, PDF or both', '名前を入れて、CSV・PDF・両方で保存する画面')} />
         <p>{t('For a thesis, a study or a driving class, the game can record how somebody drives or walks. It is off until you switch it on, and while it is off nothing is recorded and nobody is asked.', '論文・研究・交通安全の授業のために、運転や歩行を記録できます。最初はオフで、オフの間は何も記録せず、何も聞きません。')}</p>
@@ -341,7 +352,7 @@ export function DocsPage() {
         />
         <List>
           <li>{t('The folder is in your home folder on both systems. CSV opens in Excel, R, SPSS and Python.', 'フォルダーは、WindowsでもMacでもホームフォルダー（ユーザーフォルダー）にあります。CSVはExcel・R・SPSS・Pythonで開けます。')}</li>
-          <li>{t('The data stays on that computer. The game sends nothing over the internet.', 'データはそのパソコンの中だけに残ります。ゲームがインターネットへ送ることはありません。')}</li>
+          <li>{t('The data stays on that computer. The game sends none of it over the internet.', 'データはそのパソコンの中だけに残ります。ゲームがインターネットへ送ることはありません。')}</li>
           <li>{t('Ask your participants for consent, and use numbers instead of names where you can.', '参加者の同意を得てください。できるだけ、名前ではなく番号を使いましょう。')}</li>
           <li>{t('MICHI has not been validated against real driving. Say so in your work.', 'MICHIは実際の運転との比較検証を行っていません。論文などに明記してください。')}</li>
         </List>

@@ -1,0 +1,4 @@
+en Check for updates inside the game: no more visits to the website
+en Money instead of points: you begin with ¥2,000,000
+ja ゲームの中から更新できます。サイトを開く必要はありません
+ja 点数の代わりにお金の仕組み。200万円から始まります

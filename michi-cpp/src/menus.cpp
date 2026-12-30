@@ -1,5 +1,6 @@
 // The menus: main, lessons, garage, drive set-up, options, keys, credits, pause, questions and results.
 #include "game.h"
+#include "update.h"
 #include "platform.h"
 #include <cmath>
 using namespace ui;
@@ -88,6 +89,13 @@ void Game::menuMain() {
   y += 102;
   if (card(x, y, hw, 88, Ic::Keys, t("CONTROLS", "操作方法"), t("All the keys", "キーの一覧"), BLUE, 0x59c2ff)) go(Screen::Controls);
   if (card(x + hw + 14, y, hw, 88, Ic::Exit, t("EXIT", "終了"), t("Back to the desktop", "ゲームを終わる"), 0x7a4a5e, 0xb0627a)) quit = true;
+  y += 102;
+  { // Updates: how far it is, even when you have left that page
+    const auto st = updater.state.load();
+    const int part = updater.size ? (int)(100 * updater.got / updater.size) : 0;
+    const std::string s = st == Updater::Loading ? t("DOWNLOADING THE UPDATE  ", "更新をダウンロード中  ") + I(part) + " %" : st == Updater::Ready || st == Updater::ByHand ? t("UPDATE READY", "更新の準備ができました") : t("CHECK FOR UPDATES", "更新を確認");
+    if (button(x, y, w0, 42, s, st == Updater::Ready ? GREEN : 0x33437c, Ic::Restart)) openUpdate();
+  }
   // The vehicle you will drive, and the day
   float w = W / S, h = H / S, pw = 430, px = w - pw - 40, py = h - 158;
   panel(px, py, pw, 118, 18, .74f);
@@ -367,6 +375,7 @@ void Game::menuOptions() {
   y += s + 22;
   if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) goBack();
   if (button(x + 280, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
+  if (button(x + 8, y + 62, 522, 46, t("Check for updates", "更新を確認"), 0x33437c, Ic::Restart)) openUpdate();
   // Two presses, so that nobody loses what they have saved by accident
   if (button(x + 552, y, 330, 54, uiClock - resetAt < 4 ? t("Sure? Press again", "本当に？もう一度押す") : t("Money back to ¥2,000,000", "所持金を200万円に戻す"), 0x5a6791, Ic::Yen)) {
     if (uiClock - resetAt < 4) set.money = Settings::START_MONEY, set.save(), sound.click(6), resetAt = -99;
@@ -478,6 +487,61 @@ void Game::menuWheel() {
   text(body, 15.5f, bx, by + 13 * rh + 8, rgb(MUTED), assign >= 0 ? t("Press the button on your wheel now. Backspace: no button. Enter again: leave it as it is.", "ハンドルのボタンを押してください。Backspace：割り当てなし、もう一度 Enter：そのまま。") : t("Choose a line, then press the button on your wheel. In an automatic, paddles set to both do the signals; in a manual they change gear.", "行を選んでからハンドルのボタンを押します。同じパドルに合図とギアを割り当てると、AT では合図、MT では変速になります。"), 0, bw * 2 + 14);
   if (button(68, h - 106, 220, 50, t("Done", "完了"), VIOLET, Ic::Check) || (pad.back && assign < 0)) goBack();
   else if (pad.back) assign = -1;
+}
+void Game::openUpdate() {
+  if (updater.state != Updater::Ready && updater.state != Updater::ByHand) updater.start();
+  go(Screen::Update);
+}
+void Game::menuUpdate() {
+  ui::page(19);
+  backdrop(W / S, t("UPDATES", "更新"), t("Your version: ", "お使いのバージョン：") + (updater.mine ? updater.mineName : std::string(t("built from the source code", "ソースコードから作成"))));
+  const auto st = updater.state.load();
+  const float w = W / S, bw = std::min(820.f, w - 100), x = (w - bw) / 2, y = 170;
+  const bool news = st == Updater::Loading || st == Updater::Preparing || st == Updater::Ready || st == Updater::ByHand;
+  panel(x, y, bw, news ? 376 : 270, 20, .84f);
+  const float spin = std::fmod((float)uiClock, 1.2f) / 1.2f;
+  auto head = [&](Ic i, uint32_t a, uint32_t b, const std::string &big, const std::string &small) {
+    badge(i, x + 66, y + 66, 34, a, b);
+    text(heavy, 34, x + 120, y + (ja ? 26 : 22), IM_COL32_WHITE, big);
+    text(body, 18, x + 121, y + 70, rgb(0xd9e2ff), small, 0, bw - 160);
+  };
+  auto bar = [&](float part) { // below zero: nobody knows how long
+    const float bx = x + 40, by = y + 146, full = bw - 80;
+    dl()->AddRectFilled({bx * S, by * S}, {(bx + full) * S, (by + 18) * S}, rgb(WHITE, .14f), 9 * S);
+    if (part < 0) gradient(bx + full * .75f * (.5f - .5f * std::cos(spin * 6.283f)), by, full * .25f, 18, TEAL, BLUE, 9);
+    else if (part > .01f) gradient(bx, by, std::max(18.f, full * std::min(1.f, part)), 18, TEAL, BLUE, 9);
+  };
+  auto mb = [](int64_t v) { return I((double)v / 1e6); };
+  const float by = y + (news ? 376 : 270) - 76;
+  auto website = [&](float bx) { if (button(bx, by, 260, 52, t("Open the website", "サイトを開く"), 0x5a6791, Ic::Globe)) openLink(ja ? "https://michi-driving-sim.vercel.app/ja/downloads" : "https://michi-driving-sim.vercel.app/downloads"); };
+  if (st == Updater::Idle) {
+    head(Ic::Restart, BLUE, TEAL, t("Look for a new version", "新しいバージョンを探す"), t("The game asks the website and downloads the new version if there is one.", "サイトに確認し、新しいバージョンがあればダウンロードします。"));
+    if (button(x + 40, by, 260, 52, t("Check now", "今すぐ確認"), TEAL, Ic::Restart)) updater.start();
+  } else if (st == Updater::Checking) {
+    head(Ic::Globe, BLUE, TEAL, t("Looking for a new version…", "新しいバージョンを確認中…"), t("Asking the website.", "サイトに問い合わせています。")), bar(-1);
+  } else if (st == Updater::Newest) {
+    head(Ic::Check, GREEN, TEAL, t("MICHI is up to date", "MICHI は最新です"), t("You have the newest version. There is nothing to update.", "お使いのゲームは最新バージョンです。更新の必要はありません。"));
+    if (button(x + 40, by, 260, 52, t("Check again", "もう一度確認"), BLUE, Ic::Restart)) updater.start();
+  } else if (st == Updater::Failed) {
+    head(Ic::Warn, RED, GOLD, t("The update did not work", "更新できませんでした"), ui::t(updater.error));
+    if (button(x + 40, by, 260, 52, t("Try again", "もう一度"), TEAL, Ic::Restart)) updater.start();
+    website(x + 320);
+  } else {
+    const bool load = st == Updater::Loading, ready = st == Updater::Ready || st == Updater::ByHand;
+    head(ready ? Ic::Check : Ic::Globe, ready ? GREEN : TEAL, BLUE, load ? t("Downloading the new version", "新しいバージョンをダウンロード中") : ready ? t("The update is ready", "更新の準備ができました") : t("Getting the update ready…", "更新を準備中…"),
+         t("New version: ", "新しいバージョン：") + updater.name);
+    bar(st == Updater::Preparing ? -1 : ready ? 1.f : (float)updater.got / (float)std::max<int64_t>(1, updater.size));
+    if (load) text(bold, 17, x + bw - 40, y + 172, IM_COL32_WHITE, mb(updater.got) + " / " + mb(updater.size) + " MB", 1);
+    text(bold, 16, x + 40, y + 176, rgb(GOLD), t("What is new", "新しくなったこと"));
+    text(body, 16.5f, x + 40, y + 202, rgb(0xe2e9ff), ui::t(updater.news), 0, bw - 80);
+    if (load && button(x + 40, by, 220, 52, t("Cancel", "中止"), 0x5a6791)) updater.cancel();
+    if (ready) {
+      const bool hand = st == Updater::ByHand; // the game cannot be replaced where it is
+      if (button(x + 40, by, 330, 52, hand ? t("Open the new game", "新しいゲームを開く") : t("Restart and update", "再起動して更新"), GREEN, Ic::Restart) && updater.install(ja)) set.save(), quit = true;
+      text(body, 15.5f, x + 390, by + (hand ? 0 : 6), rgb(MUTED), hand ? t("A window opens. Drag MICHI onto the Applications folder there.", "ウィンドウが開きます。MICHI を「アプリケーション」に重ねてください。") : t("The game closes, updates and opens again. Your money, lessons and settings stay.", "ゲームが閉じ、更新後にまた開きます。お金・教習・設定はそのままです。"), 0, bw - 430);
+    }
+  }
+  if (button(68, H / S - 100, 220, 50, t("Back", "戻る"), BLUE) || pad.back) goBack();
 }
 void Game::menuCredits() {
   ui::page(7);

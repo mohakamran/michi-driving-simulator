@@ -7,6 +7,7 @@
 
 filament::Engine::Backend pickBackend(); // how the graphics chip is spoken to
 double memoryMB();
+void openLink(const std::string &url);
 void openFolder(const std::string &path); // show it in the Finder or the Explorer
 
 struct PixelMap {

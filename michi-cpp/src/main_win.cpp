@@ -165,6 +165,7 @@ int main(int argc, char **argv) {
   SetThreadStackGuarantee(&spare), AddVectoredExceptionHandler(1, crashed);
   utils::Panic::setPanicHandler([](void *, utils::Panic const &p) { fprintf(stderr, "PANIC %s in %s:%d\n", p.getReason(), p.getFunction(), p.getLine()); }, nullptr);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  CreateMutexW(nullptr, FALSE, L"MICHI-game"); // an update waits until this is gone
   char exe[MAX_PATH * 4] = {};
   GetModuleFileNameA(nullptr, exe, sizeof exe - 1);
   std::string dir = exe, assets, script;

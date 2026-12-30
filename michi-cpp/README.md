@@ -84,7 +84,7 @@ dist\MICHI\MICHI.exe
 ```
 
 You need no Windows computer to change the game: GitHub builds and plays the Windows game. `../release.sh` publishes both games in
-one command (see [One product](../docs/ONE-PRODUCT.md)).
+one command, and players get them with CHECK FOR UPDATES (`src/update.cpp`; say what is new in `news.txt`) (see [One product](../docs/ONE-PRODUCT.md)).
 
 | Folder | Holds |
 | --- | --- |

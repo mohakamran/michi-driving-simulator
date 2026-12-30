@@ -51,3 +51,22 @@ Name: "{autodesktop}\MICHI"; Filename: "{app}\MICHI.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\MICHI.exe"; Description: "{cm:LaunchProgram,MICHI}"; Flags: nowait postinstall skipifsilent
+; After an update from inside the game, the new game opens by itself.
+Filename: "{app}\MICHI.exe"; Flags: nowait; Check: Updating
+
+[Code]
+function Updating: Boolean;
+begin
+  Result := ExpandConstant('{param:MICHIUPDATE|0}') = '1';
+end;
+
+// Wait until the game that started this update has closed.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  i: Integer;
+begin
+  Result := '';
+  if Updating then
+    for i := 1 to 120 do
+      if CheckForMutexes('MICHI-game') then Sleep(250) else Break;
+end;

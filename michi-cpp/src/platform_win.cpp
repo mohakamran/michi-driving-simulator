@@ -38,6 +38,7 @@ filament::Engine::Backend pickBackend() {
   if (create && list && destroy && create(&info, nullptr, &inst) == 0 && inst) list(inst, &n, nullptr), destroy(inst, nullptr);
   return n ? B::VULKAN : B::OPENGL;
 }
+void openLink(const std::string &url) { ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void openFolder(const std::string &path) { ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 double memoryMB() {
   PROCESS_MEMORY_COUNTERS_EX c{};

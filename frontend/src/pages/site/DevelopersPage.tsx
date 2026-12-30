@@ -144,6 +144,7 @@ tests/play.sh "lesson -1; hold up; wait 3; shot drive.jpg"   # your own script`}
       <Section id="publish" title={t('Publishing', '公開')}>
         <p>{t('One command on a Mac publishes everything you have committed:', 'コミットした変更は、Macでコマンド1つで公開できます。')}</p>
         <Code>{'./release.sh'}</Code>
+        <p>{t('Players get it with CHECK FOR UPDATES in the game. Before you publish, write what is new in ', 'プレイヤーはゲーム内の「更新を確認」で受け取ります。公開の前に、新しくなったことを ')}<C>michi-cpp/news.txt</C>{t(', in English and Japanese. For each system the release holds a small text with the time the game was made, its size and its SHA-256 sum. The game compares the time with its own, downloads the new file, checks the sum and replaces itself (', ' に英語と日本語で書いてください。公開先には、システムごとに作成時刻・サイズ・SHA-256を書いた小さなテキストがあります。ゲームは時刻を比べ、新しいファイルをダウンロードして検査し、自分自身を置き換えます（')}<C>src/update.cpp</C>{t('). Every release first lets an old copy update itself, on both systems.', '）。公開のたびに、両方のシステムで古いゲームからの更新を試します。')}</p>
         <p>{t('It builds the Mac game, checks the rules on all maps, plays the game once and uploads it. It also pushes to main, where GitHub Actions builds, plays and publishes the Windows game. If a check fails, nothing is pushed.', 'Mac版を作り、全マップの検査と試し運転をしてからアップロードします。同時に main へプッシュし、Windows版はGitHub Actionsが作成・試し運転・公開します。検査に失敗したときは、何もプッシュされません。')}</p>
       </Section>
 

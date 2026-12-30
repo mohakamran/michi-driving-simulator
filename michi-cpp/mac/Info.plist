@@ -13,4 +13,5 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.simulation-games</string>
 <key>GCSupportsControllerUserInteraction</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>

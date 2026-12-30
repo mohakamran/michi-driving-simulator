@@ -39,6 +39,7 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |
 | **On foot** | In a free drive: stop, get out and walk. Then the rules for pedestrians apply. Press the button at a crossing (E) and the signal lets you go sooner |
 | **Research** | Switch on “Collect data” and each drive or walk is saved as CSV (126 columns, up to 60 lines a second) and as a PDF report with advice: [how it works](https://michi-driving-sim.vercel.app/docs#research), [add your own columns](https://michi-driving-sim.vercel.app/developers#data) |
+| **Updates** | CHECK FOR UPDATES in the main menu finds the newest version, downloads it and restarts the game |
 | **Money** | You begin with ¥2,000,000. A good act (a full stop, giving way) pays ¥5,000, a minute without a mistake ¥10,000, and jobs pay too. Fines and repairs are taken from it. There are no points |
 | **Petrol** | Cars and motorbikes need it. Stop beside a pump, get out, choose how much to pay. An empty tank ends the drive |
 | **Shops** | Walk into a convenience store (konbini), use vending machines and phone booths, on every map |

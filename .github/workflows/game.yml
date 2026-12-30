@@ -78,6 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures-windows, path: michi-cpp/shots }
+      - run: tools/stamp.sh dist/MICHI/assets
       - name: Make the installer
         shell: pwsh
         run: |
@@ -85,8 +86,18 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc /Qp "/DAppVersion=2.0.0" windows\setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'installer not built' }
+      - name: Update an old game to this one
+        timeout-minutes: 12
+        run: tools/update-note.sh dist/MICHI-Setup.exe dist/MICHI/assets/version.txt > dist/update-windows.txt && cat dist/update-windows.txt && windows/update-check.sh
       - uses: actions/upload-artifact@v4
-        with: { name: MICHI-Windows, path: michi-cpp/dist/MICHI-Setup.exe }
+        if: always()
+        with: { name: pictures-update, path: michi-cpp/shots/update* }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MICHI-Windows
+          path: |
+            michi-cpp/dist/MICHI-Setup.exe
+            michi-cpp/dist/update-windows.txt
 
   publish:
     needs: windows
@@ -101,4 +112,4 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: MICHI-Windows }
       - name: Put the Windows game up
-        run: gh release upload game-preview "MICHI-Setup.exe#MICHI-Setup.exe (${GITHUB_SHA:0:7})" --clobber
+        run: gh release upload game-preview "MICHI-Setup.exe#MICHI-Setup.exe (${GITHUB_SHA:0:7})" --clobber && gh release upload game-preview update-windows.txt --clobber # now "Check for updates" in the game finds it

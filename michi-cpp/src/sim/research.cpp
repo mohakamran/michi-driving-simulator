@@ -174,8 +174,8 @@ std::vector<Column> Research::table() {
   num("walked_off_crossing", "count", 0, [](N n) { return n.r.jaywalks; }, "On foot: times on the road outside a crossing");
   num("signals_passed", "count", 0, [](N n) { return n.r.signals; }, "Stop lines with a signal passed");
   num("steering_reversals", "count", 0, [](N n) { return n.r.reversals; }, "Steering reversals of 1 degree or more at the front wheels");
-  num("penalty_points", "points", 0, [](N n) { return n.d.points; }, "Licence points");
-  num("fines_yen", "yen", 0, [](N n) { return n.d.fines; }, "Fines");
+  num("earned_yen", "yen", 0, [](N n) { return n.d.earned; }, "Money earned so far: careful driving and jobs");
+  num("fines_yen", "yen", 0, [](N n) { return n.d.fines; }, "Money lost so far for broken rules");
   num("police", "0-3", 0, [](N n) { return (int)n.d.police.state; }, "0 none, 1 called, 2 chasing, 3 arrested");
   num("fatal", "0/1", 0, [](N n) { return n.d.dead(); }, "1 after a fatal accident");
   return c;
@@ -419,8 +419,7 @@ fs::path Research::pdf(const Drive &d, const std::string &who, bool ja) {
   else if (d.dry) result = {"燃料切れ", "Out of fuel"};
   else if (d.wrecked) result = {"車が大破", "Vehicle wrecked"};
   else if (d.set.lesson) {
-    Say pts{I(d.course.score) + " 点", I(d.course.score) + " points"};
-    result = d.course.status == 1 ? Say{"合格 " + pts.ja, "Passed, " + pts.en} : d.course.status == 2 ? Say{"不合格 " + pts.ja, "Not passed, " + pts.en} : Say{"途中で終了", "Stopped before the end"};
+    result = d.course.status == 1 ? Say{"合格", "Passed"} : d.course.status == 2 ? Say{"不合格", "Not passed"} : Say{"途中で終了", "Stopped before the end"};
   }
   const std::pair<Say, std::string> facts[] = {
       {{"場所", "Map"}, t(info.place)}, {{"内容", "Drive"}, d.set.lesson ? t(info.lesson) : t({"自由走行", "Free drive"})}, {{"乗り物", "Vehicle"}, t(info.car)},
@@ -433,7 +432,7 @@ fs::path Research::pdf(const Drive &d, const std::string &who, bool ja) {
   y += 50;
   const std::pair<Say, std::string> tiles[] = {
       {{"プレイ時間", "Time played"}, clock(time)}, {{"走行距離", "Distance driven"}, km(metres(d))}, {{"平均速度（走行中）", "Average while moving"}, (moving > 0 ? fixed(metres(d) / moving * 3.6, 0) : "0") + " km/h"}, {{"最高速度", "Top speed"}, fixed(maxV * 3.6, 0) + " km/h"},
-      {{"衝突", "Collisions"}, I(d.collisions)}, {{"違反", "Rules broken"}, I(d.penalties.size())}, {{"違反点数", "Licence points"}, I(d.points)}, {{"反則金", "Fines"}, yen(d.fines, ja)}};
+      {{"衝突", "Collisions"}, I(d.collisions)}, {{"違反", "Rules broken"}, I(d.penalties.size())}, {{"反則金など", "Fines"}, yen(d.fines, ja)}, {{"獲得金額", "Earned"}, yen(d.earned, ja)}};
   for (int i = 0; i < 8; i++) {
     double w = (ROOM - 30) / 4, x = L + (i % 4) * (w + 10), yy = y + (i / 4) * 58;
     p.rect(x, yy, w, 48, PALE);
@@ -478,21 +477,20 @@ fs::path Research::pdf(const Drive &d, const std::string &who, bool ja) {
   }
   // Rules broken, each kind once
   title({"守れなかったルール", "Rules you broke"});
-  struct Kind { const Penalty *p; int n = 0, points = 0, fines = 0; double first = 0; };
+  struct Kind { const Penalty *p; int n = 0, fines = 0; double first = 0; };
   std::vector<Kind> kinds;
   for (auto &q : d.penalties) {
     auto it = std::find_if(kinds.begin(), kinds.end(), [&](auto &x) { return x.p->code == q.code; });
     if (it == kinds.end()) kinds.push_back({&q}), it = kinds.end() - 1, it->first = q.t;
-    it->n++, it->points += q.points, it->fines += std::max(0, q.fine);
+    it->n++, it->fines += q.cost;
   }
-  std::stable_sort(kinds.begin(), kinds.end(), [](auto &a, auto &b) { return a.points > b.points; });
+  std::stable_sort(kinds.begin(), kinds.end(), [](auto &a, auto &b) { return a.fines > b.fines; });
   if (kinds.empty()) p.text(L, y, 10.5, t({"違反はありませんでした。", "None. Well done."}), INK), y += 16;
   for (auto &q : kinds) {
     need(34);
     p.dot(L + 4, y - 3.5, 3, RED);
     p.text(L + 16, y, 10.5, t(q.p->name) + (q.n > 1 ? "  × " + I(q.n) : ""), INK, true);
-    std::string right = q.points ? I(q.points) + t({" 点", q.points == 1 ? " point" : " points"}) : "";
-    if (q.fines) right += (right.empty() ? "" : "  ·  ") + yen(q.fines, ja);
+    std::string right = q.fines ? yen(q.fines, ja) : "";
     p.text(R, y, 10, right, SOFT, false, 1);
     std::string more = t({"最初は ", "First at "}) + clock(q.first) + (t(q.p->detail).empty() ? "" : (ja ? "：" : ": ") + t(q.p->detail));
     for (auto &l : Pdf::wrap(more, 9, ROOM - 16)) need(14), y += 13, p.text(L + 16, y, 9, l, SOFT);

@@ -205,7 +205,7 @@ export function DownloadsPage() {
       <ul className="mt-5 list-disc space-y-1 pl-5 text-base leading-7 text-body">
         <li>{t('Lessons with an instructor who tells you what went wrong and how to do it right', '間違いと正しいやり方を教えてくれる教官つきの教習')}</li>
         <li>{t('A driving exam with a new route and new questions each time, and a certificate (PDF) when you pass', '道順も問題も毎回変わる運転免許試験。合格すると合格証（PDF）')}</li>
-        <li>{t('Jobs that pay: passengers, parcels and medicine. Fines come out of your money', 'お金がかせげる仕事：乗客・荷物・薬。反則金はそこから引かれます')}</li>
+        <li>{t('¥2,000,000 to begin with. Good driving and jobs pay, broken rules cost', '200万円からスタート。安全運転と仕事で増え、違反で減ります')}</li>
         <li>{t('Shinkansen, local and steam trains on every map, level crossings that close, flyovers, slopes, roadworks and broken-down cars', 'すべてのマップに新幹線・普通電車・蒸気機関車と踏切。立体交差、坂道、工事、故障車も')}</li>
         <li>{t('Police in the town, the countryside and the city: hurt somebody and they come for you', '町・田舎・大都市には警察が。人をはねると追われます')}</li>
         <li>{t('Get out and walk; press the button at a crossing and wait for the green man, or take the footbridge', '車を降りて歩けます。歩道橋も渡れます。横断歩道でボタンを押し、青信号を待ちましょう')}</li>

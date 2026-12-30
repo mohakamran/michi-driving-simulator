@@ -18,7 +18,7 @@ export function DocsPage() {
   const contents: Contents = [
     [t('Start', 'はじめに'), [['first', t('Your first drive', 'はじめての運転')], ['controls', t('Controls', '操作方法')], ['screen', t('Reading the screen', '画面の見かた')], ['wheel', t('Steering wheels', 'ハンコン')]]],
     [t('The game', 'ゲーム'), [['maps', t('Five maps', '5つのマップ')], ['vehicles', t('Vehicles and tyre grip', '乗り物とタイヤ')], ['lessons', t('Lessons and tests', '教習と検定')], ['exam', t('The driving exam', '運転免許試験')], ['startup', t('Start-up routine', '乗車前の確認')], ['jobs', t('Jobs and money', '仕事とお金')], ['petrol', t('Petrol and shops', '給油とお店')], ['foot', t('On foot', '歩行者になる')], ['weather', t('Time and weather', '時間帯と天気')]]],
-    [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules, points and fines', 'ルール・点数・反則金')]]],
+    [t('On the road', '道路で'), [['signals', t('Signals', '信号')], ['trains', t('Trains and level crossings', '電車と踏切')], ['junctions', t('Junctions', '交差点')], ['situations', t('Road situations', '道路の状況')], ['accidents', t('Accidents', '事故')], ['police', t('The police', '警察')], ['rules', t('Rules and fines', 'ルールと反則金')]]],
     [t('More', 'そのほか'), [['research', t('Data for research', '研究用データ')], ['tips', t('Driving well', '上手に運転するコツ')], ['limits', t('What the game is not', 'このゲームの限界')]]],
   ];
   const keys: [string, [string, string][]][] = [
@@ -82,7 +82,7 @@ export function DocsPage() {
           <p>{t('Press ', '')}<Keys k="W" />{t(' to go, ', ' で加速、')}<Keys k="S" />{t(' to brake, ', ' でブレーキ、')}<Keys k="A D" />{t(' to steer. Signal with ', ' でハンドル。合図は ')}<Keys k="Q E" />{t(' before each turn.', ' で、曲がる前に出します。')}</p>
         </Step>
         <Step n={4} title={t('Stop and look at your result', '終えて結果を見る')}>
-          <p>{t('Press ', '')}<Keys k="Esc" />{t(' and choose Finish. You see every mistake, its points and fine, and how to do it better.', ' を押して「運転を終える」。間違いごとに、点数・反則金・正しいやり方が出ます。')}</p>
+          <p>{t('Press ', '')}<Keys k="Esc" />{t(' and choose Finish. You see every mistake, what it cost and how to do it better.', ' を押して「運転を終える」。間違いごとに、減った金額と正しいやり方が出ます。')}</p>
         </Step>
       </Section>
 
@@ -111,7 +111,7 @@ export function DocsPage() {
       <Section id="screen" title={t('Reading the screen', '画面の見かた')}>
         <Figure src="/img/game/town.jpg" alt={t('The screen while driving', '運転中の画面')} />
         <List>
-          <li>{t('Top left: your licence points, fines and money. In a lesson, the score.', '左上：違反点数・反則金・所持金。教習中は得点。')}</li>
+          <li>{t('Top left: your money, and what this drive has won or lost. The green bar fills towards the next reward for a minute of good driving.', '左上：所持金と、この運転での増減。緑のバーが満ちると、1分間の安全運転の報酬がもらえます。')}</li>
           <li>{t('Too much talking? Choose how you are warned: Off, Sound only, Notices only, or Sound and notices. You find it as “Voice and warnings” before a free drive, and under Options → Instructor, separately for free driving and for lessons. Cars, trains, horns and people have their own switches under Options → Sound. Rules and fines count either way.', '声が多いと感じたら、警告の受け取り方を選べます：なし・音声だけ・お知らせだけ・音声とお知らせ。自由走行の前の「教官の声と警告」か、設定 → 教官・ミラーで、自由走行と教習を別々に決められます。車・電車・クラクション・人の声は、設定 → 音で切り替えます。どの設定でも違反と反則金は記録されます。')}</li>
           <li>{t('Top middle: what the instructor says to you. A red box means: act now.', '上中央：教官の言葉。赤い枠は「すぐに行動」の合図です。')}</li>
           <li>{t('Top right: the next signal and how far away it is.', '右上：次の信号と、そこまでの距離。')}</li>
@@ -204,7 +204,20 @@ export function DocsPage() {
       </Section>
 
       <Section id="jobs" title={t('Jobs and money', '仕事とお金')}>
-        <p>{t('In a free drive, somebody offers you work now and then: take a passenger, a parcel or medicine across the map. Press ', '自由運転では、ときどき仕事の依頼が来ます。乗客・荷物・薬を届けましょう。受けるときは ')}<Keys k="J" />{t(' to accept, then follow the marker. Gentle, lawful driving earns a tip. You also get ¥500 for every kilometre without a mistake. Fines are taken from your money.', ' を押し、目印へ向かいます。ていねいで違反のない運転にはチップが出ます。また、違反なしで1km走るごとに500円もらえます。反則金は所持金から引かれます。')}</p>
+        <p>{t('You begin with ¥2,000,000. Good driving adds to it, and every rule you break takes from it. There are no points. What you have is kept from one drive to the next.', '所持金は200万円から始まります。安全運転で増え、違反をすると減ります。点数はありません。所持金は次の運転にも引き継がれます。')}</p>
+        <Table
+          head={[t('What you do', '行動'), t('Money', 'お金')]}
+          rows={[
+            [t('A good act: a full stop at 止まれ or a level crossing, waiting at a red light, giving way to people at a crossing', '良い運転：止まれや踏切での一時停止、赤信号での停止、横断歩道で歩行者にゆずる'), '+¥5,000'],
+            [t('One minute of driving without a mistake', '1分間、ミスのない運転'), t('+¥10,000 (¥15,000 after a snack or a drink)', '+10,000円（飲食の後は15,000円）')],
+            [t('A job done', '仕事の完了'), t('about +¥5,000 to ¥30,000', '約5,000〜30,000円')],
+            [t('A rule broken', '違反'), t('− the real Japanese fine', '日本の実際の反則金を引く')],
+            [t('Damage to your vehicle', '車の損傷'), t('− the repairs', '修理代を引く')],
+          ]}
+        />
+        <p>{t('The minute starts again after a mistake, and standing still does not count. The same place pays again after a minute. Lessons and challenges pay and cost money too; the exam does not. Options → Money back to ¥2,000,000 lets you start again.', 'ミスをすると1分間は最初から数え直しです。止まっている時間は数えません。同じ場所の報酬は1分後からです。教習とチャレンジでもお金は増減しますが、免許試験では変わりません。「設定」の「所持金を200万円に戻す」でやり直せます。')}</p>
+        <p>{t('You can get out and buy things only in a free drive. In lessons, challenges and the exam you stay in the vehicle.', '車を降りたり買い物をしたりできるのは自由運転だけです。教習・チャレンジ・免許試験では降りられません。')}</p>
+        <p>{t('In a free drive, somebody offers you work now and then: take a passenger, a parcel or medicine across the map. Press ', '自由運転では、ときどき仕事の依頼が来ます。乗客・荷物・薬を届けましょう。受けるときは ')}<Keys k="J" />{t(' to accept, then follow the marker. Gentle, lawful driving earns a tip.', ' を押し、目印へ向かいます。ていねいで違反のない運転にはチップが出ます。')}</p>
       </Section>
 
       <Section id="petrol" title={t('Petrol and shops', '給油とお店')}>
@@ -213,7 +226,7 @@ export function DocsPage() {
           <li>{t('When fuel is running low, the game tells you and shows the way to the nearest petrol station. Every map has at least two; the big map (M) shows them in red.', '残りが少なくなるとお知らせが出て、いちばん近い給油所への目印が表示されます。どのマップにも2か所以上あり、大きな地図（M）に赤で表示されます。')}</li>
           <li>{t('Stop right beside a pump and press F to get out. Walk to the pump, press E and choose: ¥1,000, ¥2,000, ¥3,000 or a full tank. Prices differ from station to station. When it is finished, get back in with F.', '給油機のすぐ横に止まり、Fで降ります。給油機の前でEを押し、1,000円・2,000円・3,000円・満タンから選びます。値段は給油所ごとに違います。終わったらFで車に戻りましょう。')}</li>
           <li>{t('If the tank runs dry on the road, the drive is over. Your next drive starts with at least a quarter of a tank.', '道路で燃料がなくなると、ゲーム終了です。次の運転は、少なくとも4分の1入った状態で始まります。')}</li>
-          <li>{t('Convenience stores (konbini) are open: walk in, go to the till and press E. Vending machines work the same way. A snack or a drink keeps you fresh for a few minutes, and each clean kilometre then pays ¥750.', 'コンビニには歩いて入れます。レジの前でEを押すと買い物ができます。自動販売機も同じです。飲み物や軽食で数分間元気になり、その間は無違反1kmごとに750円もらえます。')}</li>
+          <li>{t('Convenience stores (konbini) are open: walk in, go to the till and press E. Vending machines work the same way. A snack or a drink keeps you fresh for a few minutes, and each minute of good driving then pays ¥15,000.', 'コンビニには歩いて入れます。レジの前でEを押すと買い物ができます。自動販売機も同じです。飲み物や軽食で数分間元気になり、その間は1分間の安全運転の報酬が15,000円になります。')}</li>
           <li>{t('From a phone booth you can ask for a job (¥10) or call the road service, which brings petrol to your vehicle (¥3,000).', '公衆電話では、仕事をたのんだり（10円）、ロードサービスに燃料を届けてもらったり（3,000円）できます。')}</li>
           <li>{t('No money, no shopping: drive well or take a job first.', 'お金がないと買えません。まずは安全運転や仕事でかせぎましょう。')}</li>
         </List>
@@ -258,7 +271,7 @@ export function DocsPage() {
           <li>{t('Stop before every level crossing, even when it is open. Look and listen, then go.', '開いていても、踏切の前では必ず一時停止。目と耳で確かめてから渡ります。')}</li>
           <li>{t('Go only when there is room for your car on the other side.', '向こう側に自分の車が入るすき間があるときだけ進みます。')}</li>
           <li>{t('Once the bell rings, do not enter.', '警報が鳴ったら、入ってはいけません。')}</li>
-          <li>{t('The barriers are solid. Slowly, they stop your car. Fast, they break, damage the car and cost you points, and the train is still coming.', '遮断棒は本物の障害物です。ゆっくりなら車は止まり、速いと棒が折れて車が傷つき、点数も引かれます。電車はそのまま来ます。')}</li>
+          <li>{t('The barriers are solid. Slowly, they stop your car. Fast, they break, damage the car and cost you money, and the train is still coming.', '遮断棒は本物の障害物です。ゆっくりなら車は止まり、速いと棒が折れて車が傷つき、お金も減ります。電車はそのまま来ます。')}</li>
           <li>{t('Trapped inside? Drive on through the barrier; it gives way.', '閉じ込められたら、遮断棒を車で押して出ます。')}</li>
           <li>{t('The train brakes if you stand on the track, but it needs a long way to stop. If it hits you, in the car or on foot, you do not survive: the screen goes black, tells you why, and the game starts again.', '線路上に車がいると電車はブレーキをかけますが、すぐには止まれません。ぶつかると、車でも徒歩でも助かりません。画面が真っ黒になり、原因が示され、最初からやり直しになります。')}</li>
         </List>
@@ -298,13 +311,13 @@ export function DocsPage() {
         <p>{t('There are no police on the driving-school map: mistakes there are for learning.', '教習所のマップに警察はいません。失敗して学ぶ場所です。')}</p>
       </Section>
 
-      <Section id="rules" title={t('Rules, points and fines', 'ルール・点数・反則金')}>
-        <p>{t('These are the points and fines the game gives. They follow the lists published by the Tokyo police (as of 1 April 2026) and, for bicycles, the ticket system that began on 1 April 2026.', 'ゲームで使う点数と反則金です。警視庁が公表している一覧（2026年4月1日現在）と、2026年4月1日に始まった自転車の青切符制度に基づいています。')}</p>
+      <Section id="rules" title={t('Rules and fines', 'ルールと反則金')}>
+        <p>{t('These are the fines the game takes from your money. They follow the lists published by the Tokyo police (as of 1 April 2026) and, for bicycles, the ticket system that began on 1 April 2026.', '所持金から引かれる反則金です。警視庁が公表している一覧（2026年4月1日現在）と、2026年4月1日に始まった自転車の青切符制度に基づいています。')}</p>
         <Table
-          head={[t('Violation', '違反'), t('Points', '点数'), t('Car', '普通車'), t('Motorcycle', '二輪車'), t('Scooter', '原付'), t('Bicycle', '自転車')]}
-          rows={[...RULES].sort((a, b) => at(a.code) - at(b.code)).filter((r) => r.code !== 'cycle_sidewalk').map((r) => [t(r.name, r.nameJa), r.points || '–', ...r.fines.map(yen)])}
+          head={[t('Violation', '違反'), t('Car', '普通車'), t('Motorcycle', '二輪車'), t('Scooter', '原付'), t('Bicycle', '自転車')]}
+          rows={[...RULES].sort((a, b) => at(a.code) - at(b.code)).filter((r) => r.code !== 'cycle_sidewalk').map((r) => [t(r.name, r.nameJa), ...r.fines.map(yen)])}
         />
-        <p className="text-[0.95rem] text-muted">{t('Bicycles get no licence points. Cycling too fast on the pavement costs ¥3,000. “–” means: no fixed fine for it.', '自転車に違反点数はありません。歩道を速く走ると3,000円です。「–」は、定額の反則金がないことを表します。')}</p>
+        <p className="text-[0.95rem] text-muted">{t('Cycling too fast on the pavement costs ¥3,000. “–” means: no fixed fine for it, because it goes to court. There the game takes a sum of its own: ¥500,000 for hurting somebody, ¥100,000 for 50 km/h or more over the limit, ¥80,000 for 30 km/h or more. Crossing on red on foot costs ¥5,000.', '自転車で歩道を速く走ると3,000円です。「–」は定額の反則金がなく、裁判になるものです。ゲームでは独自の金額を引きます：人身事故50万円、50km/h以上の速度超過10万円、30km/h以上8万円。歩行中の信号無視は5,000円です。')}</p>
         <Tip>{t('New since 1 September 2026: roads without a centre line and without a sign have a limit of 30 km/h.', '2026年9月1日から：中央線も標識もない道路の最高速度は、時速30キロになりました。')}</Tip>
         <p>{t('Sources: ', '出典：')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/tetsuzuki/hansoku.html">{t('Tokyo police, fines', '警視庁・反則金一覧')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/gyosei/seido/tensu.html">{t('points', '点数一覧')}</Out>{t(', ', '、')}<Out to="https://www.npa.go.jp/bureau/traffic/bicycle/portal/system.html">{t('National Police Agency, bicycles', '警察庁・自転車')}</Out>{t(', ', '、')}<Out to="https://www.keishicho.metro.tokyo.lg.jp/kotsu/doro/Residential_roads.html">{t('30 km/h roads', '生活道路の30キロ')}</Out>{t('.', '。')}</p>
       </Section>
@@ -320,7 +333,7 @@ export function DocsPage() {
         <Table
           head={[t('File in the folder “MICHI Data”', '「MICHI Data」フォルダーのファイル'), t('What it holds', '内容')]}
           rows={[
-            ['MICHI_…_name.csv', t('One line for each moment, in 126 columns: time, map, vehicle, weather; position, speed, speed limit, acceleration, pedals and steering; lane and distance to its centre; signal ahead; vehicle in front (distance, headway, time to collision); nearest vehicle and person; collisions, violations, points and fines; and on foot: speed, crossing, signal, button', '時点ごとに1行、126列。時刻・マップ・乗り物・天気、位置・速度・制限速度・加速度・ペダル・ハンドル、車線と中央からのずれ、前方の信号、前の車（距離・車間時間・衝突までの時間）、一番近い車と人、衝突・違反・点数・反則金、歩行中の速さ・横断・信号・ボタンなど')],
+            ['MICHI_…_name.csv', t('One line for each moment, in 126 columns: time, map, vehicle, weather; position, speed, speed limit, acceleration, pedals and steering; lane and distance to its centre; signal ahead; vehicle in front (distance, headway, time to collision); nearest vehicle and person; collisions, violations, money earned and fines; and on foot: speed, crossing, signal, button', '時点ごとに1行、126列。時刻・マップ・乗り物・天気、位置・速度・制限速度・加速度・ペダル・ハンドル、車線と中央からのずれ、前方の信号、前の車（距離・車間時間・衝突までの時間）、一番近い車と人、衝突・違反・獲得金額・反則金、歩行中の速さ・横断・信号・ボタンなど')],
             ['MICHI_…_name.pdf', t('A readable report: where, what and how long, a speed chart, the rules broken, and advice on driving better', '読みやすいレポート：場所・乗り物・時間、速度のグラフ、守れなかったルール、上達のためのアドバイス')],
             ['sessions.csv', t('One line for each saved drive, with sums and averages: ready to compare people', '保存した運転ごとに1行の合計と平均。人どうしの比較に使えます')],
             ['columns.txt', t('Explains every column. Put # in front of a name to leave that column out', 'すべての列の説明。名前の前に # を付けると、その列は出力されません')],

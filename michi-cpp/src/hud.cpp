@@ -5,6 +5,7 @@ using namespace ui;
 using sim::Say;
 static std::string I(double v) { return std::to_string((long)std::lround(v)); }
 static std::string yen(int v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return (ui::ja ? s + "円" : "¥" + s); }
+static std::string signedYen(int v) { return (v < 0 ? "−" : "+") + yen(std::abs(v)); }
 
 /** The whole map with everything on it, north at the top. The drive waits meanwhile. */
 void Game::menuAtlas() {
@@ -472,7 +473,9 @@ void Game::drawHud() {
     l->AddCircleFilled({30 * S, 10 * S}, 4.5f * S, rgb(RED, .65f + .35f * std::sin((float)uiClock * 3)), 20), text(body, 13.5f, 40, 2, rgb(WHITE, .9f), s, 0, 0, true);
   }
 
-  // Points and fines, or the lesson's score
+  // Your money, or the lesson and your money below it
+  const int gain = q.earned - q.fines - q.repairs;
+  const uint32_t gainC = gain < 0 ? rgb(0xff7a6e) : gain ? rgb(GREEN) : rgb(MUTED);
   {
     const sim::Lesson *L = q.set.lesson;
     panel(20, 20, L ? 262 : 292, 72, 14, .74f);
@@ -481,10 +484,8 @@ void Game::drawHud() {
       text(body, 14, 42, 28, rgb(GOLD), t(L->exam ? "EXAM" : L->test() ? "TEST" : L->challenge() ? "CHALLENGE" : "LESSON", L->exam ? "免許試験" : L->test() ? "検定" : L->challenge() ? "チャレンジ" : "教習"));
       std::string n = ui::t(L->title);
       float px = 21, tw = size(bold, px, n).x / S;
-      text(bold, tw > 160 ? px * 160 / tw : px, 42, 50, IM_COL32_WHITE, n);
-      int sc = q.course.score;
+      text(bold, tw > 230 && !L->exam ? px * 230 / tw : L->exam && tw > 160 ? px * 160 / tw : px, 42, 50, IM_COL32_WHITE, n);
       if (L->exam) text(heavy, 30, 268, 34, IM_COL32_WHITE, I(std::min<size_t>(q.course.step + 1, L->steps.size())) + " / " + I(L->steps.size()), 1); // the marks are secret until the end
-      else text(heavy, 38, 268, 28, sc >= 80 ? rgb(GREEN) : sc >= 60 ? rgb(GOLD) : rgb(0xff7a6e), I(sc), 1);
       if (!L->steps.empty()) {
         float pr = (float)q.course.step / L->steps.size();
         gradient(28, 88, std::max(2.f, 246 * pr), 4, GOLD, RED, 0);
@@ -492,26 +493,37 @@ void Game::drawHud() {
       if (L->challenge() && q.course.status == 0) text(bold, 20, 296, 30, IM_COL32_WHITE, I(q.course.elapsed) + " / " + I(L->par) + " s", 0, 0, true);
     } else {
       gradient(20, 20, 8, 72, TEAL, BLUE, 4);
-      icon(Ic::Licence, 52, 56, 30, q.points ? rgb(0xff7a6e) : rgb(TEAL)), icon(Ic::Yen, 158, 56, 28, q.fines ? rgb(0xff7a6e) : rgb(GOLD));
-      text(body, 14, 76, 28, rgb(MUTED), t("Points", "違反点数"));
-      text(heavy, 32, 76, 45, q.points ? rgb(0xff7a6e) : IM_COL32_WHITE, I(q.points));
-      text(body, 14, 180, 28, rgb(MUTED), t("Fines", "反則金"));
-      text(heavy, 32, 180, 45, q.fines ? rgb(0xff7a6e) : IM_COL32_WHITE, yen(q.fines));
+      icon(Ic::Yen, 50, 56, 30, rgb(GOLD));
+      text(body, 14, 76, 28, rgb(MUTED), t("Your money", "所持金"));
+      text(heavy, 30, 76, 46, set.money ? IM_COL32_WHITE : rgb(0xff7a6e), yen(set.money));
+      text(bold, 15, 300, 27, gainC, signedYen(gain), 1);
     }
   }
 
+  // Rewards, repairs
+  if (double age = uiClock - paid.at; age < 4.5) {
+    float k = (float)std::min({1.0, age * 5, (4.5 - age) * 2}), y = 238 - 30 * (float)std::min(1.0, age);
+    text(heavy, 44, w / 2, y, rgb(paid.yen < 0 ? 0xff7a6e : GOLD, k), signedYen(paid.yen), .5f, 0, true), text(bold, 21, w / 2, y + 50, rgb(WHITE, k), ui::t(paid.why), .5f, 0, true);
+  }
+  // The way to the next reward for a minute of good driving
+  auto minute = [&](float x) {
+    text(bold, 13.5f, x, 101, rgb(GOLD), "+" + yen(q.fresh > 0 ? sim::Drive::FRESH_MINUTE : sim::Drive::GOOD_MINUTE));
+    l->AddRectFilled({x * S, 122 * S}, {(x + 100) * S, 127 * S}, rgb(WHITE, .18f), 3 * S);
+    if (q.goodT > 1) l->AddRectFilled({x * S, 122 * S}, {(x + 100 * (float)std::min(1., q.goodT / 60)) * S, 127 * S}, rgb(GREEN), 3 * S);
+  };
+  if (q.set.lesson && !q.set.lesson->exam) {
+    panel(20, 98, 262, 36, 12, .74f);
+    icon(Ic::Yen, 40, 116, 20, rgb(GOLD));
+    text(heavy, 19, 56, 104, set.money ? IM_COL32_WHITE : rgb(0xff7a6e), yen(set.money));
+    minute(172);
+  }
   // Money and work
   if (!q.set.lesson) {
     static const Say RANK[6] = {{"見習い", "Beginner"}, {"新人ドライバー", "New driver"}, {"街のドライバー", "Town driver"}, {"信頼のドライバー", "Trusted driver"}, {"ベテラン", "Veteran"}, {"ゴールド免許", "Gold licence"}};
     panel(20, 98, 292, 36, 12, .74f);
-    icon(Ic::Yen, 40, 116, 20, rgb(GOLD));
-    text(heavy, 21, 58, 103, IM_COL32_WHITE, yen(set.money));
+    icon(Ic::Check, 40, 116, 18, rgb(GREEN));
+    minute(58);
     text(bold, 15, 298, 107, rgb(0x9fe8dc), ui::t(RANK[rankOf(set.jobs)]), 1);
-    double age = uiClock - paid.at;
-    if (age < 4.5) {
-      float k = (float)std::min({1.0, age * 5, (4.5 - age) * 2}), y = 238 - 30 * (float)std::min(1.0, age);
-      text(heavy, 44, w / 2, y, rgb(GOLD, k), "+" + yen(paid.yen), .5f, 0, true), text(bold, 21, w / 2, y + 50, rgb(WHITE, k), ui::t(paid.why), .5f, 0, true);
-    }
     if (q.needsFuel()) { // the tank
       const float full = (float)std::clamp(q.fuel / q.tank, 0., 1.);
       const bool low = q.lowFuel(), blink = low && std::fmod(uiClock, 1.) < .5;
@@ -690,8 +702,7 @@ void Game::drawHud() {
     icon(Ic::Warn, x + 374, y + 24, 25, rgb(GOLD, out));
     text(heavy, 24, x + 22, y + 8, rgb(WHITE, out), ui::t(s.p.name));
     text(body, 16, x + 22, y + 40, rgb(0xffd7d2, out), why, 0, 360);
-    std::string f = s.p.fine < 0 ? t("criminal offence", "刑事処分") : s.p.fine ? yen(s.p.fine) : "";
-    text(bold, 18, x + 22, y + bh - 30, rgb(GOLD, out), s.p.code == "walk_on_red" ? t("Walkers obey the signals too", "歩行者も信号を守ろう") : I(s.p.points) + t(s.p.points == 1 ? " point" : " points", "点") + (f.empty() ? "" : "  ·  " + f));
+    text(bold, 19, x + 22, y + bh - 31, rgb(GOLD, out), "−" + yen(s.p.cost) + (s.p.fine < 0 ? t("  ·  criminal offence", "・刑事処分") : ""));
     y += bh + 10;
   }
   float by = h - 60;

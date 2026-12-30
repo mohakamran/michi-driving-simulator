@@ -50,7 +50,7 @@ static std::string settingsFile() {
 }
 template <class F> static void eachSetting(Settings &s, F f) {
   f("vehicle", s.vehicle), f("colour", s.colour), f("lhd", s.lhd), f("manual", s.manual), f("time", s.time), f("weather", s.weather), f("sky", s.change), f("traffic", s.traffic), f("people", s.people);
-  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("back", s.back), f("keys", s.keys), f("money", s.money), f("fuelUse", s.fuelUse), f("jobs", s.jobs), f("sprays", s.sprays), f("research", s.research), f("rate", s.rate), f("same", s.same);
+  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("back", s.back), f("keys", s.keys), f("money", s.money), f("purse", s.purse), f("fuelUse", s.fuelUse), f("jobs", s.jobs), f("sprays", s.sprays), f("research", s.research), f("rate", s.rate), f("same", s.same);
   for (int i = 0; i < 20; i++) f(("fuel" + std::to_string(i)).c_str(), s.fuel[i]);
 }
 template <class F> static void eachReal(Settings &s, F f) { f("intensity", s.intensity), f("darkness", s.darkness), f("volume", s.volume), f("voice", s.voice), f("mirrorYaw", s.mirrorYaw), f("mirrorPitch", s.mirrorPitch), f("wide", s.wide), f("music", s.music); }
@@ -63,6 +63,7 @@ void Settings::load() {
     if (k == "done") done.push_back(v);
     if (k == "asked") asked.push_back(atoi(v.c_str()));
   }
+  if (!purse) money += START_MONEY, purse = 1; // everybody begins with two million yen, once
   auto fix = [](int &x, int lo, int hi) { x = std::max(lo, std::min(hi, x)); };
   fix(time, 0, 4), fix(weather, 0, 5), fix(change, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(fuelUse, 0, 1), fix(research, 0, 1), fix(rate, 0, 4), fix(same, 0, 1), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 4);
 }
@@ -162,7 +163,7 @@ void Game::applyEnv(int time, int weather, bool soft) {
   world.setEnv(e);
 }
 // Paints you buy with the money you earn
-const Spray SPRAY[SPRAYS] = {{{"アイスブルー", "Ice blue"}, 0x9fd4ee, 4000}, {{"抹茶", "Matcha green"}, 0x7f9a4e, 5000}, {{"夕焼けオレンジ", "Sunset orange"}, 0xff6a2b, 7000}, {{"桜ピンク", "Sakura pink"}, 0xf59bbb, 8000}, {{"夜桜バイオレット", "Midnight violet"}, 0x42307f, 10000}, {{"シャンパンゴールド", "Champagne gold"}, 0xc9a24a, 15000}};
+const Spray SPRAY[SPRAYS] = {{{"アイスブルー", "Ice blue"}, 0x9fd4ee, 80000}, {{"抹茶", "Matcha green"}, 0x7f9a4e, 100000}, {{"夕焼けオレンジ", "Sunset orange"}, 0xff6a2b, 140000}, {{"桜ピンク", "Sakura pink"}, 0xf59bbb, 160000}, {{"夜桜バイオレット", "Midnight violet"}, 0x42307f, 200000}, {{"シャンパンゴールド", "Champagne gold"}, 0xc9a24a, 300000}};
 int Game::rankOf(int j) { return j >= 60 ? 5 : j >= 30 ? 4 : j >= 15 ? 3 : j >= 6 ? 2 : j >= 1 ? 1 : 0; }
 std::vector<std::pair<std::string, uint32_t>> Game::paints(int v) const {
   std::vector<std::pair<std::string, uint32_t>> o;
@@ -179,6 +180,11 @@ void Game::showVehicle(bool inLesson) {
   if (id != shownVehicle || set.lhd != shownLhd || inLesson != shownLesson) mine.load(id, c, set.lhd, inLesson), shownVehicle = id, shownLhd = set.lhd, shownLesson = inLesson;
   else if (set.colour != shownColour) mine.setPaint(c);
   shownColour = set.colour;
+}
+void Game::takeMoney(int yen) {
+  const bool some = set.money > 0;
+  set.money = std::max(0, set.money - yen), set.save();
+  if (some && !set.money) toast({"お金がなくなりました。安全運転でかせぎましょう", "Your money is gone. Drive carefully to earn some"}, 3);
 }
 void Game::makeDrive(int l, bool background) {
   lesson = l;
@@ -214,11 +220,18 @@ void Game::makeDrive(int l, bool background) {
     if (k == sim::SayKind::Warning) sound.click(4);
     if (set.voice > 0.01f) sound.say(ui::t(x), ui::ja, k == sim::SayKind::Instruction || k == sim::SayKind::Warning);
   };
-  n->onPenalty = [this, exam](const sim::Penalty &p) { if (exam) return; if (tells() & 2) slips.push_back({p, uiClock}); if (tells() & 1) sound.click(3); if (!d->set.lesson && p.fine > 0) set.money = std::max(0, set.money - p.fine); };
+  n->onPenalty = [this, exam](const sim::Penalty &p) { if (exam) return; if (tells() & 2) slips.push_back({p, uiClock}); if (tells() & 1) sound.click(3); paid.at = -99, takeMoney(p.cost); };
   n->onOffer = [] { sound.click(7); };
-  n->onPay = [this](int yen, const Say &why, bool work) { set.money += yen, paidTotal += yen, paid = {yen, why, uiClock}, sound.click(6); if (work) set.jobs++; set.save(); };
+  n->onPay = [this](int yen, const Say &why, bool work) {
+    paid = {yen, why, uiClock};
+    if (yen < 0) return takeMoney(-yen);
+    set.money = std::min(99999999, set.money + yen), sound.click(6);
+    if (work) set.jobs++;
+    set.save();
+  };
+  n->paying = !background && !exam;
   n->jobs = !background && l < 0;
-  paidTotal = 0, paid.at = -99;
+  paid.at = -99;
   n->onEvent = [this](const std::string &e) {
     if (e == "collision" || e == "barrier_pushed") sound.impact((float)d->hitSpeed);
     if (e == "kerb" || e == "cone") sound.kerb((float)d->kerbHit);

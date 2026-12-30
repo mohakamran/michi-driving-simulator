@@ -82,6 +82,7 @@ std::vector<Question> questions(const Map &m, const std::vector<Lesson> &all, co
 
 // ── Judging ────────────────────────────────────────────────────────────────
 void Course::begin(const Lesson &l, const Map &m) { def = &l, map = &m; }
+static const Say MISTAKES{"ミスが多すぎました", "Too many mistakes"};
 void Course::speak(const Say &s, SayKind k) {
   lastKind = k;
   if (say) say(s, k);
@@ -110,7 +111,7 @@ void Course::penalise(double t, int pts, Say why, const std::string &key, bool a
   if (!def->challenge() && times == 2) again = {"これで2回目です。次は気をつけましょう。", " That is the second time, so please watch it."};
   if (!def->challenge() && times > 2) again = {"何度も続いているので、この教習はもう一度練習しましょう。", " This keeps happening, so we will practise this lesson once more."};
   Say how = teach && !def->test() && !def->challenge() && times <= 2 ? teaching(key, limitNow).how : Say{};
-  if (aloud) speak({why.ja + (def->challenge() ? "（" + I(pts) + "点減点）。" : "。" + how.ja + again.ja), why.en + (def->challenge() ? " (minus " + I(pts) + ")" : "") + "." + (how.en.empty() ? "" : " " + how.en) + again.en}, SayKind::Warning);
+  if (aloud) speak({why.ja + "。" + how.ja + again.ja, why.en + "." + (how.en.empty() ? "" : " " + how.en) + again.en}, SayKind::Warning);
   if (def->pass >= 100) fail(t, {why.ja + "（ノーミス失敗）", why.en + " (no-mistake run over)"});
 }
 void Course::event(const Event &e, double t) {
@@ -397,14 +398,14 @@ void Course::next(double t) {
     return;
   }
   std::string n = I(score);
-  if (status == 2) failReason = {"得点 " + n + " 点（合格は " + I(def->pass) + " 点以上）", "Score " + n + " below " + I(def->pass)};
+  if (status == 2) failReason = def->exam ? Say{"得点 " + n + " 点（合格は " + I(def->pass) + " 点以上）", "Score " + n + " below " + I(def->pass)} : MISTAKES;
   if (status == 1 && def->challenge()) {
     rank = score >= 100 && elapsed <= def->par ? 'S' : score >= 90 && elapsed <= def->par * 1.3 ? 'A' : score >= 80 ? 'B' : 'C';
-    speak({std::string("ゴール！ ランク") + rank + "です（" + fmt("%.1f", elapsed) + "秒、" + n + "点）。", std::string("Finish! Rank ") + rank + " (" + fmt("%.1f", elapsed) + " s, " + n + " points)."}, SayKind::Result);
+    speak({std::string("ゴール！ ランク") + rank + "です（" + fmt("%.1f", elapsed) + "秒）。", std::string("Finish! Rank ") + rank + " (" + fmt("%.1f", elapsed) + " s)."}, SayKind::Result);
   } else if (def->exam) speak({"お疲れさまでした。技能試験は終わりです。次は学科試験です。", "Thank you, that was the driving part. Now for the theory questions."}, SayKind::Result);
   else if (status == 1 && !points) speak({"お疲れさまでした。安全な運転でした。合格です。", "Well done. You drove safely, and you have passed."}, SayKind::Result);
-  else if (status == 1) speak({"お疲れさまでした。合格です（" + n + "点）。", "Well done, you have passed (" + n + " points)."}, SayKind::Result);
-  else speak({"お疲れさまでした。今回は不合格です（" + n + "点）。", "Not a pass this time (" + n + " points)."}, SayKind::Result);
+  else if (status == 1) speak({"お疲れさまでした。合格です。", "Well done, you have passed."}, SayKind::Result);
+  else speak({"お疲れさまでした。ミスが多く、今回は不合格です。", "Not a pass this time: there were too many mistakes."}, SayKind::Result);
 }
 void Course::applyQuiz(int wrong, int total) {
   if (status != 1 || !wrong) return;
@@ -414,7 +415,7 @@ void Course::applyQuiz(int wrong, int total) {
   if (!poor && (!test || score >= def->pass)) return;
   status = 2;
   failReason = poor ? Say{"学科：" + I(total) + "問中" + I(total - wrong) + "問正解（" + (test ? "90%以上" : "半分以上の正解") + "で合格）", "Only " + I(total - wrong) + " of " + I(total) + " questions right (" + (test ? "90%" : "more than half") + " needed)"}
-                    : Say{"得点 " + I(score) + " 点（合格は " + I(def->pass) + " 点以上）", "Score " + I(score) + " below " + I(def->pass)};
+                    : MISTAKES;
 }
 
 // ── Getting ready to drive ─────────────────────────────────────────────────

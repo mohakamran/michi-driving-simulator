@@ -148,8 +148,8 @@ export function FeaturesPage() {
       <Feature id="rules" title={t('Japanese rules for each kind of vehicle', '乗り物ごとの日本の交通ルール')}>
         <p>
           {t(
-            'The same mistake is treated differently depending on what you ride, as in Japan. Cars and motorbikes get demerit points and fines (lower for motorbikes and mopeds); bicycle riders aged 16+ get a “blue ticket” fine with no points (system in force since 1 April 2026).',
-            '日本と同じく、同じ違反でも乗り物によって扱いが変わります。車・バイクは違反点数と反則金（バイク・原付は少し安い）。16歳以上の自転車は点数なしの「青切符」（2026年4月1日から）。',
+            'The same mistake is treated differently depending on what you ride, as in Japan. Cars and motorbikes pay fines (lower for motorbikes and mopeds); bicycle riders aged 16+ get a “blue ticket” fine (system in force since 1 April 2026).',
+            '日本と同じく、同じ違反でも乗り物によって扱いが変わります。車・バイクは反則金（バイク・原付は少し安い）。16歳以上の自転車は「青切符」（2026年4月1日から）。',
           )}
         </p>
         <div className="overflow-x-auto">
@@ -165,21 +165,21 @@ export function FeaturesPage() {
             <tbody>
               <tr>
                 <Td>{t('Riding on the pavement', '歩道を走る')}</Td>
-                <Td>{t('Violation: 2 pts, ¥9,000', '違反：2点・9,000円')}</Td>
+                <Td>{t('Violation: ¥9,000', '違反：9,000円')}</Td>
                 <Td>{t('Violation: ¥7,000 / ¥6,000', '違反：7,000円／6,000円')}</Td>
                 <Td>{t('Allowed slowly, pedestrians first. Over ~10 km/h: ¥3,000', '徐行・歩行者優先なら可。約10 km/h超：3,000円')}</Td>
               </tr>
               <tr>
                 <Td>{t('Red light', '信号無視')}</Td>
-                <Td>¥9,000 · 2 pts</Td>
-                <Td>¥7,000 / ¥6,000 · 2 pts</Td>
-                <Td>{t('¥6,000, no points', '6,000円・点数なし')}</Td>
+                <Td>¥9,000</Td>
+                <Td>¥7,000 / ¥6,000</Td>
+                <Td>{t('¥6,000', '6,000円')}</Td>
               </tr>
               <tr>
                 <Td>{t('Not stopping at 止まれ', '一時不停止')}</Td>
-                <Td>¥7,000 · 2 pts</Td>
-                <Td>¥6,000 / ¥5,000 · 2 pts</Td>
-                <Td>{t('¥5,000, no points', '5,000円・点数なし')}</Td>
+                <Td>¥7,000</Td>
+                <Td>¥6,000 / ¥5,000</Td>
+                <Td>{t('¥5,000', '5,000円')}</Td>
               </tr>
               <tr>
                 <Td>{t('Speed limit', '最高速度')}</Td>
@@ -349,7 +349,7 @@ export function FeaturesPage() {
 
       <Feature id="police" title={t('Fines and police', '反則金と警察')}>
         <p>
-          {t('Ordinary violations give fines and points, as in Japan. The amounts are those the Japanese police publish. In the town, the countryside and the city, the police chase you if you kill or badly hurt somebody. When you are arrested, the game is over. There are no police on the driving-school map.', '通常の違反は日本と同じく反則金と点数。金額は警察の公表どおり。町・田舎・大都市では、人をはねて死なせたり大けがをさせたりすると、パトカーが追ってきます。逮捕されるとゲームオーバー。教習所のマップに警察はいません。')}
+          {t('Every rule you break takes money, as in Japan. The amounts are those the Japanese police publish. In the town, the countryside and the city, the police chase you if you kill or badly hurt somebody. When you are arrested, the game is over. There are no police on the driving-school map.', '違反をすると、日本と同じように反則金がかかります。金額は警察の公表どおり。町・田舎・大都市では、人をはねて死なせたり大けがをさせたりすると、パトカーが追ってきます。逮捕されるとゲームオーバー。教習所のマップに警察はいません。')}
         </p>
       </Feature>
 
@@ -384,8 +384,8 @@ export function FeaturesPage() {
       <Feature id="petrol" title={t('Petrol, konbini and money', '給油・コンビニ・お金')} img="/img/game/konbini.jpg" alt={t('A convenience store with an open door', '入口の開いたコンビニ')}>
         <p>
           {t(
-            'Careful driving and jobs earn yen. Cars and motorbikes need petrol: stop beside a pump, get out and choose how much to pay. Walk into a convenience store, use vending machines, or call for help from a phone booth. All of it is on every map, the driving school included.',
-            '安全運転と仕事でお金がたまります。車とバイクは給油が必要です。給油機の横に止まり、降りて金額を選びましょう。コンビニに歩いて入ったり、自動販売機を使ったり、公衆電話で助けを呼んだりもできます。教習所を含むすべてのマップにあります。',
+            'You begin with ¥2,000,000. A good stop or giving way pays ¥5,000, a minute without a mistake ¥10,000, and jobs pay too. Broken rules and repairs cost money. Cars and motorbikes need petrol: stop beside a pump, get out and choose how much to pay. Walk into a convenience store, use vending machines, or call for help from a phone booth. All of it is on every map, in free driving.',
+            '200万円から始まります。正しい一時停止や歩行者への譲りで5,000円、ミスのない1分間で10,000円、仕事でも増えます。違反と修理代で減ります。車とバイクは給油が必要です。給油機の横に止まり、降りて金額を選びましょう。コンビニに歩いて入ったり、自動販売機を使ったり、公衆電話で助けを呼んだりもできます。自由運転なら、すべてのマップで使えます。',
           )}
         </p>
       </Feature>
@@ -443,7 +443,7 @@ export function FeaturesPage() {
                   [t('Runs on', '動作環境'), t('A Windows or Mac computer, without internet', 'Windows・Macのパソコン（オフライン可）'), t('Windows or Linux; about 20 GB of disk (225 GB for the Unreal Engine 5 version), strong graphics card recommended', 'Windows／Linux。約20 GBの空き容量（Unreal Engine 5版は225 GB）、高性能GPUを推奨')],
                   [t('Engine', 'エンジン'), t('C++ with Google Filament (starts in seconds)', 'C++ と Google Filament（数秒で起動）'), t('Unreal Engine (photo-realistic graphics)', 'Unreal Engine（写実的なグラフィック）')],
                   [t('Traffic side and roads', '通行区分と道路'), t('Left-hand traffic, Japanese signs, markings, 止まれ, 路側帯, push-button crossings, 踏切, kerbs and pavements', '左側通行、日本の標識・標示、止まれ、路側帯、押しボタン信号、踏切、縁石と歩道'), t('Built-in towns drive on the right; Japanese roads would have to be built', '標準の街は右側通行。日本の道路は自作が必要')],
-                  [t('Traffic law', '交通法規'), t('Japanese rules built in: demerit points and fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の違反点数と反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
+                  [t('Traffic law', '交通法規'), t('Japanese rules built in: real fines per vehicle class (car, motorbike, 原付, bicycle blue ticket), police after a serious accident', '日本のルールを内蔵：車種別の反則金（車・バイク・原付・自転車の青切符）、重大事故での警察の出動'), t('No national traffic-law system; the CARLA Leaderboard scores infractions of autonomous agents', '国の交通法規の仕組みはなし。CARLA Leaderboard は自動運転エージェントの違反を採点')],
                   [t('Player vehicles', '操作できる乗り物'), t('RHD cars (kei to SUV, AT/MT), 原付, 250 cc, 1000 cc sports, 1300 cc cruiser, city bicycle, electric-assist bicycle', '右ハンドル車（軽〜SUV、AT/MT）、原付、250cc、1000ccスポーツ、1300ccクルーザー、ママチャリ、電動アシスト自転車'), t('Many cars, plus motorbikes and bicycles as vehicle blueprints, in right-hand traffic', '多数の車、バイク・自転車もブループリントとして用意（右側通行）')],
                   [t('Cyclist behaviour', '自転車の行動'), t('AI cyclists ride in the lane, on the 路側帯 strip or slowly on the pavement, yield to walkers, avoid right turns', 'AI自転車が車線・路側帯・歩道（徐行）を走り、歩行者に譲り、右折を避ける'), t('Cyclists are driven like other vehicles in the lanes', '自転車は他の車両と同じく車線を走行')],
                   [t('Pedestrians', '歩行者'), t('Children, teens, adults, elderly; men and women; each with patience, red-light risk, gap choice, reaction time, phone use, children who dash out', '子ども・10代・大人・高齢者、男女。それぞれ我慢強さ・赤信号リスク・車間の選び方・反応時間・スマホ・子どもの飛び出しを持ち、すべて記録'), t('Many walker models, including children; behaviour comes from a generic AI controller and a global crossing factor — personal traits must be scripted', '子どもを含む多様な歩行者モデル。行動は汎用AIコントローラーと全体の横断係数で決まり、個人の特性はスクリプトで作る必要あり')],

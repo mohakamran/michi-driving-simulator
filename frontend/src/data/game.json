@@ -432,8 +432,8 @@
    "title": "Provisional licence test (修了検定)",
    "titleJa": "修了検定（仮免許）",
    "stage": "検定",
-   "summary": "Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. 100 points, pass at 70.",
-   "summaryJa": "全コース：坂道発進、踏切、一時停止、S字、クランク、方向変換。100点から減点、70点以上で合格。"
+   "summary": "Full course: hill start, level crossing, stop signs, S-curve, crank and reverse parking. A few small mistakes are allowed.",
+   "summaryJa": "全コース：坂道発進、踏切、一時停止、S字、クランク、方向変換。小さなミスは少しだけ許されます。"
   },
   {
    "id": "road-1",
@@ -513,7 +513,7 @@
    "titleJa": "卒業検定（路上）",
    "stage": "検定",
    "summary": "The final test, on public roads: signals, a school zone, stop signs, turns and pulling over where you are told. Pass at 70.",
-   "summaryJa": "最後の試験は路上です。信号、通学路、一時停止、右左折、指示された場所への停車。70点以上で合格。"
+   "summaryJa": "最後の試験は路上です。信号、通学路、一時停止、右左折、指示された場所への停車。"
   },
   {
    "id": "ch-crank",
@@ -528,8 +528,8 @@
    "title": "S-curve: no mistakes",
    "titleJa": "S字 ノーミス",
    "stage": "チャレンジ",
-   "summary": "One deduction and it is over: the S-curve with a perfect score.",
-   "summaryJa": "減点1つで不合格。満点でS字を通過。"
+   "summary": "One mistake and it is over: a perfect S-curve.",
+   "summaryJa": "ミス1つで不合格。完璧にS字を通過。"
   },
   {
    "id": "ch-slalom",
@@ -569,7 +569,7 @@
    "titleJa": "停止位置ピタリ",
    "stage": "チャレンジ",
    "summary": "Stop with the front of the car within 1 m of each line. Pass at 90.",
-   "summaryJa": "停止線から1m以内にピタリと止める。90点以上で合格。"
+   "summaryJa": "停止線から1m以内にピタリと止める。"
   },
   {
    "id": "ch-night",
@@ -592,8 +592,8 @@
    "title": "Lv 1 · Nose in",
    "titleJa": "Lv1 前進で車庫入れ",
    "stage": "チャレンジ",
-   "summary": "Drive forwards into garage 2 and stop straight, fully inside the lines. Touching a pole costs points.",
-   "summaryJa": "前進で車庫2に入り、線の内側にまっすぐ止める。ポールに触れると減点。"
+   "summary": "Drive forwards into garage 2 and stop straight, fully inside the lines. Touching a pole counts as a mistake.",
+   "summaryJa": "前進で車庫2に入り、線の内側にまっすぐ止める。ポールに触れるとミスになります。"
   },
   {
    "id": "pk-2-reverse-garage",
@@ -609,7 +609,7 @@
    "titleJa": "Lv3 縦列駐車",
    "stage": "チャレンジ",
    "summary": "Pull up past bay 1, then reverse in between the poles. Pass at 80.",
-   "summaryJa": "縦列駐車枠1を通り過ぎてから、ポールの間にバックで入れる。80点以上で合格。"
+   "summaryJa": "縦列駐車枠1を通り過ぎてから、ポールの間にバックで入れる。"
   },
   {
    "id": "pk-4-flawless-garage",
@@ -633,7 +633,7 @@
    "titleJa": "Lv6 縦列から車庫入れ",
    "stage": "チャレンジ",
    "summary": "Parallel park in bay 1, pull out, loop round and reverse into garage 1 — both against the clock. Pass at 90.",
-   "summaryJa": "縦列駐車枠1に入れたら出て、回り込んで車庫1にバックで入れる。タイム勝負。90点以上で合格。"
+   "summaryJa": "縦列駐車枠1に入れたら出て、回り込んで車庫1にバックで入れる。タイム勝負。"
   },
   {
    "id": "go-school-round",

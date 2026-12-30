@@ -274,15 +274,28 @@ static void services(Map &m, const char *name) {
     b->car.odometer += 9000, k->car.odometer += 100, b->step(), k->step();
     CHECK(!b->needsFuel() && b->fuel > 0 && !b->ended() && k->needsFuel() && k->tank == 5, "%s: bicycle needs %d left %.2f ended %d, scooter needs %d tank %.1f", name, b->needsFuel(), b->fuel, b->ended(), k->needsFuel(), k->tank);
   }
-  { // money for each clean kilometre, more while fresh
+  { // money for each minute of good driving, more while fresh, nothing after a mistake; damage is paid for
     auto d = fresh("compact-rhd", 1);
     int yen = 0;
-    d->jobs = true;
-    d->onPay = [&](int y, const Say &, bool work) { yen += work ? 0 : y; };
-    d->car.vx = 8, d->car.odometer += 1001, hold(*d, .1);
+    d->paying = true;
+    d->onPay = [&](int y, const Say &, bool) { yen += y; };
+    auto minute = [&](double secs) { const int had = yen; const Pose at = {d->car.pos.x, d->car.pos.z, d->car.yaw}; for (int i = 0; i < 120 * secs; i++) d->car.pos = at.p(), d->car.yaw = at.yaw, d->car.vx = 8, d->damage = d->damage, d->step(); return yen - had; };
+    d->goodT = 0;
+    d->emit(Event("cone"));
+    CHECK(d->goodT == 0, "%s: a mistake starts the minute again", name);
+    d->goodT = 59.9, d->car.odometer += 400, minute(.5);
     const int plain = yen;
-    d->eat(1), d->car.odometer += 1001, hold(*d, .1);
-    printf("%s: %d yen for a kilometre, %d while fresh; petrol for it costs %.0f\n", name, plain, yen - plain, d->tank / 20 * 170);
+    d->eat(1), d->goodT = 59.9, d->car.odometer += 400, minute(.5);
+    const int awake = yen - plain;
+    CHECK(plain == Drive::GOOD_MINUTE && awake == Drive::FRESH_MINUTE, "%s: %d yen for a good minute, %d while fresh", name, plain, awake);
+    yen = 0, d->emit(Event("stop_sign_compliance")), d->emit(Event("stop_sign_compliance"));
+    CHECK(yen == Drive::GOOD_ACT, "%s: one stop paid %d", name, yen);
+    yen = 0, d->fines = 0, d->emit(Event("red_light_violation").num("kmh", 30));
+    CHECK(d->fines == 9000 && d->penalties.back().cost == 9000, "%s: red light costs %d", name, d->fines);
+    yen = 0, d->damage += 20, d->car.vx = 0, d->step();
+    CHECK(yen == -60000 && d->repairs == 60000, "%s: repairs %d", name, yen);
+    d->paying = false, yen = 0, d->emit(Event("railroad_stop_compliance"));
+    CHECK(!yen, "%s: the exam and the menu pay nothing", name);
   }
 }
 
@@ -554,7 +567,9 @@ static void arrows(Map &m, const char *name) {
     if (!a.signal || !m.signals[a.ix].allArrows) continue;
     const Signal &s = m.signals[a.ix];
     for (int turn : {0, 1, 2})
-      for (int ways : {3, 4}) {
+      for (int ways : {3, 4, 13, 14}) { // 10 more: with eight seconds of waiting inside the junction
+        const bool waits = ways > 10;
+        ways %= 10;
         const PathEl *in = nullptr, *mid = nullptr;
         for (auto &l : m.lanes)
           if (l.lane && l.approach >= 0 && &m.approaches[(size_t)l.approach] == &a)
@@ -577,9 +592,13 @@ static void arrows(Map &m, const char *name) {
         for (double q = in->stopS - 10; q < in->length; q += 2) bot.way.push_back(in->at(q).p());
         for (double q = 0; q < mid->length; q += 2) bot.way.push_back(mid->at(q).p());
         for (double q = 0; q < 30; q += 2) bot.way.push_back(m.lanes[(size_t)mid->next[0]].at(q).p());
-        for (int i = 0; i < 120 * 14 && dist(d.car.pos, bot.way.back()) > 12; i++) bot.tick(); // not as far as the next signals
+        int stand = waits ? 120 * 8 : 0;
+        for (int i = 0; i < 120 * (waits ? 26 : 14) && dist(d.car.pos, bot.way.back()) > 12; i++) { // not as far as the next signals
+          if (stand && dot(d.front() - a.line, a.dir) > 1.5) stand--, d.car.vx = d.car.vy = 0, d.keys = {}, d.step();
+          else bot.tick();
+        }
         bool may = ways & (1 << turn);
-        CHECK((red == 0) == may && red <= 1, "%s: %s turn %d with arrows %d: %d red-light penalties", name, a.id.c_str(), turn, ways, red);
+        CHECK((red == 0) == may && red <= 1, "%s: %s turn %d with arrows %d%s: %d red-light penalties", name, a.id.c_str(), turn, ways, waits ? ", waiting inside" : "", red);
         k++;
       }
   }
@@ -696,7 +715,7 @@ static void trains(Map &m, const char *name) {
     put(k == 2 ? 0 : 22);
     q.analogOn = true, q.analog.handbrake = true;
     int closedFine = 0, stopFine = 0, onTrack = 0;
-    q.onPenalty = [&](const Penalty &p) { if (getenv("DBG")) printf("   %d %s\n", k, p.code.c_str()); closedFine += p.code == "railroad_closed" && p.fine == 12000 && p.points == 2, stopFine += p.code == "railroad_stop", onTrack += p.code == "junction_blocking"; };
+    q.onPenalty = [&](const Penalty &p) { if (getenv("DBG")) printf("   %d %s\n", k, p.code.c_str()); closedFine += p.code == "railroad_closed" && p.fine == 12000 && p.cost == 12000, stopFine += p.code == "railroad_stop", onTrack += p.code == "junction_blocking"; };
     int n = 0;
     while (n++ < 120 * 300 && !(c.closed && c.since > (k > 2 ? 14.3 + k : 3))) q.step(), k == 2 ? void() : (q.car.vx = 0, void());
     if (k == 1 || k > 2) q.analog.handbrake = false, q.analog.throttle = 1;
@@ -871,6 +890,18 @@ static void exams(Map &m, const char *name) {
   Rng r{77};
   CHECK(theory().size() >= 100, "only %zu theory questions", theory().size());
   int n = 0, passed = 0;
+  for (auto l : loadLessons(m)) { // nobody gets out or buys anything in a lesson, a challenge or an exam
+    if ((l.map.empty() ? "jp-school-01" : l.map) != m.j["map"]["id"].str() || (l.tour && !planTour(m, l, r, 1.7))) continue;
+    Setup s;
+    s.lesson = &l, s.traffic = s.people = 0;
+    Drive d;
+    d.init(m, s);
+    Say why;
+    CHECK(!d.getOut(why) && !why.en.empty(), "%s: you can get out", l.id.c_str());
+    if (m.services.empty()) continue;
+    d.walking = true, d.walker.pos = m.services[0].p;
+    CHECK(!d.service(), "%s: you can buy something", l.id.c_str());
+  }
   for (auto &l0 : loadLessons(m)) {
     if (!l0.tour || (l0.map.empty() ? "jp-school-01" : l0.map) != m.j["map"]["id"].str()) continue;
     n++;
@@ -1127,7 +1158,7 @@ static void street(Map &m) {
     // a parked car that somebody touches is not your accident
     d->set.time = 4;
     for (int i = 0; i < 120 * 20; i++) d->step();
-    CHECK(d->points == 0 && d->collisions == 0, "points on foot");
+    CHECK(d->fines == pen * 5000 && d->collisions == 0, "money lost on foot: %d for %d", d->fines, pen);
   }
   { // a job, from the offer to the money
     auto d = fresh(0);
@@ -1135,13 +1166,13 @@ static void street(Map &m) {
     int money = 0;
     d->onPay = [&](int y, const Say &, bool) { money += y; };
     for (int i = 0; i < 120 * 30 && d->job.stage == Job::None; i++) d->step();
-    CHECK(d->job.stage == Job::Offer && d->job.pay > 500, "a job is offered");
+    CHECK(d->job.stage == Job::Offer && d->job.pay > 5000, "a job is offered");
     CHECK(d->jobKey(), "take it");
     for (int leg = 0; leg < 2; leg++) {
       d->car.pos = d->job.target(), d->car.vx = 0;
       for (int i = 0; i < 160; i++) d->step();
     }
-    CHECK(money > 800 && d->job.stage == Job::None && d->jobsDone == 1, "paid %d yen", money);
+    CHECK(money > 8000 && d->job.stage == Job::None && d->jobsDone == 1, "paid %d yen", money);
   }
 }
 /** The driving school, its course and all lessons there. */

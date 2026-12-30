@@ -13,7 +13,7 @@ It has no graphics, sound or system code, so it can be tested alone. `Drive::ste
 2. other vehicles (`traffic.cpp`) and people (`people.cpp`)
 3. the player's controls and vehicle (`vehicle.cpp`), slopes and kerbs
 4. collisions, by outline and by height, so that a bridge does not touch the road below
-5. rules: what was broken, once per occasion, with points and fine (`drive.cpp`); the police (`police.cpp`)
+5. rules: what was broken, once per occasion, with its fine; and the money for good driving (`drive.cpp`); the police (`police.cpp`)
 6. lessons and the instructor (`lessons.cpp`, `coach.cpp`)
 
 The same seed gives the same drive.

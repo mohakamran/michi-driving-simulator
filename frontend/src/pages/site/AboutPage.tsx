@@ -71,8 +71,8 @@ export function AboutPage() {
       <div className="mt-3 space-y-3 text-base leading-7 text-body">
         <p>
           {t(
-            'CARLA is a powerful simulator for self-driving research. It uses about 20 GB of disk space, a strong graphics card is recommended, and its towns drive on the right. MICHI has another purpose, learning to drive in Japan: it uses less than 1 GB, runs on ordinary Windows and Mac computers and is built around Japan — left-hand traffic, right-hand-drive cars, 止まれ signs, school zones, the demerit-point system — so learners can practise the rules before they meet them on the road.',
-            'CARLA は自動運転の研究に使われる高性能なシミュレーターです。約20 GBの容量を使い、高性能なグラフィックカードが推奨され、街は右側通行です。MICHI の目的は日本での運転を学ぶことです。1 GB未満と軽く、ふつうのWindows・Macで動き、左側通行・右ハンドル・止まれ・スクールゾーン・違反点数制度など日本に合わせて作りました。実際の道路に出る前に、ルールを練習できます。',
+            'CARLA is a powerful simulator for self-driving research. It uses about 20 GB of disk space, a strong graphics card is recommended, and its towns drive on the right. MICHI has another purpose, learning to drive in Japan: it uses less than 1 GB, runs on ordinary Windows and Mac computers and is built around Japan — left-hand traffic, right-hand-drive cars, 止まれ signs, school zones, Japanese traffic fines — so learners can practise the rules before they meet them on the road.',
+            'CARLA は自動運転の研究に使われる高性能なシミュレーターです。約20 GBの容量を使い、高性能なグラフィックカードが推奨され、街は右側通行です。MICHI の目的は日本での運転を学ぶことです。1 GB未満と軽く、ふつうのWindows・Macで動き、左側通行・右ハンドル・止まれ・スクールゾーン・反則金制度など日本に合わせて作りました。実際の道路に出る前に、ルールを練習できます。',
           )}
         </p>
       </div>

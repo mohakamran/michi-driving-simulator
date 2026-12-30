@@ -35,11 +35,11 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Trains** | Three railway loops of different shape, six tracks, joined by connecting tracks, on every map, with trains of up to 16 carriages that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train, freight. On the ground, bells ring and solid barriers close; in the town and the city some lines run on bridges above the road |
 | **Junctions** | 130 junctions with LED signals of three to six lamps: 56 have green arrows (← ↑ →) under the round ones, and scramble crossings where all walkers go together |
 | **Accidents** | Most crashes damage your vehicle. A train, or a crash at a speed nobody survives, ends in black, with what you can learn from it |
-| **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
+| **Japanese rules** | Fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |
-| **On foot** | Stop, get out and walk. Then the rules for pedestrians apply. Press the button at a crossing (E) and the signal lets you go sooner |
+| **On foot** | In a free drive: stop, get out and walk. Then the rules for pedestrians apply. Press the button at a crossing (E) and the signal lets you go sooner |
 | **Research** | Switch on “Collect data” and each drive or walk is saved as CSV (126 columns, up to 60 lines a second) and as a PDF report with advice: [how it works](https://michi-driving-sim.vercel.app/docs#research), [add your own columns](https://michi-driving-sim.vercel.app/developers#data) |
-| **Money** | ¥500 for each kilometre without a mistake, and jobs with passengers, parcels and medicine; fines are taken from it |
+| **Money** | You begin with ¥2,000,000. A good act (a full stop, giving way) pays ¥5,000, a minute without a mistake ¥10,000, and jobs pay too. Fines and repairs are taken from it. There are no points |
 | **Petrol** | Cars and motorbikes need it. Stop beside a pump, get out, choose how much to pay. An empty tank ends the drive |
 | **Shops** | Walk into a convenience store (konbini), use vending machines and phone booths, on every map |
 | **Weather** | Sunny, cloudy, rain, storm with lightning, fog and snow, from morning to night. They stay as you choose them, or change by themselves if you like |

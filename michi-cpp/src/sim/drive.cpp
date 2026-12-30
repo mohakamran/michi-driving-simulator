@@ -157,7 +157,10 @@ void Drive::shift(int dir) {
   }
 }
 bool Drive::canLeave(Say &why) const {
-  if (set.lesson) why = {"教習中は車から降りられません。教官と一緒に続けましょう。", "You are in a lesson: stay in the car with your instructor."};
+  // Every challenge so far is about reaching places: nobody has to get out, so nobody can. Shops are for free driving.
+  if (set.lesson) why = set.lesson->exam ? Say{"試験中は降りられません。試験を続けてください。", "This is an exam: you cannot get out."}
+                      : set.lesson->challenge() ? Say{"チャレンジ中は降りられません。目的地まで運転しましょう。", "This is a challenge: stay in the vehicle and drive to your goal."}
+                      : Say{"教習中は降りられません。教官と一緒に続けましょう。", "You are in a lesson: stay with your instructor."};
   else if (car.speed() > 0.01 || car.drive > 0.05) why = par.kind == Kind::Car ? Say{"まだ動いています。完全に停止（0 km/h）してから F で降りましょう。", "The car is still moving. Stop completely (0 km/h), then press F to get out."} : Say{"まだ動いています。完全に停止（0 km/h）してから F で降りましょう。", "You are still moving. Stop completely (0 km/h), then press F to get off."};
   else if (loc.kind == Place::Intersection || loc.kind == Place::Course) why = {"ここでは降りられません。路肩か駐車場に止めましょう。", "Not here: park at the kerb or in a car park first."};
   else if (wrecked) why = {"車が大破しています。", "The car is wrecked."};
@@ -387,6 +390,7 @@ void Drive::step() {
   skyStep(dt);
   conesStep(dt);
   lawStep(dt);
+  moneyStep(dt);
   if (!set.lesson && !walking && police.state == Police::Idle) jobStep(dt);
 
   loc = map->locateAny(car.pos, car.height);
@@ -498,6 +502,7 @@ void Drive::collisionsStep() {
   }
 }
 const Service *Drive::service() const {
+  if (set.lesson) return nullptr; // nothing is bought in lessons, challenges and exams
   if (!walking) return nullptr;
   for (auto [kind, reach] : {std::pair{Service::Fuel, 2.7}, {Service::Konbini, 2.0}, {Service::Vending, 1.7}, {Service::Phone, 1.9}})
     if (auto *v = map->service(walker.pos, kind, reach)) return v;
@@ -743,16 +748,22 @@ void Drive::monitors(double dt) {
     Aspect as = c ? c->aspect(a.group, time) : Aspect::Green;
     if (s.arrow) {
       double dy = wrap(car.yaw - s.yaw);
-      bool done = dy < -0.6 || dy > 0.6 || time - s.at > 6;
+      // Judged by the way you go, not by the clock: you may have to wait in the junction for people
+      const double gone = dist(car.pos, s.from);
+      bool done = dy < -0.6 || dy > 0.6 || gone > 32 || (gone > 14 && loc.kind == Place::Road);
       int went = dy < -0.6 ? 4 : dy > 0.6 ? 2 : 1;
       if (done && (s.arrow & went)) s.arrow = 0;
       else if (done) s.arrow = 0, emit(Event("red_light_violation").num("kmh", s.v * 3.6));
     }
     if (rel && d >= -10 && d <= 0.5) s.minV = std::min(s.minV, v);
     else if (!rel || d < -10) s.minV = INF;
+    if (c && rel && d >= -25 && d <= 0.5 && v < 0.4 && as == Aspect::Red) s.waited = true;
+    else if (!rel || d < -30) s.waited = false;
     if (rel && s.has && s.d < 0 && d >= 0 && car.vx > 0) {
       if (c) {
-        if (as == Aspect::Red && c->arrow(a.group, time, 7)) s.arrow = c->phaseAt(time).ways, s.at = time, s.yaw = car.yaw, s.v = v;
+        if (as == Aspect::Green && s.waited) goodAct("line" + std::to_string(i), {"赤信号でしっかり停止", "Waited at the red light"});
+        s.waited = false, lineAt = time;
+        if (as == Aspect::Red && c->arrow(a.group, time, 7)) s.arrow = c->phaseAt(time).ways, s.from = car.pos, s.yaw = car.yaw, s.v = v;
         else if (as == Aspect::Red) emit(Event("red_light_violation").num("kmh", kmh));
         else if (as == Aspect::Yellow) emit(Event("entered_on_yellow"));
       } else {
@@ -947,12 +958,17 @@ void Drive::monitors(double dt) {
     Vec2 r = p - l.cw.c;
     if (std::abs(r.x) > 15 || std::abs(r.z) > 15) { cws[i].in = false; continue; }
     bool in = std::abs(dot(r, leftOf(l.cw.dir))) <= l.cw.halfSpan + 0.5 && std::abs(dot(r, l.cw.dir)) <= l.cw.width / 2;
+    int n = 0;
+    const int sig = people.signalFor(l, time);
+    const double before = dot(r, l.cw.dir) * (dot(f, l.cw.dir) > 0 ? -1 : 1) - l.cw.width / 2; // metres still to go
+    if (!in && v < 0.4 && before > 0 && before < 12 && std::abs(dot(f, l.cw.dir)) > 0.7 && std::abs(dot(r, leftOf(l.cw.dir))) <= l.cw.halfSpan + 0.5)
+      for (auto *q : people.at(i)) if (q->mode == PedMode::Cross) cws[i].gaveAt = time;
     if (in && !cws[i].in && v > 1) {
-      int n = 0;
-      int sig = people.signalFor(l, time);
       for (auto *q : people.at(i)) n += q->mode == PedMode::Cross || q->mode == PedMode::Down || q->mode == PedMode::Stagger || q->mode == PedMode::Rising || (q->mode == PedMode::Wait && (sig < 0 || sig == 2));
       if (n) emit(Event("pedestrian_yield_violation").num("n", n));
+      else if (cws[i].gaveAt >= 0 && (sig < 0 || cws[i].gaveAt > lineAt)) goodAct("walk" + std::to_string(i), {"歩行者にゆずりました", "Gave way to people crossing"});
     }
+    if (in || time - cws[i].gaveAt > 40) cws[i].gaveAt = -1;
     cws[i].in = in;
   }
   if (v > 2) {
@@ -1178,21 +1194,43 @@ bool Drive::jobKey() {
   }
   return false;
 }
+void Drive::reward(int yen, const Say &why) {
+  if (!paying) return;
+  earned += yen;
+  if (onPay) onPay(yen, why, false);
+}
+/** Good driving pays, but the same place not twice within a minute. */
+void Drive::goodAct(const std::string &place, const Say &why) {
+  auto it = thanked.find(place);
+  if (it != thanked.end() && time - it->second < 60) return;
+  thanked[place] = time;
+  reward(GOOD_ACT, why);
+}
+void Drive::moneyStep(double dt) {
+  const double gone = std::max(0.0, car.odometer - lastOdo);
+  lastOdo = car.odometer;
+  if (paying && damage > charged + 0.3) { // the workshop's bill
+    const double part = par.kind == Kind::Car ? 1 : par.kind == Kind::Bicycle ? 0.1 : 0.5;
+    const int bill = std::max(1000, (int)std::lround((damage - charged) * REPAIR * part / 1000) * 1000);
+    repairs += bill;
+    if (onPay) onPay(-bill, {"修理代", "Repairs"}, false);
+  }
+  if (damage > charged) charged = damage, goodT = goodM = 0;
+  if (walking || ended() || police.state != Police::Idle || car.speed() < 5 / 3.6) return; // standing still earns nothing
+  if (speeding) goodT = goodM = 0;
+  goodT += dt, goodM += gone;
+  if (goodT < 60) return;
+  if (goodM > 150) reward(fresh > 0 ? FRESH_MINUTE : GOOD_MINUTE, fresh > 0 ? Say{"元気に1分間の安全運転", "Wide awake: a minute of good driving"} : Say{"1分間の安全運転", "A minute of good driving"});
+  goodT = goodM = 0;
+}
 void Drive::jobStep(double dt) {
   if (!jobs) return;
-  // A kilometre without a single mistake earns a little too
-  cleanM += car.odometer - lastOdo, lastOdo = car.odometer;
-  if (cleanM > 1000) {
-    const int pay = fresh > 0 ? 750 : 500;
-    cleanM = 0, earned += pay;
-    if (onPay) onPay(pay, fresh > 0 ? Say{"元気に無違反で1km走行", "Wide awake: one kilometre without a mistake"} : Say{"無違反で1km走行", "One kilometre without a mistake"}, false);
-  }
   if (job.stage == Job::None) {
     if (time < std::max(10.0, job.offered)) return;
     Job j;
     j.kind = par.kind == Kind::Car ? CARWORK[jobRng.below(4)] : TWOWORK[jobRng.below(4)];
     if (!jobSpot(car.pos, 50, 190, j.from) || !jobSpot(j.from, 140, 480, j.to)) { job.offered = time + 10; return; }
-    j.metres = dist(j.from, j.to), j.pay = (int)std::lround((600 + j.metres * 3 + (j.kind == 3 ? 500 : 0)) / 50) * 50;
+    j.metres = dist(j.from, j.to), j.pay = (int)std::lround((6000 + j.metres * 30 + (j.kind == 3 ? 5000 : 0)) / 500) * 500;
     j.stage = Job::Offer, j.offered = time;
     job = j;
     if (onOffer) onOffer();
@@ -1212,7 +1250,7 @@ void Drive::jobStep(double dt) {
     if (note) note({jobText(job), 1});
     return;
   }
-  int pay = (int)std::lround(job.pay * (0.5 + 0.8 * job.tip) / 10) * 10;
+  int pay = (int)std::lround(job.pay * (0.5 + 0.8 * job.tip) / 100) * 100;
   earned += pay, jobsDone++;
   if (onPay) onPay(pay, job.slips ? Say{"配達完了", "Job done"} : Say{"完璧な運転！ チップつき", "Perfect driving: with a tip"}, true);
   job = {}, job.offered = time + 14;
@@ -1232,10 +1270,10 @@ bool Drive::greet() {
 }
 
 void Drive::emit(Event e) {
-  // Rough or forbidden driving costs the tip, and the kilometre starts again
+  // Rough or forbidden driving costs the tip, and the minute starts again
   static const std::unordered_map<std::string, double> COST = {{"hard_braking", .15}, {"collision", .5}, {"red_light_violation", .4}, {"stop_sign_violation", .3}, {"pedestrian_yield_violation", .3}, {"speeding_start", .2}, {"kerb", .08}, {"cone", .1}, {"off_road_start", .15}, {"wrong_side_start", .2}, {"pedestrian_near_miss", .15}, {"tailgating_start", .1}, {"turn_without_signal", .08}, {"railroad_stop_violation", .3}, {"railroad_closed_entry", .5}, {"overtaking_prohibited", .3}, {"priority_violation", .3}, {"right_turn_cut", .3}, {"cyclist_too_close", .2}};
   if (auto it = COST.find(e.type); it != COST.end()) {
-    cleanM = 0;
+    goodT = goodM = 0;
     if (job.stage == Job::Deliver) job.tip = std::max(0.0, job.tip - it->second * (job.kind == 3 && (e.type == "hard_braking" || e.type == "kerb") ? 2 : 1)), job.slips++;
   }
   if (e.type != "collision" || e.g("impact") > .5) advise(e, e.type == "speeding_start" ? 11 : e.type == "following_close" ? 30 : 10);
@@ -1252,8 +1290,10 @@ void Drive::emit(Event e) {
     if (set.lesson) course.event(c, time);
     else if (!done && note) advise(c, 60), note({side == 1 ? Say{"左後方を目で確認しましょう（Z）", "Look over your left shoulder first (Z)"} : Say{"右後方を目で確認しましょう（X）", "Look over your right shoulder first (X)"}, 2, true});
   }
-  if (e.type == "stop_sign_compliance" && note && !set.lesson) note({{"一時停止よし", "Good full stop"}, 1, true});
-  if (e.type == "railroad_stop_compliance" && note && !set.lesson) note({{"踏切の一時停止よし", "Good stop at the crossing"}, 1, true});
+  if (e.type == "stop_sign_compliance") goodAct("stop" + std::to_string((int)car.pos.x / 20) + "," + std::to_string((int)car.pos.z / 20), {"一時停止よし", "Good full stop"});
+  if (e.type == "railroad_stop_compliance") goodAct("rail" + std::to_string((int)car.pos.x / 20) + "," + std::to_string((int)car.pos.z / 20), {"踏切の一時停止よし", "Good stop at the crossing"});
+  if (e.type == "stop_sign_compliance" && note && !paying && !set.lesson) note({{"一時停止よし", "Good full stop"}, 1, true});
+  if (e.type == "railroad_stop_compliance" && note && !paying && !set.lesson) note({{"踏切の一時停止よし", "Good stop at the crossing"}, 1, true});
   if (e.type == "train_accident" && note) note({{"列車と衝突しました", "You were hit by a train"}, 3});
   if (e.type == "following_close" && note && !set.lesson) note({{"車間距離が短いです（" + I(e.g("guide")) + "m以上）", "Leave more room to the car ahead (" + I(e.g("guide")) + " m)"}, 2, true});
   if (e.type == "pedestrian_near_miss" && note) note({{"歩行者に近すぎます", "Too close to a pedestrian"}, 2, true});
@@ -1296,10 +1336,11 @@ void Drive::assess(const Event &e) {
   }
   if (k == "walk_on_red") {
     Penalty p;
-    p.code = "walk_on_red", p.t = time;
+    p.code = "walk_on_red", p.t = time, p.cost = 5000;
     p.name = {"信号無視（歩行者）", "Crossed on red (on foot)"};
     p.detail = {"歩行者も2万円以下の罰金または科料の対象です", "Walkers can be fined too: up to ¥20,000"};
     p.advice = {"青信号になってから、左右を確認して渡りましょう", "Wait for green, look both ways, then cross"};
+    fines += p.cost;
     penalties.push_back(p);
     if (onPenalty) onPenalty(p);
   }
@@ -1309,17 +1350,16 @@ void Drive::assess(const Event &e) {
   p.code = code, p.detail = d, p.t = time;
   p.name = {r["nameJa"].str(), r["nameEn"].str()};
   p.advice = {adv["ja"].str(), adv["en"].str()};
-  p.points = r["points"].i(0);
   const Json *fine = &r["fineJpy"];
   if (par.kind != Kind::Car) {
     const Json &tab = map->j["fines"][par.kind == Kind::Bicycle ? "bicycle" : par.kind == Kind::Scooter ? "scooter" : "motorcycle"];
     if (!tab.has(code.c_str())) return;
     fine = &tab[code.c_str()];
-    if (par.kind == Kind::Bicycle) p.points = 0;
   } else if (code == "cycle_sidewalk") return;
   p.fine = fine->kind == Json::Num ? fine->i() : -1;
-  points += p.points;
-  fines += std::max(0, p.fine);
+  // Criminal cases go to court: what a court may ask for (a crash with a person: up to a million yen by law)
+  p.cost = p.fine >= 0 ? p.fine : code == "injury_accident" ? 500000 : code == "speeding_50_plus" ? 100000 : 80000;
+  fines += p.cost, goodT = goodM = 0;
   penalties.push_back(p);
   if (onPenalty) onPenalty(p);
 }

@@ -25,7 +25,8 @@ struct Settings {
   int change = 0; // what goes on by itself while you play: 1 the weather, 2 the hours, 3 both
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
-  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
+  static constexpr int START_MONEY = 2000000; // yen
+  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, purse = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
   std::vector<int> asked;        // theory questions of the last exams: others come first next time
   void load(), save() const;
@@ -90,7 +91,6 @@ private:
   Special special;
   bool named = false; // the name has sounded
   struct Pay { int yen; sim::Say why; double at; } paid{0, {}, -99};
-  int paidTotal = 0;
   int spray = 0;
   // research data
   std::unique_ptr<sim::Research> rec;
@@ -199,6 +199,8 @@ private:
   const Json &veh(int i) const { return map.j["vehicles"][(size_t)i]; }
   std::string vname(int i) const { return veh(i)[ui::ja ? "nameJa" : "name"].str(); }
   int best(const std::string &id) const;
+  void takeMoney(int yen);
+  double resetAt = -99;
   ui::Ic kindIcon(int vehicle) const;
   bool inside() const;
   int cam() const;

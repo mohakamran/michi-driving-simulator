@@ -6,6 +6,7 @@ using namespace ui;
 using sim::Say;
 static std::string I(double v) { return std::to_string((long)std::lround(v)); }
 static std::string yen(int v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return (ui::ja ? s + "円" : "¥" + s); }
+static std::string signedYen(int v) { return (v < 0 ? "−" : "+") + yen(std::abs(v)); }
 static std::vector<std::string> L(std::initializer_list<const char *> en, std::initializer_list<const char *> jp) { std::vector<std::string> o; for (auto *x : (ui::ja ? jp : en)) o.push_back(x); return o; }
 
 static void logo(float x, float y, float s) { // the chrome badge and name, rendered by tools/logo
@@ -269,7 +270,7 @@ void Game::menuLessons() {
     icon(l.test() ? Ic::Trophy : l.challenge() ? Ic::Flag : l.id == "rail" || l.id == "emergency" ? Ic::Warn : l.id == "road-night" ? Ic::Light : l.id == "road-rain" ? Ic::Rain : l.id == "intersections" ? Ic::Traffic : l.id == "speed" ? Ic::Gauge : l.id == "parallel" || l.id == "garage" ? Ic::Mirror : l.id.rfind("road", 0) == 0 || l.id == "loop" ? Ic::Route : Ic::Wheel, x + 32, yy + 20, 23, fo ? IM_COL32_WHITE : rgb(a));
     text(bold, 21, x + 56, yy + (ja ? 9 : 6), IM_COL32_WHITE, ui::t(l.title));
     int sc = best(l.id);
-    if (sc >= 0) text(bold, 19, x + 530, yy + (ja ? 10 : 8), rgb(GREEN), "✓ " + I(sc), 1);
+    if (sc >= 0) text(bold, 19, x + 530, yy + (ja ? 10 : 8), rgb(GREEN), "✓", 1);
     yy += rowH;
   }
   dl()->PopClipRect();
@@ -283,7 +284,7 @@ void Game::menuLessons() {
     float q = h - hh - 26;
     q += text(heavy, 30, px + 26, q, IM_COL32_WHITE, ui::t(l.title), 0, pw - 52) + 8;
     q += text(body, 17, px + 26, q, rgb(0xd9e2ff), s, 0, pw - 52) + 12;
-    text(bold, 17, px + 26, q, rgb(GOLD), l.tour ? std::string(t("Another way each time, with a target time", "道順は毎回変わります。目標タイムつき")) : l.challenge() ? t("Target time: ", "目標タイム：") + I(l.par) + " s" : l.test() ? std::string(t("You need ", "合格点：")) + I(l.pass) + t(" points", "点以上") : t("Pass by driving without repeated mistakes", "同じ違反を繰り返さなければ合格"));
+    text(bold, 17, px + 26, q, rgb(GOLD), l.tour ? std::string(t("Another way each time, with a target time", "道順は毎回変わります。目標タイムつき")) : l.challenge() ? t("Target time: ", "目標タイム：") + I(l.par) + " s" : l.test() ? std::string(t("A test: no serious mistakes, and few small ones", "検定：大きなミスをせず、小さなミスも少なく")) : t("Pass by driving without repeated mistakes", "同じ違反を繰り返さなければ合格"));
     text(body, 15, px + 26, q + 26, rgb(MUTED), t("Steps: ", "課題数：") + I(l.tour ? l.via.size() : l.steps.size()) + (l.quiz ? std::string(t("   Questions afterwards: ", "   終了後の学科問題：")) + I(l.quiz) : ""));
     { float kw = keycap(px + 26, h - 82, "Enter", 15); text(bold, 20, px + 36 + kw, h - 84, rgb(TEAL), t("Start the lesson", "教習を始める")); }
   }
@@ -360,12 +361,17 @@ void Game::menuOptions() {
     slider(x, y += s, w, t("Side mirrors: down / up", "ミラーの向き（下・上）"), set.mirrorPitch, -.15f, .15f, I(set.mirrorPitch * 57.3) + "°", Ic::Mirror);
     choice(x, y += s, w, t("Back camera in reverse", "後退時のバックカメラ"), on, set.back, Ic::Camera);
     choice(x, y += s, w, t("Show the main keys while driving", "運転中に主なキーを表示"), on, set.keys, Ic::Keys);
-    text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("Sound: the instructor’s voice, and the beeps when you break a rule or drive too fast. Notices: the same on the screen, with points and fines. Cars, trains, horns and people are under Sound. What to do next in a lesson is always written, and rules count either way.", "音声：教官の声と、違反や速度超過の警告音。お知らせ：画面の表示（点数・反則金）。車・列車・クラクション・人の声は「音」で設定します。教習の課題はいつも表示され、どの設定でも違反は記録されます。"), 0, w - 12);
+    text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("Sound: the instructor’s voice, and the beeps when you break a rule or drive too fast. Notices: the same on the screen, with the money you win or lose. Cars, trains, horns and people are under Sound. What to do next in a lesson is always written, and rules count either way.", "音声：教官の声と、違反や速度超過の警告音。お知らせ：画面の表示（増減したお金）。車・列車・クラクション・人の声は「音」で設定します。教習の課題はいつも表示され、どの設定でも違反は記録されます。"), 0, w - 12);
     y += s * 1.8f;
   }
   y += s + 22;
   if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) goBack();
   if (button(x + 280, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
+  // Two presses, so that nobody loses what they have saved by accident
+  if (button(x + 552, y, 330, 54, uiClock - resetAt < 4 ? t("Sure? Press again", "本当に？もう一度押す") : t("Money back to ¥2,000,000", "所持金を200万円に戻す"), 0x5a6791, Ic::Yen)) {
+    if (uiClock - resetAt < 4) set.money = Settings::START_MONEY, set.save(), sound.click(6), resetAt = -99;
+    else resetAt = uiClock;
+  }
 }
 void Game::menuControls() {
   bool over = screen == Screen::Drive;
@@ -607,7 +613,7 @@ void Game::menuShop() {
       {{"ホットコーヒー", "Hot coffee"}, 140, 3, 0x5a3a26, 0xa8704a}, {{"緑茶", "Green tea"}, 158, 2, 0x2f8f4a, 0x8fd66a}, {{"肉まん", "Steamed pork bun"}, 180, 4, 0x9a6a4a, 0xf0c8a0}, {{"抹茶アイス", "Matcha ice cream"}, 220, 3, 0x3d8a5a, 0xa8e0b0}};
     static const std::vector<Item> MACHINE = {{{"お茶", "Green tea"}, 160, 2, 0x2f8f4a, 0x8fd66a}, {{"缶コーヒー", "Canned coffee"}, 140, 3, 0x5a3a26, 0xa8704a}, {{"天然水", "Water"}, 120, 1, 0x2a6bd6, 0x6fd0ff}, {{"サイダー", "Soda"}, 170, 2, 0x1f8fae, 0x7ff0e0}};
     auto &items = v.kind == sim::Service::Konbini ? STORE : MACHINE;
-    text(body, 17, x + 40, y + 108, rgb(0xcfd9f7), t("A drink or a snack keeps you fresh. While you are fresh, each kilometre without a mistake pays ¥750 instead of ¥500.", "飲み物や軽食で元気が出ます。元気な間は、無違反1kmごとの報酬が500円から750円になります。"), 0, bw - 80);
+    text(body, 17, x + 40, y + 108, rgb(0xcfd9f7), t("A drink or a snack keeps you fresh. While you are fresh, each minute of good driving pays ¥15,000 instead of ¥10,000.", "飲み物や軽食で元気が出ます。元気な間は、1分間の安全運転の報酬が10,000円から15,000円になります。"), 0, bw - 80);
     const float ch = items.size() > 4 ? 78 : 100;
     for (size_t i = 0; i < items.size(); i++) {
       auto &it = items[i];
@@ -663,9 +669,10 @@ void Game::menuResults() {
       if (q.course.score > b) std::erase_if(set.done, [&](const std::string &s) { return s.rfind(q.set.lesson->id + ":", 0) == 0; }), set.done.push_back(q.set.lesson->id + ":" + I(q.course.score)), set.save();
     }
     text(bold, 26, x, y + 108, rgb(GOLD), ui::t(q.set.lesson->title));
-    text(heavy, 84, x + 730, y - 6, IM_COL32_WHITE, I(q.course.score), 1);
-    text(bold, 20, x + 738, y + 48, rgb(MUTED), t("points", "点"));
-    if (q.course.rank) text(heavy, 84, x + 900, y - 6, rgb(GOLD), std::string(1, q.course.rank), .5f);
+    const int gain = q.earned - q.fines - q.repairs;
+    text(bold, 17, x + 580, y + 6, rgb(MUTED), t("Money in this drive", "今回のお金"));
+    text(heavy, 46, x + 580, y + 28, rgb(gain < 0 ? 0xff7a6e : gain ? GOLD : WHITE), signedYen(gain));
+    if (q.course.rank) text(heavy, 84, x + 960, y - 6, rgb(GOLD), std::string(1, q.course.rank), .5f);
     if (!ok && !q.course.failReason.en.empty()) text(body, 18, x, y + 142, rgb(0xffc9c2), ui::t(q.course.failReason), 0, w - 120);
     static const Say A[5] = {{"交通ルール", "Rules"}, {"速度", "Speed"}, {"車間・位置", "Distance"}, {"安全確認", "Observation"}, {"操作", "Control"}}, R[4] = {{"優", "Excellent"}, {"良", "Good"}, {"要練習", "Practise"}, {"再教習", "Repeat"}};
     static const uint32_t C[4] = {GREEN, TEAL, GOLD, RED};
@@ -685,10 +692,10 @@ void Game::menuResults() {
       panel(bx, y + 130, 230, 92, 12, .6f), icon(i, bx + 200, y + 154, 28, rgb(c, .85f)), text(bold, 17, bx + 18, y + 139, rgb(MUTED), n), text(heavy, 38, bx + 18, y + 162, rgb(c), v), bx += 246;
     };
     stat(Ic::Route, t("Distance", "走行距離"), [&] { char b[32]; snprintf(b, sizeof b, "%.2f km", q.car.odometer / 1000); return std::string(b); }(), WHITE);
-    stat(Ic::Licence, t("Licence points", "違反点数"), I(q.points), q.points ? RED : GREEN);
-    stat(Ic::Yen, t("Fines", "反則金"), yen(q.fines), q.fines ? RED : GREEN);
-    if (w > 1330) stat(Ic::Heart, t("Earned", "かせいだお金"), yen(paidTotal), GOLD);
-    stat(Ic::Warn, t("Collisions", "衝突"), I(q.collisions), q.collisions ? RED : GREEN);
+    stat(Ic::Heart, t("Earned", "かせいだお金"), yen(q.earned), GOLD);
+    stat(Ic::Yen, t("Fines", "反則金など"), yen(q.fines), q.fines ? RED : GREEN);
+    stat(Ic::Warn, t("Repairs", "修理代"), yen(q.repairs), q.repairs ? RED : GREEN);
+    if (w > 1330) stat(Ic::Yen, t("Your money now", "いまの所持金"), yen(set.money), WHITE);
   }
   if (!lessonRun && (caught || q.death == sim::Drive::Death::Train)) {
     text(heavy, 34, x + 560, y + 18, rgb(0xff8a7e), "GAME OVER");
@@ -723,9 +730,9 @@ void Game::menuResults() {
       if (it == sum.end()) sum.push_back({s, {1, x1.points}});
       else it->second.first++, it->second.second += x1.points;
     }
-    for (auto &s : sum) item(s.first, s.second.first > 1 ? "× " + I(s.second.first) : "", "−" + I(s.second.second));
+    for (auto &s : sum) item(s.first, s.second.first > 1 ? "× " + I(s.second.first) : "", "");
   } else
-    for (auto &p : q.penalties) item(ui::t(p.name), ui::t(p.advice.en.empty() ? p.detail : p.advice), (p.points || p.fine ? I(p.points) + t(" pt", "点") : std::string()) + (p.fine > 0 ? " · " + yen(p.fine) : p.fine < 0 ? t(" · criminal", "・刑事") : ""));
+    for (auto &p : q.penalties) item(ui::t(p.name), ui::t(p.advice.en.empty() ? p.detail : p.advice), "−" + yen(p.cost) + (p.fine < 0 ? t(" · criminal", "・刑事") : ""));
   if (!any && !q.ended()) text(bold, 24, x, ly + 10, rgb(GREEN), t("No mistakes. Very well driven!", "減点なし。すばらしい運転です！"));
   float by = h - 88;
   if (button(x, by, 260, 56, t("Drive again", "もう一度"), TEAL, Ic::Restart)) return startDrive(lesson);

@@ -88,7 +88,7 @@ docs/           how it is designed, and what comes next`}</Code>
       </Section>
 
       <Section id="step" title={t('One simulation step', 'シミュレーションの1ステップ')}>
-        <p><C>Drive::step()</C>{t(' runs 120 times a second, whatever the picture rate. In order: signals and trains; other vehicles; people; your controls and vehicle; collisions; the rules, which send events; and the points, fines and instructor that answer them. With the same seed you get the same traffic every time.', ' は画面の速さに関係なく毎秒120回動きます。順番は：信号と電車、ほかの車、歩行者、プレイヤーの操作と車、衝突、ルールの判定（イベントを出す）、そして点数・反則金・教官。同じシード値なら、交通は毎回同じになります。')}</p>
+        <p><C>Drive::step()</C>{t(' runs 120 times a second, whatever the picture rate. In order: signals and trains; other vehicles; people; your controls and vehicle; collisions; the rules, which send events; and the money and instructor that answer them. With the same seed you get the same traffic every time.', ' は画面の速さに関係なく毎秒120回動きます。順番は：信号と電車、ほかの車、歩行者、プレイヤーの操作と車、衝突、ルールの判定（イベントを出す）、そしてお金と教官。同じシード値なら、交通は毎回同じになります。')}</p>
       </Section>
 
       <Section id="map" title={t('Maps and models', 'マップとモデル')}>
@@ -113,7 +113,7 @@ node tools/site-data.mjs           # the tables on this website`}</Code>
       </Section>
 
       <Section id="rule" title={t('Rules and fines', 'ルールと反則金')}>
-        <p>{t('A rule has two parts: its name, points and fine in ', 'ルールは2つに分かれています。名前・点数・反則金は ')}<C>workshop/src/simulation/rules/japaneseRules.ts</C>{t(', and the moment it is broken in ', '、違反の判定は ')}<C>src/sim/drive.cpp</C>{t('. Always note the official source and the date you read it, and add a check to ', ' です。公式の出典と確認日を必ず書き、')}<C>tests/sim_test.cpp</C>{t('.', ' に検査を加えてください。')}</p>
+        <p>{t('A rule has two parts: its name and fine in ', 'ルールは2つに分かれています。名前と反則金は ')}<C>workshop/src/simulation/rules/japaneseRules.ts</C>{t('; the moment it is broken, and what good driving pays (moneyStep, goodAct), in ', '、違反の判定と安全運転の報酬（moneyStep・goodAct）は ')}<C>src/sim/drive.cpp</C>{t('. Always note the official source and the date you read it, and add a check to ', ' です。公式の出典と確認日を必ず書き、')}<C>tests/sim_test.cpp</C>{t('.', ' に検査を加えてください。')}</p>
       </Section>
 
       <Section id="data" title={t('Research data', '研究データ')}>
@@ -121,7 +121,7 @@ node tools/site-data.mjs           # the tables on this website`}</Code>
         <p>{t('All columns stand in one table, ', 'すべての列は1つの表、')}<C>Research::table()</C>{t(' in ', '（')}<C>src/sim/research.cpp</C>{t('. One line there is one column in the CSV file, and it appears in columns.txt by itself. Name, unit, digits, value, explanation:', '）にあります。1行がCSVの1列になり、columns.txt にも自動で載ります。順番は、名前・単位・小数の桁・値・説明です。')}</p>
         <Code>{'car("my_turning_speed", "deg/s", 1, [](N n) { return n.yawRate * DEG; }, "Turning speed of the car");'}</Code>
         <List>
-          <li>{t('num is for driving and walking, car only for driving, txt for words. n.d is the whole drive: vehicle, traffic, people, signals, trains, points.', 'num は運転と歩行、car は運転だけ、txt は文字の列です。n.d からは、乗り物・交通・歩行者・信号・電車・点数など、運転のすべてが読めます。')}</li>
+          <li>{t('num is for driving and walking, car only for driving, txt for words. n.d is the whole drive: vehicle, traffic, people, signals, trains, money.', 'num は運転と歩行、car は運転だけ、txt は文字の列です。n.d からは、乗り物・交通・歩行者・信号・電車・お金など、運転のすべてが読めます。')}</li>
           <li>{t('Values for the whole drive (one line in sessions.csv) are added in the same file with add().', '運転全体の値（sessions.csv の1行）は、同じファイルの add() で加えます。')}</li>
           <li>{t('To leave columns out you need no code: put # in front of their names in “MICHI Data/columns.txt”.', '列を減らすだけならコードは不要です。「MICHI Data/columns.txt」の名前の前に # を付けます。')}</li>
           <li>{t('Under Options → Research data, “Same for everybody” starts every drive with the same traffic and events (one fixed seed; see traffic_seed). From then on the traffic reacts to the driver.', '「設定」→「研究データ」で「全員同じ」を選ぶと、どの運転も同じ交通と出来事で始まります（固定のシード値、列は traffic_seed）。その後の交通は、運転に反応して変わります。')}</li>

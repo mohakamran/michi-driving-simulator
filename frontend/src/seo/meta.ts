@@ -26,8 +26,8 @@ export const PAGES: Record<string, PageMeta> = {
     name: { en: 'Guide', ja: 'ガイド' },
     title: { en: 'How to Play & Japanese Road Rules, Signals and Fines | MICHI', ja: '遊び方と日本の交通ルール・信号・反則金 | MICHI' },
     description: {
-      en: 'The MICHI guide: start driving, take lessons, and learn the Japanese rules the game teaches: signals, stop signs, level crossings, priority, points and fines.',
-      ja: 'MICHIの遊び方ガイド。運転の始めかた、教習と検定、そして信号・一時停止・踏切・優先・違反点数・反則金など、ゲームで学べる日本の交通ルールを解説します。',
+      en: 'The MICHI guide: start driving, take lessons, and learn the Japanese rules the game teaches: signals, stop signs, level crossings, priority and fines.',
+      ja: 'MICHIの遊び方ガイド。運転の始めかた、教習と検定、そして信号・一時停止・踏切・優先・反則金など、ゲームで学べる日本の交通ルールを解説します。',
     },
   },
   '/tutorials': {
@@ -80,10 +80,10 @@ export const PAGES: Record<string, PageMeta> = {
   },
   '/reference': {
     name: { en: 'Reference', ja: 'リファレンス' },
-    title: { en: 'Japanese Traffic Fines, Points, Vehicles and Maps | MICHI', ja: '違反点数・反則金の一覧、車両とマップ | MICHI' },
+    title: { en: 'Japanese Traffic Fines, Vehicles and Maps | MICHI', ja: '反則金の一覧、車両とマップ | MICHI' },
     description: {
-      en: 'Tables of the Japanese traffic fines and licence points used in MICHI, by type of vehicle, with every car, motorbike, bicycle and map in the game.',
-      ja: 'MICHIで使われている交通違反の点数と反則金を乗り物の種類ごとに一覧にしました。車・バイク・自転車とマップのデータも掲載しています。',
+      en: 'Tables of the Japanese traffic fines used in MICHI, by type of vehicle, with every car, motorbike, bicycle and map in the game.',
+      ja: 'MICHIで使われている交通違反の反則金を乗り物の種類ごとに一覧にしました。車・バイク・自転車とマップのデータも掲載しています。',
     },
   },
   '/about': {

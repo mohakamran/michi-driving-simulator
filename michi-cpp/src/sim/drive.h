@@ -25,8 +25,8 @@ struct Setup {
 struct Penalty {
   std::string code;
   Say name, detail, advice;
-  int points = 0;
   int fine = 0; // yen, −1 = criminal case
+  int cost = 0; // yen that you lose for it in the game
   double t = 0;
 };
 struct Note { // short message for the driver
@@ -133,7 +133,11 @@ struct Drive {
   // results
   Location loc;
   std::vector<Penalty> penalties;
-  int points = 0, fines = 0;
+  // Money: careful driving pays, breaking rules and damage cost. (The exam counts marks instead.)
+  static constexpr int GOOD_ACT = 5000, GOOD_MINUTE = 10000, FRESH_MINUTE = 15000, REPAIR = 3000; // REPAIR: for each percent of damage to a car
+  bool paying = false; // set by the game
+  int fines = 0, repairs = 0;
+  double goodT = 0; // seconds of driving without a mistake: 60 pay
   double damage = 0;
   int collisions = 0;
   bool wrecked = false;
@@ -169,8 +173,8 @@ struct Drive {
   void hit(const std::string &key, double v, const std::string &what); // a crash at v m/s
   void walk(double dt);
   void skyStep(double dt);
+  void emit(Event e); // something has happened
 private:
-  void emit(Event e);
   void advise(const Event &e, double gap);
   void assess(const Event &e);
   void collisionsStep();
@@ -179,16 +183,20 @@ private:
   void works();
   void conesStep(double dt);
   void jobStep(double dt);
+  void moneyStep(double dt);
+  void reward(int yen, const Say &why);
+  void goodAct(const std::string &place, const Say &why);
+  std::map<std::string, double> thanked; // when each place last paid
   bool jobSpot(Vec2 near, double lo, double hi, Vec2 &out);
-  double wheelZ[4] = {}, kerbSaid = -99, cleanM = 0, lastOdo = 0, bumpAt = -99, knocked = -99;
+  double wheelZ[4] = {}, kerbSaid = -99, goodM = 0, lastOdo = 0, charged = 0, bumpAt = -99, knocked = -99;
   bool wheelZok = false;
   Rng jobRng{1};
   void walkRules(double dt);
   bool onRoad = false;
   bool heldOver = false, prevHand = false;
   std::unordered_map<std::string, double> contacts;
-  struct Ap { bool has = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
-    double at = 0, yaw = 0, v = 0; };
+  struct Ap { bool has = false, waited = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
+    Vec2 from; double yaw = 0, v = 0; };
   std::vector<Ap> aps;
   Rng skyRng{1};
   double skyAt = 0, hourAt = 0, gripWas = 1, gripT = 99;
@@ -204,7 +212,8 @@ private:
   bool noStopping(Vec2 p, Say &why) const;
   struct Rail { Vec2 line, dir; double half; bool has = false; double d = 0, minV = INF; };
   std::vector<Rail> rails;
-  struct Cw { bool in = false; };
+  struct Cw { bool in = false; double gaveAt = -1; }; // when you stood still for somebody crossing
+  double lineAt = -99; // when you last drove over a stop line with a signal
   std::vector<Cw> cws;
   std::unordered_map<std::string, double> wheels;
   std::unordered_map<int, double> nearMiss;

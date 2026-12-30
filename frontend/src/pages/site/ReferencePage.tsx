@@ -18,7 +18,7 @@ export function ReferencePage() {
       [
         ['vehicles', t('Vehicles', '車両')],
         ['maps', t('Maps', 'マップ')],
-        ['fines', t('Rules, points and fines', 'ルール・点数・反則金')],
+        ['fines', t('Rules and fines', 'ルールと反則金')],
       ],
     ],
   ];
@@ -47,9 +47,9 @@ export function ReferencePage() {
         />
       </Section>
 
-      <Section id="fines" title={t('Rules, points and fines', 'ルール・点数・反則金')}>
+      <Section id="fines" title={t('Rules and fines', 'ルールと反則金')}>
         <p>
-          {t('※ means a criminal case instead of a fixed fine; – means that MICHI does not penalise it for that vehicle. Bicycles get no points. Checked on ', '※は反則金ではなく刑事手続き、–は MICHI ではその車両の違反として扱わないことを示します。自転車に点数はありません。確認日：')}
+          {t('※ means a criminal case instead of a fixed fine; – means that MICHI does not penalise it for that vehicle. Checked on ', '※は反則金ではなく刑事手続き、–は MICHI ではその車両の違反として扱わないことを示します。確認日：')}
           29 December 2026{t(' against the ', '、')}
           <a href="https://www.keishicho.metro.tokyo.lg.jp/menkyo/torishimari/tetsuzuki/hansoku.html" target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">
             {t('Tokyo police table', '警視庁の一覧')}
@@ -57,14 +57,13 @@ export function ReferencePage() {
           {t('. A simplified reference for learning, not legal advice.', '。学習用の簡略版で、法的助言ではありません。')}
         </p>
         <Table
-          head={[t('Offence', '違反'), t('Code', 'コード'), t('Points', '点数'), t('Car', '普通車'), t('Motorcycle', '二輪車'), t('50 cc', '原付'), t('Bicycle', '自転車')]}
+          head={[t('Offence', '違反'), t('Code', 'コード'), t('Car', '普通車'), t('Motorcycle', '二輪車'), t('50 cc', '原付'), t('Bicycle', '自転車')]}
           rows={RULES.map((r) => [
             <>
               {t(r.name, r.nameJa)}
               {t('en', 'ja') === 'en' && <span className="block font-normal">{r.nameJa}</span>}
             </>,
             mono(r.code),
-            r.points,
             ...(r.code === 'cycle_sidewalk' ? ['–', '–', '–'] : r.fines.slice(0, 3).map(yen)),
             yen(r.fines[3]),
           ])}

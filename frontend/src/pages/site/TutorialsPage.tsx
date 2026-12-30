@@ -94,8 +94,8 @@ export function TutorialsPage() {
             [t('Release the brake and pull away', 'ブレーキを離して発進'), <K>W</K>, t('Gently: the pull-away is judged too', 'ゆっくり。発進のしかたも評価されます')],
           ]}
         />
-        <Figure src="/img/game/startup.jpg" alt={t('The start-up checklist', '発進手順のチェックリスト')} caption={t('Do the steps in order: one done too early costs 5 points.', '順番どおりに。先に行うと1つにつき5点減点です。')} />
-        <Tip>{t('You need 70 of 100 points and no habit: the same mistake three times means taking the lesson again, whatever the score.', '合格は100点中70点以上で、「くせ」がないこと。同じミスを3回すると、点数にかかわらずもう一度です。')}</Tip>
+        <Figure src="/img/game/startup.jpg" alt={t('The start-up checklist', '発進手順のチェックリスト')} caption={t('Do the steps in order: one done too early counts as a mistake.', '順番どおりに。先に行うとミスになります。')} />
+        <Tip>{t('A few small mistakes are allowed, but no habit: the same mistake three times means taking the lesson again.', '小さなミスは少しなら大丈夫ですが、「くせ」は不合格です。同じミスを3回すると、もう一度です。')}</Tip>
         <p>{guide('/docs#lessons', 'How lessons are judged', '教習の評価について')}</p>
       </Section>
 
@@ -197,7 +197,7 @@ export function TutorialsPage() {
             ['0–10', t('Everybody opens the game and takes the first lesson.', '全員がゲームを開き、最初の教習を受けます。')],
             ['10–20', t('The rules in the guide: signals, right of way, level crossings.', 'ガイドのルール：信号・優先・踏切。')],
             ['20–35', t('A free drive in the town. Everybody opens “See your result” at the end.', '街で自由運転。最後に全員が「結果を見る」を開きます。')],
-            ['35–45', t('In pairs: which faults cost most points, and what would have happened on a real road?', '2人組で：減点が多かったのは何か。本当の道路なら何が起きたか。')],
+            ['35–45', t('In pairs: which faults cost most money, and what would have happened on a real road?', '2人組で：一番お金が減ったのは何か。本当の道路なら何が起きたか。')],
           ]}
         />
         <p>{t('On slow school networks, install the game beforehand. It needs no internet afterwards.', '学校の回線が遅いときは、事前にゲームを入れておきます。そのあとはインターネット不要です。')} {guide('/downloads', 'Download', 'ダウンロード')}</p>

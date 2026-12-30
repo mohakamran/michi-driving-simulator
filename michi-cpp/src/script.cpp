@@ -56,6 +56,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       else if (b == "ja") S.ja = ui::ja = x;
       else if (b == "manual") S.manual = x;
       else if (b == "place") S.place = x;
+      else if (b == "money") S.money = x;
       else if (b == "bare") game.bare = x;
       else if (b == "research") S.research = x;
       else if (b == "rate") S.rate = x;
@@ -105,7 +106,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     } else if (a == "speed") game.drive()->car.vx = atof(b.c_str());
     else if (a == "info") {
       auto &d = *game.drive();
-      printf("pos %.1f %.1f yaw %.2f  %.1f km/h gear %s  points %d fines %d hits %d  score %d status %d step %d\n", d.car.pos.x, d.car.pos.z, d.car.yaw, d.car.speed() * 3.6, d.gear().c_str(), d.points, d.fines, d.collisions, d.course.score, d.course.status, d.course.step);
+      printf("pos %.1f %.1f yaw %.2f  %.1f km/h gear %s  earned %d fines %d hits %d  score %d status %d step %d\n", d.car.pos.x, d.car.pos.z, d.car.yaw, d.car.speed() * 3.6, d.gear().c_str(), d.earned, d.fines, d.collisions, d.course.score, d.course.status, d.course.step);
       fflush(stdout);
     } else if (a == "train") { // the next one is this many seconds away from the crossing nearest to you
       auto &d = *game.drive();
@@ -155,6 +156,8 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       auto &d = *game.drive();
       d.police.call({"歩行者をはねた重大な人身事故", "You struck a pedestrian: a serious injury accident"});
     } else if (a == "pass") game.drive()->course.status = 1;
+    else if (a == "event") game.drive()->emit(sim::Event(b.c_str())); // as if this had just happened: event stop_sign_compliance
+    else if (a == "good") game.drive()->goodT = atof(b.c_str()), game.drive()->car.odometer += 400; // so many seconds without a mistake
     else if (a == "fps") printf("%.1f fps\n", game.fps), fflush(stdout);
     else if (a == "memory") {
       printf("memory %.0f MB\n", memoryMB()), fflush(stdout);

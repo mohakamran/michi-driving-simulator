@@ -96,6 +96,7 @@ private:
   Rng rng{1};
   std::vector<int> seen;  // how often each kind of train has come
   void choose(Train &t);
+  int longest(const Train &t) const; // carriages
   double top(const Train &t) const;
   double ahead(const Train &t, double at) const; // metres from the front of the train to a point on its track
 };

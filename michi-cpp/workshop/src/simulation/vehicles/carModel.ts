@@ -93,6 +93,9 @@ interface Profile {
   tumble: number; // roof width as a fraction of body width
 }
 
+/** Height of the dash for eyes and a window sill at these heights. */
+export const dashTopOf = (eye: number, belt: number): number => Math.min(eye - 0.26, Math.max(belt + 0.1, eye - 0.32));
+
 const PROFILES: Record<CarBodyStyle, Profile> = {
   hatch: { yb: 0.2, bumperTop: 0.5, hoodFront: 0.68, belt: 0.93, roof: 1.5, uWs: 0.2, uRoofF: 0.03, uRoofR: -0.37, uRearBase: -0.47, tumble: 0.86 },
   kei: { yb: 0.18, bumperTop: 0.52, hoodFront: 0.74, belt: 0.92, roof: 1.73, uWs: 0.34, uRoofF: 0.24, uRoofR: -0.46, uRearBase: -0.49, tumble: 0.92 },
@@ -225,8 +228,8 @@ function doorMirrorPlace(spec: CarSpec | VehicleParams, W: number, P: { belt: nu
   if (!('driverEye' in spec) || !spec.driverEye) return base;
   const eye = { x: -spec.driverEye.right, y: spec.cgHeight + spec.driverEye.up, z: spec.driverEye.forward };
   const xMirror = W / 2 + 0.13;
-  // Over the dash end (top at min(eye − 0.19, max(sill + 0.14, eye − 0.25)), plus bevel and pad).
-  const dashTop = Math.min(eye.y - 0.19, Math.max(P.belt + 0.14, eye.y - 0.25)) + 0.03;
+  // Over the dash end, plus bevel and pad.
+  const dashTop = dashTopOf(eye.y, P.belt) + 0.03;
   const xDash = W / 2 - 0.06;
   const overDash = eye.y - (eye.y - dashTop) * ((xMirror - eye.x) / (xDash - eye.x));
   const y = Math.max(base.y, overDash + 0.06); // the glass (≈0.1 m tall) shows above that line

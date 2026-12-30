@@ -49,7 +49,8 @@ export interface SignalTiming {
    * so right-turners waiting in the junction can clear. Omit for no arrow unit.
    */
   rightArrow?: number;
-  /** 矢印信号: instead of the green lamp, red with green arrows: ← ↑ first, and after them → (needs `rightArrow`). */
+  /** 矢印信号: instead of the green lamp, red with green arrows: ← ↑ first, and after them → (needs `rightArrow`).
+   *  Six lamps; five at a T-junction, where one way leads nowhere. `rightArrow` alone gives four, neither gives three. */
   arrows?: boolean;
   /** 歩車分離式信号: seconds in which every car waits and people cross on all sides at once; while cars go, nobody walks. */
   scramble?: number;

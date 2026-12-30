@@ -48,7 +48,7 @@ static std::string settingsFile() {
   return dir + "/settings.txt";
 }
 template <class F> static void eachSetting(Settings &s, F f) {
-  f("vehicle", s.vehicle), f("colour", s.colour), f("lhd", s.lhd), f("manual", s.manual), f("time", s.time), f("weather", s.weather), f("change", s.change), f("traffic", s.traffic), f("people", s.people);
+  f("vehicle", s.vehicle), f("colour", s.colour), f("lhd", s.lhd), f("manual", s.manual), f("time", s.time), f("weather", s.weather), f("sky", s.change), f("traffic", s.traffic), f("people", s.people);
   f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("back", s.back), f("keys", s.keys), f("money", s.money), f("fuelUse", s.fuelUse), f("jobs", s.jobs), f("sprays", s.sprays), f("research", s.research), f("rate", s.rate), f("same", s.same);
   for (int i = 0; i < 20; i++) f(("fuel" + std::to_string(i)).c_str(), s.fuel[i]);
 }
@@ -554,7 +554,7 @@ void Game::camera(float dt, float aspect, float alpha) {
       hf = std::max(1.6f, hf) * (.86f + .28f * set.wide);
     }
     float3 p = xform(B, mine.eye + head - float3(0, 0, seat));
-    float tilt = mine.bike ? std::max(q.par.kind == sim::Kind::Bicycle ? .3f : .11f, mine.gripDip - .45f) : .10f;
+    float tilt = mine.bike ? std::max(q.par.kind == sim::Kind::Bicycle ? .17f : .11f, mine.gripDip - .5f) : .10f;
     float a = yaw + lookYaw + bias, pt = pitch - tilt - (mine.bike ? 0 : .10f * std::abs(std::sin(lookYaw))) + lookPitch;
     float vf = 2 * std::atan(std::tan(hf / 2) / std::max(aspect, .5f)) * 57.2958f;
     put(p, p + dir(a, pt), std::max(46.f, std::min(102.f, vf)) + (mine.bike ? 0 : 12) * std::abs(std::sin(lookYaw)), .05f, upOf(a, 1));

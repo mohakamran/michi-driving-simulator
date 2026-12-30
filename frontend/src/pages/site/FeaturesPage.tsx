@@ -279,7 +279,7 @@ export function FeaturesPage() {
 
       <Feature id="signals" title={t('Japanese traffic signals: hoods, arrows and push buttons', '日本の信号機：フード・矢印・押しボタン')} img="/img/features/signal-arrow.jpg" caption={t('A main junction: the round lamp is red, and green arrows show the ways that may go.', '主要交差点：丸い灯は赤でも、青い矢印の方向には進めます。')}>
         <p>
-          {t('Vehicle signals have a hood (visor) over every lamp. At 50 of the 113 junctions with signals, on all four maps, green arrows sit under the lamps: the main light is red and the arrows show who may still go. Turning on the arrow is legal; going straight on red is not. At one or two busy junctions all cars stop together and people cross in every direction at once (歩車分離式).', '車両用信号には、灯ごとにフード（ひさし）が付いています。4つのマップにある信号つき交差点113か所のうち50か所に矢印灯があり、赤のとき、青矢印の方向にだけ進めます。赤信号での直進は違反です。人の多い1〜2か所の交差点は歩車分離式で、車がすべて止まり、歩行者が一斉に渡ります。')}
+          {t('Vehicle signals have a hood (visor) over every lamp. As in Japan, signals have three, four, five or six lamps: at 53 of the 113 junctions one, two or three green arrows sit under the round lamps. The main light is red and the arrows show who may still go. Turning on the arrow is legal; going straight on red is not. At one or two busy junctions all cars stop together and people cross in every direction at once (歩車分離式).', '車両用信号には、灯ごとにフード（ひさし）が付いています。日本と同じように3灯・4灯・5灯・6灯の信号機があり、信号つき交差点113か所のうち53か所には、丸い灯の下に矢印灯が1つから3つあります。赤のとき、青矢印の方向にだけ進めます。赤信号での直進は違反です。人の多い1〜2か所の交差点は歩車分離式で、車がすべて止まり、歩行者が一斉に渡ります。')}
         </p>
         <p>
           {t(
@@ -331,8 +331,8 @@ export function FeaturesPage() {
       <Feature id="trains" title={t('Trains and level crossings', '電車と踏切')} img="/img/world/train.jpg" caption={t('A Shinkansen passes a level crossing in the countryside.', '田舎の踏切を通る新幹線。')}>
         <p>
           {t(
-            'Three railways with six tracks run in closed loops of different shapes on every map, joined by connecting tracks. Every kind of train comes, and they change while you drive: Shinkansen, JR local trains in the colours of their lines, a limited express, freight, country railcars and a steam train. In the town and the city some lines run on bridges and some on the ground; in the countryside they run on the ground. Before each train the bell rings, red lamps flash and the barriers close. The barriers are solid: they stop a slow car, and break and damage it when you are fast. Get in front of a train, in a car or on foot, and the screen goes black: the game tells you what killed you and what to do better, then starts again.',
-            'どのマップにも、形の違う3つの環状路線、合わせて6本の線路があり、連絡線でつながっています。いろいろな電車が入れ替わりながら走ります。新幹線、路線の色をしたJRの普通電車、特急、貨物列車、田舎の気動車、蒸気機関車。町と都市では高架の路線と地上の路線があり、田舎では地上を走ります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。遮断棒は本物の障害物で、ゆっくりなら車が止まり、速いと折れて車が傷つきます。車でも徒歩でも電車の前に出ると、画面は真っ黒に。原因と、どうすればよかったかが示され、最初からやり直しになります。',
+            'Three railways with six tracks run in closed loops of different shapes on every map, joined by connecting tracks. Every kind of train comes, and they change while you drive: Shinkansen, JR local trains in the colours of their lines, a limited express, freight, country railcars and a steam train. The longest have 16 carriages, about 320 m, on steel wheels with flanges. In the town and the city some lines run on bridges and some on the ground; in the countryside they run on the ground. Before each train the bell rings, red lamps flash and the barriers close. The barriers are solid: they stop a slow car, and break and damage it when you are fast. Get in front of a train, in a car or on foot, and the screen goes black: the game tells you what killed you and what to do better, then starts again.',
+            'どのマップにも、形の違う3つの環状路線、合わせて6本の線路があり、連絡線でつながっています。いろいろな電車が入れ替わりながら走ります。新幹線、路線の色をしたJRの普通電車、特急、貨物列車、田舎の気動車、蒸気機関車。長い列車は16両、約320 m。鉄の車輪にはフランジもあります。町と都市では高架の路線と地上の路線があり、田舎では地上を走ります。電車の前には警報が鳴り、赤い灯が点滅し、遮断機が下ります。遮断棒は本物の障害物で、ゆっくりなら車が止まり、速いと折れて車が傷つきます。車でも徒歩でも電車の前に出ると、画面は真っ黒に。原因と、どうすればよかったかが示され、最初からやり直しになります。',
           )}
         </p>
       </Feature>
@@ -368,8 +368,8 @@ export function FeaturesPage() {
       <Feature id="weather" title={t('Time of day and weather', '時間帯と天気')} img="/img/game/storm.jpg" alt={t('A storm in town', '街の嵐')}>
         <p>
           {t(
-            'Morning, day, afternoon, dusk and night; sunny, cloudy, rain, storm with lightning, fog and snow. Choose them, or let them change while you play. Visibility, tyre grip and safe following distances change with them; headlights, high beam and street lights work.',
-            '朝・昼・午後・夕方・夜、晴れ・くもり・雨・雷をともなう嵐・霧・雪。自分で選ぶことも、プレイ中に自動で変えることもできます。視界・タイヤのグリップ・安全な車間距離が変わり、ヘッドライト・ハイビーム・街灯も機能します。',
+            'Morning, day, afternoon, dusk and night; sunny, cloudy, rain, storm with lightning, fog and snow. Choose them, also in the middle of a drive, and they stay that way, or let them change by themselves. Visibility, tyre grip and safe following distances change with them; headlights, high beam and street lights work.',
+            '朝・昼・午後・夕方・夜、晴れ・くもり・雨・雷をともなう嵐・霧・雪。運転中でも自分で選べて、そのまま変わりません。自動で変えることもできます。視界・タイヤのグリップ・安全な車間距離が変わり、ヘッドライト・ハイビーム・街灯も機能します。',
           )}
         </p>
       </Feature>

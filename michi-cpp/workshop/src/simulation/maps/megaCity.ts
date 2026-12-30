@@ -38,9 +38,10 @@ const OVER = new Set(['n21', 'n23', 'n14', 'n34']);
 
 const roads: RoadDef[] = [];
 const intersections: IntersectionDef[] = [];
-/** The busiest crossing stops every car so that people can cross on all sides (歩車分離式); many others have ← ↑ → arrows. */
-const ARROWS = new Set(['n42', 'n24', 'n20', 'n62', 'n02', 'n04', 'n11', 'n31', 'n51', 'n12', 'n52', 'n33', 'n53', 'n54', 'n13', 'n25']);
-const special = (id: string) => (id === 'n22' ? { rightArrow: 0, scramble: 22 } : ARROWS.has(id) ? { arrows: true, rightArrow: 5 } : {});
+/** The busiest crossing stops every car so that people can cross on all sides (歩車分離式); others have arrows under the lamps. */
+const ARROWS = new Set(['n42', 'n11', 'n12', 'n33', 'n54', 'n20', 'n62', 'n02', 'n04', 'n25']); // six lamps; five at the T-junctions, the last five here
+const RIGHT = new Set(['n24', 'n31', 'n51', 'n52', 'n13', 'n53']); // four lamps: only →
+const special = (id: string) => (id === 'n22' ? { rightArrow: 0, scramble: 22 } : ARROWS.has(id) ? { arrows: true, rightArrow: 5 } : RIGHT.has(id) ? { rightArrow: 5 } : {});
 Z.forEach((z, zi) => {
   X.forEach((x, xi) => {
     if (xi + 1 < X.length) roads.push(road(`h${zi}${xi}`, Z_NAMES[zi], node(xi, zi), node(xi + 1, zi), kindOf(zi), zi === 2 ? 3 : zi % 2 ? 1 : 2));

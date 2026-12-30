@@ -143,12 +143,24 @@ void Game::tellRow(float x, float y, float w, const char *name, bool lessons) {
   if (!(tells() & 2)) slips.clear();
   if (d) d->set.coach = tells() ? 2 : 0, d->course.teach = tells() > 0;
 }
+/** The hour and the weather. In the middle of a free drive a change counts at once; a lesson keeps its own. */
+void Game::skyRows(float x, float &y, float w, float s) {
+  bool ch = false;
+  ch |= choice(x, y += s, w, t("Time of day", "時刻"), L({"Morning", "Midday", "Afternoon", "Dusk", "Night"}, {"朝", "昼", "午後", "夕暮れ", "夜"}), set.time, Ic::Clock);
+  ch |= choice(x, y += s, w, t("Weather", "天気"), L({"Sunny", "Rain", "Fog", "Snow", "Cloudy", "Storm"}, {"晴れ", "雨", "霧", "雪", "くもり", "嵐"}), set.weather, weatherIcon(set.weather));
+  ch |= choice(x, y += s, w, t("While you play", "プレイ中の変化"), L({"Stays as I choose", "Weather changes", "Day turns to night", "Weather and time change"}, {"選んだまま", "天気が変わる", "時間が進む", "天気も時間も変わる"}), set.change, Ic::Cloud);
+  ch |= slider(x, y += s, w, t("Strength of the weather", "天気の強さ"), set.intensity, 0, 1, I(set.intensity * 100) + "%", Ic::Drop);
+  if (!ch) return;
+  const bool driving = d && screen == Screen::Options && !trail.empty() && trail[0] == Screen::Paused;
+  if (driving && lesson >= 0) return;
+  if (driving) d->set.time = set.time, d->set.weather = d->traffic.weather = set.weather, d->set.change = set.change, d->set.intensity = set.intensity;
+  applyEnv(set.time, set.weather);
+}
 void Game::menuSetup() {
   ui::page(2);
   float cw = 640;
   backdrop(cw + 60, ui::t(MAPS[placeNow].name), t("Choose your vehicle and the day", "車と天気を選んで出発"));
   float x = 50, y = 136, w = cw - 10, s = 48;
-  bool envCh = false;
   auto veh0 = [&](int i) { return vname(i); };
   std::vector<std::string> names;
   for (size_t i = 0; i < map.j["vehicles"].size(); i++) names.push_back(veh0((int)i));
@@ -156,14 +168,10 @@ void Game::menuSetup() {
   if (colours(x, y += s, w, t("Colour", "色"), paints(set.vehicle), set.colour, Ic::Paint)) showVehicle(false);
   if (choice(x, y += s, w, t("Steering wheel", "ハンドル"), L({"Right-hand drive", "Left-hand drive"}, {"右ハンドル", "左ハンドル"}), set.lhd, Ic::Wheel)) makeDrive(-1, true);
   choice(x, y += s, w, t("Gearbox", "変速"), L({"Automatic", "Manual"}, {"オートマ（AT）", "マニュアル（MT）"}), set.manual, Ic::Shift);
-  envCh |= choice(x, y += s, w, t("Time of day", "時刻"), L({"Morning", "Midday", "Afternoon", "Dusk", "Night"}, {"朝", "昼", "午後", "夕暮れ", "夜"}), set.time, Ic::Clock);
-  envCh |= choice(x, y += s, w, t("Weather", "天気"), L({"Sunny", "Rain", "Fog", "Snow", "Cloudy", "Storm"}, {"晴れ", "雨", "霧", "雪", "くもり", "嵐"}), set.weather, weatherIcon(set.weather));
-  choice(x, y += s, w, t("While you play", "プレイ中の変化"), L({"Nothing changes", "Weather changes", "Day turns to night", "Weather and time change"}, {"変わらない", "天気が変わる", "時間が進む", "天気も時間も変わる"}), set.change, Ic::Cloud);
-  envCh |= slider(x, y += s, w, t("Strength of the weather", "天気の強さ"), set.intensity, 0, 1, I(set.intensity * 100) + "%", Ic::Drop);
+  skyRows(x, y, w, s);
   if (choice(x, y += s, w, t("Traffic", "交通量"), L({"None", "Light", "Normal", "Busy"}, {"なし", "少ない", "ふつう", "多い"}), set.traffic, Ic::Traffic)) makeDrive(-1, true);
   if (choice(x, y += s, w, t("Pedestrians", "歩行者"), L({"None", "Few", "Normal", "Many"}, {"なし", "少ない", "ふつう", "多い"}), set.people, Ic::Walker)) makeDrive(-1, true);
   tellRow(x, y += s, w, t("Voice and warnings", "教官の声と警告"), false);
-  if (envCh) applyEnv(set.time, set.weather);
   y += s + 14;
   if (button(x + 8, y, 400, 62, t("START DRIVING", "出発する"), RED, Ic::Wheel)) return startDrive(-1);
   if (button(x + 440, y, 170, 62, t("Back", "戻る"), 0x5a6791) || pad.back) goBack();
@@ -283,7 +291,7 @@ void Game::menuOptions() {
   ui::page(50 + tab);
   backdrop(700, t("OPTIONS", "設定"), t("Everything is kept for next time", "設定は次回も使われます"));
   float x = 50, y = 200, w = 640, s = 54;
-  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}, {Ic::Gauge, t("Research data", "研究データ")}}, tab);
+  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}, {Ic::Gauge, t("Research data", "研究データ")}, {Ic::Cloud, t("Weather", "天気")}}, tab);
   auto on = L({"Off", "On"}, {"オフ", "オン"});
   if (tab == 0) {
     if (choice(x, y, w, t("Language", "言語"), {"English", "日本語"}, set.ja, Ic::Globe)) ui::ja = set.ja;
@@ -323,6 +331,9 @@ void Game::menuOptions() {
     y += s + 6;
     if (button(x + 8, y, 624, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
     y += 14;
+  } else if (tab == 5) {
+    y -= s, skyRows(x, y, w, s);
+    y += text(body, 16.5f, x + 6, y + s + 10, rgb(0xd5def8), t("The weather and the hour stay as you choose them here. Would you like surprises? Then let them change by themselves with “While you play”. You can also press T for the hour and Y for the weather while you drive. Lessons always have their own weather.", "天気と時刻は、ここで選んだまま変わりません。変化を楽しみたいときは「プレイ中の変化」で自動にできます。運転中に T（時刻）と Y（天気）でも変えられます。教習では、課題ごとの天気になります。"), 0, w - 12) + 16;
   } else if (tab == 4) {
     if (choice(x, y, w, t("Collect data", "データを記録"), on, set.research, Ic::Gauge) && !set.research) rec.reset();
     if (set.research) {

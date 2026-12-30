@@ -31,8 +31,8 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Four maps** | Driving school, town, countryside with a mountain road, and a big city with six-lane avenues, flyovers and slopes |
 | **20 vehicles** | 12 cars, 4 motorbikes and scooters, 4 bicycles, each with its own weight, tyre grip, dashboard and engine sound |
 | **Lessons** | 22 lessons in the order of a Japanese driving school, 15 challenges, a speaking instructor and questions as in the written test |
-| **Trains** | Three railway loops of different shape, six tracks, joined by connecting tracks, on every map, with trains that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train, freight. On the ground, bells ring and solid barriers close; in the town and the city some lines run on bridges above the road |
-| **Junctions** | 113 junctions with signals, 50 of them with green arrows (← ↑ →) under the lamps, and scramble crossings where all walkers go together |
+| **Trains** | Three railway loops of different shape, six tracks, joined by connecting tracks, on every map, with trains of up to 16 carriages that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train, freight. On the ground, bells ring and solid barriers close; in the town and the city some lines run on bridges above the road |
+| **Junctions** | 113 junctions with signals of three, four, five or six lamps: 53 have green arrows (← ↑ →) under the round ones, and scramble crossings where all walkers go together |
 | **Accidents** | Most crashes damage your vehicle. A train, or a crash at a speed nobody survives, ends in black, with what you can learn from it |
 | **Japanese rules** | Points and fines as published by the police, for cars, motorcycles, scooters and bicycles |
 | **Police** | Hurt somebody in the town, countryside or city and a patrol car comes after you. Arrested: game over |
@@ -41,7 +41,7 @@ Written in C++ with a modern graphics engine (Google Filament). One code for bot
 | **Money** | ¥500 for each kilometre without a mistake, and jobs with passengers, parcels and medicine; fines are taken from it |
 | **Petrol** | Cars and motorbikes need it. Stop beside a pump, get out, choose how much to pay. An empty tank ends the drive |
 | **Shops** | Walk into a convenience store (konbini), use vending machines and phone booths, on every map |
-| **Weather** | Sunny, cloudy, rain, storm with lightning, fog and snow, from morning to night; both change while you play, if you like |
+| **Weather** | Sunny, cloudy, rain, storm with lightning, fog and snow, from morning to night. They stay as you choose them, or change by themselves if you like |
 | **Controls** | Keyboard, game controller, or steering wheel with pedals |
 | **Languages** | English and Japanese |
 

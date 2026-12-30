@@ -230,11 +230,7 @@ export function buildTrainCar(kind: string): THREE.Group {
   add(new THREE.BoxGeometry(1.2, 2.2, 0.5).translate(0, 2.05, -L / 2 - 0.2), std({ color: '#3a3d40', roughness: 0.95 })); // gangway bellows
   // Underneath: frames, wheels, boxes.
   const under: THREE.BufferGeometry[] = [];
-  for (const z of [-L / 2 + 3, L / 2 - 3]) {
-    for (const x of [-0.85, 0.85]) under.push(new THREE.BoxGeometry(0.16, 0.34, 2.9).translate(x, 0.55, z));
-    under.push(new THREE.BoxGeometry(1.7, 0.2, 0.5).translate(0, 0.62, z));
-    for (const dz of [-1, 1]) for (const x of [-0.53, 0.53]) under.push(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18).rotateZ(Math.PI / 2).translate(x, 0.42, z + dz));
-  }
+  bogies(g, [-L / 2 + 3, L / 2 - 3]);
   for (const [z, l, x] of [[-3, 3, 0.7], [1.2, 2.4, -0.7], [3.4, 1.6, 0.7], [0, 5, 0]]) under.push(new THREE.BoxGeometry(0.9, 0.5, l).translate(x, 0.6, z));
   add(mergeGeometries(under.map((q) => q.toNonIndexed()))!, dark);
   // On the roof
@@ -265,10 +261,7 @@ function freight(kind: string): THREE.Group {
   const box = (w: number, h: number, l: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, l).translate(x, y, z);
   const dark = std({ color: '#24272a', roughness: 0.8 });
   const under: THREE.BufferGeometry[] = [box(2.5, 0.24, L - 0.4, 0, 0.98, 0)];
-  for (const z of [-L / 2 + 3, L / 2 - 3]) {
-    for (const x of [-0.85, 0.85]) under.push(box(0.16, 0.34, 2.9, x, 0.55, z));
-    for (const dz of [-1, 1]) for (const x of [-0.53, 0.53]) under.push(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18).rotateZ(Math.PI / 2).translate(x, 0.42, z + dz));
-  }
+  bogies(g, [-L / 2 + 3, L / 2 - 3]);
   for (const s of [-1, 1]) under.push(box(0.4, 0.3, 0.7, 0, 0.75, s * (L / 2 + 0.05))); // couplers
   add(mergeGeometries(under.map((q) => q.toNonIndexed()))!, dark);
   const tail = std({ name: 'trainTail', color: '#5a0d0d', emissive: '#ff1c10', emissiveIntensity: 0 });
@@ -325,8 +318,47 @@ function parts(): { g: THREE.Group; add: (m: THREE.Material, ...geos: THREE.Buff
     },
   };
 }
-const wheel = (r: number, x: number, z: number, t = 0.12) => new THREE.CylinderGeometry(r, r, t, 20).rotateZ(Math.PI / 2).translate(x, r, z);
-const bogies = (zs: number[]): THREE.BufferGeometry[] => zs.flatMap((z) => [...[-0.85, 0.85].map((x) => block(0.16, 0.34, 2.9, x, 0.55, z)), ...[-1, 1].flatMap((d) => [-0.53, 0.53].map((x) => wheel(0.42, x, z + d)))]);
+/** 車輪: a steel railway wheel at x, standing on its rail: a bright tread, the flange on the inner side, a thinner plate and the hub. */
+const wheel = (r: number, x: number, z: number): THREE.BufferGeometry => {
+  const side = Math.sign(x);
+  const line = [[0.07, 0.1], [0.13, 0.1], [0.15, 0.035], [r - 0.09, 0.03], [r - 0.075, 0.065], [r, 0.065], [r + 0.004, -0.045], [r + 0.032, -0.055], [r + 0.028, -0.08], [r - 0.075, -0.08], [r - 0.09, -0.02], [0.15, -0.025], [0.13, -0.08], [0.07, -0.08]];
+  const g = new THREE.LatheGeometry(line.map(([q, y]) => new THREE.Vector2(q, y)), 22).toNonIndexed();
+  g.computeVertexNormals(); // hard edges, as turned on a lathe
+  return g.rotateZ(-side * Math.PI / 2).translate(x, r, z);
+};
+const rod = (r: number, l: number, x: number, y: number, z: number) => new THREE.CylinderGeometry(r, r, l, 14).rotateZ(Math.PI / 2).translate(x, y, z);
+/** 台車: at each z two axles with steel wheels, in a frame that rests on springs over the axle boxes. One shape for all trains. */
+let bogie: THREE.Mesh[] = [];
+function bogies(g: THREE.Group, zs: number[]): void {
+  if (!bogie.length) bogie = makeBogie();
+  for (const z of zs) for (const part of bogie) {
+    const me = new THREE.Mesh(part.geometry, part.material);
+    me.castShadow = me.receiveShadow = true;
+    me.position.z = z;
+    g.add(me);
+  }
+}
+function makeBogie(): THREE.Mesh[] {
+  const R = 0.43;
+  const steel: THREE.BufferGeometry[] = [];
+  const frame: THREE.BufferGeometry[] = [];
+  for (const d of [-1.15, 1.15]) {
+    steel.push(rod(0.075, 1.9, 0, R, d));
+    for (const s of [-1, 1]) {
+      steel.push(wheel(R, s * 0.53, d), rod(0.1, 0.05, s * 1.02, R, d));
+      frame.push(block(0.2, 0.26, 0.34, s * 0.9, R, d), ...[-0.24, 0.24].map((k) => new THREE.CylinderGeometry(0.06, 0.06, 0.24, 10).translate(s * 0.9, 0.52, d + k)));
+    }
+  }
+  for (const s of [-1, 1]) {
+    frame.push(block(0.17, 0.16, 3.1, s * 0.9, 0.72, 0), block(0.17, 0.2, 1.2, s * 0.9, 0.6, 0)); // the side beam, deeper in the middle
+    steel.push(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 16).translate(s * 0.9, 0.88, 0)); // air spring
+  }
+  frame.push(block(1.7, 0.2, 0.5, 0, 0.66, 0));
+  const { g, add } = parts();
+  add(plain({ color: '#aeb4b9', metalness: 0.85, roughness: 0.34 }), ...steel);
+  add(plain({ color: '#6f767c', metalness: 0.3, roughness: 0.6 }), ...frame);
+  return g.children as THREE.Mesh[];
+}
 
 /** 新幹線: the body is drawn as rings that shrink towards the tip of the nose. */
 function shinkansen(name: string, cab: boolean): THREE.Group {
@@ -375,13 +407,28 @@ function shinkansen(name: string, cab: boolean): THREE.Group {
     geo.computeVertexNormals();
     return geo;
   };
-  for (const [colour, line] of bands) add(plain({ color: colour, roughness: 0.3, metalness: 0.1 }), loft(line, rings));
+  // The skirt is open around the bogies, so that their wheels can be seen.
+  const under = [-L / 2 + 3, L / 2 - 3 - (cab ? 2.2 : 0)];
+  const OPEN = 1.75;
+  const ring = (z: number) => { // the outline at any z
+    const i = Math.max(1, rings.findIndex((q) => q.z >= z));
+    const [p, q] = [rings[i - 1], rings[i]];
+    const t = (z - p.z) / (q.z - p.z);
+    return { z, h: p.h + (q.h - p.h) * t, k: p.k + (q.k - p.k) * t };
+  };
+  const pieces = [[from, under[0] - OPEN], [under[0] + OPEN, under[1] - OPEN], [under[1] + OPEN, rings[rings.length - 1].z]];
+  for (const [colour, line] of bands)
+    for (const [a, b] of colour === c.skirt && line === bands[0][1] ? pieces : [[from, rings[rings.length - 1].z]])
+      add(plain({ color: colour, roughness: 0.3, metalness: 0.1 }), loft(line, [ring(a), ...rings.filter((q) => q.z > a && q.z < b), ring(b)]));
+  const outline = bands.flatMap(([, l]) => l);
+  const cap = (q: { z: number; h: number; k: number }) => // a flat wall that closes the body
+    new THREE.ShapeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(...at(p, q, 1))).concat([...outline].reverse().map((p) => new THREE.Vector2(...at(p, q, -1)))))).translate(0, 0, q.z);
+  for (const q of cab ? [rings[0]] : rings) add(plain({ color: '#b9bfc4', roughness: 0.5, side: THREE.DoubleSide }), cap(q));
   const glass = plain({ color: '#0f151a', roughness: 0.12, metalness: 0.25 });
   if (cab) {
     add(glass, loft(roofLine.slice(2), rings.slice(8, 14), 0.02)); // the windscreen, over the top of the nose
     const tip = rings[rings.length - 1];
-    const cap = new THREE.Shape(bands.flatMap(([, l]) => l).map((p) => new THREE.Vector2(...at(p, tip, 1))).concat(bands.flatMap(([, l]) => l).reverse().map((p) => new THREE.Vector2(...at(p, tip, -1)))));
-    add(plain({ color: c.lower, roughness: 0.3 }), new THREE.ShapeGeometry(cap).translate(0, 0, tip.z));
+    add(plain({ color: c.lower, roughness: 0.3 }), cap(tip));
     for (const x of [-1, 1]) {
       const q = rings[17];
       const [px, py] = at([w * 0.72, 3.1], q, x, 0.02);
@@ -412,7 +459,8 @@ function shinkansen(name: string, cab: boolean): THREE.Group {
   });
   for (const k of [1, -1]) add(plain({ map: sign, roughness: 0.4 }), new THREE.PlaneGeometry(2.6, 0.32).rotateY((k * Math.PI) / 2).translate(k * (w + 0.008), 1.45, -2));
   const dark = plain({ color: '#24272a', roughness: 0.85 });
-  add(dark, ...bogies([-L / 2 + 3, L / 2 - 3 - (cab ? 1.5 : 0)]), block(1.7, 2.3, 0.5, 0, 2, -L / 2 - 0.05), block(2.2, 0.3, base - from - 1, 0, 0.72, (from + base) / 2), ...(cab ? [] : [block(1.7, 2.3, 0.2, 0, 2, L / 2 - 0.05)]));
+  bogies(g, under);
+  add(dark, block(1.7, 2.3, 0.5, 0, 2, -L / 2 - 0.05), ...under.map((z, i) => block(2.3, 0.05, 2 * OPEN, 0, i && cab ? 0.9 : 1, z)), block(2.2, 0.3, under[1] - under[0] - 2 * OPEN, 0, 0.72, (under[0] + under[1]) / 2), ...(cab ? [] : [block(1.7, 2.3, 0.2, 0, 2, L / 2 - 0.05)]));
   if (!cab) add(plain({ color: '#d9dde0', roughness: 0.6 }), block(1.9, 0.3, 4.5, 0, roof + 0.1, 0), block(0.08, 1.35, 0.3, 0, 4.7, 0), block(1.8, 0.06, 0.4, 0, 5.33, 0));
   return g;
 }
@@ -430,7 +478,8 @@ function steam(): THREE.Group {
     block(2.6, 1.55, 6.6, 0, 1.95, -5.6), block(2.4, 0.3, 7.6, 0, 1.05, -5.6), block(0.5, 0.3, 0.8, 0, 0.9, -9.55));
   add(plain({ color: '#0c0d0e', roughness: 1 }), new THREE.SphereGeometry(1.1, 12, 8).scale(1.05, 0.5, 2.2).translate(0, 2.72, -5)); // coal
   add(plain({ color: '#c9a34a', roughness: 0.3, metalness: 0.8 }), cyl(0.875, 0.07, 2.35, 3.2), cyl(0.875, 0.07, 2.35, 6), block(0.9, 0.2, 0.03, 0, 2.35, 9.47));
-  add(plain({ color: '#24272a', roughness: 0.6, metalness: 0.4 }), ...[2.4, 4.15, 5.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.76, x * 1.15, z, 0.14))), ...[0.4, 7.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.42, x, z))), ...bogies([-3.8, -7.4]));
+  add(plain({ color: '#24272a', roughness: 0.6, metalness: 0.4 }), ...[2.4, 4.15, 5.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.76, x, z))), ...[0.4, 7.9].flatMap((z) => [-0.53, 0.53].map((x) => wheel(0.42, x, z))));
+  bogies(g, [-3.8, -7.4]);
   add(plain({ color: '#b9bec2', roughness: 0.3, metalness: 0.9 }), ...[-0.78, 0.78].flatMap((x) => [block(0.07, 0.12, 4.2, x, 0.62, 4.15), block(0.07, 0.1, 2.6, x, 0.95, 6.6)]));
   add(plain({ color: '#1d2022', metalness: 0.5, roughness: 0.4 }), ...[-1.05, 1.05].map((x) => new THREE.CylinderGeometry(0.34, 0.34, 1.2, 18).rotateX(Math.PI / 2).translate(x, 1.0, 8.2)));
   add(plain({ name: 'trainHead', color: '#f2efe2', emissive: '#fff0c8', emissiveIntensity: 0 }), new THREE.CylinderGeometry(0.17, 0.17, 0.22, 16).rotateX(Math.PI / 2).translate(0, 3.42, 9.3));
@@ -454,7 +503,8 @@ function coach(): THREE.Group {
   add(brown, block(W, 2.3, L - 0.5, 0, 2.15, 0));
   for (const k of [1, -1]) add(skin, new THREE.PlaneGeometry(L - 0.5, 2.3).rotateY((k * Math.PI) / 2).translate(k * (W / 2 + 0.006), 2.15, 0));
   add(plain({ color: '#4b4e50', roughness: 0.8 }), new THREE.CylinderGeometry(1.5, 1.5, L - 0.4, 28, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(0.95, 0.32, 1).translate(0, 3.28, 0), ...[-6, -2, 2, 6].map((z) => new THREE.CylinderGeometry(0.16, 0.2, 0.25, 12).translate(0, roof + 0.05, z)));
-  add(plain({ color: '#24272a', roughness: 0.85 }), ...bogies([-L / 2 + 3, L / 2 - 3]), block(1, 2, 0.3, 0, 2, -L / 2 + 0.15), block(1, 2, 0.3, 0, 2, L / 2 - 0.15), block(1.8, 0.4, 5, 0, 0.7, 0));
+  bogies(g, [-L / 2 + 3, L / 2 - 3]);
+  add(plain({ color: '#24272a', roughness: 0.85 }), block(1, 2, 0.3, 0, 2, -L / 2 + 0.15), block(1, 2, 0.3, 0, 2, L / 2 - 0.15), block(1.8, 0.4, 5, 0, 0.7, 0));
   for (const x of [-1.1, 1.1]) add(plain({ name: 'trainTail', color: '#5a0d0d', emissive: '#ff1c10', emissiveIntensity: 0 }), new THREE.CircleGeometry(0.1, 14).translate(x, 1.35, L / 2 - 0.24)); // the last one runs backwards
   return g;
 }

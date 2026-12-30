@@ -38,13 +38,13 @@ double Track::near(Vec2 p) const {
 }
 const std::vector<Livery> &Railway::liveries() {
   static const std::vector<Livery> L = {
-      {"green", 3, 8, 0x1fae6b, false, false},  {"orange", 4, 8, 0xf07a1e, false, false}, {"sky", 3, 6, 0x35b4ea, false, false},
-      {"yellow", 2, 5, 0xf2c51d, false, false}, {"red", 4, 8, 0xe0342b, false, false},    {"purple", 3, 6, 0x8a4fd0, false, false},
-      {"express", 5, 8, 0xe9f1fb, false, false}, {"freight", 6, 9, 0x9a6a4a, false, true, Livery::Cargo}, {"cream", 1, 2, 0xe8c98a, true, false, Livery::Railcar},
-      {"lake", 1, 3, 0x3f8fd6, true, false, Livery::Railcar},    {"leaf", 1, 2, 0x5fae4a, true, false, Livery::Railcar},    {"freight", 4, 6, 0x9a6a4a, true, true, Livery::Cargo},
-      {"shonan", 3, 8, 0xf08a24, false, false}, {"crimson", 2, 6, 0xb5253a, false, false}, {"blue", 3, 8, 0x1f63c0, false, false},
-      {"retro", 4, 7, 0xe5cf9a, false, false}, {"shinkansen", 6, 8, 0xf5f7f9, false, false, Livery::Shinkansen}, {"hayate", 6, 8, 0x0f8a72, false, false, Livery::Shinkansen},
-      {"komachi", 5, 7, 0xb8192b, false, false, Livery::Shinkansen}, {"steam", 3, 5, 0x5b2f22, true, false, Livery::Steam}};
+      {"green", 5, 14, 0x1fae6b, false, false},  {"orange", 5, 14, 0xf07a1e, false, false}, {"sky", 5, 12, 0x35b4ea, false, false},
+      {"yellow", 5, 11, 0xf2c51d, false, false}, {"red", 5, 14, 0xe0342b, false, false},    {"purple", 5, 12, 0x8a4fd0, false, false},
+      {"express", 5, 14, 0xe9f1fb, false, false}, {"freight", 5, 16, 0x9a6a4a, false, true, Livery::Cargo}, {"cream", 4, 5, 0xe8c98a, true, false, Livery::Railcar},
+      {"lake", 4, 6, 0x3f8fd6, true, false, Livery::Railcar},    {"leaf", 4, 5, 0x5fae4a, true, false, Livery::Railcar},    {"freight", 5, 11, 0x9a6a4a, true, true, Livery::Cargo},
+      {"shonan", 5, 14, 0xf08a24, false, false}, {"crimson", 5, 12, 0xb5253a, false, false}, {"blue", 5, 14, 0x1f63c0, false, false},
+      {"retro", 5, 13, 0xe5cf9a, false, false}, {"shinkansen", 8, 16, 0xf5f7f9, false, false, Livery::Shinkansen}, {"hayate", 8, 16, 0x0f8a72, false, false, Livery::Shinkansen},
+      {"komachi", 7, 16, 0xb8192b, false, false, Livery::Shinkansen}, {"steam", 5, 8, 0x5b2f22, true, false, Livery::Steam}};
   return L;
 }
 void Railway::init(const Map &m, uint32_t seed) {
@@ -128,8 +128,11 @@ void Railway::choose(Train &t) {
   }
   t.look = pick, seen[(size_t)pick]++;
   const Livery &l = L[(size_t)pick];
-  t.cars = l.least + rng.below(l.most - l.least + 1);
-  while (t.cars > l.least && length(t) > tracks[(size_t)t.track].length / 10) t.cars--;
+  const int fit = std::min(l.most, longest(t)); // as long as its loop allows, or a little shorter
+  t.cars = std::max(l.least, fit - rng.below(1 + fit / 5));
+}
+int Railway::longest(const Train &t) const { // not so long that the crossings hardly open; trains on viaducts are in nobody's way
+  return std::min(16, (int)(tracks[(size_t)t.track].length / (line(t).high ? 4.2 : line(t).wires ? 7 : 8) / (CAR + GAP)));
 }
 double Railway::top(const Train &t) const { // on a track of its own, each kind has its own speed
   static const double K[] = {1, 1.3, .85, 1, .85};
@@ -140,13 +143,14 @@ void Railway::change(Vec2 p, double yaw) {
   for (auto &t : trains) {
     if (t.age < 45 || t.stopping) continue;
     const Track &k = tracks[(size_t)t.track];
+    const int most = std::max(8, longest(t));
     bool ok = true;
-    for (int i = 0; i < 9 && ok; i++) { // where it is, and where the longest train would reach
+    for (int i = 0; i < most && ok; i++) { // where it is, and where the longest train would reach
       const Vec2 q = k.at(t.s - i * (CAR + GAP)).p() - p;
       ok = len(q) > 260 && dot(q, fwd(yaw)) < 0;
     }
-    for (auto &c : crossings) if (c.real && c.line == k.line) { const double g = ahead(t, c.at[k.side] - c.walk); ok &= g > 40 && k.length - g > 9 * CAR + 40; }
-    for (auto &o : trains) if (&o != &t && o.track == t.track) ok &= round(t.s - o.s, k.length) > 9 * CAR + 200;
+    for (auto &c : crossings) if (c.real && c.line == k.line) { const double g = ahead(t, c.at[k.side] - c.walk); ok &= g > 40 && k.length - g > most * (CAR + GAP) + 40; }
+    for (auto &o : trains) if (&o != &t && o.track == t.track) ok &= round(t.s - o.s, k.length) > most * (CAR + GAP) + 200;
     if (!ok) continue;
     t.made++, t.age = 0, choose(t);
     return; // one at a time

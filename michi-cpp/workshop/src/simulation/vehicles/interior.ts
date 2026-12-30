@@ -5,7 +5,7 @@ import type { HandTarget } from '../world/RiderRenderer';
 import { COCKPIT_THEMES, cockpitMaterials, type CockpitTheme } from './cockpitThemes';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { CarModel } from './carModel';
+import { dashTopOf, type CarModel } from './carModel';
 import type { VehicleParams } from './params';
 
 /**
@@ -144,8 +144,8 @@ export class CarInterior {
     // Laid out relative to the driver's eye so the cluster and the top of the
     // wheel sit in view below the road, as in a real car.
     const dashRear = Math.min(eye.z + 0.62, wsZ - 0.22);
-    // High seating (kei truck, minivan): keep the dash within ~0.25 m below the eye so the meters stay in view.
-    const dashTop = Math.min(eye.y - 0.19, Math.max(belt + 0.14, eye.y - 0.25));
+    // Low enough to see the road close in front of the car, high enough to read the meters.
+    const dashTop = dashTopOf(eye.y, belt);
     const D = W - 0.16;
     // Everything on the dash is placed against one flat, upright face at z = dashRear (between the
     // padded lip and the trim strip), always in front of it, so nothing can sink into the dash.
@@ -177,7 +177,7 @@ export class CarInterior {
     put(new RoundedBoxGeometry(D, 0.2, 0.12, 3, 0.03), SOFT, 0, dashTop - 0.29, dashRear + 0.1);
     put(new THREE.BoxGeometry(D, 0.6, 0.03), UPPER, 0, dashTop - 0.66, dashRear + 0.17);
     // Black cowl under the windscreen, over the painted edge of the body.
-    put(new RoundedBoxGeometry(W - 0.14, 0.16, 0.26, 2, 0.012), RUBBER, 0, belt + 0.022, wsZ - 0.03);
+    put(new RoundedBoxGeometry(W - 0.14, 0.12, 0.26, 2, 0.012), RUBBER, 0, belt + 0.002, wsZ - 0.03);
     // Glove box in front of the passenger: a lid with a latch.
     const px = -eye.x;
     put(new RoundedBoxGeometry(0.44, 0.15, 0.02, 2, 0.008), DARK, px, dashTop - 0.29, dashRear + 0.042);
@@ -214,7 +214,7 @@ export class CarInterior {
       // Centre meter (kei, minivan): a hooded pod on top of the dash, turned to the driver. The display is
       // the pod's own front face.
       const pod = new THREE.Group();
-      pod.position.set(eye.x * 0.22, dashTop + 0.042, dashRear + 0.09);
+      pod.position.set(eye.x * 0.22, dashTop + 0.03, dashRear + 0.09);
       pod.lookAt(eye.x, dashTop + 0.12, eye.z);
       put(new RoundedBoxGeometry(0.29, 0.1, 0.1, 4, 0.022), UPPER, 0, 0, -0.05, pod);
       put(new RoundedBoxGeometry(0.27, 0.088, 0.004, 2, 0.002), GLOSS, 0, 0, 0.001, pod);
@@ -241,7 +241,7 @@ export class CarInterior {
     }
 
     // ── Steering wheel + column + hands ──────────────────────────────────
-    const wheelCenter = new THREE.Vector3(eye.x, Math.max(dashTop - 0.15, eye.y - 0.37), dashRear - 0.21);
+    const wheelCenter = new THREE.Vector3(eye.x, Math.max(dashTop - 0.15, eye.y - 0.425), dashRear - 0.21);
     this.wheel.position.copy(wheelCenter);
     // Face the driver, tilted (top toward the driver).
     this.wheel.lookAt(new THREE.Vector3(eye.x, eye.y + 0.1, eye.z - 0.25));

@@ -397,12 +397,21 @@ void Game::drawHud() {
   // The next signal
   double sd;
   sim::Aspect as;
-  if (!q.walking && q.upcoming(sd, as) && sd < 90) {
+  if (const sim::ApproachDef *ap = q.walking ? nullptr : q.upcoming(sd, as); ap && sd < 90) {
     float x = w - 82, y = 100; // clear of the door mirrors
-    panel(x - 62, y - 24, 124, 72, 14, .72f);
+    int lit = 0, n = 0;
+    if (ap->signal) for (int way : {2, 1, 4}) if (map.signals.at(ap->ix).arrow(ap->group, q.time, way)) lit |= way, n++;
+    panel(x - 62, y - 24, 124, n ? 104 : 72, 14, .72f);
+    float ax = x - 17 * (n - 1); // the arrows that are lit: ← ↑ →
+    for (int way : {2, 1, 4}) if (lit & way) {
+      const float dx = way == 2 ? -1 : way == 4 ? 1 : 0, dy = way == 1 ? -1 : 0, cy = y + 34;
+      auto at = [&](float along, float side) { return ImVec2{(ax + dx * along - dy * side) * S, (cy + dy * along + dx * side) * S}; };
+      l->AddLine(at(-10, 0), at(3, 0), rgb(0x23e08a), 5 * S), l->AddTriangleFilled(at(12, 0), at(1, 8), at(1, -8), rgb(0x23e08a));
+      ax += 34;
+    }
     ImU32 c[3] = {as == sim::Aspect::Green ? rgb(0x23e08a) : IM_COL32(40, 60, 60, 255), as == sim::Aspect::Yellow ? rgb(0xffc21a) : IM_COL32(64, 56, 34, 255), as == sim::Aspect::Red ? rgb(0xff3a2e) : IM_COL32(66, 36, 36, 255)};
     for (int i = 0; i < 3; i++) l->AddCircleFilled({(x - 34 + i * 34) * S, y * S}, 13 * S, c[i], 32);
-    text(bold, 17, x, y + 20, IM_COL32_WHITE, I(sd) + " m", .5f);
+    text(bold, 17, x, y + (n ? 52 : 20), IM_COL32_WHITE, I(sd) + " m", .5f);
   }
 
   // A closing level crossing ahead

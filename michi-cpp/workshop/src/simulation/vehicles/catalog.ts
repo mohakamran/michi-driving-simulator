@@ -75,7 +75,7 @@ const SEDAN: VehicleParams = {
   maxPower: 115000,
   maxBrakeForce: 13500,
   dragArea: 0.62,
-  driverEye: { right: 0.38, up: 0.62, forward: -0.55 },
+  driverEye: { right: 0.38, up: 0.66, forward: -0.55 },
 };
 
 const MINIVAN: VehicleParams = {
@@ -131,7 +131,7 @@ const SPORTS: VehicleParams = {
   dragArea: 0.56,
   pitchPerAccel: 0.003,
   rollPerAccel: 0.004,
-  driverEye: { right: 0.38, up: 0.55, forward: -0.6 },
+  driverEye: { right: 0.38, up: 0.59, forward: -0.6 },
 };
 
 const SUV: VehicleParams = {
@@ -157,7 +157,7 @@ const SUV: VehicleParams = {
   maxBrakeForce: 14000,
   dragArea: 0.82,
   rollPerAccel: 0.008,
-  driverEye: { right: 0.39, up: 0.74, forward: -0.45 },
+  driverEye: { right: 0.39, up: 0.78, forward: -0.45 },
 };
 
 const WAGON: VehicleParams = {
@@ -182,7 +182,7 @@ const WAGON: VehicleParams = {
   maxPower: 103000,
   maxBrakeForce: 13000,
   dragArea: 0.64,
-  driverEye: { right: 0.37, up: 0.62, forward: -0.5 },
+  driverEye: { right: 0.37, up: 0.66, forward: -0.5 },
 };
 
 const KEI_TRUCK: VehicleParams = {
@@ -254,7 +254,7 @@ const HYBRID: VehicleParams = {
   maxPower: 90000,
   maxBrakeForce: 13000,
   dragArea: 0.55,
-  driverEye: { right: 0.37, up: 0.6, forward: -0.5 },
+  driverEye: { right: 0.37, up: 0.65, forward: -0.5 },
 };
 
 const TAXI: VehicleParams = { ...SEDAN, name: 'Taxi sedan (RHD, FR)', mass: 1450, tyreFriction: 0.94, maxPower: 85000, maxDriveForce: 5000 };
@@ -285,7 +285,7 @@ const KEI_SPORT: VehicleParams = {
   dragArea: 0.56,
   pitchPerAccel: 0.003,
   rollPerAccel: 0.005,
-  driverEye: { right: 0.3, up: 0.64, forward: -0.5 },
+  driverEye: { right: 0.3, up: 0.67, forward: -0.5 },
 };
 
 const COLORS_GENERAL = [
@@ -335,7 +335,7 @@ const BICYCLE: VehicleParams = {
   pitchPerAccel: 0.002,
   rollPerAccel: 0,
   // Upright ママチャリ posture: head above and behind the saddle line, bars low in front.
-  driverEye: { right: 0, up: 0.66, forward: -0.3 },
+  driverEye: { right: 0, up: 0.57, forward: -0.4 },
 };
 
 /** 原付 50 cc scooter with its rider (~80 kg + 65 kg). Legal maximum 30 km/h. */
@@ -364,7 +364,7 @@ const SCOOTER: VehicleParams = {
   handbrakeForce: 500,
   rollingResistanceCoeff: 0.012,
   dragArea: 0.6,
-  driverEye: { right: 0, up: 0.72, forward: -0.16 },
+  driverEye: { right: 0, up: 0.66, forward: -0.26 },
   steerRate: 2.4,
 };
 
@@ -394,7 +394,7 @@ const MOTORCYCLE: VehicleParams = {
   handbrakeForce: 900,
   rollingResistanceCoeff: 0.012,
   dragArea: 0.6,
-  driverEye: { right: 0, up: 0.78, forward: -0.2 },
+  driverEye: { right: 0, up: 0.68, forward: -0.28 },
   steerRate: 2.8,
 };
 
@@ -434,7 +434,7 @@ const SPORT_BIKE: VehicleParams = {
   engineBrakeForce: 300,
   maxBrakeForce: 2800,
   dragArea: 0.42,
-  driverEye: { right: 0, up: 0.72, forward: -0.15 },
+  driverEye: { right: 0, up: 0.65, forward: -0.25 },
 };
 
 /** 1300 cc cruiser (大型二輪): long, low and heavy (~300 kg + 70 kg). */
@@ -460,7 +460,7 @@ const CRUISER: VehicleParams = {
   engineBrakeForce: 400,
   maxBrakeForce: 3500,
   dragArea: 0.75,
-  driverEye: { right: 0, up: 0.8, forward: -0.1 },
+  driverEye: { right: 0, up: 0.76, forward: -0.2 },
 };
 
 export const VEHICLE_MODELS: VehicleModel[] = [

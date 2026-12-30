@@ -21,7 +21,7 @@ extern const Spray SPRAY[SPRAYS];
 struct Settings {
   int place = 0; // which map free driving uses
   int vehicle = 0, colour = 0, lhd = 0, manual = 0;
-  int change = 3; // the weather and the hours go on while you play
+  int change = 0; // what goes on by itself while you play: 1 the weather, 2 the hours, 3 both
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
   int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
@@ -158,6 +158,7 @@ private:
   static int placeOf(const std::string &id);
   void menuMaps();
   void applyEnv(int time, int weather, bool soft = false);
+  void skyRows(float x, float &y, float w, float s); // hour and weather, in the menus
   double veilAt = -9; // the light dips for a moment when the sky changes
   std::vector<double> thunderAt;
   void showVehicle(bool inLesson);

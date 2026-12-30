@@ -941,6 +941,15 @@ static void exams(Map &m, const char *name) {
 /** 歩道橋: people walk over it, and so can you. */
 static void bridges(Map &m, const char *name) {
   CHECK(!m.bridges.empty(), "%s: no footbridge", name);
+  int parks = 0, wrong = 0; // lawns grow in the parks, and in a town nowhere else
+  for (double x = m.min.x + 1; x < m.max.x; x += 3)
+    for (double z = m.min.z + 1; z < m.max.z; z += 3)
+      if (m.lawn(x, z)) {
+        bool park = false;
+        for (auto &a : m.areas) park |= a.kind == "park_grass" && x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1;
+        parks += park, wrong += !park && !m.green;
+      }
+  CHECK(parks > 50 && !wrong, "%s: grass at %d places in parks and %d on paving", name, parks, wrong);
   Setup s;
   s.traffic = 0, s.people = 3;
   Drive d;

@@ -100,6 +100,7 @@ one command (see [One product](../docs/ONE-PRODUCT.md)).
 | `tools/shape-land.mjs` | Puts hills, slopes and bridges into the picture of the map |
 | `tools/site-data.mjs` | Writes the website's tables of vehicles, maps, lessons and rules |
 | `tools/fix-packs.py` | Repairs the exported models and map: wheels, bends, river banks (run by the export) |
+| `tools/flicker.py` | Finds surfaces that lie in the same place and would flicker, and moves one 2 mm forward (`--fix`, run by the export) |
 | `tools/record-voice.py` | Records new sentences of the instructor |
 | `tests/run.sh` | Checks of the simulation |
 | `tests/play.sh` | Plays a script without a window and takes pictures |

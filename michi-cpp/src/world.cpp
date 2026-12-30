@@ -203,7 +203,9 @@ void World::thin(float3 eye) {
   for (size_t k = 0; k < n; k++) {
     Thing &t = things[next = (next + 1) % things.size()];
     float d = length(t.at - eye);
-    bool shown = t.r > d * least.seen * t.fine, shade = t.cast && d - t.r < least.reach && t.r > d * least.shade * (t.fine > 1 ? 10 : 1);
+    // What is drawn stays until it is clearly too far, or it would blink at the limit.
+    float a = t.shown ? d * .92f : d, b = t.shade ? d * .92f : d;
+    bool shown = t.r > a * least.seen * t.fine, shade = t.cast && b - t.r < least.reach && t.r > b * least.shade * (t.fine > 1 ? 10 : 1);
     if (shown != t.shown) rm.setLayerMask(rm.getInstance(t.e), 0xff, shown ? 1 : 0), t.shown = shown;
     if (shade != t.shade) rm.setCastShadows(rm.getInstance(t.e), shade), t.shade = shade;
   }

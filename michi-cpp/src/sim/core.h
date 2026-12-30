@@ -274,6 +274,7 @@ struct Map {
   std::vector<PathEl> lanes;
   std::vector<CoursePiece> course;
   std::vector<GroundArea> areas;
+  bool green = false; // grass grows wherever nothing is built (or only in the parks)
   std::vector<std::array<double, 4>> water; // minX maxX minZ maxZ
   struct Tunnel { Vec2 c, dir; double half, side; };
   std::vector<Tunnel> tunnels;

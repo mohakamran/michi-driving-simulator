@@ -93,5 +93,13 @@ if (!failed && !process.env.NOFIX) failed = spawnSync('python3', [path.join(path
 if (!failed && !process.env.NOFIX && what.includes('world')) { // hills and slopes
   const place = { 'jp-school-01': 'school', 'jp-urban-01': '_town', 'jp-country-01': '_country', 'jp-city-01': '_city', 'jp-oldtown-01': '_old' }[process.env.MAP ?? 'jp-school-01'];
   failed = spawnSync('node', [path.join(import.meta.dirname, 'shape-land.mjs'), place], { stdio: 'inherit' }).status !== 0;
+  // Surfaces in the same place flicker: the smaller one steps 2 mm forward.
+  const file = `world${place === 'school' ? '' : place}.pk`;
+  if (!failed) failed = spawnSync('python3', [path.join(import.meta.dirname, 'flicker.py'), '--fix', file], { stdio: 'inherit' }).status !== 0;
+}
+if (!failed && !process.env.NOFIX && (what.includes('vehicles') || what.includes('ai'))) {
+  const data = path.join(import.meta.dirname, '../assets/data');
+  const files = fs.readdirSync(data).filter((f) => /^(ai|veh_.*)\.pk$/.test(f));
+  failed = spawnSync('python3', [path.join(import.meta.dirname, 'flicker.py'), '--fix', ...files], { stdio: 'inherit' }).status !== 0;
 }
 process.exit(failed ? 1 : 0);

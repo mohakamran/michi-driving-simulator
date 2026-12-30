@@ -292,6 +292,7 @@ void Map::load(const std::string &text) {
     if (const Json &h = d["hill"]) q.hill = true, q.up0 = h["up0"].num(), q.up1 = h["up1"].num(), q.down0 = h["down0"].num(), q.down1 = h["down1"].num(), q.rise = h["rise"].num();
     course.push_back(q);
   }
+  green = j["map"]["id"].str() == "jp-school-01" || j["map"]["id"].str() == "jp-country-01";
   for (auto &a : j["groundAreas"].a) areas.push_back({a["kind"].str(), a["minX"].num(), a["maxX"].num(), a["minZ"].num(), a["maxZ"].num()});
   for (auto &r : j["rivers"].a) water.push_back({r["minX"].num(), r["maxX"].num(), r["minZ"].num(), r["maxZ"].num()});
   for (auto &t : m["tunnels"].a)
@@ -552,8 +553,13 @@ bool Map::lawn(double x, double z) const {
   if (l.kind != Place::Offroad) return false;
   CourseHit h;
   if (courseAt(p, h)) return false;
-  for (auto &a : areas)
-    if (a.kind != "grass" && x >= a.x0 - 0.4 && x <= a.x1 + 0.4 && z >= a.z0 - 0.4 && z <= a.z1 + 0.4) return false;
+  // The driving school and the countryside are green all over; in the towns the plots are paved, and only parks are lawns.
+  bool lawn = green;
+  for (auto &a : areas) {
+    if (a.kind == "park_grass") lawn |= x >= a.x0 + 0.3 && x <= a.x1 - 0.3 && z >= a.z0 + 0.3 && z <= a.z1 - 0.3;
+    else if (x >= a.x0 - 0.4 && x <= a.x1 + 0.4 && z >= a.z0 - 0.4 && z <= a.z1 + 0.4) return false;
+  }
+  if (!lawn) return false;
   for (auto &w : water)
     if (x > w[0] - 1.5 && x < w[1] + 1.5 && z > w[2] - 1.5 && z < w[3] + 1.5) return false;
   bool hit = false;

@@ -100,6 +100,7 @@ npx vite &                    # the workshop page used by the export
 cd ..
 node tools/export.mjs map world    # MAP=jp-urban-01 for one map
 node tools/shape-land.mjs _town    # hills and bridges into the picture
+python3 tools/flicker.py world_town.pk   # surfaces that would flicker
 node tools/site-data.mjs           # the tables on this website`}</Code>
       </Section>
 

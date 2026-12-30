@@ -699,7 +699,7 @@ export function buildBuildings(buildings: Building[], done: ReadonlySet<number> 
   const noren: BuildingGeometries['noren'] = [];
 
   for (const b of buildings) {
-    if (b.type === 'konbini' || done.has(b.id)) continue; // a model of its own
+    if (b.type === 'konbini' || b.type === 'special' || done.has(b.id)) continue; // models of their own: drawn here too, both would flicker
     const w = b.maxX - b.minX;
     const d = b.maxZ - b.minZ;
     const cx = (b.minX + b.maxX) / 2;

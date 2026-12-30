@@ -75,4 +75,4 @@ broken-down vehicle when the oncoming lane is clear.
 
 Maps are written as short definitions (`src/simulation/maps`). The workshop lays out lanes, buildings and props, and its tests
 check that roads join, crossings are square and nothing stands on a road. `tools/export.mjs` opens the workshop page in a
-browser without a window and saves models and maps; `fix-packs.py` and `shape-land.mjs` finish them.
+browser without a window and saves models and maps; `fix-packs.py`, `shape-land.mjs` and `flicker.py` finish them.

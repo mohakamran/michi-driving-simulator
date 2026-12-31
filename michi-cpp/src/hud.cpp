@@ -624,7 +624,7 @@ void Game::drawHud() {
     }
   } else if (q.hasRoutine && !q.routine.quick && !q.routine.complete()) {
     auto &it = q.routine.list();
-    float y = 112;
+    float y = 142; // under the money
     panel(20, y, 372, 46 + it.size() * 44.f, 14, .82f);
     text(bold, 22, 38, y + 9, rgb(GOLD), t("Before you drive off", "発進前の手順"));
     y += 42;

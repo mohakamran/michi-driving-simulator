@@ -429,12 +429,12 @@ const std::vector<Routine::Item> &Routine::items(Kit kit, bool quick, bool manua
          {"shift", {"ギアを P から D に入れる", "Shift from P to D"}, {"S を押したまま Shift キー", "Hold S, press Shift"}},
          {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}},
         {{"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}}, KEY,
-         {"ignition", {"クラッチとブレーキを踏んでエンジンをかける", "Hold clutch and brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+         {"ignition", {"ブレーキを踏んでエンジンをかける", "Hold the brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
          {"shift", {"ギアを1速に入れる", "Select first gear"}, {"S を押したまま Shift キー", "Hold S, press Shift"}},
          {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}},
         // With a clutch of your own the car waits in neutral, and first gear is yours to select
         {{"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}}, KEY,
-         {"ignition", {"クラッチとブレーキを踏んでエンジンをかける", "Hold clutch and brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+         {"ignition", {"ブレーキを踏んでエンジンをかける", "Hold the brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
          {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}}};
     static const std::vector<Item> M = {HELMET, KEY,
         {"ignition", {"ブレーキをかけてエンジンをかける", "Hold the brake and start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},

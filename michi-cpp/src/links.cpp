@@ -1,3 +1,6 @@
+// Our own files first: the Windows ones turn words like "near" into something else
+#include "links.h"
+#include "sim/drive.h"
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -8,8 +11,6 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
-#include "links.h"
-#include "sim/drive.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>

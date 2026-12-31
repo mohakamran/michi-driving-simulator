@@ -39,12 +39,13 @@ export function DocsPage() {
     [t('Look', '見る'), [
       ['Z X G', t('Look left, right, behind', '左・右・後ろを見る')],
       ['C', t('Change the camera (11 views)', 'カメラを変える（11種類）')],
-      ['O', t('Back camera on or off', 'バックカメラ オン・オフ')],
+      ['P', t('Parking camera on or off. It switches itself off when you drive on', '駐車用バックカメラ オン・オフ。走り出すと自動で消えます')],
       ['Mouse', t('Drag to look around', 'ドラッグで見回す')],
     ]],
     [t('Car and game', '車・ゲーム'), [
-      ['F', t('Get out or in, at 0 km/h; seatbelt', '降りる・乗る（0 km/h）、シートベルト')],
-      ['I', t('Start the engine', 'エンジンをかける')],
+      ['F', t('Get out or in, at 0 km/h; before you drive: seatbelt or helmet', '降りる・乗る（0 km/h）。発進前はシートベルト・ヘルメット')],
+      ['I', t('The key: into the lock, then start the engine. Standing still, it turns the engine off', 'キー：差し込んで、エンジンをかける。停車中に押すとエンジンを切る')],
+      ['Shift', t('Before you drive: lever to D, or side stand up. With your own clutch: hold it to press the clutch', '発進前：レバーを D に、またはスタンドを払う。クラッチ操作をオンにした場合は、押している間クラッチを切る')],
       ['J', t('Take or give up a job', '仕事を受ける・やめる')],
       ['R', t('Back on the road', '車を道路に戻す')],
       ['T Y', t('Change the time, the weather', '時刻・天気を変える')],
@@ -78,16 +79,21 @@ export function DocsPage() {
         <Step n={2} title={t('Choose lessons or a free drive', '「教習」か「自由運転」を選ぶ')}>
           <p>{t('Lessons begin at the driving school, with an instructor beside you. In a free drive you choose the map, vehicle, traffic, people, time and weather.', '教習は教習所から、教官と一緒に始まります。自由運転では、マップ・乗り物・交通量・歩行者・時間帯・天気を選べます。')}</p>
         </Step>
-        <Step n={3} title={t('Drive on the left', '左側を走る')}>
+        <Step n={3} title={t('Get ready, as in real life', '本物と同じ準備をする')}>
+          <p>{t('Every drive begins with the engine off. A picture shows each step and the key for it. Car: seatbelt ', 'どの運転もエンジンが止まった状態から始まります。手順ごとに、絵と使うキーが出ます。車：シートベルト ')}<Keys k="F" />{t(', key ', '、キー ')}<Keys k="I" />{t(', then hold the brake ', '、ブレーキ ')}<Keys k="S" />{t(' and start with ', ' を押したまま始動 ')}<Keys k="I" />{t(', lever to D ', '、D レンジ ')}<Keys k="Shift" />{t(', parking brake ', '、駐車ブレーキ ')}<Keys k="Space" />{t('. Motorbike: helmet, key, engine, side stand, first gear. Bicycle: helmet and stand.', '。バイク：ヘルメット、キー、エンジン、スタンド、1速。自転車：ヘルメットとスタンド。')}</p>
+          <p>{t('In a hurry? Enter does it all for you, and Options → Driving switches the steps off. In the first lesson and the exam the full driving-school routine is always marked.', '急ぐときは Enter でまとめて完了。「設定」→「運転」でオフにもできます。最初の教習と免許試験では、教習所の正式な手順がいつも採点されます。')}</p>
+          <Figure src="/img/game/ready.jpg" alt={t('Putting on the helmet before riding', '乗る前にヘルメットをかぶる')} />
+        </Step>
+        <Step n={4} title={t('Drive on the left', '左側を走る')}>
           <p>{t('Press ', '')}<Keys k="W" />{t(' to go, ', ' で加速、')}<Keys k="S" />{t(' to brake, ', ' でブレーキ、')}<Keys k="A D" />{t(' to steer. Signal with ', ' でハンドル。合図は ')}<Keys k="Q E" />{t(' before each turn.', ' で、曲がる前に出します。')}</p>
         </Step>
-        <Step n={4} title={t('Stop and look at your result', '終えて結果を見る')}>
+        <Step n={5} title={t('Stop and look at your result', '終えて結果を見る')}>
           <p>{t('Press ', '')}<Keys k="Esc" />{t(' and choose Finish. You see every mistake, what it cost and how to do it better.', ' を押して「運転を終える」。間違いごとに、減った金額と正しいやり方が出ます。')}</p>
         </Step>
       </Section>
 
       <Section id="controls" title={t('Controls', '操作方法')}>
-        <KeyboardMap keys={{ W: t('Go', '加速'), S: t('Brake', '止まる'), A: t('Left', '左'), D: t('Right', '右'), Q: t('Signal', '合図'), E: t('Signal', '合図'), Z: t('Look', '見る'), X: t('Look', '見る'), G: t('Behind', '後ろ'), C: t('Camera', 'カメラ'), F: t('Get out', '降りる'), J: t('Job', '仕事'), L: t('Lights', 'ライト'), U: t('Horn', 'ホーン'), O: t('Back cam', '後方'), Space: t('Parking brake', '駐車ブレーキ') }} />
+        <KeyboardMap keys={{ W: t('Go', '加速'), S: t('Brake', '止まる'), A: t('Left', '左'), D: t('Right', '右'), Q: t('Signal', '合図'), E: t('Signal', '合図'), Z: t('Look', '見る'), X: t('Look', '見る'), G: t('Behind', '後ろ'), C: t('Camera', 'カメラ'), F: t('Get out', '降りる'), J: t('Job', '仕事'), L: t('Lights', 'ライト'), U: t('Horn', 'ホーン'), I: t('Key', 'キー'), P: t('Parking', '駐車'), Space: t('Parking brake', '駐車ブレーキ') }} />
         {keys.map(([h, rows]) => (
           <div key={h}>
             <h3 className="text-xl font-bold text-ink">{h}</h3>
@@ -103,7 +109,8 @@ export function DocsPage() {
             ['LB / RB', t('Signal left / right', '左・右の合図')],
             ['A / B', t('Parking brake / reverse', '駐車ブレーキ・後退')],
             ['X / Y', t('Camera / get out or in', 'カメラ・降りる、乗る')],
-            [t('Right stick, pressed', '右スティックを押す'), t('Back camera', 'バックカメラ')],
+            [t('Right stick, pressed', '右スティックを押す'), t('Parking camera', '駐車用バックカメラ')],
+            ['LT + A', t('Before you drive: A does each step, with LT held for the brake', '発進前：A で手順を進めます。ブレーキは LT を押したまま')],
           ]}
         />
       </Section>
@@ -124,6 +131,20 @@ export function DocsPage() {
 
       <Section id="wheel" title={t('Steering wheels', 'ハンコン')}>
         <p>{t('Logitech, Fanatec, Thrustmaster, MOZA and HORI wheels are recognised by name; any other USB wheel can be set up by hand. Go to Options → Steering wheel and follow four steps: turn it, press each pedal, then choose your buttons.', 'ロジクール・Fanatec・Thrustmaster・MOZA・HORI のハンコンは自動で認識します。ほかのUSBハンコンも手動で登録できます。「設定」→「ハンドル」で、回す・ペダルを踏む・ボタンを選ぶ、の4ステップです。')}</p>
+        <h3 className="text-xl font-bold text-ink">{t('Your own clutch', '自分でクラッチを操作する')}</h3>
+        <p>{t('With a manual gearbox you can work the clutch yourself: Options → Driving → Clutch. Use the third pedal (Options → Steering wheel → Set up pedals → Set up the clutch pedal), or hold Shift. Let it out without enough gas, or stop in gear, and the engine stalls: clutch in, then I. The first lesson and the exam keep the automatic clutch.', 'マニュアル車では、クラッチを自分で操作できます（「設定」→「運転」→「クラッチ操作」）。3つ目のペダル（「設定」→「ハンドル」→「ペダルとボタンを登録」→「クラッチペダルを登録」）か、Shift を押したままで操作します。アクセルが足りないままつないだり、ギアを入れたまま止まるとエンストします。クラッチを切って I でかけ直します。最初の教習と免許試験では自動のままです。')}</p>
+        <h3 className="text-xl font-bold text-ink">{t('Head tracking, dashboards, motion seats', 'ヘッドトラッキング・外部メーター・モーション機器')}</h3>
+        <p>{t('All of these are off until you switch them on in Options → Driving, and they stay on your own computer.', 'どれも「設定」→「運転」でオンにするまで動きません。データはお使いのコンピューターの中だけでやり取りします。')}</p>
+        <Table
+          head={[t('Hardware', '機器'), t('How to connect it', 'つなぎ方')]}
+          rows={[
+            [t('Head tracker, or a webcam with OpenTrack', 'ヘッドトラッカー、または OpenTrack とウェブカメラ'), t('In OpenTrack choose the output “UDP over network”, address 127.0.0.1, port 4242. Turn your head and the driver looks there. If left and right are swapped, choose “On, the other way round”.', 'OpenTrack の出力を「UDP over network」、アドレス 127.0.0.1、ポート 4242 に。頭を向けた方向を見ます。左右が逆なら「オン（左右逆）」を選びます。')],
+            [t('Dashboards and displays', '外部メーター・ディスプレイ'), t('OutGauge data on port 4444: speed, revs, gear, fuel, lamps, pedals.', 'OutGauge 形式、ポート 4444：速度・回転数・ギア・燃料・ランプ・ペダル。')],
+            [t('Motion seats and platforms', 'モーションシート・プラットフォーム'), t('OutSim data on port 4123: acceleration, speed, tilt, position.', 'OutSim 形式、ポート 4123：加速度・速度・傾き・位置。')],
+            [t('Controller', 'コントローラー'), t('It shakes at kerbs, crashes, skids and when the engine starts.', '縁石・衝突・スリップ・始動で振動します。')],
+          ]}
+        />
+        <Tip>{t('These connections are tested with our own test programs, not yet with every real device.', 'これらの接続は試験用プログラムで確認しています。実機すべてでは試していません。')}</Tip>
         <Tip>{t('The wheel code has been tested with simulated wheels, not yet with every real model. Please tell us if yours behaves oddly.', 'ハンコンの動作は模擬信号で確認しています。実機すべてでは試していません。動きがおかしいときは、お知らせください。')}</Tip>
       </Section>
 
@@ -204,7 +225,7 @@ export function DocsPage() {
       </Section>
 
       <Section id="jobs" title={t('Jobs and money', '仕事とお金')}>
-        <p>{t('You begin with ¥2,000,000. Good driving adds to it, and every rule you break takes from it. There are no points. What you have is kept from one drive to the next.', '所持金は200万円から始まります。安全運転で増え、違反をすると減ります。点数はありません。所持金は次の運転にも引き継がれます。')}</p>
+        <p>{t('Every drive begins with at least ¥2,000,000: if you have less, it is filled up; if you have earned more, you keep it. Good driving adds to it, and every rule you break takes from it. There are no points.', 'どの運転も所持金200万円以上から始まります。足りなければ200万円まで補充され、多く稼いだ分はそのまま残ります。安全運転で増え、違反をすると減ります。点数はありません。')}</p>
         <Table
           head={[t('What you do', '行動'), t('Money', 'お金')]}
           rows={[
@@ -215,7 +236,7 @@ export function DocsPage() {
             [t('Damage to your vehicle', '車の損傷'), t('− the repairs', '修理代を引く')],
           ]}
         />
-        <p>{t('The minute starts again after a mistake, and standing still does not count. The same place pays again after a minute. Lessons and challenges pay and cost money too; the exam does not. Options → Money back to ¥2,000,000 lets you start again.', 'ミスをすると1分間は最初から数え直しです。止まっている時間は数えません。同じ場所の報酬は1分後からです。教習とチャレンジでもお金は増減しますが、免許試験では変わりません。「設定」の「所持金を200万円に戻す」でやり直せます。')}</p>
+        <p>{t('The minute starts again after a mistake, and standing still does not count. The same place pays again after a minute. Lessons and challenges pay and cost money too; the exam does not.', 'ミスをすると1分間は最初から数え直しです。止まっている時間は数えません。同じ場所の報酬は1分後からです。教習とチャレンジでもお金は増減しますが、免許試験では変わりません。')}</p>
         <p>{t('You can get out and buy things only in a free drive. In lessons, challenges and the exam you stay in the vehicle.', '車を降りたり買い物をしたりできるのは自由運転だけです。教習・チャレンジ・免許試験では降りられません。')}</p>
         <p>{t('In a free drive, somebody offers you work now and then: take a passenger, a parcel or medicine across the map. Press ', '自由運転では、ときどき仕事の依頼が来ます。乗客・荷物・薬を届けましょう。受けるときは ')}<Keys k="J" />{t(' to accept, then follow the marker. Gentle, lawful driving earns a tip.', ' を押し、目印へ向かいます。ていねいで違反のない運転にはチップが出ます。')}</p>
       </Section>

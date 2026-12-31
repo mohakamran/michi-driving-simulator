@@ -342,7 +342,7 @@ function Life() {
     { img: 'cockpit', title: ['The view from the seat', '運転席からの眺め'], body: ['Right-hand drive, mirrors that really reflect, a back camera, and your own hands on the wheel. Plug in a steering wheel and use it.', '右ハンドル、本当に映るミラー、バックカメラ、ハンドルを握る自分の手。ハンコンをつなげば、そのまま使えます。'] },
   ];
   const small: [IconName, Pair, Pair][] = [
-    ['flag', ['Real rules, real fines', '本当のルールと反則金'], ['Start with ¥2,000,000. Good driving pays; breaking a rule costs the real Japanese fine.', '200万円からスタート。安全運転で増え、違反をすると実際の反則金が引かれます。']],
+    ['flag', ['Real rules, real fines', '本当のルールと反則金'], ['Every drive starts with ¥2,000,000. Good driving pays; breaking a rule costs the real Japanese fine.', '毎回200万円からスタート。安全運転で増え、違反をすると実際の反則金が引かれます。']],
     ['train', ['Trains and level crossings', '電車と踏切'], ['Shinkansen, JR locals, freight and a steam train, changing as you drive. Bells ring, the barrier falls, and everyone waits.', '新幹線、JRの普通電車、貨物列車、蒸気機関車。警報が鳴り、遮断機が下り、みんなが待ちます。']],
     ['shield', ['The police are watching', '警察が見ている'], ['Hit somebody in town and a patrol car comes after you. If you are arrested, the game is over.', '街で人をはねると、パトカーが追ってきます。逮捕されるとゲームオーバー。']],
     ['work', ['Money, petrol and konbini', 'お金・給油・コンビニ'], ['Drive carefully or take a job to earn yen. Fill up at a petrol station, and walk into a konbini for a snack.', '安全運転や仕事でかせぎ、給油所で給油。コンビニに歩いて入って買い物もできます。']],

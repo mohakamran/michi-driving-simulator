@@ -37,6 +37,8 @@ struct Seated {
   void make(Pack &p, const Json &j, Entity parent, bool withHelmet = true);
   void set(float frame, bool wrap = false);
   void show(bool on);
+  void wear(bool on); // the helmet
+  bool worn = true;
   void destroy();
 };
 /** A few loose parts (bag, umbrella…) under one node. */
@@ -56,6 +58,7 @@ struct DashState {
   int indicator = 0, lights = 0;
   bool blink = false, hand = false, belt = false, engine = true, flip = false;
   std::string line1, line2, clock;
+  bool on = true; // the key is turned
   std::function<void(struct Paint &p, int w, int h)> map; // draws the little map
 };
 
@@ -71,7 +74,7 @@ struct MyVehicle {
   void load(const std::string &id, float3 paint, bool lhd, bool lesson);
   void unload();
   void setPaint(float3 c);
-  struct Frame { float3 at; float yaw, slope = 0, pitch, roll, spinF, spinR, steer, wheel, crank, speed; bool inside, onFoot, brake, reverse, blink; int indicator, lights; double t; bool own, passenger = false; };
+  struct Frame { float3 at; float yaw, slope = 0, pitch, roll, spinF, spinR, steer, wheel, crank, speed; bool helmet = true, inside, onFoot, brake, reverse, blink; int indicator, lights; double t; bool own, passenger = false; };
   void update(const Frame &f);
   void dash(const DashState &s);
   mat4f bodyMatrix() const { return bodyM; }

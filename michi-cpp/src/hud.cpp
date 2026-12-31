@@ -278,7 +278,7 @@ void Game::drawMap(float cx, float cy, float r) {
 
 void Game::drawBack() { // what is behind the car, with lines that show where the car will go
   sim::Drive &q = *d;
-  bool show = !mine.bike && !q.walking && !(q.hasRoutine && !q.routine.complete()) && (backCam || (set.back && q.gear() == "R"));
+  bool show = !mine.bike && !q.walking && !(q.hasRoutine && !q.routine.complete()) && (backCam || (set.backAuto && q.gear() == "R"));
   float k = ease(-920, show ? 1.f : 0.f, 12);
   if (!show || k < .5f) return;
   float w = 356, h = 200, x = set.map ? 262 : 34, y = H / S - 34 - h, tilt = .50f, fov = 84, zb = (float)(q.par.bodyCentre - q.par.length / 2) - .04f, up = .92f;
@@ -303,7 +303,7 @@ void Game::drawBack() { // what is behind the car, with lines that show where th
   l->PopClipRect();
   l->AddRect({(x - 2) * S, (y - 2) * S}, {(x + w + 2) * S, (y + h + 2) * S}, rgb(INK, .95f), 6 * S, 0, 5 * S);
   panel(x + 4, y + 4, 60 + size(bold, 16, t("Back camera", "バックカメラ")).x / S, 30, 8, .78f);
-  float kx = x + 10 + keycap(x + 8, y + 8, "O", 14);
+  float kx = x + 10 + keycap(x + 8, y + 8, "P", 14);
   text(bold, 16, kx + 6, y + 9, IM_COL32_WHITE, t("Back camera", "バックカメラ"), 0, 0, true);
 }
 /** After a fatal accident: a blow of light, red at the edges, then black. What happened, what to learn from it, and a new start. */
@@ -393,8 +393,8 @@ void Game::drawHud() {
       l->AddCircleFilled({tx * S, ty * S}, 19 * S, rgb(INK, .80f), 32), icon(i, tx, ty, 25, rgb(c)), tx -= 45;
     };
     lamp(Ic::Light, GREEN, q.lights == 1), lamp(Ic::High, 0x4aa8ff, q.lights == 2);
-    lamp(Ic::Park, 0xff5a4c, q.last.handbrake || (q.hasRoutine && q.routine.parking));
-    lamp(Ic::Belt, 0xff5a4c, q.hasRoutine && !q.routine.belt);
+    lamp(Ic::Park, 0xff5a4c, q.last.handbrake || (q.hasRoutine && q.routine.parking && !mine.bike));
+    lamp(Ic::Belt, 0xff5a4c, q.hasRoutine && !q.routine.belt && !mine.bike);
     lamp(weatherLamp(q.set.weather), 0xb9d6ff, q.set.weather > 0 && !q.set.lesson);
     lamp(Ic::Warn, GOLD, over);
   }
@@ -622,7 +622,7 @@ void Game::drawHud() {
       text(body, 13.5f, 64, y + 19, done ? rgb(MUTED, .7f) : rgb(GOLD), ui::t(it[i].keys));
       y += 40;
     }
-  } else if (q.hasRoutine && !q.routine.complete()) {
+  } else if (q.hasRoutine && !q.routine.quick && !q.routine.complete()) {
     auto &it = q.routine.list();
     float y = 112;
     panel(20, y, 372, 46 + it.size() * 44.f, 14, .82f);
@@ -738,9 +738,10 @@ void Game::drawHud() {
   if (help) menuControls();
   if (set.keys && !help) {
     std::vector<std::pair<const char *, const char *>> k = {{"H", t("All keys", "操作一覧")}, {"C", t("Camera", "カメラ")}, {"M", t("Map", "地図")}};
-    if (!mine.bike && !q.walking) k.push_back({"O", t("Back camera", "バックカメラ")});
+    if (!mine.bike && !q.walking) k.push_back({"P", t("Parking camera", "駐車カメラ")});
     k.push_back({"Esc", t("Menu", "メニュー")});
     if (lessonOn || w < 1300) k.erase(k.begin() + 1, k.end() - 1); // room for the instructor
     keyStrip(k, w - 20, 22, 1);
   }
+  drawPrepare();
 }

@@ -16,12 +16,14 @@ struct Input {
   double throttle = 0, brake = 0, steer = 0;
   bool handbrake = false;
   char gear = 0; // 'D' / 'R' = pedals decide nothing by themselves; 0 = keyboard rules
+  double clutch = 0; // 1: pressed down
 };
 struct Vehicle {
   Vec2 pos;
   double height = 0, heightVel = 0, yaw = 0, vx = 0, vy = 0, yawRate = 0, steerAngle = 0;
   char gear = 'D';
   bool manual = false;
+  double engaged = 1; // how far the clutch joins engine and wheels
   int mt = 1;
   double rpm = 800, reverseHold = 0, axLong = 0, ayLat = 0, pitch = 0, pitchVel = 0, roll = 0, rollVel = 0, spinF = 0, spinR = 0, odometer = 0, slope = 0;
   double drive = 0, brake = 0, grip = 0, sideslip = 0;
@@ -38,7 +40,7 @@ double wheelRpm(int gear, double kmh);
 int autoGear(double kmh, double throttle);
 
 struct Keys {
-  bool up = false, down = false, left = false, right = false, hand = false;
+  bool up = false, down = false, left = false, right = false, hand = false, clutch = false;
   bool any() const { return up || down || left || right || hand; }
 };
 struct Shaper {

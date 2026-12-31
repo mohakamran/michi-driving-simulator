@@ -51,10 +51,11 @@ static std::string settingsFile() {
 }
 template <class F> static void eachSetting(Settings &s, F f) {
   f("vehicle", s.vehicle), f("colour", s.colour), f("lhd", s.lhd), f("manual", s.manual), f("time", s.time), f("weather", s.weather), f("sky", s.change), f("traffic", s.traffic), f("people", s.people);
-  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("back", s.back), f("keys", s.keys), f("money", s.money), f("purse", s.purse), f("fuelUse", s.fuelUse), f("jobs", s.jobs), f("sprays", s.sprays), f("research", s.research), f("rate", s.rate), f("same", s.same);
+  f("quality", s.quality), f("ja", s.ja), f("engine", s.engine), f("effects", s.effects), f("map", s.map), f("place", s.place), f("camera", s.camera), f("fps", s.fps), f("fullscreen", s.fullscreen), f("tellFree", s.tellFree), f("tellLesson", s.tellLesson), f("backAuto", s.backAuto), f("keys", s.keys), f("money", s.money), f("fuelUse", s.fuelUse), f("jobs", s.jobs), f("sprays", s.sprays), f("research", s.research), f("rate", s.rate), f("same", s.same);
+  f("prepare", s.prepare), f("clutch", s.clutch), f("vibrate", s.vibrate), f("telemetry", s.telemetry), f("headTrack", s.headTrack);
   for (int i = 0; i < 20; i++) f(("fuel" + std::to_string(i)).c_str(), s.fuel[i]);
 }
-template <class F> static void eachReal(Settings &s, F f) { f("intensity", s.intensity), f("darkness", s.darkness), f("volume", s.volume), f("voice", s.voice), f("mirrorYaw", s.mirrorYaw), f("mirrorPitch", s.mirrorPitch), f("wide", s.wide), f("music", s.music); }
+template <class F> static void eachReal(Settings &s, F f) { f("intensity", s.intensity), f("darkness", s.darkness), f("volume", s.volume), f("voice", s.voice), f("mirrorYaw", s.mirrorYaw), f("mirrorPitch", s.mirrorPitch), f("wide", s.wide), f("seat", s.seat), f("music", s.music); }
 void Settings::load() {
   std::ifstream f(settingsFile());
   std::string k, v;
@@ -64,9 +65,10 @@ void Settings::load() {
     if (k == "done") done.push_back(v);
     if (k == "asked") asked.push_back(atoi(v.c_str()));
   }
-  if (!purse) money += START_MONEY, purse = 1; // everybody begins with two million yen, once
+  money = std::max(money, START_MONEY);
   auto fix = [](int &x, int lo, int hi) { x = std::max(lo, std::min(hi, x)); };
-  fix(time, 0, 4), fix(weather, 0, 5), fix(change, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(fuelUse, 0, 1), fix(research, 0, 1), fix(rate, 0, 4), fix(same, 0, 1), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 4);
+  fix(time, 0, 4), fix(weather, 0, 5), fix(change, 0, 3), fix(traffic, 0, 3), fix(people, 0, 3), fix(quality, 0, 2), fix(vehicle, 0, 19), fix(camera, 0, 10), fix(colour, 0, 17), fix(money, 0, 99999999), fix(jobs, 0, 1000000), fix(fuelUse, 0, 1), fix(research, 0, 1), fix(rate, 0, 4), fix(same, 0, 1), fix(tellFree, 0, 3), fix(tellLesson, 0, 3), fix(place, 0, 4), fix(prepare, 0, 1), fix(clutch, 0, 1), fix(vibrate, 0, 1), fix(telemetry, 0, 1), fix(headTrack, 0, 2);
+  seat = std::max(-.1f, std::min(.15f, seat));
 }
 void Settings::save() const {
   std::ofstream f(settingsFile());
@@ -192,6 +194,7 @@ void Game::makeDrive(int l, bool background) {
   auto n = std::make_unique<sim::Drive>();
   sim::Setup s;
   s.vehicle = veh(set.vehicle)["id"].str();
+  s.prepare = !background && set.prepare, s.clutch = !background && set.clutch;
   s.manual = set.manual, s.traffic = set.traffic, s.people = set.people, s.time = set.time, s.weather = set.weather, s.change = background || l >= 0 ? 0 : set.change, s.intensity = set.intensity, s.darkness = set.darkness, s.coach = tells() ? 2 : 0;
   if (l >= 0 && lessons[(size_t)l].tour) { // another way each time
     auto &x = lessons[(size_t)l];
@@ -240,6 +243,9 @@ void Game::makeDrive(int l, bool background) {
     if (e == "sky") veilAt = uiClock;
     if (e == "job_fetched" || e == "fuel_done") sound.click(2);
     if (e == "fuel_low") sound.click(5);
+    if (e == "stall") sound.kerb(1.5f), buzz = 1;
+    if (e == "collision" || e == "barrier_pushed") buzz = std::min(1.f, .5f + (float)d->hitSpeed / 10);
+    if (e == "kerb" || e == "cone") buzz = std::max(buzz, .5f);
   };
   d = std::move(n);
   if (background) d->say = nullptr, d->note = nullptr, d->onPenalty = nullptr;
@@ -296,6 +302,7 @@ void Game::startDrive(int l) {
     const std::string &k = veh(set.vehicle)["kind"].str();
     if (lessons[(size_t)l].exam ? k == "bicycle" : k != "car") set.vehicle = 0, set.colour = 0; // the exam is for motorbikes too
   }
+  set.money = std::max(set.money, Settings::START_MONEY); // every drive begins with two million yen, or with more if you have earned it
   makeDrive(l, false);
   go(Screen::Drive);
   set.save();
@@ -303,7 +310,7 @@ void Game::startDrive(int l) {
 }
 void Game::turnTo(Screen s) {
   if (screen == Screen::Options || screen == Screen::Garage || screen == Screen::Setup || screen == Screen::Wheel) set.save(), saveWheel(); // whichever way a page is left
-  learning = false, assign = -1, scroll = 0;
+  learning = false, clutchLearn.on = false, assign = -1, scroll = 0;
   screen = s;
   if (s != Screen::Drive) for (auto &k : keys) k = false;
 }
@@ -344,6 +351,7 @@ void Game::look(float dx, float dy) {
 void Game::key(Key k, bool down) {
   bool was = keys[(int)k];
   keys[(int)k] = down;
+  if (down) typed = !fromPad;
   if (!down || (was && k != Key::Up && k != Key::Down && k != Key::Left && k != Key::Right)) return;
   if (loading()) return;
   if (k == Key::Shot) {
@@ -373,6 +381,7 @@ void Game::key(Key k, bool down) {
 void Game::actions(Key k) {
   sim::Drive &q = *d;
   bool routine = q.hasRoutine && !q.routine.complete();
+  const double foot = q.last.brake; // your own, not what holds the vehicle
   if (examining() && (k == Key::Reset || (k == Key::Leave && !routine))) return toast({"試験中はできません", "Not during the exam"}, 2);
   switch (k) {
   case Key::Pause: go(Screen::Paused); break;
@@ -388,7 +397,7 @@ void Game::actions(Key k) {
     break;
   }
   case Key::Leave: {
-    if (routine) { q.routine.action('b', q.car.brake); break; }
+    if (routine) { q.routine.action('b', foot); break; }
     Say why;
     if (q.walking) {
       if (q.getIn()) snap = true;
@@ -397,11 +406,15 @@ void Game::actions(Key k) {
     else snap = true;
     break;
   }
-  case Key::Ignition: if (routine) q.routine.action('i', q.car.brake); break;
-  case Key::Shift: if (routine) q.routine.action('s', q.car.brake); break;
-  case Key::Hand: if (routine) q.routine.action('r', q.car.brake); break;
+  case Key::Ignition: if (routine) q.routine.action('i', foot); else if (q.ignition()) buzz = std::max(buzz, .55f); break;
+  case Key::Shift: if (routine) q.routine.action('s', foot); break;
+  case Key::Hand: // with a controller or a wheel one button does whatever comes next
+    if (routine && q.routine.quick && (wheelUsed || padUsed || (padOn && !typed))) q.routine.next(foot);
+    else if (routine) q.routine.action('r', foot);
+    break;
   case Key::Enter: if (auto *v = q.dead() ? nullptr : q.service()) { shop = v, go(Screen::Shop); break; } if (q.dead()) { if (endAt >= 0 && uiClock - endAt > 3) endAt = uiClock - AGAIN; } else if (routine && !examining()) q.routine.autoComplete(); else if (q.job.stage == sim::Job::Offer) q.jobKey(), sound.click(2); else if (q.button() && q.pressButton()) sound.click(2); break;
   case Key::Job:
+    if (routine && q.routine.quick) { q.routine.action('i', foot); break; }
     if (q.job.stage == sim::Job::None) toast(q.set.lesson ? Say{"仕事は自由走行で受けられます", "Jobs are offered in free driving"} : Say{"いまは仕事がありません。走っていると依頼が来ます", "No job right now. One will come while you drive"}, 0);
     else q.jobKey(), sound.click(1);
     break;
@@ -410,10 +423,10 @@ void Game::actions(Key k) {
   case Key::IndL: if (!q.walking) q.setIndicator(q.indicator == 1 ? 0 : 1); break;
   case Key::Lights: q.setLights(q.lights ? 0 : 1); break;
   case Key::High: q.setLights(q.lights == 2 ? 1 : 2); break;
-  case Key::BackCam:
+  case Key::BackCam: // only for parking, and only when you ask for it
     if (mine.bike) { toast({"バックカメラは車だけです", "Only cars have a back camera"}, 0); break; }
     backCam = !backCam;
-    toast(backCam ? Say{"バックカメラ：オン（O で切り替え）", "Back camera on (O to switch)"} : Say{"バックカメラ：オフ", "Back camera off"}, 0);
+    toast(backCam ? Say{"駐車用バックカメラ：オン（P で切る）", "Parking camera on (P: off)"} : Say{"駐車用バックカメラ：オフ", "Parking camera off"}, 0);
     break;
   case Key::Reset: q.reset(); snap = true; break;
   case Key::Reverse: q.toggleReverse(); break;
@@ -428,6 +441,22 @@ void Game::actions(Key k) {
   }
 }
 
+/** The camera of a two-wheeler: higher and a little further back where the fairing would hide the road. */
+static float riderLift(const std::string &v) { return v == "cruiser-1300" ? .26f : v == "motorcycle" || v == "sport-1000" ? .10f : .06f; }
+static float riderBack(const std::string &v) { return v == "cruiser-1300" ? -.10f : v == "motorcycle" || v == "sport-1000" ? -.04f : 0; }
+
+/** What goes out to other hardware: vibration in the controller, dashboards and motion platforms. */
+void Game::hardwareOut(float dt) {
+  sim::Drive &q = *d;
+  buzz *= std::exp(-dt * 7);
+  rumbleLow = rumbleHigh = 0;
+  if (dt <= 0) return;
+  if (set.vibrate && padUsed && !q.walking) {
+    const float slip = (q.car.abs || q.car.wheelspin || (q.car.grip > .97 && q.car.speed() > 3)) ? .35f : 0;
+    rumbleLow = buzz, rumbleHigh = std::max(slip, buzz * .6f);
+  }
+  if (set.telemetry && !q.walking) links.send(q, uiClock);
+}
 float Game::wheelForce() const {
   if (!wheel.on || !d) return 0;
   return wheel.force * (playing() && !d->walking ? .35f + .65f * std::min(1.f, (float)d->car.speed() / 22) : .3f);
@@ -442,6 +471,7 @@ void Game::hardware(const std::vector<sim::RawPad> &pads, float dt) {
     learn.update(rigs, dt);
     if (learn.step == sim::WheelLearner::Done) learning = false, learn.apply(wheel), saveWheel(), sound.click(2);
   }
+  if (clutchLearn.update(rigs, wheel)) saveWheel(), sound.click(2);
   wheelNow = wheelIn.read(wheel, rigs, d && d->car.manual);
   if (w && greeted != w->key) {
     greeted = w->key, saveWheel();
@@ -530,8 +560,10 @@ void Game::camera(float dt, float aspect, float alpha) {
   G.backOn = false;
   if (snap) smoothYaw = yaw, smoothY = y, head = {0, 0, 0};
   float lookT = (keys[(int)Key::LookL] ? 1.25f : 0) - (keys[(int)Key::LookR] ? 1.25f : 0) + (keys[(int)Key::LookB] ? 2.5f : 0) + mouseYaw;
+  const Links::Head &hd = links.head(set.headTrack, uiClock); // a head tracker turns the driver's head
+  lookT += hd.yaw;
   lookYaw = snap ? lookT : lookYaw + (lookT - lookYaw) * (1 - std::exp(-dt * 7));
-  lookPitch += (mousePitch - lookPitch) * (1 - std::exp(-dt * 7));
+  lookPitch += (mousePitch + hd.pitch - lookPitch) * (1 - std::exp(-dt * 7));
   q.headYaw = lookT;
   mouseYaw *= std::exp(-dt * 0.8f), mousePitch *= std::exp(-dt * 0.8f);
   auto dir = [](float yw, float p) { return float3(std::sin(yw) * std::cos(p), std::sin(p), std::cos(yw) * std::cos(p)); };
@@ -586,7 +618,8 @@ void Game::camera(float dt, float aspect, float alpha) {
       }
       hf = std::max(1.6f, hf) * (.86f + .28f * set.wide);
     }
-    float3 p = xform(B, mine.eye + head - float3(0, 0, seat));
+    const float3 lift(0, set.seat + (mine.bike ? riderLift(shownVehicle) : 0), mine.bike ? riderBack(shownVehicle) : 0);
+    float3 p = xform(B, mine.eye + lift + head + (set.headTrack ? float3(hd.x, hd.y, hd.z) : float3(0)) - float3(0, 0, seat));
     float tilt = mine.bike ? std::max(q.par.kind == sim::Kind::Bicycle ? .17f : .11f, mine.gripDip - .5f) : .10f;
     float a = yaw + lookYaw + bias, pt = pitch - tilt - (mine.bike ? 0 : .10f * std::abs(std::sin(lookYaw))) + lookPitch;
     float vf = 2 * std::atan(std::tan(hf / 2) / std::max(aspect, .5f)) * 57.2958f;
@@ -634,6 +667,7 @@ void Game::updateWorld(float dt, float alpha) {
   if (q.last.throttle > .05 && screen == Screen::Drive) crankA += c.vx > .2 ? (float)(c.vx / q.par.wheelRadius / 2.2) * dt : 3 * dt;
   f.crank = crankA, f.speed = (float)c.speed();
   f.inside = inside() && !q.walking;
+  f.helmet = !q.hasRoutine || q.routine.belt;
   bool menu = screen != Screen::Drive && !still();
   f.onFoot = q.walking || (menu && !mine.bike);
   if (menu) f.onFoot = true;
@@ -694,6 +728,7 @@ void Game::updateWorld(float dt, float alpha) {
       s.line1 = r ? r->name : ui::t(MAPS[placeNow].name);
       s.line2 = ui::t("Free drive", "自由走行");
     }
+    s.on = q.powered();
     s.map = [&](Paint &p, int w, int h) { screenMap(p, w, h, q); };
     mine.dash(s);
   }
@@ -808,7 +843,7 @@ void Game::frame(float dt, float w, float h, float scale) {
   float alpha = 1;
   if (live || menu) {
     if (live) {
-      q.keys = {keys[(int)Key::Up], keys[(int)Key::Down], keys[(int)Key::Left], keys[(int)Key::Right], keys[(int)Key::Hand]};
+      q.keys = {keys[(int)Key::Up], keys[(int)Key::Down], keys[(int)Key::Left], keys[(int)Key::Right], keys[(int)Key::Hand], keys[(int)Key::Shift]};
       if (padOn && (std::abs(padSteer) > .06f || padGas > .05f || padBrake > .05f)) padUsed = true;
       if (q.keys.any()) padUsed = false;
       q.analogOn = padOn && padUsed && !q.walking;
@@ -818,6 +853,7 @@ void Game::frame(float dt, float w, float h, float scale) {
         q.analogOn = true;
         q.analog.throttle = wheelNow.gas, q.analog.brake = wheelNow.brake, q.analog.steer = wheelNow.steer, q.analog.handbrake = keys[(int)Key::Hand], q.analog.gear = q.car.gear;
       } else if (q.analogOn) q.analog.throttle = padGas, q.analog.brake = padBrake, q.analog.steer = -padSteer * std::abs(padSteer), q.analog.handbrake = keys[(int)Key::Hand], q.analog.gear = q.car.gear;
+      if (q.analogOn) q.analog.clutch = std::max(wheelNow.present ? (double)wheelNow.clutch : 0., q.shaper.step(q.keys, dt).clutch);
     } else q.keys = {false, true, false, false, true};
     if (menu) { // the town goes on while you read the menu; your vehicle stays parked
       double k = std::min((double)dt, .05);
@@ -841,6 +877,9 @@ void Game::frame(float dt, float w, float h, float scale) {
   updateWorld(live || menu ? dt : 0, alpha);
   camera(live || menu ? dt : 0, w / h, alpha);
   sounds();
+  prepareSounds();
+  if (backCam && live && (q.walking || q.car.vx * 3.6 > 15)) backCam = false; // parking is over
+  hardwareOut(live ? dt : 0);
   if (live) keepFuel();
   if (live && examining() && q.course.status == 0 && (q.dead() || q.ended())) { // an accident ends the exam as well
     q.course.status = 2, q.course.score = 0;

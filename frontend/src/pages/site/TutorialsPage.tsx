@@ -147,7 +147,7 @@ export function TutorialsPage() {
         <p>{t('Choose Lessons, then the challenge “Lv 2 · Reverse into a garage”. You may try as often as you like.', '「教習」から、チャレンジ「Lv 2」（車庫入れ）を選びます。何度でも練習できます。')}</p>
         <ol className="list-decimal space-y-2 pl-6">
           <li>{t('Drive past the bay and stop with your rear just beyond it.', '枠を通り過ぎ、車の後ろが枠を少し越えたところで止まります。')}</li>
-          <li>{t('Look all round. Then hold S: after a moment the car backs up and the rear camera comes on.', '周囲を確認し、S を押し続けると少しして後退が始まり、バックモニターが映ります。')}</li>
+          <li>{t('Look all round. Then hold S: after a moment the car backs up. Press P for the parking camera.', '周囲を確認し、S を押し続けると少しして後退が始まります。P で駐車用バックカメラが映ります。')}</li>
           <li>{t('Steer towards the side you want the rear to go. Move slowly and turn the wheel early.', '車の後ろを向けたい側にハンドルを切ります。ゆっくり動き、早めに切ります。')}</li>
           <li>{t('When the car is parallel to the lines, straighten the wheel and roll back.', '線と平行になったらハンドルをまっすぐに戻し、下がります。')}</li>
           <li>{t('Crooked? Pull forward and correct. That is what good drivers do.', '曲がっていたら前に出て直します。上手な人ほど切り返します。')}</li>
@@ -158,7 +158,7 @@ export function TutorialsPage() {
       <Section id="manual" title={t('Drive a manual car', 'マニュアル車を運転する')}>
         <ol className="list-decimal space-y-2 pl-6">
           <li>{t('When you choose your vehicle, set the gearbox to Manual.', '乗り物を選ぶ画面で、変速を「マニュアル（MT）」にします。')}</li>
-          <li>{t('Press . to go from neutral into first, and W to pull away. The clutch works by itself, so the car never stalls.', '「.」でニュートラルから1速に入れ、W で発進。クラッチは自動なので、エンストしません。')}</li>
+          <li>{t('Press . to go from neutral into first, and W to pull away. The clutch works by itself, so the car never stalls. Want the real thing? Options → Driving → Clutch gives you the pedal (or Shift), and an engine that can stall.', '「.」でニュートラルから1速に入れ、W で発進。クラッチは自動なので、エンストしません。本格的に操作したいときは「設定」→「運転」→「クラッチ操作」で、ペダル（または Shift）を自分で使えます。エンストもします。')}</li>
           <li>{t('Shift up with . at about 2,500 rpm: ▲ beside the gear shows the moment.', '約2,500回転で「.」を押してシフトアップ。ギアの横の▲が目安です。')}</li>
           <li>{t('Slowing down, shift down with , when ▼ appears. A shift that would over-rev the engine is refused.', '減速したら、▼が出たときに「,」でシフトダウン。回転が上がりすぎる操作は受け付けません。')}</li>
         </ol>

@@ -38,6 +38,7 @@ int modelOf(const RawPad &p) {
 
 void WheelSettings::use(int m) {
   auto &M = wheelModels()[(size_t)std::max(0, m)];
+  clutch = std::count(M.makers.begin(), M.makers.end(), 0x046d) ? Pedal{1, 1, -1} : std::count(M.makers.begin(), M.makers.end(), 0x0eb7) ? Pedal{5, 1, -1} : Pedal{};
   steer = M.steer, gas = M.gas, brake = M.brake, invert = 1, range = 1, pedals.clear(), ready = M.sure;
   for (int &b : bind) b = -1;
   for (auto &[a, b] : M.buttons) bind[(int)a] = b;
@@ -54,7 +55,7 @@ std::string WheelSettings::write() const {
   auto s = [](const std::string &x) { return x.empty() ? std::string("-") : x; };
   o << "on " << on << "\nmodel " << model << "\ndevice " << s(device) << "\npedals " << s(pedals) << "\nsteer " << steer << ' ' << invert << ' ' << range << "\ngas " << gas.axis << ' ' << gas.rest << ' ' << gas.full << "\nbrake " << brake.axis << ' ' << brake.rest << ' ' << brake.full << "\nforce " << force << "\nready " << ready << "\nbind " << ACTS;
   for (int b : bind) o << ' ' << b;
-  o << '\n';
+  o << "\nclutch " << clutch.axis << ' ' << clutch.rest << ' ' << clutch.full << '\n';
   return o.str();
 }
 void WheelSettings::read(const std::string &text) {
@@ -70,6 +71,7 @@ void WheelSettings::read(const std::string &text) {
     else if (k == "steer") f >> steer >> invert >> range;
     else if (k == "gas") f >> gas.axis >> gas.rest >> gas.full;
     else if (k == "brake") f >> brake.axis >> brake.rest >> brake.full;
+    else if (k == "clutch") f >> clutch.axis >> clutch.rest >> clutch.full;
     else if (k == "force") f >> force;
     else if (k == "ready") f >> ready;
     else if (k == "bind") {
@@ -114,16 +116,17 @@ WheelOut WheelReader::read(WheelSettings &s, const std::vector<RawPad> &pads, bo
     if (d != was[i]) o.edges.push_back({a, d});
     o.held[i] = was[i] = d;
   }
-  if (!w) return awake[0] = awake[1] = false, o;
+  if (!w) return awake[0] = awake[1] = awake[2] = false, o;
   o.present = true;
   float v = at(w, s.steer) * s.invert / std::max(.05f, s.range);
   if (std::abs(v) < .004f) v = 0;
   o.steer = -std::min(1.f, std::max(-1.f, v));
   const RawPad *f = w;
   for (auto &p : pads) if (!s.pedals.empty() && p.key == s.pedals) f = &p;
-  const Pedal *P[2] = {&s.gas, &s.brake};
-  float *out[2] = {&o.gas, &o.brake};
-  for (int i = 0; i < 2; i++) { // a pedal counts once it has been seen let go: some wheels report "half pressed" until it moves
+  const Pedal *P[3] = {&s.gas, &s.brake, &s.clutch};
+  float *out[3] = {&o.gas, &o.brake, &o.clutch};
+  for (int i = 0; i < 3; i++) { // a pedal counts once it has been seen let go: some wheels report "half pressed" until it moves
+    if (P[i]->axis < 0) continue;
     float x = pressed(at(f, P[i]->axis), *P[i]);
     if (s.ready && x < .15f) awake[i] = true;
     *out[i] = awake[i] && s.ready ? (x < .02f ? 0 : x) : 0;
@@ -135,6 +138,21 @@ WheelOut WheelReader::read(WheelSettings &s, const std::vector<RawPad> &pads, bo
   return o;
 }
 
+bool ClutchLearner::update(const std::vector<RawPad> &pads, WheelSettings &s) {
+  if (!on) return false;
+  const std::string where = s.pedals.empty() ? s.device : s.pedals;
+  for (auto &p : pads) {
+    if (p.key != where) continue;
+    if (first.empty()) { first.push_back({p.key, {p.axis, p.axis + AXES}}); return false; }
+    for (int a = 0; a < AXES; a++) {
+      const float from = first[0].second[(size_t)a];
+      if (!p.has[a] || a == s.gas.axis || a == s.brake.axis || (s.pedals.empty() && a == s.steer) || std::abs(p.axis[a] - from) < .8f) continue;
+      s.clutch = {a, from < 0 ? -1.f : 1.f, from < 0 ? 1.f : -1.f}, on = false;
+      return true;
+    }
+  }
+  return false;
+}
 void WheelLearner::begin(const std::string &d) { *this = WheelLearner(), device = d; }
 void WheelLearner::update(const std::vector<RawPad> &pads, float dt) {
   if (step == Done) return;

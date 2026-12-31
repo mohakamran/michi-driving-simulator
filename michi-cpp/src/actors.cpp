@@ -108,8 +108,13 @@ void Seated::set(float f, bool wrap) {
 }
 void Seated::show(bool on) {
   if (on != body.shown)
-    for (Entity e : helmet) G.show(e, on);
+    for (Entity e : helmet) G.show(e, on && worn);
   body.show(on);
+}
+void Seated::wear(bool on) {
+  if (on == worn) return;
+  worn = on;
+  if (body.shown) for (Entity e : helmet) G.show(e, on);
 }
 void Seated::destroy() {
   for (auto &e : helmet) drop(e);
@@ -368,6 +373,7 @@ void MyVehicle::update(const Frame &f) {
     }
   }
   // Who sits there
+  if (bike) driver.wear(f.helmet);
   own.show(f.inside && f.own && !f.onFoot);
   driver.show(!(f.inside && f.own) && !f.onFoot);
   if (own.body.shown) own.set((std::max(-1.f, std::min(1.f, bike ? f.steer / 0.6f : (flip ? -1 : 1) * f.wheel)) + 1) * 10);

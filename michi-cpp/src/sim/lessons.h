@@ -111,21 +111,28 @@ private:
   void judge(const Event &e, double t);
 };
 
-struct Routine { // look round, belt, brake, engine, D, parking brake, signal, go
+/** Getting ready to drive. In lessons and exams the whole routine of a driving school, in order: look round, belt, brake, engine, D,
+    parking brake, signal, go. Before every other drive the short one: belt or helmet, key, engine, gear. */
+struct Routine {
+  enum Kit { Car, Motorbike, Scooter, Bicycle };
   struct Item { const char *id; Say label, keys; };
-  static const std::vector<Item> &items(bool two = false); // two: a motorbike, with helmet and side stand
-  bool two = false;
-  const std::vector<Item> &list() const { return items(two); }
+  static const std::vector<Item> &items(Kit kit = Car, bool quick = false, bool manual = false, bool clutch = false);
+  Kit kit = Car;
+  bool quick = false, manual = false, clutch = false; // clutch: the driver has a clutch pedal
+  const std::vector<Item> &list() const { return items(kit, quick, manual, clutch); }
+  const Item *now() const { return complete() ? nullptr : &list()[(size_t)index]; }
+  bool needsBrake() const { return now() && (std::string(now()->id) == "ignition" || (kit != Bicycle && std::string(now()->id) == "shift")); }
   int index = 0;
-  bool engine = false, belt = false, inD = false, parking = true;
+  bool key = false, engine = false, belt = false, inD = false, parking = true; // key: in the lock and turned on
   int mistakes = 0;
   bool left = false, right = false, back = false;
   std::function<void(const Say &, SayKind)> say;
   std::function<void(const Say &)> mistake;
   void start();
   bool complete() const { return index >= (int)list().size(); }
-  bool holds() const { return !complete() && index < (int)list().size() - 1; }
+  bool holds() const { return !complete() && (quick || index < (int)list().size() - 1); }
   void action(char what, double brake); // b belt, i ignition, s shift, r release
+  void next(double brake); // whatever comes next, with one button (controller or wheel)
   void update(double dt, double brake, double speed, int indicator, double headYaw);
   void nudge(double t);
   void autoComplete();
@@ -133,6 +140,7 @@ struct Routine { // look round, belt, brake, engine, D, parking brake, signal, g
 private:
   double brakeHeld = 0, since = -1, lastNudge = -99;
   void advance();
+  bool done(const std::string &id) const;
   void wrong(const Say &s);
 };
 } // namespace sim

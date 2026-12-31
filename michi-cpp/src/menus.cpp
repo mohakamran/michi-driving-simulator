@@ -94,7 +94,7 @@ void Game::menuMain() {
     const auto st = updater.state.load();
     const int part = updater.size ? (int)(100 * updater.got / updater.size) : 0;
     const std::string s = st == Updater::Loading ? t("DOWNLOADING THE UPDATE  ", "更新をダウンロード中  ") + I(part) + " %" : st == Updater::Ready || st == Updater::ByHand ? t("UPDATE READY", "更新の準備ができました") : t("CHECK FOR UPDATES", "更新を確認");
-    if (button(x, y, w0, 42, s, st == Updater::Ready ? GREEN : 0x33437c, Ic::Restart)) openUpdate();
+    if (button(x, y, w0, 42, s, st == Updater::Ready ? GREEN : 0x5a6791, Ic::Restart)) openUpdate();
   }
   // The vehicle you will drive, and the day
   float w = W / S, h = H / S, pw = 430, px = w - pw - 40, py = h - 158;
@@ -300,11 +300,13 @@ void Game::menuLessons() {
   if (pad.back) goBack();
 }
 void Game::menuOptions() {
-  int &tab = optionsTab;
-  ui::page(50 + tab);
-  backdrop(700, t("OPTIONS", "設定"), t("Everything is kept for next time", "設定は次回も使われます"));
-  float x = 50, y = 200, w = 640, s = 54;
-  tab = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}, {Ic::Gauge, t("Research data", "研究データ")}, {Ic::Cloud, t("Weather", "天気")}}, tab);
+  ui::page(50 + optionsTab);
+  backdrop(900, t("OPTIONS", "設定"), t("Everything is kept for next time", "設定は次回も使われます"));
+  float x = 50, y = 200, w = 820, s = 54;
+  static const int ORDER[7] = {0, 1, 6, 2, 3, 5, 4}; // as they stand in the row
+  int shown = (int)(std::find(ORDER, ORDER + 7, optionsTab) - ORDER);
+  shown = tabs(x, 138, {{Ic::Screen, t("Picture", "画面")}, {Ic::Volume, t("Sound", "音")}, {Ic::Belt, t("Driving", "運転")}, {Ic::Teacher, t("Instructor", "教官・ミラー")}, {Ic::Wheel, t("Steering wheel", "ハンドル")}, {Ic::Cloud, t("Weather", "天気")}, {Ic::Gauge, t("Research data", "研究データ")}}, shown, 830);
+  const int tab = optionsTab = ORDER[shown];
   auto on = L({"Off", "On"}, {"オフ", "オン"});
   if (tab == 0) {
     if (choice(x, y, w, t("Language", "言語"), {"English", "日本語"}, set.ja, Ic::Globe)) ui::ja = set.ja;
@@ -342,7 +344,7 @@ void Game::menuOptions() {
     if (float v = 1.1f - wheel.range; slider(x, y += s, w, t("How quickly it steers", "ハンドルの効き"), v, .1f, .9f, I(100 / std::max(.05f, 1.1f - v)) + "%", Ic::Route) || v != 1.1f - wheel.range) wheel.range = 1.1f - v;
     slider(x, y += s, w, t("Pull to the middle (Logitech)", "中央に戻る力（Logitech）"), wheel.force, 0, 1, I(wheel.force * 100) + "%", Ic::Shift);
     y += s + 6;
-    if (button(x + 8, y, 624, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
+    if (button(x + 8, y, w - 16, 58, t("SET UP PEDALS AND BUTTONS", "ペダルとボタンを登録"), TEAL, Ic::Wheel)) return go(Screen::Wheel);
     y += 14;
   } else if (tab == 5) {
     y -= s, skyRows(x, y, w, s);
@@ -353,7 +355,7 @@ void Game::menuOptions() {
       choice(x, y += s, w, t("Lines per second in the CSV", "CSV の1秒あたりの行数"), {"1", "5", "10", "20", "60"}, set.rate, Ic::Clock);
       choice(x, y += s, w, t("Traffic and events", "交通と出来事"), {t("Different each time", "毎回ちがう"), t("Same for everybody", "全員同じ")}, set.same, Ic::Route);
       y += s + 8;
-      if (button(x + 8, y, 624, 54, t("Open the data folder", "データのフォルダーを開く"), TEAL, Ic::Map)) {
+      if (button(x + 8, y, w - 16, 54, t("Open the data folder", "データのフォルダーを開く"), TEAL, Ic::Map)) {
         std::error_code ec;
         std::filesystem::create_directories(dataDir(), ec), openFolder(dataDir());
       }
@@ -362,25 +364,31 @@ void Game::menuOptions() {
     y += text(body, 17, x + 6, y, rgb(0xd5def8), !set.research ? t("For research and teaching. When this is on, every drive and walk is recorded: speed, lane position, distance to others, signals, accidents and about 100 more columns. At the end the game asks for a name and saves a CSV for analysis, a PDF report, or both. While it is off, nothing is recorded or asked.", "研究や教育のための機能です。オンにすると、運転と歩行のすべてを記録します（速度、車線内の位置、ほかの車との距離、信号、事故など約110項目）。終わったときに名前を聞き、分析用の CSV、PDF レポート、または両方を保存します。オフの間は、記録も質問もしません。")
         : t("Recording starts with your next drive. When it ends, type a name and choose CSV, PDF or both. The files stay on this computer; nothing is sent anywhere. Tell the people who drive that they are being recorded.\n\nThe folder also holds columns.txt: it explains every column, and a # in front of a name leaves that column out.", "次の運転から記録します。終わったら名前を入力し、CSV・PDF・両方から選びます。ファイルはこのパソコンの中だけに保存され、どこにも送信されません。運転する人には、記録することを伝えてください。\n\nフォルダーの columns.txt に全項目の説明があります。項目名の前に # を付けると、その項目を記録しません。"), 0, w - 12);
     y += 10 - s;
+  } else if (tab == 6) {
+    choice(x, y, w, t("Belt or helmet, key and engine before you drive", "発進前の手順（ベルト・キーなど）"), on, set.prepare, Ic::Belt);
+    slider(x, y += s, w, t("Height of your eyes", "目の高さ"), set.seat, -.1f, .15f, (set.seat > .004f ? "+" : "") + I(set.seat * 100) + " cm", Ic::Person);
+    choice(x, y += s, w, t("Clutch, with a manual gearbox", "クラッチ操作（マニュアル車）"), L({"Automatic", "I do it (it can stall)"}, {"自動", "自分で（エンストあり）"}), set.clutch, Ic::Shift);
+    choice(x, y += s, w, t("Vibration of the controller", "コントローラーの振動"), on, set.vibrate, Ic::Keys);
+    choice(x, y += s, w, t("Head tracking (OpenTrack)", "ヘッドトラッキング（OpenTrack）"), L({"Off", "On", "On, the other way round"}, {"オフ", "オン", "オン（左右逆）"}), set.headTrack, Ic::Camera);
+    choice(x, y += s, w, t("Send data to dashboards and motion seats", "外部メーター・モーション機器へ出力"), on, set.telemetry, Ic::Gauge);
+    std::string more = set.headTrack ? links.tracking(uiClock) ? t("Head tracker: connected.", "ヘッドトラッカー：接続中。") : t("Head tracker: nothing received yet. In OpenTrack choose the output “UDP over network”, address 127.0.0.1, port 4242.", "ヘッドトラッカー：まだ受信していません。OpenTrack の出力を「UDP over network」、アドレス 127.0.0.1、ポート 4242 にしてください。") : "";
+    if (set.telemetry) more += std::string(more.empty() ? "" : "\n") + t("Data goes to programs on this computer only: OutGauge on port 4444, OutSim on port 4123.", "データはこのコンピューター内だけに送られます：OutGauge はポート 4444、OutSim はポート 4123。");
+    if (set.clutch) more += std::string(more.empty() ? "" : "\n") + t("Clutch: the pedal of your wheel, or hold Shift. Gears: . up and , down.", "クラッチ：ハンドルのペダル、または Shift を押したまま。ギア：「.」で上げ「,」で下げ。");
+    if (!more.empty()) y += text(body, 16.5f, x + 6, y + s + 8, rgb(0xd5def8), more, 0, w - 12) + 6;
   } else {
     tellRow(x, y, w, t("Warnings in free driving", "警告（自由走行）"), false);
     tellRow(x, y += s, w, t("Warnings in lessons", "警告（教習）"), true);
     slider(x, y += s, w, t("Side mirrors: in / out", "ミラーの向き（内・外）"), set.mirrorYaw, -.2f, .2f, I(set.mirrorYaw * 57.3) + "°", Ic::Mirror);
     slider(x, y += s, w, t("Side mirrors: down / up", "ミラーの向き（下・上）"), set.mirrorPitch, -.15f, .15f, I(set.mirrorPitch * 57.3) + "°", Ic::Mirror);
-    choice(x, y += s, w, t("Back camera in reverse", "後退時のバックカメラ"), on, set.back, Ic::Camera);
+    choice(x, y += s, w, t("Back camera", "バックカメラ"), L({"Only with the P key", "Always in reverse"}, {"P キーのときだけ", "後退時はいつも"}), set.backAuto, Ic::Camera);
     choice(x, y += s, w, t("Show the main keys while driving", "運転中に主なキーを表示"), on, set.keys, Ic::Keys);
     text(body, 16, x + 6, y + s + 6, rgb(MUTED), t("Sound: the instructor’s voice, and the beeps when you break a rule or drive too fast. Notices: the same on the screen, with the money you win or lose. Cars, trains, horns and people are under Sound. What to do next in a lesson is always written, and rules count either way.", "音声：教官の声と、違反や速度超過の警告音。お知らせ：画面の表示（増減したお金）。車・列車・クラクション・人の声は「音」で設定します。教習の課題はいつも表示され、どの設定でも違反は記録されます。"), 0, w - 12);
     y += s * 1.8f;
   }
   y += s + 22;
   if (button(x + 8, y, 250, 54, t("Done", "完了"), VIOLET, Ic::Check) || pad.back) goBack();
-  if (button(x + 280, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
-  if (button(x + 8, y + 62, 522, 46, t("Check for updates", "更新を確認"), 0x33437c, Ic::Restart)) openUpdate();
-  // Two presses, so that nobody loses what they have saved by accident
-  if (button(x + 552, y, 330, 54, uiClock - resetAt < 4 ? t("Sure? Press again", "本当に？もう一度押す") : t("Money back to ¥2,000,000", "所持金を200万円に戻す"), 0x5a6791, Ic::Yen)) {
-    if (uiClock - resetAt < 4) set.money = Settings::START_MONEY, set.save(), sound.click(6), resetAt = -99;
-    else resetAt = uiClock;
-  }
+  if (button(x + 276, y, 250, 54, t("Credits", "クレジット"), 0x5a6791, Ic::Heart)) go(Screen::Credits);
+  if (button(x + 544, y, 268, 54, t("Check for updates", "更新を確認"), 0x5a6791, Ic::Restart)) openUpdate();
 }
 void Game::menuControls() {
   bool over = screen == Screen::Drive;
@@ -393,8 +401,8 @@ void Game::menuControls() {
   static const std::vector<Block> KEYS = {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"W", "↑"}, {"加速", "Accelerate"}}, {{"S", "↓"}, {"ブレーキ", "Brake"}}, {{"S", "↓"}, {"止まってから押し続けると後退", "Hold after stopping: reverse"}}, {{"A", "D", "←", "→"}, {"ハンドル", "Steer"}}, {{"Space"}, {"駐車ブレーキ", "Parking brake"}}, {{",", "."}, {"ギアを下げる・上げる", "Gear down · up"}}, {{"Backspace"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"Q"}, {"左の合図", "Signal left"}}, {{"E"}, {"右の合図", "Signal right"}}, {{"L"}, {"ライト", "Headlights"}}, {{"K"}, {"ハイビーム", "High beam"}}, {{"U"}, {"ホーン・ベル", "Horn or bell"}}}},
-      {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"C"}, {"カメラを変える（11種類）", "Change the camera (11 views)"}}, {{"O"}, {"バックカメラ オン・オフ", "Back camera on / off"}}, {{"Z"}, {"左を見る", "Look left"}}, {{"X"}, {"右を見る", "Look right"}}, {{"G"}, {"後ろを見る", "Look behind"}}, {{"Mouse"}, {"ドラッグで見回す", "Drag to look around"}}}},
-      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I", "Shift"}, {"エンジン・ギアを D に", "Start the engine · select D"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"大きな地図・消音", "Big map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"E"}, {"歩行中：給油・買い物・押ボタン", "On foot: pump, shop, phone, button"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc", "P"}, {"メニュー", "Menu"}}}}};
+      {Ic::Camera, TEAL, BLUE, {"見る・カメラ", "LOOK AND CAMERAS"}, {{{"C"}, {"カメラを変える（11種類）", "Change the camera (11 views)"}}, {{"P"}, {"駐車用バックカメラ オン・オフ", "Parking camera on / off"}}, {{"Z"}, {"左を見る", "Look left"}}, {{"X"}, {"右を見る", "Look right"}}, {{"G"}, {"後ろを見る", "Look behind"}}, {{"Mouse"}, {"ドラッグで見回す", "Drag to look around"}}}},
+      {Ic::Person, VIOLET, 0xd355ff, {"車・ゲーム", "CAR AND GAME"}, {{{"F"}, {"降りる・乗る（0 km/h）・シートベルト", "Get out / in (at 0 km/h) · seatbelt"}}, {{"I"}, {"キー：エンジンをかける・切る", "Key: engine on / off"}}, {{"Shift"}, {"ギアを D に・クラッチ（押したまま）", "Select D · hold: clutch"}}, {{"R"}, {"車を道路に戻す", "Back on the road"}}, {{"T", "Y"}, {"時刻・天気を変える", "Change the time · weather"}}, {{"M", "N"}, {"大きな地図・消音", "Big map · mute"}}, {{"J"}, {"仕事を受ける・やめる", "Take or cancel a job"}}, {{"U"}, {"歩行中：あいさつ", "On foot: say hello"}}, {{"E"}, {"歩行中：給油・買い物・押ボタン", "On foot: pump, shop, phone, button"}}, {{"F12"}, {"写真をとる", "Take a picture"}}, {{"Esc"}, {"メニュー", "Menu"}}}}};
   static const std::vector<Block> PAD = {
       {Ic::Wheel, RED, PINK, {"運転", "DRIVE"}, {{{"RT"}, {"加速", "Accelerate"}}, {{"LT"}, {"ブレーキ", "Brake"}}, {{"L stick"}, {"ハンドル", "Steer"}}, {{"A"}, {"駐車ブレーキ", "Parking brake"}}, {{"B"}, {"後退の切り替え", "Reverse on / off"}}}},
       {Ic::Light, GOLD, 0xff7a2a, {"合図・ライト", "SIGNALS AND LIGHTS"}, {{{"LB"}, {"左の合図", "Signal left"}}, {{"RB"}, {"右の合図", "Signal right"}}, {{"↑", "↓"}, {"ライト", "Headlights"}}}},
@@ -455,7 +463,7 @@ void Game::menuWheel() {
     if (v > .01f) l->AddRectFilled({bx * S, (y + 146 - 146 * v) * S}, {(bx + 54) * S, (y + 146) * S}, rgb(c), 10 * S);
     text(bold, 17, bx + 27, y + 62, IM_COL32_WHITE, I(v * 100) + "%", .5f), text(body, 15.5f, bx + 27, y + 152, rgb(MUTED), n, .5f);
   };
-  bar(x + 220, t("Brake", "ブレーキ"), wheelNow.brake, RED), bar(x + 316, t("Accelerator", "アクセル"), wheelNow.gas, GREEN);
+  bar(x + 200, t("Clutch", "クラッチ"), wheelNow.clutch, BLUE), bar(x + 284, t("Brake", "ブレーキ"), wheelNow.brake, RED), bar(x + 368, t("Gas", "アクセル"), wheelNow.gas, GREEN);
   y += 196;
   if (learning) {
     static const Say T[4] = {{"ハンドルを左いっぱいに回して、そのまま止めてください", "Turn the wheel all the way to the left and hold it there"}, {"ハンドルをまっすぐに戻してください", "Bring the wheel back to the middle"}, {"アクセルをいっぱいに踏んで、離してください", "Press the accelerator all the way down, then let go"}, {"ブレーキをいっぱいに踏んで、離してください", "Press the brake all the way down, then let go"}};
@@ -471,6 +479,7 @@ void Game::menuWheel() {
       int m = wheel.model >= 0 ? wheel.model : p ? std::max(0, sim::modelOf(*p)) : 1;
       wheel.use(m), wheel.steer = keep.steer, wheel.invert = keep.invert, wheel.range = keep.range, wheel.gas = keep.gas, wheel.brake = keep.brake, wheel.pedals = keep.pedals, wheel.ready = keep.ready, saveWheel();
     }
+    if (button(x, y + 132, lw, 48, clutchLearn.on ? t("Press the clutch all the way down…", "クラッチをいっぱいに踏んでください…") : t("Set up the clutch pedal", "クラッチペダルを登録"), clutchLearn.on ? GOLD : 0x5a6791, Ic::Shift) && p) clutchLearn.on ? void(clutchLearn.on = false) : clutchLearn.begin();
   }
   // Buttons
   float bx = x + lw + 36, bw = std::min(390.f, (w - bx - 60) / 2), by = 140, rh = std::min(44.f, (h - by - 150) / 13);

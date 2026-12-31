@@ -1332,6 +1332,62 @@ static void school(Map &m) {
     for (int i = 0; i < 400; i++) d.step();
     CHECK(d.routine.complete() && d.course.started, "routine finished (at %d)", d.routine.index);
   }
+  // Before any other drive: belt or helmet, key, engine and gear, for every vehicle; it stands still until then
+  for (int v = 0; v < (int)m.j["vehicles"].size(); v++)
+    for (int gears = 0; gears < 3; gears++) { // automatic, manual, manual with a clutch of your own
+      Drive d;
+      Setup s;
+      s.vehicle = m.j["vehicles"][(size_t)v]["id"].str(), s.traffic = s.people = 0, s.prepare = true, s.manual = gears > 0, s.clutch = gears == 2;
+      d.init(m, s);
+      const char *id = s.vehicle.c_str();
+      const bool cycle = d.par.kind == Kind::Bicycle;
+      CHECK(d.hasRoutine && d.routine.quick && !d.routine.complete(), "%s begins with the start-up steps", id);
+      auto run = [&](double sec) { for (int i = 0; i < sec * 120; i++) d.step(); };
+      d.keys.up = true, run(1.5);
+      CHECK(d.car.speed() < 0.02 && (cycle || !d.engineOn()), "%s stands still before the engine runs (%.2f m/s)", id, d.car.speed());
+      d.keys = {};
+      d.routine.action('i', 1);
+      CHECK(!d.routine.key && !d.routine.engine, "%s: no key before belt or helmet", id);
+      d.routine.action('b', 0);
+      if (!cycle) {
+        d.routine.action('i', 0), d.routine.action('i', 0);
+        CHECK(d.powered() && !d.engineOn(), "%s: the engine needs the brake", id);
+        d.keys.down = true, run(0.5);
+        d.routine.action('i', d.last.brake);
+        CHECK(d.engineOn(), "%s: the engine runs", id);
+      }
+      d.routine.action('s', d.last.brake), run(0.2);
+      if (!d.routine.complete()) d.routine.action('r', 0);
+      run(1);
+      CHECK(d.routine.complete() && d.car.gear != 'R' && d.car.speed() < 0.05, "%s: ready, and not in reverse (step %d, gear %c)", id, d.routine.index, d.car.gear);
+      d.keys = {}, run(0.2);
+      if (d.ownClutch()) {
+        d.shift(1);
+        CHECK(d.car.mt == 0, "%s: no gear without the clutch", id);
+        d.keys.clutch = true, run(0.4), d.shift(1);
+        CHECK(d.car.mt == 1, "%s: first gear with the clutch", id);
+        d.keys.clutch = false, run(1.5);
+        CHECK(d.cut && !d.engineOn(), "%s: without gas it stalls", id);
+        d.keys.up = true, run(0.5), d.keys.up = false;
+        CHECK(d.car.speed() < 0.05, "%s: nothing moves with the engine off", id);
+        CHECK(!d.ignition(), "%s: no start in gear without the clutch", id);
+        d.keys.clutch = true, run(0.4);
+        CHECK(d.ignition() && d.engineOn(), "%s: it starts again with the clutch", id);
+        d.keys.up = true, run(0.4), d.keys.clutch = false;
+      } else d.keys.up = true;
+      run(3);
+      CHECK(d.car.vx > 2 && (cycle || d.engineOn()), "%s pulls away (%.1f m/s)", id, d.car.vx);
+      if (!cycle && gears == 0) {
+        CHECK(!d.ignition() && !d.cut, "%s: the engine is not turned off while moving", id);
+        d.keys = {}, d.keys.down = true;
+        for (int i = 0; i < 1800 && d.car.speed() > 0.05; i++) d.step();
+        d.keys = {};
+        d.ignition();
+        CHECK(d.cut && !d.engineOn(), "%s: turned off standing still", id);
+        d.keys.down = true, run(0.3);
+        CHECK(d.ignition() && d.engineOn(), "%s: and on again", id);
+      }
+    }
   for (int coach = 0; coach < 3; coach++) // Speeding: told about the limit, and again if it goes on; silent when switched off
     for (const char *l : {"", "speed"}) {
       Drive d;

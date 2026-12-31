@@ -1,5 +1,6 @@
 // The Mac side: window, keyboard, mouse, game controller. With --play it runs a written script instead, for tests.
 #import <Cocoa/Cocoa.h>
+#import <CoreHaptics/CoreHaptics.h>
 #import <GameController/GameController.h>
 #import <CoreVideo/CoreVideo.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -12,7 +13,7 @@ static Game game;
 static const std::unordered_map<int, Key> KEYS = {
     {13, Key::Up}, {126, Key::Up}, {1, Key::Down}, {125, Key::Down}, {0, Key::Left}, {123, Key::Left}, {2, Key::Right}, {124, Key::Right}, {49, Key::Hand}, {6, Key::LookL}, {7, Key::LookR}, {5, Key::LookB}, {32, Key::Horn},
     {12, Key::IndL}, {14, Key::IndR}, {37, Key::Lights}, {40, Key::High}, {8, Key::Camera}, {15, Key::Reset}, {51, Key::Reverse}, {47, Key::GearUp}, {43, Key::GearDown}, {3, Key::Leave}, {34, Key::Ignition}, {46, Key::Map},
-    {17, Key::Time}, {16, Key::Weather}, {53, Key::Pause}, {35, Key::Pause}, {36, Key::Enter}, {76, Key::Enter}, {45, Key::Mute}, {4, Key::Help}, {111, Key::Shot}, {31, Key::BackCam}, {38, Key::Job}};
+    {17, Key::Time}, {16, Key::Weather}, {53, Key::Pause}, {35, Key::BackCam}, {36, Key::Enter}, {76, Key::Enter}, {45, Key::Mute}, {4, Key::Help}, {111, Key::Shot}, {31, Key::BackCam}, {38, Key::Job}};
 
 @interface GameView : NSView <NSTextInputClient>
 @end
@@ -59,9 +60,37 @@ static const std::unordered_map<int, Key> KEYS = {
 @implementation Delegate
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a { game.askQuit(); return NSTerminateCancel; }
 - (BOOL)windowShouldClose:(NSWindow *)w { game.askQuit(); return NO; }
-- (void)windowDidResignKey:(NSNotification *)n { for (int k = 0; k <= (int)Key::Horn; k++) game.key((Key)k, false); }
+- (void)windowDidResignKey:(NSNotification *)n { for (int k = 0; k <= (int)Key::Shift; k++) game.key((Key)k, false); }
 @end
 
+/** The motors of a controller: one long vibration, made stronger and weaker. */
+static void rumble() {
+  static CHHapticEngine *engine;
+  static id<CHHapticPatternPlayer> player;
+  static GCController *whose;
+  static float was = 0;
+  static double tried = 0;
+  const float now = std::min(1.f, std::max(game.rumbleLow, game.rumbleHigh * .7f));
+  GCController *c = GCController.current;
+  if (c != whose) whose = c, engine = nil, player = nil, was = 0, tried = 0;
+  if (!c.haptics || (now < .03f && was < .03f)) return;
+  if (!player) {
+    if (nowSeconds() - tried < 3) return;
+    tried = nowSeconds();
+    engine = [c.haptics createEngineWithLocality:GCHapticsLocalityDefault];
+    if (!engine || ![engine startAndReturnError:nil]) return void(engine = nil);
+    CHHapticEvent *e = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticContinuous parameters:@[[[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:1]] relativeTime:0 duration:GCHapticDurationInfinite];
+    CHHapticPattern *p = [[CHHapticPattern alloc] initWithEvents:@[e] parameters:@[] error:nil];
+    player = p ? [engine createPlayerWithPattern:p error:nil] : nil;
+    if (!player) return;
+    was = 0;
+  }
+  if (now >= .03f && was < .03f) [player startAtTime:0 error:nil];
+  if (now < .03f) [player stopAtTime:0 error:nil];
+  else if (std::abs(now - was) > .03f) [player sendParameters:@[[[CHHapticDynamicParameter alloc] initWithParameterID:CHHapticDynamicParameterIDHapticIntensityControl value:now relativeTime:0]] atTime:0 error:nil];
+  else return;
+  was = now;
+}
 static void controller() {
   GCExtendedGamepad *g = GCController.current.extendedGamepad;
   if (!g) return game.padInput(false, 0, 0, 0);
@@ -70,7 +99,7 @@ static void controller() {
   int i = 0;
   auto on = [&](bool down, Key drive, Key menu) {
     bool &w = was[i++];
-    if (down != w) game.key(game.playing() ? drive : menu, down), w = down;
+    if (down != w) game.fromPad = true, game.key(game.playing() ? drive : menu, down), game.fromPad = false, w = down;
   };
   float y = g.leftThumbstick.yAxis.value, x = g.leftThumbstick.xAxis.value;
   bool m = !game.playing();
@@ -184,9 +213,10 @@ int main(int argc, char **argv) {
         game.hardware(rawPads(), (float)(now - last));
         if (game.wheel.on) wheelSpring(game.wheel.device, game.wheelForce());
         game.frame((float)(now - last), w / s, h / s, s);
+        rumble();
         last = now;
         if (autoRun > 0 && !game.loading()) {
-          if (!began) began = told = now, logLine("ready"), game.startDrive(-1), game.key(Key::Up, true);
+          if (!began) began = told = now, logLine("ready"), game.set.prepare = 0, game.startDrive(-1), game.key(Key::Up, true);
           if (now - told > .5) told = now, logLine("%.1f s: %.0f fps at %u x %u", now - began, game.fps, w, h);
           if (now - began > autoRun / 2) game.setCamera(0);
           if (now - began > autoRun) game.quit = true;

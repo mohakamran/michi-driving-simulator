@@ -201,24 +201,33 @@ bool card(float x, float y, float w, float h, Ic i, const std::string &label, co
   text(body, sp, tx + 1, ty + th + 1, on > .5f ? rgb(WHITE, .95f) : rgb(MUTED), sub);
   return go;
 }
-int tabs(float x, float y, const std::vector<std::pair<Ic, std::string>> &names, int at) {
+int tabs(float x, float y, const std::vector<std::pair<Ic, std::string>> &names, int at, float maxW) {
   int m = (int)names.size(), was = at;
   if (pad.prev) at = (at + m - 1) % m;
   if (pad.next) at = (at + 1) % m;
+  // Smaller letters and gaps when the row would be too long for its place, whatever the language or the font
+  const float full = std::min(maxW > 0 ? maxW : 1e9f, W / S - x - 24) - 84;
+  float px = 20, pad2 = 62, gap = 10;
+  for (; px > 11; px -= .5f, pad2 = 42 + px, gap = std::max(4.f, gap - .5f)) {
+    float sum = -gap;
+    for (auto &n : names) sum += size(bold, px, n.second).x / S + pad2 + gap;
+    if (sum <= full) break;
+  }
   float kx = x;
   x += keycap(kx, y + 9, "Q", 15) + 12;
   ImVec2 q = ImGui::GetIO().MousePos;
   for (int i = 0; i < m; i++) {
-    float w = size(bold, 20, names[(size_t)i].second).x / S + 62;
+    float w = size(bold, px, names[(size_t)i].second).x / S + pad2;
     bool over = q.x > x * S && q.x < (x + w) * S && q.y > y * S && q.y < (y + 42) * S;
     if (over) hovering = true;
     if (over && ImGui::IsMouseClicked(0)) at = i;
     float k = ease(7000 + cur * 20 + i, i == at ? 1.f : 0.f, 14);
     dl()->AddRectFilled({x * S, y * S}, {(x + w) * S, (y + 42) * S}, rgb(over ? 0x2c3c7c : 0x141d42, .8f), 21 * S);
     if (k > .01f) gradient(x, y, w, 42, VIOLET, PINK, 21, k);
-    icon(names[(size_t)i].first, x + 24, y + 21, 21, IM_COL32_WHITE);
-    text(bold, 20, x + 42, y + (ja ? 10 : 8), IM_COL32_WHITE, names[(size_t)i].second);
-    x += w + 10;
+    const float ix = pad2 * .39f;
+    icon(names[(size_t)i].first, x + ix, y + 21, px * 1.05f, IM_COL32_WHITE);
+    text(bold, px, x + ix + px * .8f + 2, y + 21 - px * (ja ? .55f : .65f), IM_COL32_WHITE, names[(size_t)i].second);
+    x += w + gap;
   }
   keycap(x + 2, y + 9, "E", 15);
   if (at != was) moved = true, focus = 0;

@@ -47,7 +47,7 @@ int count();
 bool pressed(float x, float y, float w, float h, bool *focus = nullptr, bool horizontal = false); // register one control
 /** A menu card with an icon. `lit` keeps its colours on when it is not chosen. */
 bool card(float x, float y, float w, float h, Ic i, const std::string &label, const std::string &sub, uint32_t a, uint32_t b, bool lit = false);
-int tabs(float x, float y, const std::vector<std::pair<Ic, std::string>> &names, int at);
+int tabs(float x, float y, const std::vector<std::pair<Ic, std::string>> &names, int at, float maxW = 0); // never wider than maxW, or than the window
 bool button(float x, float y, float w, float h, const std::string &label, uint32_t c = RED, Ic i = Ic::None);
 bool choice(float x, float y, float w, const std::string &label, const std::vector<std::string> &opts, int &v, Ic i = Ic::None);
 bool slider(float x, float y, float w, const std::string &label, float &v, float lo, float hi, const std::string &shown, Ic i = Ic::None);

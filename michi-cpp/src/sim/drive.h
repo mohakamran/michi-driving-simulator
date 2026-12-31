@@ -13,6 +13,8 @@ inline bool fair(int w) { return w == 0 || w == 4; }
 struct Setup {
   std::string vehicle = "compact-rhd";
   bool manual = false;
+  bool clutch = false;  // with a manual gearbox: you work the clutch yourself, and the engine can stall
+  bool prepare = false; // belt or helmet, key and engine before you can drive
   int traffic = 2, people = 2; // 0 none … 3 many
   int time = 1, weather = 0;
   double intensity = 0.5, darkness = 0.5;
@@ -165,7 +167,12 @@ struct Drive {
   bool getIn(); // when standing by the vehicle
   double toVehicle() const { return dist(walker.pos, car.pos); }
   void reset();
-  bool engineOn() const { return !walking && (!hasRoutine || routine.engine) && !(needsFuel() && fuel <= 0); }
+  bool ownClutch() const { return set.clutch && car.manual && hasRoutine && routine.quick; }
+  double clutch = 0; // how far down it is
+  bool cut = false;  // the engine has stalled, or you have turned it off
+  bool ignition();   // the key: start the engine, or turn it off when you stand still
+  bool powered() const { return !walking && (!hasRoutine || routine.engine || routine.key); } // lamps and instruments
+  bool engineOn() const { return !walking && !cut && (!hasRoutine || routine.engine) && !(needsFuel() && fuel <= 0); }
   Shape box() const;
   Vec2 front() const { return car.pos + fwd(car.yaw) * (par.bodyCentre + par.length / 2); }
   const ApproachDef *upcoming(double &d, Aspect &a) const;
@@ -193,13 +200,15 @@ private:
   Rng jobRng{1};
   void walkRules(double dt);
   bool onRoad = false;
-  bool heldOver = false, prevHand = false;
+  bool heldOver = false, prevHand = false, geared = false, footStill = false;
+  double lugT = 0, cutTold2 = -99;
   std::unordered_map<std::string, double> contacts;
   struct Ap { bool has = false, waited = false; double d = 0, minV = INF, wait = -1; int arrow = 0; // which arrows were lit when you crossed the line
     Vec2 from; double yaw = 0, v = 0; };
   std::vector<Ap> aps;
   Rng skyRng{1};
   double skyAt = 0, hourAt = 0, gripWas = 1, gripT = 99;
+  void clutchStep(Input &in, double dt);
   void fuelStep(double dt);
   int fuelTold = 0; double dryT = 0, fuelOdo = 0;
   void railStep(double dt);

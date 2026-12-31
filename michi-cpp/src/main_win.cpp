@@ -17,7 +17,7 @@ static Game game;
 static const std::unordered_map<int, Key> KEYS = {
     {'W', Key::Up}, {VK_UP, Key::Up}, {'S', Key::Down}, {VK_DOWN, Key::Down}, {'A', Key::Left}, {VK_LEFT, Key::Left}, {'D', Key::Right}, {VK_RIGHT, Key::Right}, {VK_SPACE, Key::Hand}, {'Z', Key::LookL}, {'X', Key::LookR}, {'G', Key::LookB}, {'U', Key::Horn},
     {'Q', Key::IndL}, {'E', Key::IndR}, {'L', Key::Lights}, {'K', Key::High}, {'C', Key::Camera}, {'R', Key::Reset}, {VK_BACK, Key::Reverse}, {VK_OEM_PERIOD, Key::GearUp}, {VK_OEM_COMMA, Key::GearDown}, {'F', Key::Leave}, {'I', Key::Ignition}, {'M', Key::Map},
-    {'T', Key::Time}, {'Y', Key::Weather}, {VK_ESCAPE, Key::Pause}, {'P', Key::Pause}, {VK_RETURN, Key::Enter}, {'N', Key::Mute}, {'H', Key::Help}, {VK_F12, Key::Shot}, {'O', Key::BackCam}, {'J', Key::Job}, {VK_SHIFT, Key::Shift}};
+    {'T', Key::Time}, {'Y', Key::Weather}, {VK_ESCAPE, Key::Pause}, {'P', Key::BackCam}, {VK_RETURN, Key::Enter}, {'N', Key::Mute}, {'H', Key::Help}, {VK_F12, Key::Shot}, {'O', Key::BackCam}, {'J', Key::Job}, {VK_SHIFT, Key::Shift}};
 static bool minimised = false, full = false;
 static POINT held;
 static WINDOWPLACEMENT place{sizeof place};
@@ -73,7 +73,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if ((a & 0xfff0) == SC_KEYMENU) return 0; // Alt must not stop the game
     break;
   case WM_KILLFOCUS:
-    for (int k = 0; k <= (int)Key::Horn; k++) game.key((Key)k, false);
+    for (int k = 0; k <= (int)Key::Shift; k++) game.key((Key)k, false);
     return 0;
   case WM_MOUSEMOVE: {
     POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
@@ -108,6 +108,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   return DefWindowProcW(w, m, a, b);
 }
 
+static void rumble() {
+  static WORD was[2] = {};
+  const WORD now[2] = {(WORD)(std::min(1.f, game.rumbleLow) * 65535), (WORD)(std::min(1.f, game.rumbleHigh) * 65535)};
+  if (now[0] / 2048 == was[0] / 2048 && now[1] / 2048 == was[1] / 2048) return;
+  XINPUT_VIBRATION v{now[0], now[1]};
+  XInputSetState(0, &v), was[0] = now[0], was[1] = now[1];
+}
 static void controller() {
   static int empty = 0;
   XINPUT_STATE x{};
@@ -121,7 +128,7 @@ static void controller() {
   int i = 0;
   auto on = [&](bool down, Key drive, Key menu) {
     bool &o = was[i++];
-    if (down != o) game.key(game.playing() ? drive : menu, down), o = down;
+    if (down != o) game.fromPad = true, game.key(game.playing() ? drive : menu, down), game.fromPad = false, o = down;
   };
   auto B = [&](int b) { return (g.wButtons & b) != 0; };
   bool m = !game.playing();
@@ -227,9 +234,10 @@ int main(int argc, char **argv) {
     game.hardware(rawPads(), (float)(now - last));
     if (game.wheel.on) wheelSpring(game.wheel.device, game.wheelForce());
     game.frame((float)(now - last), (float)w / s, (float)h / s, s);
+    rumble();
     last = now;
     if (autoRun > 0 && !game.loading()) {
-      if (!began) began = told = now, logLine("ready"), game.startDrive(-1), game.key(Key::Up, true);
+      if (!began) began = told = now, logLine("ready"), game.set.prepare = 0, game.startDrive(-1), game.key(Key::Up, true);
       if (now - told > .5) told = now, logLine("%.1f s: %.0f fps at %u x %u", now - began, game.fps, w, h);
       if (now - began > autoRun / 2) game.setCamera(0);
       if (now - began > autoRun) game.quit = true;

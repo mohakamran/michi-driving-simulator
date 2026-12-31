@@ -1,6 +1,7 @@
 // The game: menu, driving, lessons, cameras and HUD. Knows nothing about windows, so tests can play it too.
 #pragma once
 #include "actors.h"
+#include "links.h"
 #include "audio.h"
 #include "ui.h"
 #include "world.h"
@@ -26,7 +27,9 @@ struct Settings {
   int time = 1, weather = 0, traffic = 2, people = 2;
   float intensity = .5f, darkness = .5f, volume = .8f, voice = 1, mirrorYaw = 0, mirrorPitch = 0, wide = .5f, music = .6f;
   static constexpr int START_MONEY = 2000000; // yen
-  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, back = 1, keys = 1, money = 0, purse = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
+  int prepare = 1, clutch = 0, vibrate = 1, telemetry = 0, headTrack = 0; // headTrack: 2 the other way round
+  float seat = 0; // the eye higher or lower, metres
+  int quality = 1, ja = 0, engine = 1, effects = 1, map = 1, camera = 1, fps = 0, wheel = 1, fullscreen = 1, tellFree = 2, tellLesson = 3, backAuto = 0, keys = 1, money = 0, jobs = 0, fuelUse = 1, fuel[20] = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}, sprays = 0, research = 0, rate = 2, same = 0;
   std::vector<std::string> done; // lessons passed, "id:score"
   std::vector<int> asked;        // theory questions of the last exams: others come first next time
   void load(), save() const;
@@ -49,11 +52,13 @@ struct Game {
   void frame(float dt, float w, float h, float scale);
   void key(Key k, bool down);
   void look(float dx, float dy); // mouse drag
+  bool fromPad = false; // the key comes from a controller
   void padInput(bool present, float steer, float gas, float brake) { padOn = present, padSteer = steer, padGas = gas, padBrake = brake; }
   /** Racing wheels and pedals, as they stand now (see hid.h). */
   void hardware(const std::vector<sim::RawPad> &pads, float dt);
   sim::WheelSettings wheel;
   float wheelForce() const;
+  float rumbleLow = 0, rumbleHigh = 0; // for the motors of a controller, 0 to 1
   bool playing() const { return screen == Screen::Drive; }
   void startDrive(int lesson); // −1 free
   sim::Drive *drive() { return d.get(); }
@@ -90,6 +95,15 @@ private:
   Others others;
   Extras extras;
   Special special;
+  // Getting ready: prepare.cpp
+  void drawPrepare();
+  void prepareSounds();
+  void hardwareOut(float dt);
+  int preparedWas = 0;
+  double wornAt = -99; // when the helmet went on
+  float buzz = 0;
+  bool typed = false; // the last thing used was the keyboard
+  Links links;
   bool named = false; // the name has sounded
   struct Pay { int yen; sim::Say why; double at; } paid{0, {}, -99};
   int spray = 0;
@@ -130,6 +144,7 @@ private:
   sim::WheelReader wheelIn;
   sim::WheelOut wheelNow;
   sim::WheelLearner learn;
+  sim::ClutchLearner clutchLearn;
   std::vector<sim::RawPad> rigs, rigsWas;
   bool wheelUsed = false, learning = false, backCam = false;
   int assign = -1, optionsTab = 0, keysTab = 0;
@@ -203,7 +218,6 @@ private:
   std::string vname(int i) const { return veh(i)[ui::ja ? "nameJa" : "name"].str(); }
   int best(const std::string &id) const;
   void takeMoney(int yen);
-  double resetAt = -99;
   ui::Ic kindIcon(int vehicle) const;
   bool inside() const;
   int cam() const;

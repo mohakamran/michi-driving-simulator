@@ -25,7 +25,7 @@ struct Sound {
   void fatal(float v, bool train); // the crash that ends it: metal and glass, ringing ears, a heart that stops, an ambulance far away
   void kerb(float v); // wheels over a kerb
   void logo(); // the sound of MICHI: three plucked notes, a drum and a bell
-  void click(int kind); // 0 move, 1 choose, 2 good, 3 bad, 4 instructor, 5 too fast, 6 money, 7 work on offer
+  void click(int kind); // 0 move, 1 choose, 2 good, 3 bad, 4 instructor, 5 too fast, 6 money, 7 work on offer, 8 belt or strap, 9 key, 10 lever or stand
   /** Speak a sentence with the recorded voice when there is one, else with the system's own voice. */
   void say(const std::string &text, bool ja, bool urgent);
   void person(const std::string &clip);

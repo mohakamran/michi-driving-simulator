@@ -25,6 +25,7 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
     }
   };
   while (game.loading()) run(dt);
+  game.set.prepare = 0; // scripts drive at once; "set prepare 1" for the steps before you drive
   std::stringstream s(script);
   std::string c;
   while (std::getline(s, c, ';')) {
@@ -58,6 +59,10 @@ int play(Game &game, const std::string &script, const std::string &assets, uint3
       if (b == "vehicle") S.vehicle = x, S.colour = 0;
       else if (b == "colour") S.colour = x;
       else if (b == "lhd") S.lhd = x;
+      else if (b == "prepare") S.prepare = x;
+      else if (b == "clutch") S.clutch = x;
+      else if (b == "headtrack") S.headTrack = x;
+      else if (b == "telemetry") S.telemetry = x;
       else if (b == "time") S.time = x;
       else if (b == "weather") S.weather = x;
       else if (b == "change") S.change = x;

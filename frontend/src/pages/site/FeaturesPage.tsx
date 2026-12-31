@@ -369,11 +369,23 @@ export function FeaturesPage() {
         </p>
       </Feature>
 
+      <Feature id="ready" title={t('Belt, helmet, key, engine', 'ベルト・ヘルメット・キー・エンジン')} img="/img/game/ready.jpg" alt={t('Putting on the helmet before riding', '乗る前にヘルメットをかぶる')}>
+        <p>
+          {t(
+            'Every drive begins as in real life. In a car: seatbelt, key, brake and engine, lever to D, parking brake. On a motorbike: helmet, key, engine, side stand, first gear. On a bicycle: helmet and stand. A moving picture shows each step and its key. Enter skips it, and you can switch it off.',
+            'どの運転も、本物と同じ準備から始まります。車はシートベルト、キー、ブレーキを踏んで始動、D レンジ、駐車ブレーキ。バイクはヘルメット、キー、エンジン、スタンド、1速。自転車はヘルメットとスタンド。動く絵が手順とキーを教えます。Enter で省略でき、オフにもできます。',
+          )}
+        </p>
+        <p className="mt-2">
+          {t('For simulator hardware: a real clutch that can stall the engine, head tracking (OpenTrack), data for dashboards and motion seats (OutGauge, OutSim), and vibration in the controller.', 'シミュレーター機器にも対応：エンストするクラッチ操作、ヘッドトラッキング（OpenTrack）、外部メーターとモーション機器への出力（OutGauge・OutSim）、コントローラーの振動。')}
+        </p>
+      </Feature>
+
       <Feature id="cockpit" title={t('Cockpit, mirrors and cameras', '運転席・ミラー・カメラ')} img="/img/town-cockpit.jpg" alt={t("Driver's view", '運転席からの眺め')}>
         <p>
           {t(
-            'Right-hand-drive cockpit with live rear-view and door mirrors, a dashboard for each car, a rear camera when reversing, and a chase view (C to switch).',
-            '右ハンドルの運転席。ルームミラー・ドアミラーが実際に映り、車種ごとのメーター、後退時のバックカメラ、追従視点（C で切替）。',
+            'Right-hand-drive cockpit with live rear-view and door mirrors, a dashboard for each car, a parking camera (P), and a chase view (C to switch).',
+            '右ハンドルの運転席。ルームミラー・ドアミラーが実際に映り、車種ごとのメーター、駐車用バックカメラ（P）、追従視点（C で切替）。',
           )}
         </p>
         <p className="mt-2">
@@ -384,8 +396,8 @@ export function FeaturesPage() {
       <Feature id="petrol" title={t('Petrol, konbini and money', '給油・コンビニ・お金')} img="/img/game/konbini.jpg" alt={t('A convenience store with an open door', '入口の開いたコンビニ')}>
         <p>
           {t(
-            'You begin with ¥2,000,000. A good stop or giving way pays ¥5,000, a minute without a mistake ¥10,000, and jobs pay too. Broken rules and repairs cost money. Cars and motorbikes need petrol: stop beside a pump, get out and choose how much to pay. Walk into a convenience store, use vending machines, or call for help from a phone booth. All of it is on every map, in free driving.',
-            '200万円から始まります。正しい一時停止や歩行者への譲りで5,000円、ミスのない1分間で10,000円、仕事でも増えます。違反と修理代で減ります。車とバイクは給油が必要です。給油機の横に止まり、降りて金額を選びましょう。コンビニに歩いて入ったり、自動販売機を使ったり、公衆電話で助けを呼んだりもできます。自由運転なら、すべてのマップで使えます。',
+            'Every drive begins with ¥2,000,000. A good stop or giving way pays ¥5,000, a minute without a mistake ¥10,000, and jobs pay too. Broken rules and repairs cost money. Cars and motorbikes need petrol: stop beside a pump, get out and choose how much to pay. Walk into a convenience store, use vending machines, or call for help from a phone booth. All of it is on every map, in free driving.',
+            '毎回200万円から始まります。正しい一時停止や歩行者への譲りで5,000円、ミスのない1分間で10,000円、仕事でも増えます。違反と修理代で減ります。車とバイクは給油が必要です。給油機の横に止まり、降りて金額を選びましょう。コンビニに歩いて入ったり、自動販売機を使ったり、公衆電話で助けを呼んだりもできます。自由運転なら、すべてのマップで使えます。',
           )}
         </p>
       </Feature>

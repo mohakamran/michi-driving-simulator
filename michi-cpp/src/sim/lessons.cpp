@@ -419,7 +419,32 @@ void Course::applyQuiz(int wrong, int total) {
 }
 
 // ── Getting ready to drive ─────────────────────────────────────────────────
-const std::vector<Routine::Item> &Routine::items(bool two) {
+const std::vector<Routine::Item> &Routine::items(Kit kit, bool quick, bool manual, bool clutch) {
+  if (quick) {
+    static const Item HELMET{"seatbelt", {"ヘルメットをかぶり、あごひもを締める", "Put your helmet on and fasten the strap"}, {"F キー", "F key"}};
+    static const Item KEY{"key", {"キーを差し込んで ON に回す", "Put the key in and turn it to ON"}, {"I キー", "I key"}};
+    static const std::vector<Item> C[3] = {
+        {{"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}}, KEY,
+         {"ignition", {"ブレーキを踏んでエンジンをかける", "Hold the brake and start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+         {"shift", {"ギアを P から D に入れる", "Shift from P to D"}, {"S を押したまま Shift キー", "Hold S, press Shift"}},
+         {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}},
+        {{"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}}, KEY,
+         {"ignition", {"クラッチとブレーキを踏んでエンジンをかける", "Hold clutch and brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+         {"shift", {"ギアを1速に入れる", "Select first gear"}, {"S を押したまま Shift キー", "Hold S, press Shift"}},
+         {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}},
+        // With a clutch of your own the car waits in neutral, and first gear is yours to select
+        {{"seatbelt", {"シートベルトを締める", "Fasten your seatbelt"}, {"F キー", "F key"}}, KEY,
+         {"ignition", {"クラッチとブレーキを踏んでエンジンをかける", "Hold clutch and brake, start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+         {"release", {"駐車ブレーキを戻す", "Release the parking brake"}, {"スペースキー", "Space bar"}}}};
+    static const std::vector<Item> M = {HELMET, KEY,
+        {"ignition", {"ブレーキをかけてエンジンをかける", "Hold the brake and start the engine"}, {"S を押したまま I キー", "Hold S, press I"}},
+        {"shift", {"サイドスタンドを払う", "Fold up the side stand"}, {"S を押したまま Shift キー", "Hold S, press Shift"}},
+        {"release", {"ギアを1速に入れる", "Shift into first gear"}, {"スペースキー", "Space bar"}}};
+    static const std::vector<Item> S(M.begin(), M.end() - 1);
+    static const std::vector<Item> B = {HELMET, {"shift", {"スタンドを払う", "Fold up the stand"}, {"Shift キー", "Shift key"}}};
+    return kit == Car ? C[clutch ? 2 : manual] : kit == Motorbike && !clutch ? M : kit != Bicycle ? S : B;
+  }
+  const bool two = kit != Car;
   static const std::vector<Item> B = {
       {"look", {"バイクの周りの安全確認（左・右・後ろ）", "Look all round: left, right and behind"}, {"Z・X・G を押して見る", "Hold Z, X and G to look"}},
       {"seatbelt", {"ヘルメットをかぶり、あごひもを締める", "Put your helmet on and fasten the strap"}, {"F キー", "F key"}},
@@ -454,8 +479,41 @@ void Routine::wrong(const Say &s) {
   say(s, SayKind::Feedback);
   if (mistake) mistake(s);
 }
+bool Routine::done(const std::string &id) const { return id == "seatbelt" ? belt : id == "key" ? key : id == "ignition" ? engine : id == "shift" ? inD : id == "release" ? !parking : false; }
+void Routine::next(double brake) {
+  if (complete() || !quick) return;
+  const std::string id = now()->id;
+  action(id == "seatbelt" ? 'b' : id == "key" || id == "ignition" ? 'i' : id == "shift" ? 's' : 'r', brake);
+}
 void Routine::action(char a, double brake) {
   if (complete()) return;
+  const bool two = kit != Car;
+  if (quick) {
+    const bool foot = brake > 0.3;
+    if (a == 'b') belt = true;
+    else if (a == 'i' && kit != Bicycle && !engine) {
+      if (!belt) return wrong(two ? Say{"先にヘルメットをかぶりましょう（F キー）", "Put your helmet on first (F key)"} : Say{"先にシートベルトを締めましょう（F キー）", "Fasten your seatbelt first (F key)"});
+      if (!key) key = true;
+      else if (!foot) return wrong({"ブレーキをかけたままエンジンをかけます（S を押したまま I）", "Hold the brake while you start the engine (hold S, press I)"});
+      else if (engine = true; clutch && kit == Car) inD = true;
+    } else if (a == 's' && !inD) {
+      if (kit == Bicycle) {
+        if (!belt) return wrong({"先にヘルメットをかぶりましょう（F キー）", "Put your helmet on first (F key)"});
+      } else {
+        if (!engine) return wrong({"まずエンジンをかけましょう（I キー）", "Start the engine first (I key)"});
+        if (!foot) return wrong({"ブレーキをかけたまま操作しましょう（S を押したまま Shift）", "Keep the brake on (hold S, press Shift)"});
+      }
+      inD = true;
+      if (kit == Scooter || kit == Bicycle || (clutch && kit == Motorbike)) parking = false;
+    } else if (a == 'r' && parking && kit != Bicycle && kit != Scooter) {
+      if (!inD) return wrong({"その前に、順番どおり準備しましょう", "Not yet: do the steps before it first"});
+      parking = false;
+    }
+    while (!complete() && done(list()[(size_t)index].id)) index++;
+    if (complete() && say) say({"準備完了。周りを確かめて、ゆっくり発進しましょう。", "Ready. Look all round, then pull away gently."}, SayKind::Result);
+    if (complete() && say && clutch) say({"クラッチ（Shift）を切って「.」で1速 → W を踏みながらクラッチをゆっくりつなぎます。", "Clutch in (Shift), press . for first gear, then give it some gas (W) and let the clutch out."}, SayKind::Instruction);
+    return;
+  }
   std::string cur = list()[(size_t)index].id;
   bool braked = brake > 0.3;
   if (a == 'b' && !belt) {
@@ -480,7 +538,7 @@ void Routine::action(char a, double brake) {
   }
 }
 void Routine::update(double dt, double brake, double speed, int ind, double head) {
-  if (complete()) return;
+  if (complete() || quick) return;
   std::string cur = list()[(size_t)index].id;
   if (cur == "look") {
     left |= head > 0.8, right |= head < -0.8, back |= std::abs(head) > 2;
@@ -497,12 +555,18 @@ void Routine::nudge(double t) {
   if (!holds() || t - lastNudge < 4) return;
   lastNudge = t;
   const Item &c = list()[(size_t)index];
+  if (quick) return say({"その前に：" + c.label.ja + "（" + c.keys.ja + "）", "First: " + c.label.en + " (" + c.keys.en + ")"}, SayKind::Feedback);
   say({"まだ発進できません。次は「" + c.label.ja + "」（" + c.keys.ja + "）。Enter キーで自動的に発進準備もできます。", "The car won't move yet — finish the checklist first. Next: " + c.label.en + " (" + c.keys.en + "). Or press Enter to start the car for you."}, SayKind::Feedback);
 }
 void Routine::autoComplete() {
   if (complete()) return;
-  left = right = back = belt = engine = inD = true;
+  left = right = back = belt = key = engine = inD = true;
   parking = false;
+  if (quick) {
+    index = (int)list().size();
+    if (clutch && say) say({"クラッチ（Shift）を切って「.」で1速 → W を踏みながらクラッチをゆっくりつなぎます。", "Clutch in (Shift), press . for first gear, then give it some gas (W) and let the clutch out."}, SayKind::Instruction);
+    return;
+  }
   index = (int)list().size() - 1;
   say({"発進準備ができました。周りを確認して、ゆっくり発進しましょう。", "The car is ready. Check around you and pull away gently (W / ↑)."}, SayKind::Instruction);
 }

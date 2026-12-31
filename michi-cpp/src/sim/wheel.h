@@ -38,7 +38,7 @@ struct WheelSettings {
   std::string device, pedals; // keys; empty: the first wheel found, pedals on the wheel
   int steer = 0;
   float invert = 1, range = 1; // range: share of the wheel's travel that gives full lock
-  Pedal gas, brake;
+  Pedal gas, brake, clutch; // clutch axis −1: there is none
   float force = .5f; // how firmly the wheel comes back to the middle (Logitech)
   bool ready = false; // pedals known or shown
   int bind[ACTS];
@@ -51,7 +51,7 @@ struct WheelSettings {
 
 struct WheelOut {
   bool present = false, moved = false;
-  float steer = 0, gas = 0, brake = 0; // steer: + is left
+  float steer = 0, gas = 0, brake = 0, clutch = 0; // steer: + is left
   bool held[ACTS] = {};
   std::vector<std::pair<Act, bool>> edges;
   int gear = 99; // of the H-shifter: −1 reverse, 1…6, 99 none
@@ -62,10 +62,18 @@ public:
   WheelOut read(WheelSettings &s, const std::vector<RawPad> &pads, bool manual);
 
 private:
-  bool was[ACTS] = {}, awake[2] = {};
+  bool was[ACTS] = {}, awake[3] = {};
   float seen[3] = {};
 };
 
+/** Finds the clutch pedal: press it well down once. */
+struct ClutchLearner {
+  bool on = false;
+  void begin() { *this = {}, on = true; }
+  bool update(const std::vector<RawPad> &pads, WheelSettings &s); // true: found
+private:
+  std::vector<std::pair<std::string, std::vector<float>>> first;
+};
 /** Learns the wheel from what you do: wheel fully left, back to the middle, accelerator, brake. */
 class WheelLearner {
 public:

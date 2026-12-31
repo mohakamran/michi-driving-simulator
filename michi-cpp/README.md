@@ -17,7 +17,10 @@ with macOS 11 or newer. Or build it yourself, as described below.
 | C | Change camera (11 views; on foot: from behind or your own eyes) |
 | E on foot | Use what is in front of you: petrol pump, shop till, vending machine, phone booth, button at a crossing |
 | F | Get out or in (only at 0 km/h) |
-| O | Back camera with guide lines |
+| P | Parking camera with guide lines; goes off when you drive on |
+| F, I, Shift, Space | Before you drive: belt or helmet, key and engine, D or side stand, parking brake or first gear. Enter: all at once |
+| I | Engine off and on when you stand still |
+| Shift | Your own clutch, if switched on (Options › Driving) |
 | J | Take or give up a job |
 | L / K / U | Lights, high beam, horn (on foot, U says hello) |
 | T / Y | Time of day, weather (free drive) |
@@ -34,6 +37,9 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - The instructor tells you what you did wrong and how to do it right, warns you before a red light, a stop sign or people at a crossing, and keeps quiet in a test. Sound, notices, both or neither: Options › Instructor, separately for free driving and lessons
 - A driving exam on every map: a different route each time, marked like the Japanese road test, 20 theory questions out of more than 100, and a certificate (PDF)
 - Footbridges: other people cross them, and so can you
+- Belt or helmet, key, engine and gear before every drive, with a moving picture of each step (Options › Driving to switch it off)
+- A clutch of your own with a manual gearbox, on a pedal or Shift: the engine can stall
+- Simulator hardware, on this computer only: head tracking from OpenTrack (UDP 4242), OutGauge (4444) and OutSim (4123) for dashboards and motion platforms, vibration in the controller. Tested with test programs, not yet with real devices
 - A beep and a flashing sign while you are over the speed limit
 - On foot, pedestrian rules apply instead of car rules: the walking signal is shown, and crossing on red goes on your record
 - People are solid: they stop, look at you and answer when you greet or bump into them
@@ -42,7 +48,7 @@ any action on any button. The wheel code is tested with a pretend G29 and a pret
 - 20 vehicles: 12 cars and 8 two-wheelers, right- or left-hand drive, automatic or manual
 - Petrol for cars and motorbikes in free driving: a gauge, a warning at 15 %, two or more stations on every map; get out, choose how much to pay, and the tank fills. A full tank lasts 20 km; an empty one ends the drive
 - Convenience stores you walk into, vending machines and phone booths on every map; a snack keeps you fresh, and careful driving then pays more
-- ¥500 for each kilometre without a mistake
+- Every drive begins with at least ¥2,000,000; good driving pays, fines and repairs cost
 - Sunny, cloudy, rain, storm (wind, lightning), fog and snow; five times of day; both can change by themselves (Free drive › While you play); traffic and pedestrians from none to many
 - Three or more railway loops of different shape on every map, that never cross each other and are joined by connecting tracks, with trains of up to 16 carriages that change while you drive: Shinkansen, JR locals and expresses, diesel railcars, a steam train and freight; level crossings that ring, close and open again, with bars that stop a slow car and break when hit fast; viaducts in the town and the city
 - A big map of the whole area with you on it: M

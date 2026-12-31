@@ -60,14 +60,20 @@ void Drive::init(Map &m, const Setup &s) {
     Vec2 c = rd->fullStart + rd->dir * r["s"].num();
     for (Vec2 d : {rd->dir, rd->dir * -1}) rails.push_back({c - d * (r["width"].num() / 2 + 3) + leftOf(d) * (lane / 2), d, lane / 2 + 0.5});
   }
+  // The whole routine of a driving school where the lesson teaches it; the short one before any other drive
+  const bool strict = l && l->predrive && par.kind != Kind::Bicycle;
+  hasRoutine = strict || s.prepare;
+  routine = {};
+  routine.kit = par.kind == Kind::Car ? Routine::Car : par.kind == Kind::Motorcycle ? Routine::Motorbike : par.kind == Kind::Scooter ? Routine::Scooter : Routine::Bicycle;
+  routine.quick = !strict, routine.manual = car.manual, routine.clutch = !strict && car.manual && s.clutch;
+  if (hasRoutine) car.mt = 0;
+  if (hasRoutine && routine.quick) routine.say = [this](const Say &x, SayKind k) { if (note) note({x, k == SayKind::Feedback ? 2 : k == SayKind::Result ? 1 : 0}); };
   if (l) {
     course.say = [this](const Say &x, SayKind k) { if (say) say(x, k); };
     course.teach = set.coach > 0;
     course.begin(*l, m);
-    hasRoutine = l->predrive && par.kind != Kind::Bicycle;
-    routine.two = par.kind != Kind::Car;
     if (l->tour) way.init(m);
-    if (hasRoutine) {
+    if (hasRoutine && !routine.quick) {
       if (l->exam) { // the examiner does not help
         course.say({"これから技能試験を始めます。発進の準備をして、安全を確かめてから出発してください。", "The exam begins. Get ready, and move off when it is safe."}, SayKind::Instruction);
         routine.say = [](const Say &, SayKind) {};
@@ -75,7 +81,7 @@ void Drive::init(Map &m, const Setup &s) {
       else routine.say = course.say;
       routine.mistake = [this](const Say &x) { course.penalise(time, 5, {"手順不良（" + x.ja + "）", "Routine out of order (" + x.en + ")"}, "predrive", false); };
       routine.start();
-    } else course.start();
+    } else if (!hasRoutine) course.start();
   }
   loc = m.locateAny(car.pos);
   jobRng = Rng(s.seed * 31 + 5), skyRng = Rng(s.seed * 17 + 3);
@@ -129,6 +135,10 @@ std::string Drive::gear() const {
 void Drive::toggleReverse() {
   if (hasRoutine && !routine.complete()) return;
   bool r = car.manual ? car.mt < 0 : car.gear == 'R';
+  if (ownClutch() && clutch < 0.5) {
+    if (note) note({{"先にクラッチを切りましょう（Shift を押したまま）", "Clutch first: hold Shift"}, 2});
+    return;
+  }
   if ((!r && std::abs(car.vx) >= 0.8) || (r && car.vx < -0.5)) {
     if (note) note({{"完全に止まってからギアを入れましょう", "Stop completely before you change direction"}, 2});
     return;
@@ -138,11 +148,12 @@ void Drive::toggleReverse() {
   car.reverseHold = 0;
 }
 void Drive::shift(int dir) {
-  if (hasRoutine && !routine.complete()) return;
+  if (hasRoutine && !routine.complete()) return routine.quick && dir > 0 ? routine.action(routine.kit == Routine::Motorbike ? 'r' : 's', last.brake) : void();
   bool slow = std::abs(car.vx) < 0.8;
   auto no = [&](const char *ja, const char *en) { if (note) note({{ja, en}, 2}); };
   if (car.manual) {
     int to = std::max(-1, std::min(6, car.mt + dir));
+    if (ownClutch() && clutch < 0.5) return no("先にクラッチを切りましょう（Shift を押したまま）", "Clutch first: hold Shift");
     if (to == -1 && !slow) return no("止まってからRに入れましょう", "Stop before you select reverse");
     if (to > 0 && car.vx < -0.5) return no("止まってから前進に入れましょう", "Stop before you select a forward gear");
     if (to > 0 && wheelRpm(to, std::abs(car.vx) * 3.6) > 6600) return no("速度が高すぎます", "Too fast for that gear");
@@ -196,6 +207,7 @@ bool Drive::getIn() {
   walking = false;
   heldOver = true;
   shaper.out = {};
+  if (ownClutch()) car.mt = 0;
   return true;
 }
 void Drive::walk(double dt) {
@@ -318,6 +330,45 @@ void Drive::walkRules(double) {
   onCrossing = in, onRoad = road;
 }
 
+bool Drive::ignition() {
+  if (par.kind == Kind::Bicycle || walking || ended() || (hasRoutine && !routine.complete())) return false;
+  auto tell = [&](const char *ja, const char *en, int tone) { if (note) note({{ja, en}, tone}); };
+  if (needsFuel() && fuel <= 0) return false;
+  if (!cut) {
+    if (car.speed() > 0.3) return tell("走行中はエンジンを切れません", "Stop before you turn the engine off", 2), false;
+    cut = true;
+    return tell("エンジンを切りました。もう一度 I でかかります", "Engine off. Press I to start it again", 0), false;
+  }
+  if (ownClutch() && car.mt != 0 && clutch < 0.5) return tell("クラッチを切ってから（Shift）I でかけましょう", "Clutch in (hold Shift), then press I", 2), false;
+  if (!ownClutch() && last.brake < 0.3 && !last.handbrake) return tell("ブレーキをかけたまま（S）I でかけましょう", "Hold the brake (S), then press I", 2), false;
+  cut = false, lugT = 0;
+  return true;
+}
+/** The clutch pedal, an engine that stalls, and an engine that is off. */
+void Drive::clutchStep(Input &in, double dt) {
+  const bool own = ownClutch() && routine.complete();
+  clutch = own ? in.clutch : 0;
+  car.engaged = own ? clampd((0.8 - clutch) / 0.6, 0, 1) : 1;
+  if (own) in.gear = 'D'; // the brake never selects reverse by itself
+  if (own && !cut && car.mt != 0 && car.engaged > 0.6 && !walking) { // too slow for this gear, and not enough gas
+    const int g = std::abs(car.mt);
+    const bool lug = wheelRpm(car.mt, car.speed() * 3.6) < 480 && in.throttle < (g == 1 ? 0.10 : g == 2 ? 0.35 : 9);
+    lugT = lug ? lugT + dt : 0;
+    if (lugT > 0.3) {
+      cut = true, lugT = 0;
+      if (onEvent) onEvent("stall");
+      if (note) note({{"エンストしました。クラッチを切って（Shift）I でかけ直しましょう", "The engine stalled. Clutch in (hold Shift), then press I"}, 2});
+    }
+  } else lugT = 0;
+  if (!cut) return;
+  if (in.throttle > 0.3 && !walking && time - cutTold2 > 5) {
+    cutTold2 = time;
+    if (note) note({{"エンジンが止まっています。ブレーキをかけて I でかけましょう", "The engine is off. Hold the brake and press I"}, 2});
+  }
+  in.throttle = 0;
+  if (!in.gear) in.gear = car.gear == 'R' ? 'R' : 'D';
+}
+
 void Drive::step() {
   const double dt = DT;
   prev = {car.pos.x, car.pos.z, car.yaw};
@@ -328,7 +379,7 @@ void Drive::step() {
   if (needsFuel() && fuel <= 0) in.throttle = 0; // it only rolls on
   if (hasRoutine && !routine.complete()) {
     bool hb = keys.hand || in.handbrake;
-    if (hb && !prevHand) routine.action('r', in.brake);
+    if (hb && !prevHand && !routine.quick) routine.action('r', in.brake);
     prevHand = hb;
     routine.update(dt, in.brake, car.speed(), indicator, headYaw);
     if (routine.holds()) {
@@ -336,9 +387,15 @@ void Drive::step() {
       last = in;
       in = {0, 1, in.steer, routine.parking, 'D'};
     }
-    if (routine.complete()) course.start();
+    footStill = true;
+    if (routine.complete() && set.lesson) course.start();
   }
-  if (car.manual && hasRoutine && routine.inD && car.mt == 0) car.mt = 1;
+  if (car.manual && hasRoutine && !routine.clutch && routine.inD && !geared) geared = true, car.mt = std::max(1, car.mt);
+  clutchStep(in, dt);
+  if (footStill && (!hasRoutine || routine.complete())) { // the brake is still held from starting the engine: that does not mean reverse
+    if (keys.down) in.gear = 'D';
+    else footStill = false;
+  }
   if (walking) walk(dt), in = {0, 1, 0, true, 'D'};
   else if (heldOver) {
     if (keys.up || keys.down) in = {0, 1, 0, true, 'D'};
@@ -673,6 +730,7 @@ void Drive::reset() {
   car = n;
   prev = {pos.x, pos.z, yaw}, prevHeight = n.height;
   shaper.out = {};
+  if (ownClutch()) car.mt = 0;
   wheelZok = false;
   if (wrecked) wrecked = false, damage = 0;
 }

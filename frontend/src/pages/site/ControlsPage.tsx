@@ -61,7 +61,7 @@ function driving(t: T, v: Vehicle): Row[] {
       ['Q · E', t('Left / right indicator — turns itself off after the turn', '左 / 右ウインカー（曲がると自動で戻る）')],
       ['L', t('Headlights (and tail lights) — on at dusk, at night, in rain or fog', 'ライト（前照灯・尾灯）— 夕方・夜・雨・霧ではオン')],
       ['K', t('High beam — dip it for oncoming or leading cars', 'ハイビーム — 対向車・前車がいるときは下向きに')],
-      ['O', t('Back camera on or off (cars)', 'バックカメラ オン・オフ（車のみ）')],
+      ['P', t('Parking camera on or off (cars). It goes off by itself when you drive on', '駐車用バックカメラ オン・オフ（車のみ）。走り出すと自動で消えます')],
       ['U ' + t('(hold)', '（長押し）'), t('Horn (two-tone). Japanese law allows it only to warn of danger or where a 警笛鳴らせ sign says so', 'クラクション（2音）。法律上、危険を避けるときと「警笛鳴らせ」の標識がある場所でのみ使用できます')],
     ];
   if (v === 'motorbike')
@@ -96,13 +96,14 @@ function keyLabels(t: T, v: Vehicle): Record<string, string> {
     L: t('Lights', 'ライト'),
     U: v === 'bicycle' ? t('Bell', 'ベル') : t('Horn', 'ホーン'),
     M: t('Map', '地図'),
+    ...(v === 'car' ? { P: t('Parking cam', '駐車カメラ') } : {}),
     H: t('All keys', 'キー一覧'),
     R: t('Reset', '復帰'),
     Space: v === 'car' ? t('Parking brake', 'サイドブレーキ') : t('Rear brake', '後輪ブレーキ'),
   };
-  if (v === 'bicycle') return all;
+  if (v === 'bicycle') return { ...all, F: t('Helmet, get off', 'ヘルメット・降車'), Shift: t('Stand up', 'スタンド'), Enter: t('Start for me', '自動で準備') };
   const gears = { ...all, K: t('High beam', 'ハイビーム'), ',': t('Gear −', 'シフト−'), '.': t('Gear +', 'シフト＋') };
-  return v === 'car' ? { ...gears, F: t('Belt, get out', 'ベルト・降車'), I: t('Engine', 'エンジン'), Shift: t('P → D', 'P → D'), Enter: t('Start for me', '自動で発進準備') } : gears;
+  return v === 'car' ? { ...gears, F: t('Belt, get out', 'ベルト・降車'), I: t('Engine', 'エンジン'), Shift: t('P → D', 'P → D'), Enter: t('Start for me', '自動で発進準備') } : { ...gears, F: t('Helmet, get off', 'ヘルメット・降車'), I: t('Key, engine', 'キー・エンジン'), Shift: t('Stand up', 'スタンド'), Enter: t('Start for me', '自動で準備') };
 }
 
 export function ControlsPage() {
@@ -132,9 +133,10 @@ export function ControlsPage() {
     ['← · →', t('Buttons at the top left of the menu: one page back / forward', 'メニュー左上のボタン：前の画面 / 次の画面')],
   ];
   const lesson: Row[] = [
-    ['F', t('Fasten the seatbelt', 'シートベルトを締める')],
-    ['I', t('Engine on — hold the brake (S / ↓) first', 'エンジン始動（先にブレーキ S / ↓ を踏む）')],
-    ['Shift', t('Selector P → D', 'シフトレバー P → D')],
+    ['F', t('Fasten the seatbelt; on a motorbike or bicycle, put on the helmet', 'シートベルトを締める（バイク・自転車はヘルメット）')],
+    ['I', t('Put the key in; then hold the brake (S / ↓) and press again to start the engine', 'キーを差し込む。次にブレーキ（S / ↓）を踏んだままもう一度押して始動')],
+    ['Shift', t('Selector P → D; on two wheels, fold up the stand', 'シフトレバー P → D（二輪はスタンドを払う）')],
+    ['Space', t('Release the parking brake; on a motorbike, first gear', '駐車ブレーキを戻す（バイクは1速に入れる）')],
     ['Enter', t('Do the whole start-up for me', '発進準備をまとめて自動で')],
   ];
 
@@ -151,7 +153,7 @@ export function ControlsPage() {
     car: [
       [t('Pulling away', '発進'), t('Indicator right (E), check the mirror and over your shoulder (G), then W. In a manual: 1st gear first (.)', '右ウインカー（E）、ミラーと目視（G）で確認してから W。MTはまず1速（.）')],
       [t('Turning left', '左折'), t('Indicator 30 m before (Q), slow down, look left for bikes (Z or G), keep close to the left kerb', '30 m手前で合図（Q）、減速、左の自転車・バイクを確認（Z か G）、左に寄せて曲がる')],
-      [t('Reversing / parking', '後退・駐車'), t('Stop, hold S / ↓ (or Backspace for R). The rear camera appears; steer the way you want the back to go', '停止して S / ↓ を長押し（または Backspace で R）。バックモニターが出ます。後ろを向けたい方向へハンドル')],
+      [t('Reversing / parking', '後退・駐車'), t('Stop, hold S / ↓ (or Backspace for R). Press P for the parking camera; steer the way you want the back to go', '停止して S / ↓ を長押し（または Backspace で R）。P で駐車用バックカメラが出ます。後ろを向けたい方向へハンドル')],
     ],
     motorbike: [
       [t('Steering', 'ハンドル'), t('Small, smooth inputs: the bike leans and turns by itself. Slow down before the bend, not in it', '小さくなめらかに。車体が自動で傾いて曲がります。カーブの中ではなく手前で減速')],

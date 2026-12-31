@@ -25,6 +25,7 @@ void MyVehicle::dash(const DashState &s) {
       p.text(N(s.kmh), 128, 118, 84, 0xffffff);
       p.text("km/h", 128, 178, 22, 0x9fb2c8);
       if (id.find("bicycle") == std::string::npos && id.find("bike") == std::string::npos) p.text(s.gear, 128, 216, 30, 0x7cf29a);
+      if (!s.on) p.col(0x07090c), p.rect(0, 0, cw, ch); // the key is off
       p.finish(), upload(gauge, pxG, cw, ch);
       return;
     }
@@ -80,6 +81,7 @@ void MyVehicle::dash(const DashState &s) {
       arrow(W / 2 - ax, -1, s.indicator == 1 && s.blink), arrow(W / 2 + ax, 1, s.indicator == 2 && s.blink);
       if (s.lights) p.text("◐ ≡", W / 2 - 120, 30, 16, s.lights == 2 ? 0x3aa0ff : 0x3ddc84);
       if (s.hand) p.text("(P)", W / 2 + 120, 30, 18, 0xff3b30);
+      if (!s.on) p.col(0x05070a), p.rect(0, 0, cw, ch);
       p.finish(), upload(cluster, pxC, cw, ch);
     }
     if (screen) {
@@ -92,6 +94,7 @@ void MyVehicle::dash(const DashState &s) {
         p.text(s.line1, 14, s.line2.empty() ? 18 : 21, 24, 0xffffff, true, -1, sw - 28);
         if (!s.line2.empty()) p.text(s.line2, 14, 47, 17, 0xb9d3f5, false, -1, sw - 28);
       }
+      if (!s.on) p.col(0x05070a), p.rect(0, 0, sw, sh);
       p.finish(), upload(screen, pxS, sw, sh);
     }
   }

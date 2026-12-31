@@ -1,4 +1,8 @@
-en Check for updates inside the game: no more visits to the website
-en Money instead of points: you begin with ¥2,000,000
-ja ゲームの中から更新できます。サイトを開く必要はありません
-ja 点数の代わりにお金の仕組み。200万円から始まります
+en Belt or helmet, key and engine before every drive, as in real life
+en Motorbikes: you sit higher and see the road. Every drive begins with ¥2,000,000
+en The parking camera comes only when you press P
+en Your own clutch, head tracking, motion seats, controller vibration
+ja 毎回、ベルトやヘルメット、キー、エンジンから本物どおりに発進
+ja バイクの視点が高くなり道がよく見えます。毎回200万円からスタート
+ja 駐車用バックカメラは P キーを押したときだけ
+ja クラッチ操作、ヘッドトラッキング、モーション機器、振動に対応

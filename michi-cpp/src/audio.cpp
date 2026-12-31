@@ -77,6 +77,9 @@ void Sound::click(int kind) {
   if (kind == 5) mix.tone(t, 1960, 1960, .07f, .07f, 1), mix.tone(t + .12, 1960, 1960, .07f, .07f, 1);
   if (kind == 6) for (int i = 0; i < 3; i++) for (float m : {1.f, 2.76f}) mix.tone(t + i * .075, (1568 + 330 * i) * m, (1568 + 330 * i) * m, .34f, m > 2 ? .05f : .13f, 0, 5);
   if (kind == 7) mix.pluck(mix.fresh, t, 587.33f, .16f, .9f), mix.pluck(mix.fresh, t + .14, 880, .16f, 1.1f);
+  if (kind == 8) mix.burst(t, .05f, .35f, 1800, 1, 2), mix.burst(t + .32, .04f, .7f, 2600, 1, 2), mix.tone(t + .32, 1500, 900, .04f, .2f, 1); // a strap or belt, and the buckle: click
+  if (kind == 9) mix.burst(t, .12f, .22f, 3600, 1, 2), mix.burst(t + .3, .03f, .6f, 2200, 1, 2), mix.tone(t + .42, 1320, 1320, .1f, .07f, 1), mix.tone(t + .56, 1320, 1320, .1f, .07f, 1); // key in, turned, the dashboard answers
+  if (kind == 10) mix.burst(t, .05f, .7f, 900, 1, 1), mix.tone(t, 150, 90, .09f, .35f, 0, 5); // a lever or a stand: clunk
   if (kind == 3) mix.tone(t, 330, 300, .16f, .13f, 1), mix.tone(t + .15, 247, 220, .26f, .13f, 1);
 }
 void Sound::say(const std::string &text, bool ja, bool urgent) {

@@ -40,6 +40,7 @@ const Input &Shaper::step(const Keys &k, double dt) {
   bool ret = t == 0 || sgn(t) != sgn(o.steer);
   o.steer = approach(o.steer, t, (ret ? 3.2 : 1.8) * dt);
   o.handbrake = k.hand;
+  o.clutch = approach(o.clutch, k.clutch, (k.clutch ? 8 : 1.5) * dt);
   return o;
 }
 
@@ -66,7 +67,7 @@ void stepVehicle(Vehicle &s, const Input &in, const Params &p, double dt, double
   double drive = neutral ? 0 : !keyboard || s.gear == 'D' ? in.throttle : in.brake;
   double brake = neutral ? in.brake : !keyboard || s.gear == 'D' ? in.brake : in.throttle;
   double kmh = std::abs(s.vx) * 3.6;
-  if (s.manual) s.rpm = manualRpm(s.mt, kmh, in.throttle);
+  if (s.manual) s.rpm = manualRpm(s.mt, kmh, in.throttle) * s.engaged + manualRpm(0, 0, in.throttle) * (1 - s.engaged);
   else s.rpm = neutral ? std::min(6800.0, 800 + in.throttle * 5200) : std::max(750 + in.throttle * 600, kmh / KMH[autoGear(kmh, in.throttle) - 1] * 1000);
   double dir = s.gear == 'D' ? 1 : -1;
   s.drive = drive;
@@ -76,7 +77,7 @@ void stepVehicle(Vehicle &s, const Input &in, const Params &p, double dt, double
   const double Fzf = std::max(0.15 * W, W * p.cgToRear / L - transfer), Fzr = std::max(0.15 * W, W * p.cgToFront / L + transfer), mu = p.mu * friction;
 
   // Longitudinal forces
-  double gf = !s.manual ? 1 : s.mt == 0 || wheelRpm(s.mt, kmh) >= 6800 ? 0 : KMH[0] / per1000(s.mt) * torque(manualRpm(s.mt, kmh, drive));
+  double gf = !s.manual ? 1 : s.mt == 0 || wheelRpm(s.mt, kmh) >= 6800 ? 0 : KMH[0] / per1000(s.mt) * torque(manualRpm(s.mt, kmh, drive)) * s.engaged;
   if (!s.manual && s.gear == 'D' && p.kind == Kind::Car) {
     int g = autoGear(kmh, in.throttle);
     if (g > s.lastGear && drive > 0.2 && kmh > 5) s.shiftT = 0.2;
@@ -90,7 +91,7 @@ void stepVehicle(Vehicle &s, const Input &in, const Params &p, double dt, double
   double demand = brake * p.maxBrake, Fb = std::min(demand, mu * W);
   double driveDemand = drive * std::min(p.maxDrive, p.maxPower / std::max(std::abs(s.vx), 1.0));
   double resist = Fb + (in.handbrake ? std::min(p.handbrake, mu * Fzr) : 0) + p.rolling * W + 0.5 * 1.225 * p.dragArea * s.vx * s.vx +
-                  (drive < 0.02 && !neutral ? p.engineBrake * (s.manual && s.mt > 0 ? 0.6 + 1.4 * KMH[0] / per1000(s.mt) : 1) : 0);
+                  (drive < 0.02 && !neutral ? p.engineBrake * s.engaged * (s.manual && s.mt > 0 ? 0.6 + 1.4 * KMH[0] / per1000(s.mt) : 1) : 0);
 
   // Tyres
   double c = std::cos(delta), n = std::sin(delta), vyf = s.vy + p.cgToFront * s.yawRate;
